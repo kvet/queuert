@@ -15,6 +15,7 @@
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?
 - [EPIC] Align `@queuert/otel` with OpenTelemetry messaging semantic conventions
 - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
+- [TASK] Registered type names API — `client.getJobTypeNames()` / `getChainTypeNames()` return only the names stored in the database; a state snapshot that records zeros or a spec that checks alert config against every job and chain type needs the names the client's job types register, and today calls `getTypeNames()` on every slice and wraps `validateEntry` in a try/catch to tell entry types apart (e.g. `client.getRegisteredTypeNames({ entry?: boolean })` or `slice.isEntry(typeName)`)
 
 # Long term
 

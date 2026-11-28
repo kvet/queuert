@@ -19,7 +19,7 @@ import {
   type PageArguments,
   pageArguments,
 } from "./arguments.ts";
-import { definitionOf, withChainHealth, withJobHealth } from "./health.ts";
+import { withChainHealth, withJobHealth } from "./health.ts";
 import { lookupEachOrNotFound, lookupOrNotFound } from "./lookup.ts";
 
 type ChainJobsPage = {
@@ -88,7 +88,7 @@ export const listChains: ServerFn<
     if (data.health === "overdue" && data.status === "completed") {
       return { items: [], nextCursor: null };
     }
-    const chainOverdueMs = definitionOf(healthDefinitions, data.typeName)?.chainOverdueMs;
+    const chainOverdueMs = healthDefinitions?.[data.typeName]?.chainOverdueMs;
     if (data.health === "overdue" && chainOverdueMs === undefined) {
       throw new RpcError(`No chainOverdueMs is defined for chain type "${data.typeName}"`, {
         status: 400,
@@ -249,7 +249,7 @@ export const countChains: ServerFn<
     if (data.typeNames.length === 0) return [];
     const now = Date.now();
     const perType = data.typeNames.map((typeName) => {
-      const chainOverdueMs = definitionOf(healthDefinitions, typeName)?.chainOverdueMs;
+      const chainOverdueMs = healthDefinitions?.[typeName]?.chainOverdueMs;
       return {
         typeName,
         filters: [

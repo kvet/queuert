@@ -20,7 +20,8 @@ type RunningJob<TStateAdapter extends StateAdapter<any, any, any, Mode>> = Resol
  * Wraps job processing with cross-cutting logic.
  *
  * `wrapHandler` wraps the entire attempt handler. It receives the handler call's `jobs`: one job,
- * or every job of the batch for a `batchAttemptHandler`. The `next(ctx)` callback
+ * or every job of the batch for a `batchAttemptHandler`, with the `workerId` and the `workerSlot` (from
+ * `0` to `concurrency - 1`) of the worker runner slot that runs them. The `next(ctx)` callback
  * runs the inner layers with typed context merged into the handler's options (`attemptHandler` or `batchAttemptHandler`), and resolves
  * once the handler returns; a handler's throw rejects it. Each job's outcome is decided by the
  * attempt handler's `applyJobOutcome` or `applyJobOutcomes` call that committed it.
@@ -35,6 +36,7 @@ export type AttemptMiddleware<
   wrapHandler: (opts: {
     jobs: RunningJob<TStateAdapter>[];
     workerId: GetStateAdapterWorkerId<TStateAdapter>;
+    workerSlot: number;
     next: (ctx: THandlerCtx) => Promise<void>;
   }) => Promise<void>;
 };
@@ -95,7 +97,7 @@ export type IsAttemptMiddlewareSubsequence<
 
 export const runHandlerMiddlewareChain = async (
   attemptMiddleware: readonly AnyAttemptMiddleware[] | undefined,
-  baseOpts: { jobs: unknown[]; workerId: string },
+  baseOpts: { jobs: unknown[]; workerId: string; workerSlot: number },
   innerCallback: (ctx: Record<string, unknown>) => Promise<void>,
 ): Promise<void> => {
   if (!attemptMiddleware || attemptMiddleware.length === 0) return innerCallback({});
@@ -107,6 +109,7 @@ export const runHandlerMiddlewareChain = async (
       wrap({
         jobs: baseOpts.jobs as any,
         workerId: baseOpts.workerId,
+        workerSlot: baseOpts.workerSlot,
         next: async (addedCtx: Record<string, unknown>) => next({ ...outerCtx, ...addedCtx }),
       });
   }

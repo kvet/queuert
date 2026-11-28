@@ -1,22 +1,10 @@
-import type { HealthDefinition, HealthDefinitions } from "queuert";
-import { resolveHealthDefinition } from "queuert/internal";
-
-export const definitionOf = (
-  healthDefinitions: HealthDefinitions | undefined,
-  typeName: string,
-): HealthDefinition | undefined =>
-  healthDefinitions === undefined
-    ? undefined
-    : resolveHealthDefinition(healthDefinitions, typeName);
+import type { HealthDefinitions } from "queuert";
 
 export const withJobHealth = <TJob extends { typeName: string; consecutiveFailures: number }>(
   healthDefinitions: HealthDefinitions | undefined,
   job: TJob,
 ): TJob & { failing: boolean } => {
-  const minConsecutiveFailures = definitionOf(
-    healthDefinitions,
-    job.typeName,
-  )?.minConsecutiveFailures;
+  const minConsecutiveFailures = healthDefinitions?.[job.typeName]?.minConsecutiveFailures;
   return {
     ...job,
     failing:
@@ -28,7 +16,7 @@ export const withChainHealth = <TChain extends { typeName: string; createdAt: Da
   healthDefinitions: HealthDefinitions | undefined,
   chain: TChain,
 ): TChain & { overdueAt: Date | null } => {
-  const chainOverdueMs = definitionOf(healthDefinitions, chain.typeName)?.chainOverdueMs;
+  const chainOverdueMs = healthDefinitions?.[chain.typeName]?.chainOverdueMs;
   return {
     ...chain,
     overdueAt:

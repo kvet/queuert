@@ -3,6 +3,7 @@ import inspector from "node:inspector";
 import { it as baseIt, describe, expect, onTestFinished, vi } from "vitest";
 
 import {
+  type AttemptMiddleware,
   JobAlreadyCompletedError,
   type NotifyAdapter,
   createClient,
@@ -167,7 +168,7 @@ describe("Logging", () => {
     ]);
   });
 
-  it("logs the worker slot of each concurrent attempt", async ({
+  it("logs the worker slot of each concurrent attempt and passes it to attempt middleware", async ({
     stateAdapter,
     notifyAdapter,
     withTransaction,
@@ -191,12 +192,20 @@ describe("Logging", () => {
     });
     const { promise: bothStarted, resolve: onBothStarted } = Promise.withResolvers<void>();
     const startedJobIds = new Set<string>();
+    const middlewareSlots: [string, number][] = [];
+    const slotMiddleware: AttemptMiddleware<any> = {
+      wrapHandler: async ({ jobs, workerSlot, next }) => {
+        middlewareSlots.push(...jobs.map((job): [string, number] => [job.id, workerSlot]));
+        await next({});
+      },
+    };
     await using workerRunner = createWorkerRunner({
       client,
       concurrency: 2,
       processors: createProcessors({
         client,
         jobTypes,
+        attemptMiddleware: [slotMiddleware],
         processors: {
           test: {
             attemptHandler: async ({ job, applyJobOutcome }) => {
@@ -236,6 +245,7 @@ describe("Logging", () => {
         .filter((entry) => entry.type === "job_attempt_completed")
         .map((entry) => [entry.data.id, entry.data.workerSlot]),
     ).toEqual(expect.arrayContaining(Object.entries(slotsByJobId)));
+    expect(Object.fromEntries(middlewareSlots)).toEqual(slotsByJobId);
   });
 
   it("logs retry failures with backoff", async ({

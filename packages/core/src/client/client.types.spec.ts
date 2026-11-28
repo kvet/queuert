@@ -365,6 +365,7 @@ describe("applyJobOutcome", () => {
       expectTypeOf(continued.status).toEqualTypeOf<"completed">();
       expectTypeOf(continued.continuedTo.typeName).toEqualTypeOf<"ship">();
       expectTypeOf(continued.continuedTo.input).toEqualTypeOf<{ orderId: string }>();
+      expectTypeOf(continued.continuedTo.status).toEqualTypeOf<"pending">();
 
       const continuedOnly = await client.applyJobOutcome({
         ...txCtx,
@@ -378,6 +379,7 @@ describe("applyJobOutcome", () => {
 
       expectTypeOf(continuedOnly.status).toEqualTypeOf<"completed">();
       expectTypeOf(continuedOnly.continuedTo.typeName).toEqualTypeOf<"summarize">();
+      expectTypeOf(continuedOnly.continuedTo.status).toEqualTypeOf<"blocked" | "pending">();
     }).toBeFunction();
   });
 
@@ -427,6 +429,30 @@ describe("applyJobOutcome", () => {
       if (job.typeName === "await-payment" && job.status !== "completed") {
         const completed = await client.applyJobOutcome({ ...txCtx, job, output: { paid: true } });
         expectTypeOf(completed.chainTypeName).toEqualTypeOf<"await-payment">();
+      }
+    }).toBeFunction();
+  });
+
+  it("applies a continueWith to a job read without a typeName once its typeName is narrowed", () => {
+    expectTypeOf(async (client: OutcomeClient) => {
+      const job = await client.getJob({ ...txCtx, id: "id", lock: "exclusive" });
+      if (job === undefined) return;
+
+      await client.applyJobOutcome({
+        ...txCtx,
+        job,
+        // @ts-expect-error continueWith needs a job narrowed to a single type
+        continueWith: { typeName: "ship", input: { orderId: "o-1" } },
+      });
+
+      if (job.typeName === "await-payment" && job.status !== "completed") {
+        expectTypeOf(job.input).toEqualTypeOf<{ orderId: string }>();
+        const continued = await client.applyJobOutcome({
+          ...txCtx,
+          job,
+          continueWith: { typeName: "ship", input: job.input },
+        });
+        expectTypeOf(continued.continuedTo.typeName).toEqualTypeOf<"ship">();
       }
     }).toBeFunction();
   });

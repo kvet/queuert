@@ -1120,6 +1120,79 @@ export const workerGroup: ConformanceGroup<StateAdapterConformanceContext> = {
       }),
     },
     {
+      name: "deletes the rows of crashed workers without running jobs once idle",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes<{
+          test: { entry: true; input: null; output: null };
+          other: { entry: true; input: null; output: null };
+        }>();
+
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const crashedWorkerIds = [
+          stateAdapter.config.generateWorkerId(),
+          stateAdapter.config.generateWorkerId(),
+        ];
+        for (const crashedWorkerId of crashedWorkerIds) {
+          yield* step(
+            stateAdapter.startWorker({
+              workerId: crashedWorkerId,
+              typeNames: ["other"],
+              concurrency: 1,
+              leaseMs: 1,
+            }),
+          );
+        }
+        yield* wait(
+          retryUntilPasses(
+            async () => {
+              assert.deepEqual(await client.countWorkers({ filters: [{ expired: true }] }), [
+                { count: 2, hasMore: false },
+              ]);
+            },
+            { intervalMs: 20, timeoutMs: 5000 },
+          ),
+        );
+
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            pollIntervalMs: 20,
+            processors: pickProcessors(
+              createProcessors({
+                client,
+                jobTypes,
+                processors: {
+                  test: { attemptHandler: async () => {} },
+                  other: { attemptHandler: async () => {} },
+                },
+              }),
+              ["test"],
+            ),
+          }),
+        );
+        yield* wait(workerRunner.start());
+        yield* wait(
+          retryUntilPasses(
+            async () => {
+              assert.deepEqual(await client.getWorkers({ ids: crashedWorkerIds }), [
+                undefined,
+                undefined,
+              ]);
+              assert.deepEqual(await client.countWorkers({ filters: [{ expired: true }] }), [
+                { count: 0, hasMore: false },
+              ]);
+            },
+            { intervalMs: 20, timeoutMs: 5000 },
+          ),
+        );
+        yield* wait(workerRunner.close());
+      }),
+    },
+    {
       name: "aborts its attempts when it loses its lease and restarts under the same id",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));

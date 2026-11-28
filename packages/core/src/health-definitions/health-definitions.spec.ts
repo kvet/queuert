@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DuplicateJobTypeError } from "../errors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
-import {
-  createHealthDefinitions,
-  mergeHealthDefinitions,
-  resolveHealthDefinition,
-} from "./health-definitions.ts";
+import { createHealthDefinitions, mergeHealthDefinitions } from "./health-definitions.ts";
 
 const orderJobTypes = defineJobTypes<{
   "orders.place-order": {
@@ -131,19 +127,16 @@ describe("mergeHealthDefinitions", () => {
       definitions: {},
     });
 
-    expect(
-      resolveHealthDefinition(
-        mergeHealthDefinitions([orders, notifications]),
-        "notifications.send",
-      ),
-    ).toEqual({ minConsecutiveFailures: 3 });
+    expect(mergeHealthDefinitions([orders, notifications])["notifications.send"]).toEqual({
+      minConsecutiveFailures: 3,
+    });
     expect(() => mergeHealthDefinitions([orders, strictNotifications])).toThrow(
       'Slices set different healthDefaults: {"minConsecutiveFailures":3} and {"minConsecutiveFailures":1}',
     );
   });
 });
 
-describe("resolveHealthDefinition", () => {
+describe("reading a job type's thresholds", () => {
   it("fills the thresholds a definition leaves out from the healthDefault", () => {
     const orders = createHealthDefinitions({
       jobTypes: orderJobTypes,
@@ -151,24 +144,25 @@ describe("resolveHealthDefinition", () => {
       definitions: { "orders.place-order": { minConsecutiveFailures: 5 } },
     });
 
-    expect(resolveHealthDefinition(orders, "orders.place-order")).toEqual({
+    expect(orders["orders.place-order"]).toEqual({
       minConsecutiveFailures: 5,
       chainOverdueMs: 60_000,
     });
-    expect(resolveHealthDefinition(orders, "orders.confirm-order")).toEqual({
+    expect(orders["orders.confirm-order"]).toEqual({
       minConsecutiveFailures: 2,
       chainOverdueMs: 60_000,
     });
   });
 
-  it("replaces the built-in healthDefault whole with the one a slice sets", () => {
+  it("measures failing from the first failure when the healthDefault leaves it out", () => {
     const orders = createHealthDefinitions({
       jobTypes: orderJobTypes,
       healthDefault: { chainOverdueMs: 60_000 },
       definitions: {},
     });
 
-    expect(resolveHealthDefinition(orders, "orders.confirm-order")).toEqual({
+    expect(orders["orders.confirm-order"]).toEqual({
+      minConsecutiveFailures: 1,
       chainOverdueMs: 60_000,
     });
   });
@@ -179,13 +173,14 @@ describe("resolveHealthDefinition", () => {
       definitions: { "orders.place-order": { chainOverdueMs: 1000 } },
     });
 
-    expect(resolveHealthDefinition(orders, "orders.place-order")).toEqual({
+    expect(orders["orders.place-order"]).toEqual({
       minConsecutiveFailures: 1,
       chainOverdueMs: 1000,
     });
-    expect(resolveHealthDefinition(orders, "orders.confirm-order")).toEqual({
+    expect(orders["orders.confirm-order"]).toEqual({
       minConsecutiveFailures: 1,
     });
-    expect(resolveHealthDefinition(orders, "toString")).toEqual({ minConsecutiveFailures: 1 });
+    const inheritedName: string = "toString";
+    expect(orders[inheritedName as keyof typeof orders]).toEqual({ minConsecutiveFailures: 1 });
   });
 });

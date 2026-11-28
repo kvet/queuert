@@ -69,7 +69,7 @@ Health definitions are typed against a slice's job types like `createProcessors`
 
 - **`minConsecutiveFailures`** — a job is failing while its `consecutiveFailures` are at or above it
 - **`chainOverdueMs`** — a running chain is overdue this long after its `createdAt`
-- **`healthDefault`** — the thresholds of every job type, in any slice, that its own definition leaves out; `{ minConsecutiveFailures: 1 }` unless a slice sets it, and the slices that set it must agree. A `healthDefault` a slice sets replaces that one whole, so one without `minConsecutiveFailures` leaves the job types without their own unmeasured for failing
+- **`healthDefault`** — the thresholds of every job type, in any slice, that its own definition leaves out; and the slices that set it must agree. A job type whose definition and `healthDefault` both leave `minConsecutiveFailures` out is failing from its first failed attempt, so every job type is measured for failing
 
 `createHealthDefinitions` throws a `TypeError` when a `minConsecutiveFailures` is not a positive integer or a `chainOverdueMs` is not a finite non-negative number, in a definition or the `healthDefault`. `mergeHealthDefinitions` throws a `DuplicateJobTypeError` when two slices define the same job type, and a `TypeError` when two slices set different `healthDefault`s. The example sets `minConsecutiveFailures` to `1` and `chainOverdueMs` to `0` so every signal shows at once.
 

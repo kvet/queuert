@@ -22,6 +22,7 @@ type JobAttemptMeta = {
   chainTypeName: string;
   attempt: number;
   workerId: string;
+  workerSlot: number;
 };
 
 // Create Winston logger (no AsyncLocalStorage, no global format hook)
@@ -79,7 +80,7 @@ const client = createClient({
 // Middleware that injects a child logger pre-bound to the handler call's jobs.
 // The handler receives `log` in its typed ctx — no AsyncLocalStorage, no mixin.
 const loggerInjectionMiddleware: AttemptMiddleware<typeof stateAdapter, { log: winston.Logger }> = {
-  wrapHandler: async ({ jobs, workerId, next }) =>
+  wrapHandler: async ({ jobs, workerId, workerSlot, next }) =>
     next({
       log: logger.child({
         jobAttempts: jobs.map((job): JobAttemptMeta => ({
@@ -88,6 +89,7 @@ const loggerInjectionMiddleware: AttemptMiddleware<typeof stateAdapter, { log: w
           chainTypeName: job.chainTypeName,
           attempt: job.attempt,
           workerId,
+          workerSlot,
         })),
       }),
     }),

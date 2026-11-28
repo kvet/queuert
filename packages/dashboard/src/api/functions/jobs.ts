@@ -17,7 +17,7 @@ import {
   type PageArguments,
   pageArguments,
 } from "./arguments.ts";
-import { definitionOf, withChainHealth, withJobHealth } from "./health.ts";
+import { withChainHealth, withJobHealth } from "./health.ts";
 import { lookupEachOrNotFound, lookupOrNotFound } from "./lookup.ts";
 
 const jobNotFound = () => new RpcError("Job not found", { status: 404 });
@@ -43,10 +43,7 @@ export const listJobs: ServerFn<
     }),
   )
   .handler(async ({ data, client, healthDefinitions }) => {
-    const minConsecutiveFailures = definitionOf(
-      healthDefinitions,
-      data.typeName,
-    )?.minConsecutiveFailures;
+    const minConsecutiveFailures = healthDefinitions?.[data.typeName]?.minConsecutiveFailures;
     if (data.health === "failing" && minConsecutiveFailures === undefined) {
       throw new RpcError(`No minConsecutiveFailures is defined for job type "${data.typeName}"`, {
         status: 400,
@@ -109,10 +106,7 @@ export const countJobs: ServerFn<
     if (data.typeNames.length === 0) return [];
     const now = new Date();
     const perType = data.typeNames.map((typeName) => {
-      const minConsecutiveFailures = definitionOf(
-        healthDefinitions,
-        typeName,
-      )?.minConsecutiveFailures;
+      const minConsecutiveFailures = healthDefinitions?.[typeName]?.minConsecutiveFailures;
       return {
         typeName,
         failing: minConsecutiveFailures !== undefined,

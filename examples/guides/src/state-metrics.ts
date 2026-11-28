@@ -93,7 +93,7 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
     client.getChainTypeNames(),
   ]);
   const overdueChainTypes = chainTypeNames.filter(
-    (typeName) => healthDefinitions[typeName]?.chainOverdueMs !== undefined,
+    (typeName) => healthDefinitions[typeName].chainOverdueMs !== undefined,
   );
 
   const [
@@ -143,7 +143,7 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
     client.countJobs({
       filters: jobTypeNames.map((typeName) => ({
         typeName,
-        minConsecutiveFailures: healthDefinitions[typeName]?.minConsecutiveFailures ?? 1,
+        minConsecutiveFailures: healthDefinitions[typeName].minConsecutiveFailures,
       })),
     }),
     client.countChains({
@@ -153,7 +153,7 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
       filters: overdueChainTypes.map((typeName) => ({
         typeName,
         status: "running",
-        to: new Date(now.getTime() - healthDefinitions[typeName]!.chainOverdueMs!),
+        to: new Date(now.getTime() - healthDefinitions[typeName].chainOverdueMs!),
       })),
     }),
     client.countWorkers({ filters: [{ expired: false }, { expired: true }] }),

@@ -30,6 +30,9 @@ export const healthDefinitionsDefinitionsSymbol: unique symbol = Symbol(
 /**
  * Health thresholds by job type name, of one slice or of merged slices, and the `healthDefault` a
  * slice set, carrying the job type definitions they were created for via a phantom symbol property.
+ * Reading any job type name returns its thresholds with the `healthDefault` filling the ones its own
+ * definition leaves out; `minConsecutiveFailures` is `1` when neither sets it, so every job type is
+ * measured for failing.
  *
  * Created via {@link createHealthDefinitions}. Pass an array of slices to consumers such as
  * `createDashboard`, or merge them with {@link mergeHealthDefinitions}; slices must not share job
@@ -38,7 +41,9 @@ export const healthDefinitionsDefinitionsSymbol: unique symbol = Symbol(
 export type HealthDefinitions<
   TJobTypeDefinitions extends BaseJobTypeDefinitions = BaseJobTypeDefinitions,
 > = {
-  readonly [K in JobTypeNames<TJobTypeDefinitions>]?: HealthDefinition;
+  readonly [K in JobTypeNames<TJobTypeDefinitions>]: HealthDefinition & {
+    minConsecutiveFailures: number;
+  };
 } & {
   readonly [healthDefaultSymbol]?: HealthDefinition;
   readonly [healthDefinitionsDefinitionsSymbol]: TJobTypeDefinitions;
@@ -169,6 +174,30 @@ export type ValidatedHealthDefinitionsInput<T> = T extends readonly HealthDefini
  * not a finite non-negative number, in `definitions` or in `healthDefault`.
  * @experimental
  */
+type RawHealthDefinitions = Record<string, HealthDefinition> & {
+  [healthDefaultSymbol]?: HealthDefinition;
+};
+
+const rawHealthDefinitions = new WeakMap<object, RawHealthDefinitions>();
+
+const toHealthDefinitions = (raw: RawHealthDefinitions): HealthDefinitions => {
+  const healthDefault = raw[healthDefaultSymbol];
+  const healthDefinitions = new Proxy(raw, {
+    get: (target, key) => {
+      if (typeof key !== "string") return Reflect.get(target, key);
+      const definition = Object.hasOwn(target, key) ? target[key] : undefined;
+      const chainOverdueMs = definition?.chainOverdueMs ?? healthDefault?.chainOverdueMs;
+      return {
+        minConsecutiveFailures:
+          definition?.minConsecutiveFailures ?? healthDefault?.minConsecutiveFailures ?? 1,
+        ...(chainOverdueMs === undefined ? {} : { chainOverdueMs }),
+      };
+    },
+  });
+  rawHealthDefinitions.set(healthDefinitions, raw);
+  return healthDefinitions as unknown as HealthDefinitions;
+};
+
 export const createHealthDefinitions = <
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
   TExternalJobTypeDefinitions extends BaseJobTypeDefinitions,
@@ -205,7 +234,7 @@ export const createHealthDefinitions = <
       `createHealthDefinitions: invalid configuration:\n${violations.map((v) => `  - ${v}`).join("\n")}`,
     );
   }
-  return {
+  return toHealthDefinitions({
     ...Object.fromEntries(
       Object.entries(definitions).flatMap(([typeName, definition]) =>
         definition === undefined ? [] : [[typeName, { ...definition }]],
@@ -214,7 +243,7 @@ export const createHealthDefinitions = <
     ...(options.healthDefault === undefined
       ? {}
       : { [healthDefaultSymbol]: { ...options.healthDefault } }),
-  } as unknown as HealthDefinitions<TJobTypeDefinitions>;
+  }) as unknown as HealthDefinitions<TJobTypeDefinitions>;
 };
 
 /**
@@ -238,13 +267,13 @@ export const mergeHealthDefinitions = <
     HealthDefinitionsInputJobTypeDefinitions<TSlices> & BaseJobTypeDefinitions
   >;
   if (!Array.isArray(slices)) return slices as unknown as Merged;
-  const merged: Record<string, HealthDefinition> & { [healthDefaultSymbol]?: HealthDefinition } =
-    {};
+  const merged: RawHealthDefinitions = {};
   const duplicates: string[] = [];
-  for (const slice of slices as unknown as readonly HealthDefinitions[]) {
+  for (const sliceDefinitions of slices as unknown as readonly HealthDefinitions[]) {
+    const slice = rawHealthDefinitions.get(sliceDefinitions)!;
     for (const [typeName, definition] of Object.entries(slice)) {
       if (Object.hasOwn(merged, typeName)) duplicates.push(typeName);
-      merged[typeName] = definition!;
+      merged[typeName] = definition;
     }
     const healthDefault = slice[healthDefaultSymbol];
     if (healthDefault === undefined) continue;
@@ -265,22 +294,5 @@ export const mergeHealthDefinitions = <
       duplicateTypeNames: duplicates,
     });
   }
-  return merged as unknown as Merged;
-};
-
-export const resolveHealthDefinition = (
-  healthDefinitions: HealthDefinitions,
-  typeName: string,
-): HealthDefinition => {
-  const healthDefault = healthDefinitions[healthDefaultSymbol] ?? { minConsecutiveFailures: 1 };
-  const definition: HealthDefinition | undefined = Object.hasOwn(healthDefinitions, typeName)
-    ? (healthDefinitions as Record<string, HealthDefinition | undefined>)[typeName]
-    : undefined;
-  const minConsecutiveFailures =
-    definition?.minConsecutiveFailures ?? healthDefault.minConsecutiveFailures;
-  const chainOverdueMs = definition?.chainOverdueMs ?? healthDefault.chainOverdueMs;
-  return {
-    ...(minConsecutiveFailures === undefined ? {} : { minConsecutiveFailures }),
-    ...(chainOverdueMs === undefined ? {} : { chainOverdueMs }),
-  };
+  return toHealthDefinitions(merged) as unknown as Merged;
 };

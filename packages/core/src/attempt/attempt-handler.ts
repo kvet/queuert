@@ -308,6 +308,7 @@ const runAttemptHandler = async ({
   attemptMiddleware,
   attemptJobs,
   workerId,
+  workerSlot,
   writes,
 }: {
   helpers: Helpers;
@@ -316,6 +317,7 @@ const runAttemptHandler = async ({
   attemptMiddleware: readonly AnyAttemptMiddleware[] | undefined;
   attemptJobs: AttemptJob[];
   workerId: string;
+  workerSlot: number;
   writes: AttemptWrites;
 }): Promise<void> => {
   const blockerChainsPerJob = attemptJobs.some(({ stateJob }) => stateJob.hasBlockers)
@@ -333,7 +335,7 @@ const runAttemptHandler = async ({
   );
   await runHandlerMiddlewareChain(
     attemptMiddleware,
-    { jobs: [...runningJobs], workerId },
+    { jobs: [...runningJobs], workerId, workerSlot },
     async (handlerCtx) =>
       batched
         ? (attemptHandler as AnyBatchAttemptHandler)({
@@ -449,6 +451,7 @@ export const runAttempt = async ({
     attemptMiddleware,
     attemptJobs,
     workerId,
+    workerSlot,
     writes,
   }).then(
     () => undefined,

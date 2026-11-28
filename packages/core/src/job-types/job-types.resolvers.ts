@@ -23,6 +23,7 @@ import type {
 } from "../entities/chain.types.ts";
 import type { DeduplicationOptions } from "../entities/deduplication.ts";
 import type {
+  BlockedJobFields,
   CompletedJobFields,
   ContinuedJobFields,
   Job,
@@ -201,22 +202,27 @@ export type JobTypeHasBlockers<
           : false
     : false;
 
-/** Resolves a {@link Job} with concrete input/output types for a given job type name. */
+/**
+ * Resolves a {@link Job} with concrete input/output types for a given job type name. Distributes
+ * over a union of type names, so checking `typeName` narrows the job's `input` and `output`.
+ */
 export type ResolvedJob<
   TJobId,
   TWorkerId,
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
   TJobTypeName extends string,
   TChainTypeName extends string = JobTypeReachingEntry<TJobTypeDefinitions, TJobTypeName>,
-> = Job<
-  TJobId,
-  TWorkerId,
-  TJobTypeName,
-  TChainTypeName,
-  JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "input">,
-  JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "output">,
-  [JobTypeContinuation<TJobTypeDefinitions, TJobTypeName>] extends [never] ? false : true
->;
+> = TJobTypeName extends unknown
+  ? Job<
+      TJobId,
+      TWorkerId,
+      TJobTypeName,
+      TChainTypeName,
+      JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "input">,
+      JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "output">,
+      [JobTypeContinuation<TJobTypeDefinitions, TJobTypeName>] extends [never] ? false : true
+    >
+  : never;
 
 /** The `running` `ResolvedJob` with its completed blocker chains — the job an attempt handler receives. */
 export type ResolvedRunningJob<
@@ -253,7 +259,9 @@ export type ContinuationJob<
   TContinuationTypeName extends string,
   TChainTypeName extends string,
 > = ResolvedJobFields<TJobId, TJobTypeDefinitions, TContinuationTypeName, TChainTypeName> &
-  PendingJobFields;
+  (JobTypeHasBlockers<TJobTypeDefinitions, TContinuationTypeName> extends true
+    ? BlockedJobFields | PendingJobFields
+    : PendingJobFields);
 
 export type ContinuationJobs<
   TJobId,
