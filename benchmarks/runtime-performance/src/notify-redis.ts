@@ -36,7 +36,7 @@ await runDoubleRunBenchmark<Infra>({
     const [beforeContainer, afterContainer, redisContainer] = await measureMemory(async () =>
       new RedisContainer("redis:8")
         .withExposedPorts(6379)
-        .withResourcesQuota({ memory: 4, cpu: 8 })
+        .withResourcesQuota({ memory: 4, cpu: 4 })
         .start(),
     );
     console.log("\nAfter starting container (testcontainers overhead):");

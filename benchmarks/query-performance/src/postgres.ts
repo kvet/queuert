@@ -49,7 +49,7 @@ type CapturedQuery = { id: string | undefined; sql: string; explain: string; pla
 console.log("\nStarting PostgreSQL container...");
 const pgContainer = await new PostgreSqlContainer("postgres:18")
   .withExposedPorts(5432)
-  .withResourcesQuota({ memory: 4, cpu: 8 })
+  .withResourcesQuota({ memory: 4, cpu: 4 })
   .start();
 
 const pool = new Pool({ connectionString: pgContainer.getConnectionUri(), max: 20 });

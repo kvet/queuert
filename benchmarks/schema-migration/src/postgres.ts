@@ -43,7 +43,7 @@ const { measured, set } = createMeasured();
 console.log("\nStarting PostgreSQL container...");
 const container = await new PostgreSqlContainer("postgres:18")
   .withExposedPorts(5432)
-  .withResourcesQuota({ memory: 4, cpu: 8 })
+  .withResourcesQuota({ memory: 4, cpu: 4 })
   .start();
 const admin = new Pool({ connectionString: container.getConnectionUri(), max: 1 });
 

@@ -35,7 +35,7 @@ await runDoubleRunBenchmark<Infra>({
     const [beforeContainer, afterContainer, pgContainer] = await measureMemory(async () =>
       new PostgreSqlContainer("postgres:18")
         .withExposedPorts(5432)
-        .withResourcesQuota({ memory: 4, cpu: 8 })
+        .withResourcesQuota({ memory: 4, cpu: 4 })
         .start(),
     );
     console.log("\nAfter starting container (testcontainers overhead):");

@@ -319,7 +319,7 @@ export const benchmarkEnvironment = (
       ? {
           label,
           value,
-          note: "Databases and pub/sub servers run in containers limited to 4 GB and 8 CPUs each, so every round trip crosses the VM bridge.",
+          note: "Databases and pub/sub servers run in containers limited to 4 GB and 4 CPUs each, so every round trip crosses the VM bridge.",
         }
       : { label, value },
   );

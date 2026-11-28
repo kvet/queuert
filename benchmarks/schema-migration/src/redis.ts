@@ -32,7 +32,7 @@ const { measured, set } = createMeasured();
 console.log("\nStarting Redis container...");
 const container = await new RedisContainer("redis:8")
   .withExposedPorts(6379)
-  .withResourcesQuota({ memory: 4, cpu: 8 })
+  .withResourcesQuota({ memory: 4, cpu: 4 })
   .start();
 const client = new Redis(container.getConnectionUrl());
 

@@ -34,7 +34,7 @@ await runDoubleRunBenchmark<Infra>({
     const [beforeContainer, afterContainer, natsContainer] = await measureMemory(async () =>
       new NatsContainer("nats:2")
         .withExposedPorts(4222)
-        .withResourcesQuota({ memory: 4, cpu: 8 })
+        .withResourcesQuota({ memory: 4, cpu: 4 })
         .start(),
     );
     console.log("\nAfter starting container (testcontainers overhead):");
