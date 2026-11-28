@@ -7,10 +7,19 @@ import type { DashboardDemoView } from "./demo/seed.ts";
 
 let demo: Promise<string> | undefined;
 
-const untilActivated = async (registration: ServiceWorkerRegistration): Promise<void> => {
-  if (registration.active) return;
+const untilCurrent = async (registration: ServiceWorkerRegistration): Promise<void> => {
+  try {
+    await registration.update();
+  } catch (error) {
+    if (registration.active) return;
+    throw error;
+  }
   const pending = registration.installing ?? registration.waiting;
-  if (!pending) throw new Error("The dashboard demo service worker did not install");
+  if (!pending) {
+    if (registration.active) return;
+    throw new Error("The dashboard demo service worker did not install");
+  }
+  if (pending.state === "activated") return;
   return new Promise((resolve, reject) => {
     pending.addEventListener("statechange", () => {
       if (pending.state === "activated") resolve();
@@ -38,7 +47,7 @@ const syncTheme = (scopePath: string) => {
 const startDemo = async (): Promise<string> => {
   const scriptUrl = new URL(`${import.meta.env.BASE_URL}dashboard-demo.js`, location.href);
   const scopePath = new URL("dashboard-demo/", scriptUrl).pathname;
-  await untilActivated(await navigator.serviceWorker.register(scriptUrl, { scope: scopePath }));
+  await untilCurrent(await navigator.serviceWorker.register(scriptUrl, { scope: scopePath }));
   syncTheme(scopePath);
   return scopePath;
 };

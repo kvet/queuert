@@ -75,9 +75,11 @@ describe("Redis state adapter reliability", () => {
 
     expect(runs).toBe(1);
     expect((await stateAdapter.getJobs({ jobIds: [chain.head.id] }))[0]?.id).toBe(chain.head.id);
-    expect(await stateAdapter.countJobsByTypeName({ typeNames: ["task"] })).toMatchObject([
-      { pending: { count: 1 } },
-    ]);
+    expect(
+      await stateAdapter.countJobs({
+        filters: [{ typeName: "task", status: "pending", orderBy: "createdAt" }],
+      }),
+    ).toEqual([{ count: 1, hasMore: false }]);
   });
 
   it("returns the same claimed jobs when the provider resends a claim", async ({ setup }) => {

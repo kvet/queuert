@@ -11,7 +11,6 @@ import type {
   StateJob,
   StateJobInfo,
   StateJobStatus,
-  StateWorkerCounts,
   StateWorkerInfo,
 } from "../state-adapter/state-adapter.ts";
 import type { StateDump, StateDumpWorker } from "../state-adapter/state-dump.ts";
@@ -111,7 +110,7 @@ export const readStateRows = (
 export type StateCounts = {
   jobs: Record<string, Record<StateJobStatus, StateCount>>;
   chains: Record<string, Record<StateChainStatus, StateCount>>;
-  workers: StateWorkerCounts;
+  workers: Record<"live" | "expired", StateCount>;
 };
 
 export const readStateCounts = (
@@ -121,19 +120,47 @@ export const readStateCounts = (
     stateAdapter,
     syncAsync(function* () {
       const jobTypeNames = yield* step(stateAdapter.getJobTypeNames({}));
-      const jobCounts = yield* step(stateAdapter.countJobsByTypeName({ typeNames: jobTypeNames }));
+      const jobCounts = yield* step(
+        stateAdapter.countJobs({
+          filters: jobTypeNames.flatMap((typeName) => [
+            { typeName, status: "blocked", orderBy: "createdAt" } as const,
+            { typeName, status: "pending", orderBy: "createdAt" } as const,
+            { typeName, status: "running", orderBy: "createdAt" } as const,
+            { typeName, status: "completed", orderBy: "createdAt" } as const,
+          ]),
+        }),
+      );
       const chainTypeNames = yield* step(stateAdapter.getChainTypeNames({}));
       const chainCounts = yield* step(
-        stateAdapter.countChainsByTypeName({ typeNames: chainTypeNames }),
+        stateAdapter.countChains({
+          filters: chainTypeNames.flatMap((typeName) => [
+            { typeName, status: "running", orderBy: "createdAt" } as const,
+            { typeName, status: "completed", orderBy: "createdAt" } as const,
+          ]),
+        }),
+      );
+      const [liveWorkers, expiredWorkers] = yield* step(
+        stateAdapter.countWorkers({ filters: [{ expired: false }, { expired: true }] }),
       );
       return {
         jobs: Object.fromEntries(
-          jobTypeNames.map((typeName, index) => [typeName, jobCounts[index]]),
+          jobTypeNames.map((typeName, index) => [
+            typeName,
+            {
+              blocked: jobCounts[index * 4],
+              pending: jobCounts[index * 4 + 1],
+              running: jobCounts[index * 4 + 2],
+              completed: jobCounts[index * 4 + 3],
+            },
+          ]),
         ),
         chains: Object.fromEntries(
-          chainTypeNames.map((typeName, index) => [typeName, chainCounts[index]]),
+          chainTypeNames.map((typeName, index) => [
+            typeName,
+            { running: chainCounts[index * 2], completed: chainCounts[index * 2 + 1] },
+          ]),
         ),
-        workers: yield* step(stateAdapter.countWorkers({})),
+        workers: { live: liveWorkers, expired: expiredWorkers },
       };
     }),
   );

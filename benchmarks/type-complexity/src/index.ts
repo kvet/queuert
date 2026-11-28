@@ -243,6 +243,7 @@ await workerRunner.stop();
 const wrapMergeScenario = (
   slices: { name: string; defs: JobTypeDef[] }[],
   middlewareCount = 1,
+  health = false,
 ): string => {
   const sliceTypeDecls = slices.map((slice) => {
     const typeStrings = slice.defs.map(defToTypeString);
@@ -262,13 +263,31 @@ const ${slice.name}Registry = defineJobTypes<${slice.name}Defs>();`;
     return `const ${slice.name}Processors = createProcessors({ client, jobTypes: ${slice.name}Registry, ${mwPart}processors: ${processors} });`;
   });
 
+  const sliceHealthDecls = health
+    ? slices.map((slice) => {
+        const definitions = slice.defs.map(
+          (def) =>
+            `    "${def.name}": { minConsecutiveFailures: 3${def.entry ? ", chainOverdueMs: 600_000" : ""} },`,
+        );
+        return `const ${slice.name}Health = createHealthDefinitions({
+  jobTypes: ${slice.name}Registry,
+  definitions: {
+${definitions.join("\n")}
+  },
+});`;
+      })
+    : [];
+  const healthMerge = health
+    ? `const healthDefinitions = mergeHealthDefinitions([${slices.map((s) => `${s.name}Health`).join(", ")}]);\nvoid healthDefinitions;\n`
+    : "";
+
   const registryNames = slices.map((s) => `${s.name}Registry`);
   const processorNames = slices.map((s) => `${s.name}Processors`);
   const allDefs = slices.flatMap((s) => s.defs);
   const clientCalls = generateClientCalls(allDefs);
   const middleware = generateMiddleware(middlewareCount);
 
-  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter } from "queuert"
+  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""} } from "queuert"
 ${sliceTypeDecls.join("\n")}
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -277,7 +296,8 @@ const client = createClient({ stateAdapter, jobTypes: [${registryNames.join(", "
 
 ${middleware}
 ${sliceProcessorDecls.join("\n")}
-
+${sliceHealthDecls.join("\n")}
+${healthMerge}
 const workerRunner = createWorkerRunner({
   client,
   processors: [${processorNames.join(", ")}],
@@ -479,6 +499,22 @@ const scenarios: Scenario[] = [
           name: `s${i}`,
           defs: prefixDefs(generateLinearChain(types), `s${i}`),
         })),
+      ),
+  })),
+
+  // Multi-slice: Merge with a health definitions slice per processors slice
+  ...mergeConfigs.map(([slices, types]): Scenario => ({
+    name: `health-${slices}x${types}`,
+    description: `Health: ${slices} x ${types}`,
+    group: "health",
+    generate: () =>
+      wrapMergeScenario(
+        Array.from({ length: slices }, (_, i) => ({
+          name: `s${i}`,
+          defs: prefixDefs(generateLinearChain(types), `s${i}`),
+        })),
+        1,
+        true,
       ),
   })),
 

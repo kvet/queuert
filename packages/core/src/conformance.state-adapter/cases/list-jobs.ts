@@ -1127,6 +1127,76 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         );
       }),
     },
+    {
+      name: "listJobs filters by consecutive failures at or above minConsecutiveFailures",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["failing-filter"],
+            concurrency: 2,
+            leaseMs: 60_000,
+          }),
+        );
+        const chains = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "failing-filter",
+                  input: null,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "failing-filter",
+                  input: null,
+                },
+              ],
+            }),
+          ),
+        );
+        const attempts = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "failing-filter": 1 },
+            limit: 2,
+          }),
+        );
+        const failingJobId = chains[0].head.id;
+        yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: attempts.map((attempt) => ({
+              jobId: attempt.id,
+              ...(attempt.id === failingJobId ? { error: "boom" } : { reason: "waiting" }),
+              attemptToken: attempt.attemptToken!,
+            })),
+          }),
+        );
+
+        const listFailing = syncAsync(function* (minimum: number, status?: "pending" | "running") {
+          const page = yield* step(
+            stateAdapter.listJobs({
+              typeName: "failing-filter",
+              minConsecutiveFailures: minimum,
+              status,
+              orderBy: "createdAt",
+              orderDirection: "desc",
+              page: { limit: 10 },
+            }),
+          );
+          return page.items.map((job) => job.id);
+        });
+        assert.deepEqual(yield* listFailing.steps(1), [failingJobId]);
+        assert.deepEqual(yield* listFailing.steps(1, "pending"), [failingJobId]);
+        assert.deepEqual(yield* listFailing.steps(1, "running"), []);
+        assert.deepEqual(yield* listFailing.steps(2), []);
+      }),
+    },
   ],
 };
 

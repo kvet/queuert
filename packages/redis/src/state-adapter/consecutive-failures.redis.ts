@@ -1,6 +1,6 @@
 import type { RedisStateProvider } from "../state-provider/state-provider.redis.ts";
 import { decodeRecord, encodeRecord } from "./redis-transaction.ts";
-import { type RedisSchema, opaqueRecordFields } from "./state-schema.redis.ts";
+import { type IndexedJob, type RedisSchema, opaqueRecordFields } from "./state-schema.redis.ts";
 
 const SCAN_JOBS_SCRIPT = `
 local result = redis.call('ZSCAN', ARGV[1], ARGV[2], 'COUNT', ARGV[3])
@@ -18,14 +18,20 @@ return reply
 
 const WRITE_JOBS_SCRIPT = `
 local version = redis.call('INCR', KEYS[1])
-for index = 1, #ARGV, 4 do
+local index = 1
+while index <= #ARGV do
   local key, scanned, data, opaque = ARGV[index], ARGV[index + 1], ARGV[index + 2], ARGV[index + 3]
+  local zaddsStart = index + 5
+  index = zaddsStart + tonumber(ARGV[index + 4]) * 3
   if redis.call('HGET', key, 'v') == scanned then
     redis.call('HSET', key, 'v', version, 'd', data)
     if opaque == '' then
       redis.call('HDEL', key, 'u')
     else
       redis.call('HSET', key, 'u', opaque)
+    end
+    for zadd = zaddsStart, index - 1, 3 do
+      redis.call('ZADD', ARGV[zadd], ARGV[zadd + 1], ARGV[zadd + 2])
     end
   end
 end
@@ -34,13 +40,14 @@ return 1
 
 export const rewriteConsecutiveFailures = async ({
   stateProvider,
-  schema: { keys },
+  schema,
   assertLockHeld,
 }: {
   stateProvider: RedisStateProvider;
   schema: RedisSchema;
   assertLockHeld: () => void;
 }): Promise<void> => {
+  const { keys } = schema;
   const typeNames = (await stateProvider.eval(
     "return redis.call('HKEYS', KEYS[1])",
     [keys.jobTypeNames],
@@ -60,13 +67,25 @@ export const rewriteConsecutiveFailures = async ({
       for (let index = 0; index < fields.length; index += 4) {
         const [key, version, data, opaque] = fields.slice(index, index + 4);
         if (version === null || data === null) continue;
-        const job = decodeRecord(data, opaque) as Record<string, unknown>;
-        if ("consecutiveFailures" in job) continue;
-        const [nextData, nextOpaque] = encodeRecord(
-          { ...job, consecutiveFailures: (job.lastAttemptError ?? null) === null ? 0 : 1 },
-          opaqueRecordFields,
-        );
-        writes.push(key!, version, nextData, nextOpaque ?? "");
+        const decoded = decodeRecord(data, opaque) as Record<string, unknown>;
+        if ("consecutiveFailures" in decoded) continue;
+        const job = {
+          ...decoded,
+          consecutiveFailures: (decoded.lastAttemptError ?? null) === null ? 0 : 1,
+        } as unknown as IndexedJob;
+        const [nextData, nextOpaque] = encodeRecord(job, opaqueRecordFields);
+        const zadds: string[] = [];
+        if (job.consecutiveFailures > 0) {
+          const indexed = new Set(
+            schema
+              .jobIndexEntries({ ...job, consecutiveFailures: 0 })
+              .zsets.map(([indexKey, member]) => `${indexKey}\n${member}`),
+          );
+          for (const [indexKey, member, score] of schema.jobIndexEntries(job).zsets) {
+            if (!indexed.has(`${indexKey}\n${member}`)) zadds.push(indexKey, String(score), member);
+          }
+        }
+        writes.push(key!, version, nextData, nextOpaque ?? "", String(zadds.length / 3), ...zadds);
       }
       if (writes.length > 0) {
         await stateProvider.eval(WRITE_JOBS_SCRIPT, [keys.sequence], writes);

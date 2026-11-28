@@ -1,6 +1,6 @@
 import { type CreateServerFn, createServerFnFactory } from "@queuert/rpc/server";
-import type { Client } from "queuert";
+import type { Client, HealthDefinitions } from "queuert";
 
-export const createServerFn: CreateServerFn<{ client: Client<any, any> }> = createServerFnFactory<{
-  client: Client<any, any>;
-}>();
+type ServerContext = { client: Client<any, any>; healthDefinitions: HealthDefinitions | undefined };
+
+export const createServerFn: CreateServerFn<ServerContext> = createServerFnFactory<ServerContext>();

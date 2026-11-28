@@ -1,3 +1,6 @@
+import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
+import type { JobTypeEntryNames } from "../job-types/job-types.resolvers.ts";
+
 /** Possible statuses of a chain. */
 export type ChainStatus = "running" | "completed";
 
@@ -58,3 +61,22 @@ export type ChainRef<TJobId, TChainTypeName extends string> = {
   id: TJobId;
   typeName?: TChainTypeName;
 };
+
+/**
+ * The chains `listChains` and `countChains` match. `from` and `to` bound the `orderBy` timestamp,
+ * which defaults to `completedAt` when `status` is `"completed"` and to `createdAt` otherwise.
+ */
+export type ChainFilter<
+  TJobTypeDefinitions extends BaseJobTypeDefinitions,
+  TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+    JobTypeEntryNames<TJobTypeDefinitions>,
+> = {
+  typeName: TChainTypeName;
+  blocking?: boolean;
+  from?: Date;
+  to?: Date;
+} & (
+  | { status?: undefined; orderBy?: "createdAt" }
+  | { status: "running"; orderBy?: "createdAt" }
+  | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
+);

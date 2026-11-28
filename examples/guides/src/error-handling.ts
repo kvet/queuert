@@ -51,6 +51,7 @@ const fetchRate = async (_currency: string): Promise<number> => {
   return response;
 };
 const previousErrors: string[] = [];
+const consecutiveFailuresByAttempt: number[] = [];
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });
@@ -122,6 +123,9 @@ await using workerRunner = createWorkerRunner({
       "fetch-exchange-rate": {
         backoffConfig: { initialDelayMs: 10, maxDelayMs: 1000 },
         attemptHandler: async ({ job, applyJobOutcome }) => {
+          // #hide
+          consecutiveFailuresByAttempt.push(job.consecutiveFailures);
+          // #endhide
           if (job.lastAttemptError !== null) {
             previousErrors.push(job.lastAttemptError);
           }
@@ -186,3 +190,17 @@ assert.equal(rate.output.rate, 1.08);
 assert.equal(previousErrors.length, 2);
 assert.match(previousErrors[0], /^Error: rate provider unavailable\n\s+at /);
 assert.equal(previousErrors[1], '{"code":"RATE_LIMITED","retryAfterMs":10}');
+assert.deepEqual(consecutiveFailuresByAttempt, [0, 1, 2]);
+
+// #region failing
+const failingRates = await client.listJobs({
+  typeName: "fetch-exchange-rate",
+  minConsecutiveFailures: 2,
+});
+const [failingRateCount] = await client.countJobs({
+  filters: [{ typeName: "fetch-exchange-rate", minConsecutiveFailures: 2 }],
+});
+// #endregion
+
+assert.deepEqual(failingRates.items, []);
+assert.deepEqual(failingRateCount, { count: 0, hasMore: false });

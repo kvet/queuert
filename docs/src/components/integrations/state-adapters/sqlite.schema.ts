@@ -233,6 +233,12 @@ export const sqliteIndexes: SchemaIndex[] = [
     purpose: "Completed job listing",
   },
   {
+    name: "job_failing_idx",
+    table: "job",
+    definition: "(type_name, created_at) WHERE consecutive_failures > 0",
+    purpose: "Jobs whose last attempt failed, for failing job listing and counts",
+  },
+  {
     name: "chain_idx",
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0",

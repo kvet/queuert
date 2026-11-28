@@ -4,10 +4,12 @@ import {
   type ScheduleOptions,
   type StateAdapterConfig,
   type StateChain,
+  type StateChainFilter,
   type StateChainInfo,
   type StateCount,
   type StateJob,
   type StateJobBlockerInfo,
+  type StateJobFilter,
   type StateJobInfo,
   type StateAdapter,
   type StateWorkerInfo,
@@ -134,6 +136,24 @@ const countUpTo = (count: number, countCap: number): StateCount => ({
 
 const inRange = (value: Date | null, from?: Date, to?: Date): boolean =>
   value !== null && (!from || value >= from) && (!to || value <= to);
+
+const chainMatches = (
+  { typeName, status, blocking, orderBy, from, to }: StateChainFilter,
+  chain: StateChainInfo,
+): boolean =>
+  chain.typeName === typeName &&
+  (status === undefined || chain.status === status) &&
+  (blocking === undefined || chain.blocking === blocking) &&
+  inRange(orderBy === "completedAt" ? chain.completedAt : chain.createdAt, from, to);
+
+const jobMatches = (
+  { typeName, status, minConsecutiveFailures, orderBy, from, to }: StateJobFilter,
+  job: StateJobInfo,
+): boolean =>
+  job.typeName === typeName &&
+  (status === undefined || job.status === status) &&
+  (minConsecutiveFailures === undefined || job.consecutiveFailures >= minConsecutiveFailures) &&
+  inRange(job[orderBy], from, to);
 
 type SortKey = [number, string];
 
@@ -529,98 +549,73 @@ export const createMemoryStateAdapter = (
         [...new Set([...state.jobs.values()].map((job) => job.typeName))].toSorted(),
       ),
 
-    countChainsByTypeName: async ({ txCtx, typeNames }) =>
+    countChains: async ({ txCtx, filters }) =>
       read(txCtx, (state) =>
-        typeNames.map((typeName) => {
-          const chains = [...state.chains.values()].filter((chain) => chain.typeName === typeName);
-          const count = (status: string) =>
-            countUpTo(chains.filter((chain) => chain.status === status).length, config.countCap);
-          return { running: count("running"), completed: count("completed") };
-        }),
-      ),
-
-    countJobsByTypeName: async ({ txCtx, typeNames }) =>
-      read(txCtx, (state) =>
-        typeNames.map((typeName) => {
-          const jobs = [...state.jobs.values()].filter((job) => job.typeName === typeName);
-          const count = (status: string) =>
-            countUpTo(jobs.filter((job) => job.status === status).length, config.countCap);
-          return {
-            blocked: count("blocked"),
-            pending: count("pending"),
-            running: count("running"),
-            completed: count("completed"),
-          };
-        }),
-      ),
-
-    countWorkers: async ({ txCtx }) =>
-      read(txCtx, (state) => {
-        const now = new Date();
-        const workers = [...state.workers.values()];
-        const live = workers.filter((worker) => isLive(worker, now)).length;
-        return { live, expired: workers.length - live };
-      }),
-
-    countWorkersByTypeName: async ({ txCtx, typeNames }) =>
-      read(txCtx, (state) => {
-        const now = new Date();
-        return typeNames.map((typeName) => {
-          const workers = [...state.workers.values()].filter((worker) =>
-            worker.typeNames.includes(typeName),
-          );
-          const live = workers.filter((worker) => isLive(worker, now)).length;
-          return { live, expired: workers.length - live };
-        });
-      }),
-
-    countRunningJobsByWorkerId: async ({ txCtx, workerIds }) =>
-      read(txCtx, (state) =>
-        workerIds.map(
-          (workerId) =>
-            [...state.jobs.values()].filter(
-              (job) => job.status === "running" && job.attemptBy === workerId,
-            ).length,
+        filters.map((filter) =>
+          countUpTo(
+            [...state.chains.values()].filter((chain) => chainMatches(filter, chain)).length,
+            config.countCap,
+          ),
         ),
       ),
 
-    listChains: async ({
-      txCtx,
-      typeName,
-      blocking,
-      from,
-      to,
-      status,
-      orderBy,
-      orderDirection,
-      page,
-    }) =>
+    countJobs: async ({ txCtx, filters }) =>
+      read(txCtx, (state) =>
+        filters.map((filter) =>
+          countUpTo(
+            [...state.jobs.values()].filter((job) => jobMatches(filter, job)).length,
+            config.countCap,
+          ),
+        ),
+      ),
+
+    countWorkers: async ({ txCtx, filters }) =>
       read(txCtx, (state) => {
-        const sortDate = (chain: StateChainInfo) =>
-          orderBy === "completedAt" ? chain.completedAt : chain.createdAt;
-        const chains = [...state.chains.values()]
-          .filter(
-            (chain) =>
-              chain.typeName === typeName &&
-              (status === undefined || chain.status === status) &&
-              (blocking === undefined || chain.blocking === blocking) &&
-              inRange(sortDate(chain), from, to),
-          )
-          .map((chain) => toChain(state, chain));
-        return paginate(chains, (chain) => sortDate(chain)!.getTime(), orderDirection, page);
+        const now = new Date();
+        return filters.map(({ typeName, expired }) =>
+          countUpTo(
+            [...state.workers.values()].filter(
+              (worker) =>
+                (typeName === undefined || worker.typeNames.includes(typeName)) &&
+                (expired === undefined || isLive(worker, now) !== expired),
+            ).length,
+            config.countCap,
+          ),
+        );
       }),
 
-    listJobs: async ({ txCtx, typeName, from, to, status, orderBy, orderDirection, page }) =>
+    countWorkerJobs: async ({ txCtx, filters }) =>
+      read(txCtx, (state) =>
+        filters.map(({ workerId }) =>
+          countUpTo(
+            [...state.jobs.values()].filter(
+              (job) => job.status === "running" && job.attemptBy === workerId,
+            ).length,
+            config.countCap,
+          ),
+        ),
+      ),
+
+    listChains: async ({ txCtx, orderDirection, page, ...filter }) =>
+      read(txCtx, (state) => {
+        const chains = [...state.chains.values()]
+          .filter((chain) => chainMatches(filter, chain))
+          .map((chain) => toChain(state, chain));
+        return paginate(
+          chains,
+          (chain) =>
+            (filter.orderBy === "completedAt" ? chain.completedAt : chain.createdAt)!.getTime(),
+          orderDirection,
+          page,
+        );
+      }),
+
+    listJobs: async ({ txCtx, orderDirection, page, ...filter }) =>
       read(txCtx, (state) => {
         const jobs = [...state.jobs.values()]
-          .filter(
-            (job) =>
-              job.typeName === typeName &&
-              (status === undefined || job.status === status) &&
-              inRange(job[orderBy], from, to),
-          )
+          .filter((job) => jobMatches(filter, job))
           .map((job) => toJob(state, job));
-        return paginate(jobs, (job) => job[orderBy]!.getTime(), orderDirection, page);
+        return paginate(jobs, (job) => job[filter.orderBy]!.getTime(), orderDirection, page);
       }),
 
     listChainJobs: async ({ txCtx, chainId, orderDirection, page }) =>
@@ -638,14 +633,14 @@ export const createMemoryStateAdapter = (
         return paginate(jobs, (job) => job.createdAt.getTime(), orderDirection, page);
       }),
 
-    listWorkers: async ({ txCtx, typeName, status, orderDirection, page }) =>
+    listWorkers: async ({ txCtx, typeName, expired, orderDirection, page }) =>
       read(txCtx, (state) => {
         const now = new Date();
         const workers = [...state.workers.values()]
           .filter(
             (worker) =>
               (typeName === undefined || worker.typeNames.includes(typeName)) &&
-              (status === undefined || isLive(worker, now) === (status === "live")),
+              (expired === undefined || isLive(worker, now) !== expired),
           )
           .map((worker) => toWorker(worker, now));
         return paginate(workers, (worker) => worker.startedAt.getTime(), orderDirection, page);

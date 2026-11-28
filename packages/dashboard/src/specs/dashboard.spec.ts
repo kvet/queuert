@@ -1,8 +1,69 @@
-import { createClient, defineJobTypes, createInProcessStateAdapter } from "queuert";
+import {
+  createClient,
+  createHealthDefinitions,
+  createInProcessStateAdapter,
+  defineJobTypes,
+  DuplicateJobTypeError,
+} from "queuert";
 import { describe, expect, it } from "vitest";
 
 import { createDashboard } from "../api/dashboard.ts";
 import { parseBody, rpcRequest, createTestDashboard, createJob } from "./dashboard.spec-helper.ts";
+
+describe("createDashboard healthDefinitions", () => {
+  it("merges an array of slices and rejects a job type two slices define", async () => {
+    const stateAdapter = createInProcessStateAdapter({ mode: "async" });
+    const flakyJobTypes = defineJobTypes<{ flaky: { entry: true; input: null; output: null } }>();
+    const steadyJobTypes = defineJobTypes<{ steady: { entry: true; input: null; output: null } }>();
+    const client = createClient({ stateAdapter, jobTypes: [flakyJobTypes, steadyJobTypes] });
+    const flaky = createHealthDefinitions({
+      jobTypes: flakyJobTypes,
+      definitions: { flaky: { minConsecutiveFailures: 1 } },
+    });
+    const steady = createHealthDefinitions({
+      jobTypes: steadyJobTypes,
+      definitions: { steady: { chainOverdueMs: 1000 } },
+    });
+
+    const dashboard = createDashboard({ client, healthDefinitions: [flaky, steady] });
+    const jobCounts = await parseBody(
+      await dashboard.fetch(
+        rpcRequest("http://test/api/rpc", "countJobs", { typeNames: ["flaky", "steady"] }),
+      ),
+    );
+    const chainCounts = await parseBody(
+      await dashboard.fetch(
+        rpcRequest("http://test/api/rpc", "countChains", { typeNames: ["flaky", "steady"] }),
+      ),
+    );
+    expect(jobCounts.map((count: { failing: unknown }) => count.failing !== null)).toEqual([
+      true,
+      true,
+    ]);
+    expect(chainCounts.map((count: { overdue: unknown }) => count.overdue !== null)).toEqual([
+      false,
+      true,
+    ]);
+    expect(() =>
+      // @ts-expect-error flaky is in both slices
+      createDashboard({ client, healthDefinitions: [flaky, flaky] }),
+    ).toThrow(DuplicateJobTypeError);
+  });
+
+  it("accepts only slices of the client's job types", () => {
+    const stateAdapter = createInProcessStateAdapter({ mode: "async" });
+    const flakyJobTypes = defineJobTypes<{ flaky: { entry: true; input: null; output: null } }>();
+    const otherJobTypes = defineJobTypes<{ other: { entry: true; input: null; output: null } }>();
+    const client = createClient({ stateAdapter, jobTypes: flakyJobTypes });
+    const other = createHealthDefinitions({
+      jobTypes: otherJobTypes,
+      definitions: { other: { minConsecutiveFailures: 1 } },
+    });
+
+    // @ts-expect-error other is not one of the client's job types
+    createDashboard({ client, healthDefinitions: other });
+  });
+});
 
 describe("createDashboard mounting", () => {
   describe("sub-path mounting", () => {

@@ -7,7 +7,7 @@ import { ChainRow } from "../rows/ChainRow.tsx";
 import { chainCountsQuery, chainListQuery, chainTypeNamesQuery } from "../state/queries.ts";
 import { EmptyState, buttonClass } from "../ui/kit.tsx";
 import { Select } from "../ui/Select.tsx";
-import { FilterBar, SortControls, StatusFilter } from "./filters.tsx";
+import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
 import { toStatusCounts } from "./typeData.ts";
 import { chainKind } from "./Types.tsx";
@@ -26,6 +26,8 @@ const ChainListForType = (props: { typeName: string }) => {
     const value = blockingParam();
     return value === "true" || value === "false" ? value === "true" : undefined;
   };
+  const health = (): "overdue" | undefined =>
+    searchParams.health === "overdue" ? "overdue" : undefined;
   const orderBy = () => (searchParams.orderBy ?? "") as string;
   const orderDirection = (): "asc" | "desc" =>
     searchParams.orderDirection === "asc" ? "asc" : "desc";
@@ -54,6 +56,7 @@ const ChainListForType = (props: { typeName: string }) => {
       typeName: props.typeName,
       status: status() || undefined,
       blocking: blocking(),
+      health: health(),
       orderBy: effectiveOrderBy(),
       orderDirection: orderDirection(),
     }),
@@ -71,6 +74,20 @@ const ChainListForType = (props: { typeName: string }) => {
           statuses={CHAIN_STATUSES}
           selected={status()}
           counts={statusCounts()}
+        />
+        <HealthFilter
+          path="/chains"
+          options={
+            counts.isSuccess && counts.data.overdue === null
+              ? []
+              : [
+                  {
+                    health: "overdue",
+                    count: counts.isSuccess ? (counts.data.overdue ?? undefined) : undefined,
+                  },
+                ]
+          }
+          selected={health() ?? ""}
         />
         <div class="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
           <div class="flex shrink-0 items-center gap-2">
@@ -99,7 +116,7 @@ const ChainListForType = (props: { typeName: string }) => {
         query={list}
         empty={
           <Switch>
-            <Match when={blocking() !== undefined}>
+            <Match when={blocking() !== undefined || health() !== undefined}>
               <EmptyState title={`No chains of ${props.typeName} match these filters`}>
                 <button
                   type="button"
@@ -108,6 +125,7 @@ const ChainListForType = (props: { typeName: string }) => {
                     setSearchParams({
                       status: undefined,
                       blocking: undefined,
+                      health: undefined,
                       orderBy: undefined,
                     });
                   }}

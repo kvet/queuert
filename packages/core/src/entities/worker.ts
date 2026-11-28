@@ -3,7 +3,7 @@ import type { Worker } from "./worker.types.ts";
 
 export type * from "./worker.types.ts";
 
-export const mapStateWorkerToWorker = (stateWorker: StateWorkerInfo): Worker<string> => ({
+export const mapStateWorkerToWorker = (stateWorker: StateWorkerInfo): Worker<string, string> => ({
   id: stateWorker.id,
   typeNames: stateWorker.typeNames,
   concurrency: stateWorker.concurrency,

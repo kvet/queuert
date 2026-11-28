@@ -259,6 +259,7 @@ export type RedisStoreTransaction = RedisTransaction & {
     keys: string[],
     options?: { validatedSets?: string[]; lock?: boolean },
   ) => Promise<unknown[]>;
+  peekRecords: (keys: string[]) => Promise<unknown[]>;
   foreignLocks: (recordKeys: string[]) => Promise<boolean[]>;
   assumeAbsent: (keys: string[]) => void;
   putRecord: (key: string, value: unknown) => void;
@@ -622,6 +623,20 @@ export const createRedisTransaction = (
         }
       }
       return keys.map((key) => records.get(key)!.value);
+    },
+
+    peekRecords: async (keys) => {
+      assertOpen();
+      const missing = keys.filter((key) => !records.has(key));
+      const replies =
+        missing.length === 0 ? [] : await read(missing.map((key) => ["HMGET", key, "d", "u"]));
+      const peeked = new Map(
+        missing.map((key, index) => {
+          const [data, opaque] = replies[index] as [string | null, string | null];
+          return [key, data === null ? undefined : decodeRecord(data, opaque)];
+        }),
+      );
+      return keys.map((key) => (records.has(key) ? records.get(key)!.value : peeked.get(key)));
     },
 
     foreignLocks: async (recordKeys) => {

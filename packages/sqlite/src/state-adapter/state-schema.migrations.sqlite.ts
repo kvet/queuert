@@ -173,6 +173,10 @@ SET last_attempt_error = CASE WHEN json_valid(last_attempt_error) THEN json_extr
   consecutive_failures = 1
 WHERE last_attempt_error IS NOT NULL`),
       sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_failing_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE consecutive_failures > 0`),
+      sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v2 (id INTEGER PRIMARY KEY)`),
       sql(/* sql */ `
 DROP TABLE {{table_prefix}}schema_fence_v1`),

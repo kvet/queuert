@@ -45,7 +45,10 @@ export const siteSections: SiteSection[] = [
           "guides/slices",
         ],
       },
-      { label: "Handle failure", slugs: ["guides/error-handling", "guides/timeouts"] },
+      {
+        label: "Handle failure",
+        slugs: ["guides/error-handling", "guides/timeouts", "guides/health"],
+      },
       {
         label: "Timing and load",
         slugs: [
@@ -63,6 +66,7 @@ export const siteSections: SiteSection[] = [
           "guides/queries",
           "guides/chain-deletion",
           "guides/cleanup",
+          "guides/state-metrics",
         ],
       },
       {

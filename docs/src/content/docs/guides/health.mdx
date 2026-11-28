@@ -1,0 +1,76 @@
+---
+title: Health
+description: Define when jobs are failing and chains are overdue, for the list and count filters, the dashboard and state metrics.
+sidebar:
+  order: 7
+---
+
+import { Arrow, Diagram, Flow, Group, Mark, Node, Rows, Step, Timeline, Transition } from "../../../components/diagram";
+
+Failing and overdue are thresholds you set per job type with `createHealthDefinitions`, and a job type without its own threshold takes the `healthDefault`, which measures failing from the first failed attempt unless you set it. Core stores nothing for them and applies none: the list and count methods take them as [filters](../queries/#failing-and-overdue), the [dashboard](/queuert/integrations/dashboard/#option-healthDefinitions) labels and counts jobs and chains with them, and the [State metrics](../state-metrics/) snapshot exports them.
+
+:::caution
+`createHealthDefinitions` and `mergeHealthDefinitions` are experimental.
+:::
+
+## Failing
+
+A job is failing while its `consecutiveFailures` are at or above the `minConsecutiveFailures` of its job type. [Error handling](../error-handling/#failing) owns how `consecutiveFailures` counts: a failed or reclaimed attempt adds one, and any other outcome resets it.
+
+<Diagram label="sync-to-crm with minConsecutiveFailures 2 is failing from its second failed attempt until an attempt completes it">
+  <Timeline lanes={["sync-to-crm"]}>
+    <Step lane="sync-to-crm" failure sub={<>consecutiveFailures 1<Transition from="running" to="pending" /></>}>attempt fails</Step>
+    <Step lane="sync-to-crm" failure sub={<>consecutiveFailures 2<Transition from="running" to="pending" /></>}>attempt fails</Step>
+    <Mark failure>failing · minConsecutiveFailures 2</Mark>
+    <Step lane="sync-to-crm" sub={<>consecutiveFailures 0<Transition from="running" to="completed" /></>}>attempt completes</Step>
+  </Timeline>
+</Diagram>
+
+## Overdue
+
+A running chain is overdue `chainOverdueMs` after its `createdAt`; `chainOverdueMs` is accepted only on entry types. The limit counts from creation, so it includes a deferred start, time blocked on other chains, time waiting for a worker and reschedules:
+
+<Diagram label="The render-invoice-pdf chain is overdue once chainOverdueMs has passed since createdAt, whichever status its job is in, until it completes">
+  <Timeline lanes={["render-invoice-pdf"]}>
+    <Step lane="render-invoice-pdf" status="blocked" sub="createdAt">created</Step>
+    <Step lane="render-invoice-pdf" sub={<Transition from="blocked" to="pending" />}>blocker completes</Step>
+    <Step lane="render-invoice-pdf" variant="ghost" sub="pending">waits for a worker</Step>
+    <Mark>createdAt + chainOverdueMs · overdue</Mark>
+    <Step lane="render-invoice-pdf" sub={<Transition from="pending" to="running" />}>attempt starts</Step>
+    <Step lane="render-invoice-pdf" sub={<Transition from="running" to="completed" />}>completes</Step>
+  </Timeline>
+</Diagram>
+
+Set the limit to cover all of those phases, and leave it out for types whose start is deferred by varying amounts.
+
+## Define them per slice
+
+Health definitions are typed against a slice's job types like `createProcessors`. Each slice defines its own, and `mergeHealthDefinitions` combines them for the consumers:
+
+<Diagram label="Each slice defines health definitions for its own job types; mergeHealthDefinitions combines them for the dashboard and the snapshot job">
+  <Flow>
+    <Rows>
+      <Group title="users slice">
+        <Node sub="minConsecutiveFailures · chainOverdueMs">send-welcome-email</Node>
+      </Group>
+      <Group title="billing slice">
+        <Node sub="chainOverdueMs">render-invoice-pdf</Node>
+      </Group>
+    </Rows>
+    <Arrow label="mergeHealthDefinitions" />
+    <Rows>
+      <Node sub="healthDefinitions">createDashboard</Node>
+      <Node sub="State metrics">snapshot job</Node>
+    </Rows>
+  </Flow>
+</Diagram>
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="health-definitions" />
+
+- **`minConsecutiveFailures`** — a job is failing while its `consecutiveFailures` are at or above it
+- **`chainOverdueMs`** — a running chain is overdue this long after its `createdAt`
+- **`healthDefault`** — the thresholds of every job type, in any slice, that its own definition leaves out; `{ minConsecutiveFailures: 1 }` unless a slice sets it, and the slices that set it must agree. A `healthDefault` a slice sets replaces that one whole, so one without `minConsecutiveFailures` leaves the job types without their own unmeasured for failing
+
+`createHealthDefinitions` throws a `TypeError` when a `minConsecutiveFailures` is not a positive integer or a `chainOverdueMs` is not a finite non-negative number, in a definition or the `healthDefault`. `mergeHealthDefinitions` throws a `DuplicateJobTypeError` when two slices define the same job type, and a `TypeError` when two slices set different `healthDefault`s. The example sets `minConsecutiveFailures` to `1` and `chainOverdueMs` to `0` so every signal shows at once.
+
+The runnable code is in [examples/guides/src/state-metrics.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/state-metrics.ts). Related: [Error handling](../error-handling/) for `consecutiveFailures`, [Job, chain and worker queries](../queries/#failing-and-overdue) for the filters, [State metrics](../state-metrics/) for exporting them, and [Feature slices](../slices/) for merging registries.

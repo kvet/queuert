@@ -6,12 +6,16 @@ import { Show, createMemo } from "solid-js";
 import { JobRow, type JobSortKey } from "../rows/JobRow.tsx";
 import { jobCountsQuery, jobListQuery, jobTypeNamesQuery } from "../state/queries.ts";
 import { EmptyState, buttonClass } from "../ui/kit.tsx";
-import { FilterBar, SortControls, StatusFilter } from "./filters.tsx";
+import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
 import { toStatusCounts } from "./typeData.ts";
 import { jobKind } from "./Types.tsx";
 
-const orderByOptionsFor = (status: string): readonly { value: JobSortKey; label: string }[] => {
+const orderByOptionsFor = (
+  status: string,
+  health: string | undefined,
+): readonly { value: JobSortKey; label: string }[] => {
+  if (health === "failing") return [{ value: "createdAt", label: "Created" }];
   if (status === "blocked" || status === "pending")
     return [
       { value: "scheduledAt", label: "Scheduled" },
@@ -33,11 +37,13 @@ const orderByOptionsFor = (status: string): readonly { value: JobSortKey; label:
 const JobListForType = (props: { typeName: string }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const status = () => JOB_STATUSES.find((value) => value === searchParams.status) ?? "";
+  const health = (): "failing" | undefined =>
+    searchParams.health === "failing" ? "failing" : undefined;
   const orderBy = () => (searchParams.orderBy ?? "") as string;
   const orderDirection = (): "asc" | "desc" =>
     searchParams.orderDirection === "asc" ? "asc" : "desc";
 
-  const orderByOptions = createMemo(() => orderByOptionsFor(status()));
+  const orderByOptions = createMemo(() => orderByOptionsFor(status(), health()));
   const effectiveOrderBy = createMemo(() => {
     const options = orderByOptions();
     return options.find((option) => option.value === orderBy())?.value ?? options[0].value;
@@ -52,6 +58,7 @@ const JobListForType = (props: { typeName: string }) => {
     jobListQuery({
       typeName: props.typeName,
       status: status() || undefined,
+      health: health(),
       orderBy: effectiveOrderBy(),
       orderDirection: orderDirection(),
     }),
@@ -70,11 +77,27 @@ const JobListForType = (props: { typeName: string }) => {
           selected={status()}
           counts={statusCounts()}
         />
-        <SortControls
-          options={orderByOptions()}
-          orderBy={effectiveOrderBy()}
-          orderDirection={orderDirection()}
+        <HealthFilter
+          path="/jobs"
+          options={
+            counts.isSuccess && counts.data.failing === null
+              ? []
+              : [
+                  {
+                    health: "failing",
+                    count: counts.isSuccess ? (counts.data.failing ?? undefined) : undefined,
+                  },
+                ]
+          }
+          selected={health() ?? ""}
         />
+        <div class="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+          <SortControls
+            options={orderByOptions()}
+            orderBy={effectiveOrderBy()}
+            orderDirection={orderDirection()}
+          />
+        </div>
       </FilterBar>
 
       <PagedListBody
@@ -82,18 +105,18 @@ const JobListForType = (props: { typeName: string }) => {
         query={list}
         empty={
           <Show
-            when={status()}
+            when={status() || health()}
             fallback={<EmptyState title={`No jobs of ${props.typeName} yet`} />}
           >
-            <EmptyState title={`No ${status()} jobs of ${props.typeName}`}>
+            <EmptyState title={`No jobs of ${props.typeName} match these filters`}>
               <button
                 type="button"
                 class={buttonClass.secondary}
                 onClick={() => {
-                  setSearchParams({ status: undefined, orderBy: undefined });
+                  setSearchParams({ status: undefined, health: undefined, orderBy: undefined });
                 }}
               >
-                Show all statuses
+                Clear filters
               </button>
             </EmptyState>
           </Show>

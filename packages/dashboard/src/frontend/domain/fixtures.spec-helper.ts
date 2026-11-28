@@ -10,6 +10,7 @@ const base = {
   scheduledAt: new Date(0),
   attempt: 0,
   consecutiveFailures: 0,
+  failing: false,
   lastAttemptAt: null,
   lastAttemptError: null,
   lastRescheduleReason: null,
@@ -63,5 +64,6 @@ export const runningChain = (id: string): UnknownChain => ({
   typeName: "dep",
   input: null,
   createdAt: new Date(0),
+  overdueAt: null,
   status: "running",
 });

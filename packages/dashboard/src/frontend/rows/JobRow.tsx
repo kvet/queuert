@@ -72,6 +72,14 @@ export const JobRow = (props: {
             </span>
           )}
         </Show>
+        <Show when={props.job.failing}>
+          <span
+            class="shrink-0 text-xs text-error-fg"
+            title={`${props.job.consecutiveFailures} attempts in a row failed`}
+          >
+            failing
+          </span>
+        </Show>
       </div>
       <span class="text-xs text-fg-muted">
         <Show when={time()} fallback="—">

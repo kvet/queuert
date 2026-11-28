@@ -17,8 +17,8 @@ let demo:
   | undefined;
 
 const startDemo = async () => {
-  const { client, paths } = await seedDashboardDemo();
-  return { fetch: createDashboard({ client, basePath }).fetch, paths };
+  const { client, healthDefinitions, paths } = await seedDashboardDemo();
+  return { fetch: createDashboard({ client, healthDefinitions, basePath }).fetch, paths };
 };
 
 const respond = async (request: Request, url: URL): Promise<Response> => {

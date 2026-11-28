@@ -7,7 +7,7 @@ sidebar:
 
 import { Arrow, Diagram, Flow, Loop, Node, Rows } from "../../../components/diagram";
 
-Queuert has no built-in "failure" state, only job completion, so you choose how errors are represented in your job outputs. There is no dead-letter queue either: a job that keeps throwing keeps being rescheduled, with its last error in [`lastAttemptError`](#lastattempterror).
+Queuert has no built-in "failure" state, only job completion, so you choose how errors are represented in your job outputs. There is no dead-letter queue either: a job that keeps throwing keeps being rescheduled, with its last error in [`lastAttemptError`](#lastattempterror), and is [failing](#failing) once its `consecutiveFailures` reach a threshold you set.
 
 ## Discriminated union
 
@@ -82,6 +82,16 @@ A job that throws is rescheduled with backoff, which other queues call a retry; 
 <ExampleCode example="guides" file="src/error-handling.ts" region="rescheduling" />
 
 For explicit control over when the next attempt runs, see [Rescheduling from a handler](../scheduling/#rescheduling-from-a-handler).
+
+## Failing
+
+`consecutiveFailures` counts the attempts in a row that failed or were reclaimed. `fetch-exchange-rate` fails twice before it succeeds, so its third attempt runs with `consecutiveFailures` at 2. To find jobs that keep failing, filter on it:
+
+<ExampleCode example="guides" file="src/error-handling.ts" region="failing" />
+
+Any outcome of an attempt other than a failure resets `consecutiveFailures`, and so does a reschedule the client applies with `applyJobOutcome`. An attempt reclaimed from a worker that lost its lease, stopped or no longer ran it counts like a failed one.
+
+The `jobRescheduled` [observability event](/queuert/integrations/observability/) and the `job_rescheduled` [log entry](/queuert/integrations/logging/) carry `consecutiveFailures`. For the list and count filters, see [Failing and overdue](../queries/#failing-and-overdue); the [dashboard](/queuert/integrations/dashboard/) labels jobs failing by the `minConsecutiveFailures` of your [health definitions](../health/), or their `healthDefault`'s.
 
 ## lastAttemptError
 

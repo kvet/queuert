@@ -27,7 +27,10 @@ const Page = () => (
           <Code lang="bash">{`npm install @queuert/dashboard`}</Code>
         </li>
         <li>
-          <p>Create the dashboard with your Queuert client:</p>
+          <p>
+            Create the dashboard with your Queuert client and, for the failing and overdue views,{" "}
+            <code>healthDefinitions</code> from <code>createHealthDefinitions</code>:
+          </p>
           <ExampleCode
             example="observability/dashboard"
             file="src/dashboard.ts"
@@ -68,6 +71,21 @@ const Page = () => (
           description: <>The Queuert client the dashboard reads from, async or synchronous.</>,
         },
         {
+          name: "healthDefinitions",
+          chips: [{ label: "experimental", tone: "caution" }],
+          meta: <code>HealthDefinitions | HealthDefinitions[]</code>,
+          description: (
+            <>
+              The health thresholds of one slice or an array of slices, each from{" "}
+              <code>createHealthDefinitions</code> (see{" "}
+              <a href={siteHref("/guides/health/")}>Health</a>), which enable the Health filter and
+              the failing and overdue labels. A job type without its own threshold takes the{" "}
+              <code>healthDefault</code>&apos;s, so with the default <code>healthDefault</code>{" "}
+              every job type is measured for failing.
+            </>
+          ),
+        },
+        {
           name: "basePath",
           meta: <code>string</code>,
           description: "The sub-path the dashboard is mounted at.",
@@ -82,17 +100,17 @@ const Page = () => (
         {
           name: "Home page",
           description:
-            "Warnings for lost worker leases and stranded job types, totals across all chain and job types and workers, and the busiest types of each kind.",
+            "Totals across all chain and job types and workers with their health: overdue chains, due jobs and the oldest one's wait, failing jobs, job types with due jobs and no live worker, workers that lost their lease and how busy the live workers are; and the types of each kind that need attention, then the busiest.",
         },
         {
           name: "Chain and job types",
           description:
-            "Every type with its per-status counts, filterable by status, and each job type's live workers with a warning when it has pending jobs and no live worker.",
+            "Every type with its per-status counts, each job type's due count with the oldest due job's wait and its failing count, and each chain type's overdue count, filterable by status and health, and each job type's live workers with a warning when it has due jobs and no live worker.",
         },
         {
           name: "Chain and job lists",
           description:
-            "One type at a time, with status and role filters, sorting, and input and output previews on every row.",
+            "One type at a time, with status, health and role filters, sorting, and input and output previews on every row.",
         },
         {
           name: "Chain detail",
@@ -145,18 +163,23 @@ const Page = () => (
     <h3>Home page</h3>
     <DashboardDemo view="overview" title="Dashboard home page" />
     <p>
-      The home page (<code>/</code>), opened by the logo. A warning at the top counts the workers
-      that lost their lease, linking to the worker list, and another counts the job types with
-      pending jobs and no live worker, linking to the job types with pending jobs. The status panel
-      shows a bar per kind with the totals of every status across all types: running and completed
-      chains; blocked, pending, running and completed jobs; and a Workers row with the number of
-      live and expired workers.
+      The home page (<code>/</code>), opened by the logo. The status panel shows a bar per kind with
+      the totals of every status across all types: running and completed chains; blocked, pending,
+      running and completed jobs; and a Workers row with the number of live and expired workers and
+      a bar of the live workers' running jobs over their summed concurrency. Under each bar, chips
+      show what needs attention, and only when it is non-zero: overdue chains and the number of
+      chain types with any; due jobs (pending jobs whose scheduled time has passed) with the oldest
+      one's wait, failing jobs and the number of job types with any, and the number of job types
+      with due jobs and no live worker; and the workers that lost their lease. Each chip links to
+      the types or workers it counts.
     </p>
     <p>
-      Two lists show the five chain types with the most running chains and the five job types with
-      the most unfinished (blocked, pending or running) jobs. Types with none of that work are left
-      out; each row shows a chip for every status with a non-zero count, completed included, and
-      each job type its workers chip. Counts stop at the state adapter's{" "}
+      Two lists show five chain types with running chains and five job types with unfinished
+      (blocked, pending or running) jobs: first the types with failing jobs, overdue chains, or due
+      jobs and no live worker, then the ones with the most of that work. Types with none of that
+      work are left out; each row shows a chip for every status with a non-zero count, completed
+      included, its due, failing and overdue chips, and each job type its workers chip. Counts stop
+      at the state adapter's{" "}
       <a href={siteHref("/api/core/type-aliases/stateadapterconfig/")}>
         <code>countCap</code>
       </a>{" "}
@@ -172,11 +195,17 @@ const Page = () => (
       the name and a chip for each status with a non-zero count, which links to the list filtered by
       that status. A count with a trailing <code>+</code> (e.g. <code>10,000+</code>) is capped.
       Next to a job type's name, a chip counts the live and expired workers that process the type
-      and links to the worker list filtered by it. A type with pending jobs and no live worker gets
-      a warning chip instead, and a type with no workers and no pending jobs gets no chip. The same
-      status filter as the lists (All plus each status, with the number of types that have anything
-      in it) narrows the page to the types with chains or jobs in that status and shows only that
-      status's chip.
+      and links to the worker list filtered by it. A type with due jobs and no live worker gets a
+      warning chip instead, and a type with no workers and no due jobs gets no chip. The same status
+      filter as the lists (All plus each status, with the number of types that have anything in it)
+      narrows the page to the types with chains or jobs in that status and shows only that status's
+      chip. A job type with due jobs gets a chip with their count and the oldest one's wait, linking
+      to its pending jobs, oldest first. Failing counts on job types and overdue counts on chain
+      types get their own chips, linking to the list filtered by them, and a Health filter (All,
+      plus Failing on job types or Overdue on chain types when the health definitions or their{" "}
+      <code>healthDefault</code> measure a type for it, and No live workers on job types) narrows
+      the page to the types with any, or to the job types with due jobs and no live worker. The
+      filter is left out when it has nothing to offer.
     </p>
 
     <h3>Chain list</h3>
@@ -184,10 +213,12 @@ const Page = () => (
     <p>
       Lists the chains of one type, newest first by default; the selector next to the title switches
       to another chain type. A filter bar holds the status filter (All, Running, Completed, each
-      with its count) and, on the right, a role select that narrows the list to blocking chains
-      (ones a job references as a blocker) or to non-blocking chains, next to the sort options,
-      which depend on the selected status. Each row shows the status, chain ID and time, with
-      one-line input and output previews below. More rows load as you scroll.
+      with its count), the Health filter (All, plus Overdue where the health definitions define it),
+      and, on the right, a role select that narrows the list to blocking chains (ones a job
+      references as a blocker) or to non-blocking chains, next to the sort options, which depend on
+      the selected status. Each row shows the status, chain ID and time, how long it has been
+      overdue for an overdue chain, and one-line input and output previews below. More rows load as
+      you scroll.
     </p>
 
     <h3>Chain detail</h3>
@@ -197,9 +228,10 @@ const Page = () => (
       how many attempts in a row failed, the last error and attempt count if it was rescheduled
       after an error (with a <strong>Run now</strong> button while the next attempt is still
       scheduled), and the blocker chains it waits on (or waited on) with a "done / total" count. A
-      job rescheduled with a reason shows that reason. Expand <strong>Details</strong> to see a
-      job's input and, for the tail job, its output. Runs of three or more repeated completed jobs
-      of the same type are folded into one item that can be expanded.
+      job rescheduled with a reason shows that reason. The header marks an overdue chain and a
+      failing current job. Expand <strong>Details</strong> to see a job's input and, for the tail
+      job, its output. Runs of three or more repeated completed jobs of the same type are folded
+      into one item that can be expanded.
     </p>
     <p>
       While the chain runs, its header names the current job and that job's status, since a running
@@ -216,29 +248,31 @@ const Page = () => (
     <DashboardDemo view="jobs-list" title="Dashboard job list" />
     <p>
       Lists the jobs of one type, with a filter bar holding the status filter (All, Blocked,
-      Pending, Running and Completed, each with its count) and the sort options. Each row links to
-      the job and to its chain (as "#2 of chain-type · chain-id"), links a running job's worker, and
-      shows one-line input and, for a tail job, output previews. A warning icon marks an unfinished
-      job whose last attempt failed; hover it for the error. Timing, attempts and the full error
+      Pending, Running and Completed, each with its count), the Health filter (All, plus Failing
+      where the health definitions or their <code>healthDefault</code> define it, which sorts by
+      creation time) and the sort options. Each row links to the job and to its chain (as "#2 of
+      chain-type · chain-id"), links a running job's worker, and shows one-line input and, for a
+      tail job, output previews. A warning icon marks an unfinished job whose last attempt failed;
+      hover it for the error. A failing job is labelled failing. Timing, attempts and the full error
       live on the job's page. More rows load as you scroll.
     </p>
 
     <h3>Job detail</h3>
     <DashboardDemo view="job-detail" title="Dashboard job detail" />
     <p>
-      Shows one job, top to bottom: its attempts, with how many failed in a row, and timing, the
-      reason its handler or a client gave when it last rescheduled it, the current attempt's worker,
-      linked to its page, with its start time and its deadline while it runs, or the worker that
-      completed it, the error of its last attempt if that attempt failed, input, the job it
-      continued to or its output, and the blocker chains it waited on. A pending job scheduled in
-      the future gets a <strong>Run now</strong> button that makes it due immediately; a failure is
-      reported under the button.
+      Shows one job, top to bottom: its attempts, with how many failed in a row and whether it is
+      failing, and timing, the reason its handler or a client gave when it last rescheduled it, the
+      current attempt's worker, linked to its page, with its start time and its deadline while it
+      runs, or the worker that completed it, the error of its last attempt if that attempt failed,
+      input, the job it continued to or its output, and the blocker chains it waited on. A pending
+      job scheduled in the future gets a <strong>Run now</strong> button that makes it due
+      immediately; a failure is reported under the button.
     </p>
 
     <h3>Worker list</h3>
     <DashboardDemo view="workers-list" title="Dashboard worker list" />
     <p>
-      <code>/workers</code> lists every worker, oldest first, including a worker whose lease is gone
+      <code>/workers</code> lists every worker, newest first, including a worker whose lease is gone
       and that was not reclaimed yet. A job type select narrows the list to the workers that process
       that type. Each row shows the worker's ID, how many jobs it runs out of its concurrency, when
       it started, and its job types, with a warning icon once its lease is lost. More rows load as

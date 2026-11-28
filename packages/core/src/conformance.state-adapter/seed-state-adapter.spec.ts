@@ -61,14 +61,11 @@ it("loads a dump shifted by the offset into a state that answers like the origin
   loadState(dump, { offsetMs: 60_000 });
 
   expect(readStateRows(stateAdapter)).toEqual(toStateRows(shiftStateDump(dump, 60_000)));
-  expect(stateAdapter.countJobsByTypeName({ typeNames: ["seed:pending:order"] })).toEqual([
-    {
-      blocked: { count: 0, hasMore: false },
-      pending: { count: 1500, hasMore: false },
-      running: { count: 0, hasMore: false },
-      completed: { count: 0, hasMore: false },
-    },
-  ]);
+  expect(
+    stateAdapter.countJobs({
+      filters: [{ typeName: "seed:pending:order", status: "pending", orderBy: "createdAt" }],
+    }),
+  ).toEqual([{ count: 1500, hasMore: false }]);
 
   const deduplicated = dump.chains.find(
     (chain) => chain.deduplicationKey !== null && chain.status === "running",

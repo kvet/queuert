@@ -6,8 +6,14 @@ import { For, Match, Switch, createMemo } from "solid-js";
 import { TypeRow } from "../rows/TypeRow.tsx";
 import { chainTypesQuery, jobTypesQuery } from "../state/queries.ts";
 import { EmptyState, QueryBoundary, SkeletonCard, buttonClass } from "../ui/kit.tsx";
-import { FilterBar, StatusFilter } from "./filters.tsx";
-import { type TypeEntry, narrowToStatuses, typeListHref } from "./typeData.ts";
+import { FilterBar, HealthFilter, StatusFilter } from "./filters.tsx";
+import {
+  type TypeEntry,
+  type TypeHealth,
+  narrowToHealth,
+  narrowToStatuses,
+  typeListHref,
+} from "./typeData.ts";
 
 export type TypeKind = {
   noun: "chain" | "job";
@@ -15,6 +21,7 @@ export type TypeKind = {
   base: "/chains" | "/jobs";
   query: typeof chainTypesQuery;
   statuses: AnyStatus[];
+  healths: (TypeHealth | "no-live-workers")[];
 };
 
 export const chainKind: TypeKind = {
@@ -23,6 +30,7 @@ export const chainKind: TypeKind = {
   base: "/chains",
   query: chainTypesQuery,
   statuses: CHAIN_STATUSES,
+  healths: ["overdue"],
 };
 
 export const jobKind: TypeKind = {
@@ -31,29 +39,31 @@ export const jobKind: TypeKind = {
   base: "/jobs",
   query: jobTypesQuery,
   statuses: JOB_STATUSES,
+  healths: ["failing", "no-live-workers"],
 };
 
 const TypeList = (props: {
   kind: TypeKind;
   entries: TypeEntry<AnyStatus>[];
   status?: AnyStatus;
+  health?: TypeHealth | "no-live-workers";
   onShowAll?: () => void;
 }) => {
   return (
     <QueryBoundary thing={`${props.kind.noun} types`} fallback={<SkeletonCard />}>
       <Switch>
-        <Match when={props.entries.length === 0 && props.status}>
-          {(status) => (
-            <EmptyState title={`No ${status()} ${props.kind.noun}s`}>
-              <button
-                type="button"
-                class={buttonClass.secondary}
-                onClick={() => props.onShowAll?.()}
-              >
-                Show all
-              </button>
-            </EmptyState>
-          )}
+        <Match when={props.entries.length === 0 && (props.status ?? props.health)}>
+          <EmptyState
+            title={
+              props.health === "no-live-workers"
+                ? `No ${props.kind.noun} types with due ${props.kind.noun}s and no live worker`
+                : `No ${[props.status, props.health].filter(Boolean).join(" ")} ${props.kind.noun}s`
+            }
+          >
+            <button type="button" class={buttonClass.secondary} onClick={() => props.onShowAll?.()}>
+              Show all
+            </button>
+          </EmptyState>
         </Match>
         <Match when={props.entries.length === 0}>
           <EmptyState title={`No ${props.kind.noun} types found`} />
@@ -66,7 +76,9 @@ const TypeList = (props: {
                   typeName={entry.typeName}
                   counts={entry.counts}
                   workers={entry.workers}
-                  href={(status) => typeListHref(props.kind.base, entry.typeName, status)}
+                  health={entry.health}
+                  due={entry.due}
+                  href={(filter) => typeListHref(props.kind.base, entry.typeName, filter)}
                 />
               )}
             </For>
@@ -85,8 +97,24 @@ export const TypePicker = (props: { kind: TypeKind }) => {
 const TypesPage = (props: { kind: TypeKind }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const status = () => props.kind.statuses.find((option) => option === searchParams.status);
+  const health = () => props.kind.healths.find((option) => option === searchParams.health);
 
   const types = useQuery(() => props.kind.query());
+
+  const healthCounts = createMemo(() => {
+    if (!types.isSuccess) return props.kind.healths.map((option) => ({ health: option }));
+    const all = types.data;
+    return props.kind.healths
+      .filter(
+        (option) =>
+          option === "no-live-workers" ||
+          all.some((entry) => entry.health.some((healthCount) => healthCount.health === option)),
+      )
+      .map((option) => ({
+        health: option,
+        count: { count: narrowToHealth(all, option).length, hasMore: false },
+      }));
+  });
 
   const typeCounts = createMemo(() => {
     if (!types.isSuccess) return undefined;
@@ -101,8 +129,12 @@ const TypesPage = (props: { kind: TypeKind }) => {
   });
 
   const visible = createMemo(() => {
-    const selected = status();
-    return (selected ? narrowToStatuses(types.data, [selected]) : types.data.slice()).sort((a, b) =>
+    const selectedStatus = status();
+    const selectedHealth = health();
+    const byStatus = selectedStatus
+      ? narrowToStatuses(types.data, [selectedStatus])
+      : types.data.slice();
+    return (selectedHealth ? narrowToHealth(byStatus, selectedHealth) : byStatus).sort((a, b) =>
       a.typeName.localeCompare(b.typeName),
     );
   });
@@ -125,13 +157,20 @@ const TypesPage = (props: { kind: TypeKind }) => {
           counts={typeCounts()?.byStatus}
           allCount={typeCounts()?.all}
         />
+        <HealthFilter
+          path={`${props.kind.base}/types`}
+          options={healthCounts()}
+          selected={health() ?? ""}
+          allCount={typeCounts()?.all}
+        />
       </FilterBar>
       <TypeList
         kind={props.kind}
         entries={visible()}
         status={status()}
+        health={health()}
         onShowAll={() => {
-          setSearchParams({ status: undefined });
+          setSearchParams({ status: undefined, health: undefined });
         }}
       />
     </div>

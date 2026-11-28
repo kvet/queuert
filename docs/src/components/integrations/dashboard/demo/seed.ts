@@ -1,5 +1,6 @@
 import {
   createIdGenerator,
+  healthDefinitions,
   jobTypes,
   populateScenarios,
 } from "example-observability-dashboard/scenarios";
@@ -24,6 +25,7 @@ export type DashboardDemoView =
 
 export const seedDashboardDemo = async (): Promise<{
   client: Client<any, InProcessStateAdapter>;
+  healthDefinitions: typeof healthDefinitions;
   paths: Record<DashboardDemoView, string>;
 }> => {
   const generateId = createIdGenerator(1);
@@ -41,6 +43,7 @@ export const seedDashboardDemo = async (): Promise<{
 
   return {
     client,
+    healthDefinitions,
     paths: {
       overview: "/",
       "chain-types": "/chains/types",

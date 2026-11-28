@@ -11,6 +11,43 @@ export type StateJobStatus = "blocked" | "pending" | "running" | "completed";
 /** A chain's status as a state adapter stores it. */
 export type StateChainStatus = "running" | "completed";
 
+/**
+ * The jobs `listJobs` and `countJobs` match: of `typeName`, optionally of `status`, with the
+ * `orderBy` timestamp within `from` and `to`, and, with `minConsecutiveFailures` (a positive
+ * integer), whose `consecutiveFailures` are at or above it, ordered by `createdAt`.
+ */
+export type StateJobFilter = {
+  typeName: string;
+  from?: Date;
+  to?: Date;
+} & (
+  | { status?: StateJobStatus; orderBy: "createdAt"; minConsecutiveFailures?: number }
+  | { status: "blocked" | "pending"; orderBy: "scheduledAt"; minConsecutiveFailures?: undefined }
+  | { status: "running"; orderBy: "attemptAt"; minConsecutiveFailures?: undefined }
+  | { status: "completed"; orderBy: "completedAt"; minConsecutiveFailures?: undefined }
+);
+
+/**
+ * The chains `listChains` and `countChains` match: of `typeName`, optionally of `status` and
+ * `blocking`, with the `orderBy` timestamp within `from` and `to`.
+ */
+export type StateChainFilter = {
+  typeName: string;
+  blocking?: boolean;
+  from?: Date;
+  to?: Date;
+} & (
+  | { status?: undefined; orderBy: "createdAt" }
+  | { status: "running"; orderBy: "createdAt" }
+  | { status: "completed"; orderBy: "createdAt" | "completedAt" }
+);
+
+/**
+ * The workers `listWorkers` and `countWorkers` match: optionally those that process `typeName`, and
+ * with `expired`, those whose lease had or had not ended in database time.
+ */
+export type StateWorkerFilter = { typeName?: string; expired?: boolean };
+
 /** A job row as a state adapter returns it, without its chain. */
 export type StateJobInfo = {
   /** Job ID. */
@@ -124,8 +161,6 @@ export type StateDependentJob = StateJobBlockerInfo & { job: StateJob };
 
 /** A count that stops at the adapter's `countCap`; `hasMore` is set when it stopped. */
 export type StateCount = { count: number; hasMore: boolean };
-/** Numbers of workers whose lease is live and whose lease has ended. */
-export type StateWorkerCounts = { live: number; expired: number };
 
 /**
  * A state adapter's resolved configuration, with defaults applied.
@@ -145,8 +180,8 @@ export type StateAdapterConfig<TJobId extends string, TWorkerId extends string> 
   /** Maximum number of blocker chains per job. */
   maxBlockersPerJob: number;
   /**
-   * Per-status count at which `countChainsByTypeName` and `countJobsByTypeName` stop counting
-   * and report `hasMore`.
+   * Count at which `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` stop counting a
+   * filter and report `hasMore`.
    */
   countCap: number;
 };
@@ -436,65 +471,36 @@ export type StateAdapter<
   /** Distinct job type names in the data. */
   getJobTypeNames: (params: AutocommitTxContextParam<TTxContext>) => ModeResult<TMode, string[]>;
 
-  /** Capped per-status chain counts per type name, in input order. */
-  countChainsByTypeName: (
-    params: AutocommitTxContextParam<TTxContext> & { typeNames: string[] },
-  ) => ModeResult<TMode, { running: StateCount; completed: StateCount }[]>;
+  /** Capped count of the chains each filter matches, in input order. */
+  countChains: (
+    params: AutocommitTxContextParam<TTxContext> & { filters: StateChainFilter[] },
+  ) => ModeResult<TMode, StateCount[]>;
 
-  /** Capped per-status job counts per type name, in input order. */
-  countJobsByTypeName: (
-    params: AutocommitTxContextParam<TTxContext> & { typeNames: string[] },
-  ) => ModeResult<
-    TMode,
-    { blocked: StateCount; pending: StateCount; running: StateCount; completed: StateCount }[]
-  >;
+  /** Capped count of the jobs each filter matches, in input order. */
+  countJobs: (
+    params: AutocommitTxContextParam<TTxContext> & { filters: StateJobFilter[] },
+  ) => ModeResult<TMode, StateCount[]>;
 
-  /** Counts live and expired workers. */
+  /** Capped count of the workers each filter matches, in input order. */
   countWorkers: (
-    params: AutocommitTxContextParam<TTxContext>,
-  ) => ModeResult<TMode, StateWorkerCounts>;
+    params: AutocommitTxContextParam<TTxContext> & { filters: StateWorkerFilter[] },
+  ) => ModeResult<TMode, StateCount[]>;
 
-  /** Counts live and expired workers per job type name, in input order. */
-  countWorkersByTypeName: (
-    params: { typeNames: string[] } & AutocommitTxContextParam<TTxContext>,
-  ) => ModeResult<TMode, StateWorkerCounts[]>;
+  /** Capped count of the jobs running under each filter's worker, in input order. */
+  countWorkerJobs: (
+    params: AutocommitTxContextParam<TTxContext> & { filters: { workerId: TWorkerId }[] },
+  ) => ModeResult<TMode, StateCount[]>;
 
-  /** Counts running jobs per worker ID, in input order. */
-  countRunningJobsByWorkerId: (
-    params: { workerIds: TWorkerId[] } & AutocommitTxContextParam<TTxContext>,
-  ) => ModeResult<TMode, number[]>;
-
-  /** Lists chains of a type, paginated, with status-dependent ordering. */
+  /** Lists the chains the filter matches, paginated, ordered by `orderBy`. */
   listChains: (
-    params: AutocommitTxContextParam<TTxContext> & {
-      typeName: string;
-      blocking?: boolean;
-      from?: Date;
-      to?: Date;
-      orderDirection: OrderDirection;
-      page: PageParams;
-    } & (
-        | { status?: undefined; orderBy: "createdAt" }
-        | { status: "running"; orderBy: "createdAt" }
-        | { status: "completed"; orderBy: "createdAt" | "completedAt" }
-      ),
+    params: AutocommitTxContextParam<TTxContext> &
+      StateChainFilter & { orderDirection: OrderDirection; page: PageParams },
   ) => ModeResult<TMode, Page<StateChain>>;
 
-  /** Lists jobs of a type, paginated, with status-dependent ordering. */
+  /** Lists the jobs the filter matches, paginated, ordered by `orderBy`. */
   listJobs: (
-    params: AutocommitTxContextParam<TTxContext> & {
-      typeName: string;
-      from?: Date;
-      to?: Date;
-      orderDirection: OrderDirection;
-      page: PageParams;
-    } & (
-        | { status?: undefined; orderBy: "createdAt" }
-        | { status: "blocked"; orderBy: "createdAt" | "scheduledAt" }
-        | { status: "pending"; orderBy: "createdAt" | "scheduledAt" }
-        | { status: "running"; orderBy: "createdAt" | "attemptAt" }
-        | { status: "completed"; orderBy: "createdAt" | "completedAt" }
-      ),
+    params: AutocommitTxContextParam<TTxContext> &
+      StateJobFilter & { orderDirection: OrderDirection; page: PageParams },
   ) => ModeResult<TMode, Page<StateJob>>;
 
   /** Lists a chain's jobs by chain position, paginated. */
@@ -515,14 +521,10 @@ export type StateAdapter<
     } & AutocommitTxContextParam<TTxContext>,
   ) => ModeResult<TMode, Page<StateJob>>;
 
-  /** Lists workers by `startedAt`, paginated, filtered by `typeName` and `status`. */
+  /** Lists the workers the filter matches by `startedAt`, paginated. */
   listWorkers: (
-    params: {
-      typeName?: string;
-      status?: "live" | "expired";
-      orderDirection: OrderDirection;
-      page: PageParams;
-    } & AutocommitTxContextParam<TTxContext>,
+    params: AutocommitTxContextParam<TTxContext> &
+      StateWorkerFilter & { orderDirection: OrderDirection; page: PageParams },
   ) => ModeResult<TMode, Page<StateWorkerInfo>>;
 
   /** Lists jobs running under a worker by `attemptAt`, paginated. */

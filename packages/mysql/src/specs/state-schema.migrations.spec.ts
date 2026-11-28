@@ -170,6 +170,12 @@ const defineMysqlMigrationSuite = async ({
 
       expect(await adapter.migrateToLatest()).toEqual(INSTALLED);
       expect(await adapter.migrateToLatest()).toEqual(UP_TO_DATE);
+      const [[jobTable]] = await database.pool.query<RowDataPacket[]>(
+        "SHOW CREATE TABLE queuert_job",
+      );
+      expect(jobTable["Create Table"]).toContain(
+        "KEY `queuert_job_failing_idx` (`type_name`,`consecutive_failures`)",
+      );
     });
 
     it("installs from a snapshot the schema its migration history builds, column order included", async ({
@@ -298,7 +304,7 @@ const defineMysqlMigrationSuite = async ({
       expect(await database.shape()).toEqual(await reference.shape());
     });
 
-    it("upgrades a schema v1 database, counting a stored error as one failure", async ({
+    it("upgrades a schema v1 database, counting a stored error as one failure and listing it as failing", async ({
       createDatabase,
     }) => {
       const reference = await createDatabase();
@@ -339,6 +345,14 @@ const defineMysqlMigrationSuite = async ({
         lastAttemptError: null,
         lastRescheduleReason: null,
       });
+      const failingJobs = await adapter.listJobs({
+        typeName: "upgrade",
+        minConsecutiveFailures: 1,
+        orderBy: "createdAt",
+        orderDirection: "asc",
+        page: { limit: 10 },
+      });
+      expect(failingJobs.items.map((job) => job.id)).toEqual([failedJobId]);
       expect(await database.shape()).toEqual(await reference.shape());
     });
 

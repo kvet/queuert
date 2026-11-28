@@ -8,15 +8,20 @@ export type IndexCoverageCaseKey =
   | "getChainTypeNames/default"
   | "getJobTypeNames/default"
   // counts
-  | "countChainsByTypeName/default"
-  | "countChainsByTypeName/batch100"
-  | "countJobsByTypeName/default"
-  | "countJobsByTypeName/batch100"
+  | "countChains/default"
+  | "countChains/overdue"
+  | "countChains/batch100"
+  | "countChains/overdueBatch100"
+  | "countJobs/default"
+  | "countJobs/failing"
+  | "countJobs/due"
+  | "countJobs/batch100"
+  | "countJobs/failingBatch100"
   | "countWorkers/default"
-  | "countWorkersByTypeName/default"
-  | "countWorkersByTypeName/batch100"
-  | "countRunningJobsByWorkerId/default"
-  | "countRunningJobsByWorkerId/batch100"
+  | "countWorkers/typeName"
+  | "countWorkers/batch100"
+  | "countWorkerJobs/default"
+  | "countWorkerJobs/batch100"
   // listJobs > no status
   | "listJobs/noStatus/default"
   | "listJobs/noStatus/fromTo"
@@ -39,6 +44,11 @@ export type IndexCoverageCaseKey =
   | "listJobs/completed/default"
   | "listJobs/completed/orderByCreatedAt"
   | "listJobs/completed/cursor"
+  // listJobs > failing
+  | "listJobs/failing/default"
+  | "listJobs/failing/sparse"
+  | "listJobs/failing/pending"
+  | "listJobs/failing/running"
   // listChains > no status
   | "listChains/noStatus/default"
   | "listChains/noStatus/nonBlocking"
@@ -50,6 +60,7 @@ export type IndexCoverageCaseKey =
   | "listChains/running/nonBlocking"
   | "listChains/running/blocking"
   | "listChains/running/cursor"
+  | "listChains/running/overdue"
   // listChains > completed
   | "listChains/completed/default"
   | "listChains/completed/nonBlocking"
@@ -66,7 +77,7 @@ export type IndexCoverageCaseKey =
   | "listBlockedJobs/cursor"
   | "listWorkers/default"
   | "listWorkers/typeName"
-  | "listWorkers/status"
+  | "listWorkers/expired"
   | "listWorkers/cursor"
   | "listWorkerJobs/default"
   | "listWorkerJobs/cursor"
@@ -120,6 +131,11 @@ export type IndexCoverageCaseKey =
   | "deleteChains/multiJob"
   | "deleteChains/batch100";
 
+const seedMinConsecutiveFailures = {
+  "seed:retried": 1,
+  ...Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`seed:bg:${index}`, 2])),
+};
+
 type Act = (
   stateAdapter: StateAdapter<any, any, any, Mode>,
   sentinels: SeedSentinels,
@@ -140,6 +156,14 @@ export type IndexCoverageGroup = {
 };
 
 const BATCH_SIZE = 100;
+
+const seedBatchTypeNames = [
+  ...Object.keys(seedMinConsecutiveFailures),
+  ...Array.from(
+    { length: BATCH_SIZE - Object.keys(seedMinConsecutiveFailures).length },
+    (_, index) => `idx:type:${index}`,
+  ),
+];
 
 export const observabilityCoverageGroups: IndexCoverageGroup[] = [
   {
@@ -176,36 +200,87 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
   },
 
   {
-    name: "countChainsByTypeName",
+    name: "countChains",
     cases: [
       {
-        key: "countChainsByTypeName/default",
+        key: "countChains/default",
         label: "default",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countChainsByTypeName({
-                  typeNames: [...sentinels.pending.typeNames, "seed:blocked:fanin:1"],
+                stateAdapter.countChains({
+                  filters: [...sentinels.pending.typeNames, "seed:blocked:fanin:1"].flatMap(
+                    (typeName) => [
+                      { typeName, status: "running" as const, orderBy: "createdAt" as const },
+                      { typeName, status: "completed" as const, orderBy: "createdAt" as const },
+                    ],
+                  ),
                 }),
               );
             }),
           ),
       },
       {
-        key: "countChainsByTypeName/batch100",
+        key: "countChains/overdue",
+        label: "+ overdue",
+        run: () => (stateAdapter, sentinels) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const to = new Date(Date.now() - 24 * 60 * 60 * 1000);
+              yield* step(
+                stateAdapter.countChains({
+                  filters: [...sentinels.pending.typeNames, "seed:bg:0"].map((typeName) => ({
+                    typeName,
+                    status: "running" as const,
+                    orderBy: "createdAt" as const,
+                    to,
+                  })),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countChains/batch100",
         label: "100 type names",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countChainsByTypeName({
-                  typeNames: [
+                stateAdapter.countChains({
+                  filters: [
                     sentinels.throwaway.pendingTypeName,
                     ...Array.from({ length: BATCH_SIZE - 1 }, (_, index) => `idx:type:${index}`),
-                  ],
+                  ].map((typeName) => ({
+                    typeName,
+                    status: "running" as const,
+                    orderBy: "createdAt" as const,
+                  })),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countChains/overdueBatch100",
+        label: "100 type names, overdue",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const to = new Date(Date.now() - 24 * 60 * 60 * 1000);
+              yield* step(
+                stateAdapter.countChains({
+                  filters: seedBatchTypeNames.map((typeName) => ({
+                    typeName,
+                    status: "running" as const,
+                    orderBy: "createdAt" as const,
+                    to,
+                  })),
                 }),
               );
             }),
@@ -214,36 +289,109 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
     ],
   },
   {
-    name: "countJobsByTypeName",
+    name: "countJobs",
     cases: [
       {
-        key: "countJobsByTypeName/default",
+        key: "countJobs/default",
         label: "default",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countJobsByTypeName({
-                  typeNames: [...sentinels.pending.typeNames, "seed:blocked:fanin:1"],
+                stateAdapter.countJobs({
+                  filters: [...sentinels.pending.typeNames, "seed:blocked:fanin:1"].flatMap(
+                    (typeName) => [
+                      { typeName, status: "blocked", orderBy: "createdAt" } as const,
+                      { typeName, status: "pending", orderBy: "createdAt" } as const,
+                      { typeName, status: "running", orderBy: "createdAt" } as const,
+                      { typeName, status: "completed", orderBy: "createdAt" } as const,
+                    ],
+                  ),
                 }),
               );
             }),
           ),
       },
       {
-        key: "countJobsByTypeName/batch100",
+        key: "countJobs/failing",
+        label: "+ failing",
+        run: () => (stateAdapter, sentinels) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.countJobs({
+                  filters: [...sentinels.pending.typeNames, "seed:retried"].map((typeName) => ({
+                    typeName,
+                    orderBy: "createdAt" as const,
+                    minConsecutiveFailures: 1,
+                  })),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countJobs/due",
+        label: "+ due",
+        run: () => (stateAdapter, sentinels) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const to = new Date();
+              yield* step(
+                stateAdapter.countJobs({
+                  filters: sentinels.pending.typeNames.map((typeName) => ({
+                    typeName,
+                    status: "pending" as const,
+                    orderBy: "scheduledAt" as const,
+                    to,
+                  })),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countJobs/batch100",
         label: "100 type names",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countJobsByTypeName({
-                  typeNames: [
+                stateAdapter.countJobs({
+                  filters: [
                     sentinels.throwaway.pendingTypeName,
                     ...Array.from({ length: BATCH_SIZE - 1 }, (_, index) => `idx:type:${index}`),
-                  ],
+                  ].map((typeName) => ({
+                    typeName,
+                    status: "pending" as const,
+                    orderBy: "createdAt" as const,
+                  })),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countJobs/failingBatch100",
+        label: "100 type names, failing",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.countJobs({
+                  filters: seedBatchTypeNames.map((typeName) => ({
+                    typeName,
+                    orderBy: "createdAt" as const,
+                    minConsecutiveFailures:
+                      seedMinConsecutiveFailures[
+                        typeName as keyof typeof seedMinConsecutiveFailures
+                      ] ?? 1,
+                  })),
                 }),
               );
             }),
@@ -261,41 +409,44 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
-              yield* step(stateAdapter.countWorkers({}));
-            }),
-          ),
-      },
-    ],
-  },
-  {
-    name: "countWorkersByTypeName",
-    cases: [
-      {
-        key: "countWorkersByTypeName/default",
-        label: "default",
-        run: () => (stateAdapter, sentinels) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
               yield* step(
-                stateAdapter.countWorkersByTypeName({ typeNames: sentinels.pending.typeNames }),
+                stateAdapter.countWorkers({
+                  filters: [{ expired: false }, { expired: true }],
+                }),
               );
             }),
           ),
       },
       {
-        key: "countWorkersByTypeName/batch100",
+        key: "countWorkers/typeName",
+        label: "+ typeName",
+        run: () => (stateAdapter, sentinels) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.countWorkers({
+                  filters: sentinels.pending.typeNames.flatMap((typeName) =>
+                    [false, true].map((expired) => ({ typeName, expired })),
+                  ),
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "countWorkers/batch100",
         label: "100 type names",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countWorkersByTypeName({
-                  typeNames: [
+                stateAdapter.countWorkers({
+                  filters: [
                     sentinels.throwaway.pendingTypeName,
                     ...Array.from({ length: BATCH_SIZE - 1 }, (_, index) => `idx:type:${index}`),
-                  ],
+                  ].map((typeName) => ({ typeName, expired: false })),
                 }),
               );
             }),
@@ -304,40 +455,42 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
     ],
   },
   {
-    name: "countRunningJobsByWorkerId",
+    name: "countWorkerJobs",
     cases: [
       {
-        key: "countRunningJobsByWorkerId/default",
+        key: "countWorkerJobs/default",
         label: "default",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countRunningJobsByWorkerId({
-                  workerIds: [sentinels.workers.busyWorkerId, ...sentinels.workers.idleWorkerIds],
+                stateAdapter.countWorkerJobs({
+                  filters: [sentinels.workers.busyWorkerId, ...sentinels.workers.idleWorkerIds].map(
+                    (workerId) => ({ workerId }),
+                  ),
                 }),
               );
             }),
           ),
       },
       {
-        key: "countRunningJobsByWorkerId/batch100",
+        key: "countWorkerJobs/batch100",
         label: "100 worker ids",
         run: () => (stateAdapter, sentinels) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
-                stateAdapter.countRunningJobsByWorkerId({
-                  workerIds: [
+                stateAdapter.countWorkerJobs({
+                  filters: [
                     sentinels.workers.busyWorkerId,
                     ...sentinels.workers.idleWorkerIds,
                     ...Array.from(
                       { length: BATCH_SIZE - 1 - sentinels.workers.idleWorkerIds.length },
                       () => stateAdapter.config.generateWorkerId(),
                     ),
-                  ],
+                  ].map((workerId) => ({ workerId })),
                 }),
               );
             }),
@@ -752,6 +905,90 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
   },
 
   {
+    name: "listJobs > failing",
+    cases: [
+      {
+        key: "listJobs/failing/default",
+        label: "default",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listJobs({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  typeName: "seed:retried",
+                  minConsecutiveFailures: 1,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listJobs/failing/sparse",
+        label: "sparse",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listJobs({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  typeName: "seed:bg:0",
+                  minConsecutiveFailures: 2,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listJobs/failing/pending",
+        label: "+ status:pending",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listJobs({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:retried",
+                  minConsecutiveFailures: 1,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listJobs/failing/running",
+        label: "+ status:running",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listJobs({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "running",
+                  typeName: "seed:bg:0",
+                  minConsecutiveFailures: 1,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
     name: "listChains > no status",
     cases: [
       {
@@ -946,6 +1183,26 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   status: "running",
                   typeName: "seed:running:order",
                   page: { limit: 20, cursor: page1.nextCursor! },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/running/overdue",
+        label: "+ overdue",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "running",
+                  typeName: "seed:bg:0",
+                  to: new Date(Date.now() - 24 * 60 * 60 * 1000),
+                  page: { limit: 20 },
                 }),
               );
             }),
@@ -1267,15 +1524,15 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
           ),
       },
       {
-        key: "listWorkers/status",
-        label: "+ status",
+        key: "listWorkers/expired",
+        label: "+ expired",
         run: () => (stateAdapter) =>
           runInModeOf(
             stateAdapter,
             syncAsync(function* () {
               yield* step(
                 stateAdapter.listWorkers({
-                  status: "expired",
+                  expired: true,
                   orderDirection: "asc",
                   page: { limit: 20 },
                 }),

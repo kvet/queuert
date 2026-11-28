@@ -5,18 +5,15 @@ import { dynamicSyncAsync, resource, step } from "@queuert/sync-async";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
 import type { StateAdapterConformanceContext } from "../types.ts";
 
-export const countRunningJobsByWorkerIdGroup: ConformanceGroup<StateAdapterConformanceContext> = {
-  name: "countRunningJobsByWorkerId",
+export const countWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
+  name: "countWorkerJobs",
   cases: [
     {
-      name: "returns an empty array for empty ids",
+      name: "returns an empty array for no filters",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
-        assert.deepEqual(
-          yield* step(stateAdapter.countRunningJobsByWorkerId({ workerIds: [] })),
-          [],
-        );
+        assert.deepEqual(yield* step(stateAdapter.countWorkerJobs({ filters: [] })), []);
       }),
     },
     {
@@ -91,11 +88,19 @@ export const countRunningJobsByWorkerIdGroup: ConformanceGroup<StateAdapterConfo
 
         assert.deepEqual(
           yield* step(
-            stateAdapter.countRunningJobsByWorkerId({
-              workerIds: [worker.id, otherWorker.id, stateAdapter.config.generateWorkerId()],
+            stateAdapter.countWorkerJobs({
+              filters: [
+                { workerId: worker.id },
+                { workerId: otherWorker.id },
+                { workerId: stateAdapter.config.generateWorkerId() },
+              ],
             }),
           ),
-          [2, 1, 0],
+          [
+            { count: 2, hasMore: false },
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+          ],
         );
       }),
     },
@@ -150,8 +155,8 @@ export const countRunningJobsByWorkerIdGroup: ConformanceGroup<StateAdapterConfo
           undefined,
         ]);
         assert.deepEqual(
-          yield* step(stateAdapter.countRunningJobsByWorkerId({ workerIds: [worker.id] })),
-          [2],
+          yield* step(stateAdapter.countWorkerJobs({ filters: [{ workerId: worker.id }] })),
+          [{ count: 2, hasMore: false }],
         );
       }),
     },

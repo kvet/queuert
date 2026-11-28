@@ -55,9 +55,12 @@ export const indexTransitionLua = <TRecord>({
       ]),
     ].filter((field) => field !== "prefix");
     const where = Object.entries(definition.where ?? {}) as [string, string | number | boolean][];
-    const touched = [...entryFields, ...where.map(([field]) => field)].some((field) =>
-      changed.includes(field),
-    );
+    const above = Object.entries(definition.whereAbove ?? {}) as [string, number][];
+    const touched = [
+      ...entryFields,
+      ...where.map(([field]) => field),
+      ...above.map(([field]) => field),
+    ].some((field) => changed.includes(field));
     if (!touched) continue;
     if (definition.each !== undefined || definition.type === "set") {
       throw new Error(`The index ${definition.name} cannot be moved by a compiled transition`);
@@ -83,6 +86,16 @@ export const indexTransitionLua = <TRecord>({
           if (values[field] !== expected) return undefined;
         } else {
           guards.push(`${valueOf(field)} == ${luaValue(expected)}`);
+        }
+      }
+      for (const [field, bound] of above) {
+        if (field in values) {
+          const value = values[field];
+          if (!(typeof value === "number" && value > bound)) return undefined;
+        } else {
+          guards.push(
+            `${valueOf(field)} ~= nil and ${valueOf(field)} ~= cjson.null and ${valueOf(field)} > ${bound}`,
+          );
         }
       }
       for (const field of entryFields) {

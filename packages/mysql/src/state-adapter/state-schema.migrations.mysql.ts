@@ -176,27 +176,6 @@ export const createSchemaMigrations = <TTxContext extends BaseTxContext>(
             );
           }
         }
-        const [index] = await execute(
-          undefined,
-          applyTemplate(
-            sql(
-              `SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = ${schema === undefined ? "DATABASE()" : `'${schema}'`} AND table_name = '{{name_prefix}}job' AND index_name = '{{name_prefix}}chain_blocking_idx'`,
-              { columns: { count: t.number() } },
-            ),
-          ),
-          [],
-        );
-        if (Number(index.count) === 0) {
-          await execute(
-            undefined,
-            applyTemplate(
-              sql(
-                /* sql */ `CREATE INDEX {{name_prefix}}chain_blocking_idx ON {{prefix}}job (type_name, blocking, chain_index, created_at)`,
-              ),
-            ),
-            [],
-          );
-        }
         if (!(await hasJobColumn("last_reschedule_reason"))) {
           await execute(
             undefined,
@@ -207,6 +186,30 @@ export const createSchemaMigrations = <TTxContext extends BaseTxContext>(
             ),
             [],
           );
+        }
+        for (const [indexName, definition] of [
+          ["chain_blocking_idx", "(type_name, blocking, chain_index, created_at)"],
+          ["job_failing_idx", "(type_name, consecutive_failures)"],
+        ]) {
+          const [index] = await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                `SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = ${schema === undefined ? "DATABASE()" : `'${schema}'`} AND table_name = '{{name_prefix}}job' AND index_name = '{{name_prefix}}${indexName}'`,
+                { columns: { count: t.number() } },
+              ),
+            ),
+            [],
+          );
+          if (Number(index.count) === 0) {
+            await execute(
+              undefined,
+              applyTemplate(
+                sql(`CREATE INDEX {{name_prefix}}${indexName} ON {{prefix}}job ${definition}`),
+              ),
+              [],
+            );
+          }
         }
         for (const statement of [
           /* sql */ `DROP TABLE IF EXISTS {{prefix}}schema_fence_v1`,

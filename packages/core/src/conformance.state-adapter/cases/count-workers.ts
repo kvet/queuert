@@ -9,30 +9,66 @@ export const countWorkersGroup: ConformanceGroup<StateAdapterConformanceContext>
   name: "countWorkers",
   cases: [
     {
+      name: "returns an empty array for no filters",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        assert.deepEqual(yield* step(stateAdapter.countWorkers({ filters: [] })), []);
+      }),
+    },
+    {
       name: "returns zeros when no worker has a row",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
-        assert.deepEqual(yield* step(stateAdapter.countWorkers({})), { live: 0, expired: 0 });
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countWorkers({ filters: [{}, { expired: false }, { expired: true }] }),
+          ),
+          [
+            { count: 0, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 0, hasMore: false },
+          ],
+        );
       }),
     },
     {
-      name: "counts the workers with a live lease and the expired ones",
+      name: "counts a worker that lists a type twice once, for every time the type is asked",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
         yield* step(
           stateAdapter.startWorker({
             workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["reserve-stock"],
-            concurrency: 3,
+            typeNames: ["sync-to-crm", "sync-to-crm"],
+            concurrency: 1,
             leaseMs: 60_000,
           }),
         );
+
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countWorkers({
+              filters: [{ typeName: "sync-to-crm" }, { typeName: "sync-to-crm" }],
+            }),
+          ),
+          [
+            { count: 1, hasMore: false },
+            { count: 1, hasMore: false },
+          ],
+        );
+      }),
+    },
+    {
+      name: "counts the workers each filter matches by type name and lease, in input order",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
         yield* step(
           stateAdapter.startWorker({
             workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["ship-order"],
+            typeNames: ["send-welcome-email", "sync-to-crm"],
             concurrency: 1,
             leaseMs: 60_000,
           }),
@@ -40,13 +76,46 @@ export const countWorkersGroup: ConformanceGroup<StateAdapterConformanceContext>
         yield* step(
           stateAdapter.startWorker({
             workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["ship-order"],
+            typeNames: ["sync-to-crm"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["sync-to-crm"],
             concurrency: 2,
             leaseMs: 0,
           }),
         );
 
-        assert.deepEqual(yield* step(stateAdapter.countWorkers({})), { live: 2, expired: 1 });
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countWorkers({
+              filters: [
+                {},
+                { expired: false },
+                { expired: true },
+                { typeName: "sync-to-crm" },
+                { typeName: "sync-to-crm", expired: false },
+                { typeName: "ship-order" },
+                { typeName: "send-welcome-email", expired: true },
+                { typeName: "send-welcome-email" },
+              ],
+            }),
+          ),
+          [
+            { count: 3, hasMore: false },
+            { count: 2, hasMore: false },
+            { count: 1, hasMore: false },
+            { count: 3, hasMore: false },
+            { count: 2, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 1, hasMore: false },
+          ],
+        );
       }),
     },
     {
@@ -69,7 +138,15 @@ export const countWorkersGroup: ConformanceGroup<StateAdapterConformanceContext>
           }),
         );
 
-        assert.deepEqual(yield* step(stateAdapter.countWorkers({})), { live: 0, expired: 0 });
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countWorkers({ filters: [{}, { typeName: "capture-payment" }] }),
+          ),
+          [
+            { count: 0, hasMore: false },
+            { count: 0, hasMore: false },
+          ],
+        );
       }),
     },
   ],

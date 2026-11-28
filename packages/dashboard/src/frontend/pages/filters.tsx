@@ -1,4 +1,10 @@
-import { ArrowDownIcon, ArrowUpIcon, StatusDot } from "@queuert/ui/components";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ClockIcon,
+  StatusDot,
+  WarningIcon,
+} from "@queuert/ui/components";
 import type { AnyStatus } from "@queuert/ui/lib";
 import { useLocation, useSearchParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
@@ -82,6 +88,61 @@ export const StatusFilter = (props: {
         </For>
       </nav>
     </FilterGroup>
+  );
+};
+
+export const HealthFilter = (props: {
+  path: string;
+  options: { health: string; count?: CappedCount }[];
+  selected: string;
+  allCount?: CappedCount;
+}) => {
+  const location = useLocation();
+  const href = (health: string) => {
+    const params = new URLSearchParams(location.search);
+    if (health) params.set("health", health);
+    else params.delete("health");
+    return appHref(`${props.path}?${params}`);
+  };
+
+  return (
+    <Show when={props.options.length > 0}>
+      <FilterGroup label="Health">
+        <nav class={segmentGroupClass} aria-label="Health">
+          <a
+            href={href("")}
+            aria-current={props.selected === "" ? "true" : undefined}
+            class={segmentClass}
+          >
+            All
+            <Show when={props.allCount}>
+              {(count) => <span class={segmentCountClass}>({formatCount(count())})</span>}
+            </Show>
+          </a>
+          <For each={props.options}>
+            {(option) => (
+              <a
+                href={href(option.health)}
+                aria-current={props.selected === option.health ? "true" : undefined}
+                class={segmentClass}
+              >
+                {option.health === "overdue" ? (
+                  <ClockIcon size={12} class="shrink-0 text-status-pending-dot" />
+                ) : (
+                  <WarningIcon size={12} class="shrink-0 text-error-dot" />
+                )}
+                <span class="capitalize">
+                  {option.health === "no-live-workers" ? "no live workers" : option.health}
+                </span>
+                <Show when={option.count}>
+                  {(count) => <span class={segmentCountClass}>({formatCount(count())})</span>}
+                </Show>
+              </a>
+            )}
+          </For>
+        </nav>
+      </FilterGroup>
+    </Show>
   );
 };
 

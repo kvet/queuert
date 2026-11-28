@@ -20,11 +20,13 @@ import {
   type StateAdapter,
   type StateBlockedJob,
   type StateChain,
+  type StateChainFilter,
   type StateChainInfo,
   type StateChainStatus,
   type StateCount,
   type StateDependentJob,
   type StateJob,
+  type StateJobFilter,
   type StateJobInfo,
   type StateJobStatus,
   type StateWorkerInfo,
@@ -157,6 +159,12 @@ const jobStatusConditions: Record<StateJobStatus, string> = {
   running: "j.status = 'running'",
   completed: "j.status = 'completed'",
 };
+const jobOrderColumns = {
+  createdAt: "created_at",
+  scheduledAt: "scheduled_at",
+  completedAt: "completed_at",
+  attemptAt: "attempt_at",
+} as const;
 const chainStatusConditions: Record<StateChainStatus, string> = {
   running: "head_job.chain_status = 'running'",
   completed: "head_job.chain_status = 'completed'",
@@ -324,8 +332,8 @@ export const createPgStateAdapter = <
    */
   maxBlockersPerJob?: number;
   /**
-   * Per-status count at which `countChainsByTypeName` and `countJobsByTypeName` stop
-   * counting and report `hasMore: true`. Higher values cost a longer index scan per count.
+   * Count at which `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` stop counting
+   * a filter and report `hasMore: true`. Higher values cost a longer index scan per count.
    *
    * @defaultValue `10_000`
    */
@@ -506,6 +514,66 @@ export const createPgStateAdapter = <
   };
 
   const tailLateralInline = ` LEFT JOIN LATERAL (SELECT * FROM ${schema}.${tablePrefix}job WHERE chain_id = head_job.id AND chain_index > 0 ORDER BY chain_index DESC LIMIT 1) tail_job ON TRUE`;
+
+  const jobFilterConditions = (
+    filter: StateJobFilter,
+    params: unknown[],
+    paramTypes: DataType[],
+  ): string[] => {
+    const column = jobOrderColumns[filter.orderBy];
+    params.push(filter.typeName);
+    paramTypes.push(t.string());
+    const conditions = [
+      ...(filter.status !== undefined ? [jobStatusConditions[filter.status]] : []),
+      `j.type_name = $${params.length}::text`,
+    ];
+    if (filter.minConsecutiveFailures !== undefined) {
+      params.push(filter.minConsecutiveFailures);
+      paramTypes.push(t.number());
+      conditions.push(
+        `j.consecutive_failures > 0 AND j.consecutive_failures >= $${params.length}::integer`,
+      );
+    }
+    if (filter.from) {
+      params.push(filter.from);
+      paramTypes.push(t["date?"]());
+      conditions.push(`j.${column} >= $${params.length}::timestamptz`);
+    }
+    if (filter.to) {
+      params.push(filter.to);
+      paramTypes.push(t["date?"]());
+      conditions.push(`j.${column} < $${params.length}::timestamptz + interval '1 millisecond'`);
+    }
+    return conditions;
+  };
+
+  const chainFilterConditions = (
+    filter: StateChainFilter,
+    params: unknown[],
+    paramTypes: DataType[],
+  ): string[] => {
+    const column = filter.orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+    params.push(filter.typeName);
+    paramTypes.push(t.string());
+    const conditions = ["head_job.chain_index = 0", `head_job.type_name = $${params.length}::text`];
+    if (filter.status !== undefined) conditions.push(chainStatusConditions[filter.status]);
+    if (filter.blocking !== undefined) {
+      conditions.push(`${filter.blocking ? "" : "NOT "}head_job.blocking`);
+    }
+    if (filter.from) {
+      params.push(filter.from);
+      paramTypes.push(t["date?"]());
+      conditions.push(`head_job.${column} >= $${params.length}::timestamptz`);
+    }
+    if (filter.to) {
+      params.push(filter.to);
+      paramTypes.push(t["date?"]());
+      conditions.push(
+        `head_job.${column} < $${params.length}::timestamptz + interval '1 millisecond'`,
+      );
+    }
+    return conditions;
+  };
 
   const tailLateral = (headAlias: string, lockClause = "") => `
 LEFT JOIN LATERAL (
@@ -1795,205 +1863,127 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
       return rows.map((row) => row.type_name);
     },
 
-    countChainsByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
+    countChains: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
 
-      const rows = await execute(
-        txCtx,
-        prepared(
-          "countChainsByTypeName",
-          /* sql */ `
-SELECT
-  t.name,
-  (SELECT count(*) FROM (
-    SELECT 1 FROM {{schema}}.{{table_prefix}}job
-    WHERE type_name = t.name AND chain_index = 0 AND chain_status = 'running'
-    LIMIT ${countCap + 1}
-  ) sub) AS running_cnt,
-  (SELECT count(*) FROM (
-    SELECT 1 FROM {{schema}}.{{table_prefix}}job
-    WHERE type_name = t.name AND chain_index = 0 AND chain_status = 'completed'
-    LIMIT ${countCap + 1}
-  ) sub) AS completed_cnt
-FROM unnest($1::text[]) WITH ORDINALITY AS t(name, ord)
-ORDER BY t.ord
-`,
-          {
-            params: [t.array()],
-            columns: { name: t.string(), running_cnt: t.number(), completed_cnt: t.number() },
-            readOnly: true,
-          },
-        ),
-        [[...typeNames]],
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const counts = filters.map(
+        (filter, index) =>
+          `(SELECT count(*) FROM (SELECT 1 FROM ${schema}.${tablePrefix}job head_job WHERE ${chainFilterConditions(filter, params, paramTypes).join(" AND ")} LIMIT ${countCap + 1}) sub) AS c${index}`,
       );
-
-      const map = new Map(rows.map((row) => [row.name, row]));
-      return typeNames.map((name) => {
-        const row = map.get(name);
-        return {
-          running: capCount(row?.running_cnt ?? 0, countCap),
-          completed: capCount(row?.completed_cnt ?? 0, countCap),
-        };
-      });
-    },
-
-    countJobsByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
-
-      const rows = await execute(
-        txCtx,
-        prepared(
-          "countJobsByTypeName",
-          /* sql */ `
-SELECT
-  t.name,
-  (SELECT count(*) FROM (SELECT 1 FROM {{schema}}.{{table_prefix}}job WHERE type_name = t.name AND status = 'blocked' LIMIT ${countCap + 1}) sub) AS blocked_cnt,
-  (SELECT count(*) FROM (SELECT 1 FROM {{schema}}.{{table_prefix}}job WHERE type_name = t.name AND status = 'pending' LIMIT ${countCap + 1}) sub) AS pending_cnt,
-  (SELECT count(*) FROM (SELECT 1 FROM {{schema}}.{{table_prefix}}job WHERE type_name = t.name AND status = 'running' LIMIT ${countCap + 1}) sub) AS running_cnt,
-  (SELECT count(*) FROM (SELECT 1 FROM {{schema}}.{{table_prefix}}job WHERE type_name = t.name AND status = 'completed' LIMIT ${countCap + 1}) sub) AS completed_cnt
-FROM unnest($1::text[]) WITH ORDINALITY AS t(name, ord)
-ORDER BY t.ord
-`,
-          {
-            params: [t.array()],
-            columns: {
-              name: t.string(),
-              blocked_cnt: t.number(),
-              pending_cnt: t.number(),
-              running_cnt: t.number(),
-              completed_cnt: t.number(),
-            },
-            readOnly: true,
-          },
-        ),
-        [[...typeNames]],
-      );
-
-      const map = new Map(rows.map((row) => [row.name, row]));
-      return typeNames.map((name) => {
-        const row = map.get(name);
-        return {
-          blocked: capCount(row?.blocked_cnt ?? 0, countCap),
-          pending: capCount(row?.pending_cnt ?? 0, countCap),
-          running: capCount(row?.running_cnt ?? 0, countCap),
-          completed: capCount(row?.completed_cnt ?? 0, countCap),
-        };
-      });
-    },
-
-    countWorkers: async ({ txCtx }) => {
       const [row] = await execute(
         txCtx,
-        prepared(
-          "countWorkers",
-          `
-SELECT
-  (count(*) FILTER (WHERE lease_until > statement_timestamp()))::integer AS live,
-  (count(*) FILTER (WHERE lease_until <= statement_timestamp()))::integer AS expired
-FROM {{schema}}.{{table_prefix}}worker
-`,
-          { params: [], columns: { live: t.number(), expired: t.number() }, readOnly: true },
-        ),
-        [],
+        dynamic(`SELECT ${counts.join(", ")}`, {
+          params: paramTypes,
+          columns: Object.fromEntries(filters.map((_, index) => [`c${index}`, t.number()])),
+        }),
+        params,
       );
-      return { live: row.live, expired: row.expired };
+      return filters.map((_, index) => capCount(row[`c${index}`], countCap));
     },
 
-    countWorkersByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
-      const rows = await execute(
+    countJobs: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const counts = filters.map(
+        (filter, index) =>
+          `(SELECT count(*) FROM (SELECT 1 FROM ${schema}.${tablePrefix}job j WHERE ${jobFilterConditions(filter, params, paramTypes).join(" AND ")} LIMIT ${countCap + 1}) sub) AS c${index}`,
+      );
+      const [row] = await execute(
         txCtx,
-        prepared(
-          "countWorkersByTypeName",
-          `
-SELECT
-  (count(w.id) FILTER (WHERE w.lease_until > statement_timestamp()))::integer AS live,
-  (count(w.id) FILTER (WHERE w.lease_until <= statement_timestamp()))::integer AS expired
-FROM unnest($1::text[]) WITH ORDINALITY AS t(type_name, ord)
-LEFT JOIN {{schema}}.{{table_prefix}}worker w ON t.type_name = ANY(w.type_names)
-GROUP BY t.ord
-ORDER BY t.ord
-`,
-          {
-            params: [t.array()],
-            columns: { live: t.number(), expired: t.number() },
-            readOnly: true,
-          },
-        ),
-        [typeNames],
+        dynamic(`SELECT ${counts.join(", ")}`, {
+          params: paramTypes,
+          columns: Object.fromEntries(filters.map((_, index) => [`c${index}`, t.number()])),
+        }),
+        params,
       );
-      return rows.map((row) => ({ live: row.live, expired: row.expired }));
+      return filters.map((_, index) => capCount(row[`c${index}`], countCap));
     },
 
-    countRunningJobsByWorkerId: async ({ txCtx, workerIds }) => {
-      if (workerIds.length === 0) return [];
-      const rows = await execute(
+    countWorkers: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const counts = filters.map((filter, index) => {
+        const conditions = ["TRUE"];
+        if (filter.typeName !== undefined) {
+          params.push(filter.typeName);
+          paramTypes.push(t.string());
+          conditions.push(`$${params.length}::text = ANY(w.type_names)`);
+        }
+        if (filter.expired !== undefined) {
+          conditions.push(
+            !filter.expired
+              ? "w.lease_until > statement_timestamp()"
+              : "w.lease_until <= statement_timestamp()",
+          );
+        }
+        return `(SELECT count(*) FROM (SELECT 1 FROM ${schema}.${tablePrefix}worker w WHERE ${conditions.join(" AND ")} LIMIT ${countCap + 1}) sub) AS c${index}`;
+      });
+      const [row] = await execute(
         txCtx,
-        prepared(
-          "countRunningJobsByWorkerId",
-          `
-SELECT count(j.id)::integer AS count
-FROM unnest($1::{{worker_id_type}}[]) WITH ORDINALITY AS w(id, ord)
-LEFT JOIN {{schema}}.{{table_prefix}}job j
-  ON j.status = 'running' AND j.attempt_by = w.id
-GROUP BY w.ord
-ORDER BY w.ord
-`,
-          { params: [t.array()], columns: { count: t.number() }, readOnly: true },
-        ),
-        [workerIds],
+        dynamic(`SELECT ${counts.join(", ")}`, {
+          params: paramTypes,
+          columns: Object.fromEntries(filters.map((_, index) => [`c${index}`, t.number()])),
+        }),
+        params,
       );
-      return rows.map((row) => row.count);
+      return filters.map((_, index) => capCount(row[`c${index}`], countCap));
     },
 
-    listChains: async ({
-      txCtx,
-      typeName,
-      blocking,
-      from,
-      to,
-      status,
-      orderBy,
-      orderDirection,
-      page,
-    }) => {
-      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, orderBy) : null;
-      const orderColumn = orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+    countWorkerJobs: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const counts = filters.map((filter, index) => {
+        params.push(filter.workerId);
+        paramTypes.push(workerIdDataType);
+        return `(SELECT count(*) FROM (SELECT 1 FROM ${schema}.${tablePrefix}job j WHERE j.status = 'running' AND j.attempt_by = $${params.length}::{{worker_id_type}} LIMIT ${countCap + 1}) sub) AS c${index}`;
+      });
+      const [row] = await execute(
+        txCtx,
+        dynamic(`SELECT ${counts.join(", ")}`, {
+          params: paramTypes,
+          columns: Object.fromEntries(filters.map((_, index) => [`c${index}`, t.number()])),
+        }),
+        params,
+      );
+      return filters.map((_, index) => capCount(row[`c${index}`], countCap));
+    },
+
+    listChains: async ({ txCtx, orderDirection, page, ...filter }) => {
+      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, filter.orderBy) : null;
+      const orderColumn = filter.orderBy === "completedAt" ? "chain_completed_at" : "created_at";
       const cmp = orderDirection === "desc" ? "<" : ">";
       const dir = orderDirection === "desc" ? "DESC" : "ASC";
-      const conditions = ["head_job.chain_index = 0", "head_job.type_name = $1::text"];
-      const params: unknown[] = [typeName];
-      const paramTypes: DataType[] = [t.string()];
-      if (status !== undefined) conditions.push(chainStatusConditions[status]);
-      if (blocking !== undefined) conditions.push(`${blocking ? "" : "NOT "}head_job.blocking`);
-      if (from) {
-        conditions.push(`head_job.${orderColumn} >= $${params.length + 1}::timestamptz`);
-        params.push(from);
-        paramTypes.push(t["date?"]());
-      }
-      if (to) {
-        conditions.push(`head_job.${orderColumn} <= $${params.length + 1}::timestamptz`);
-        params.push(to);
-        paramTypes.push(t["date?"]());
-      }
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const conditions = chainFilterConditions(filter, params, paramTypes);
+      const cursorConditions: string[] = [];
       if (cursor) {
-        const p = params.length + 1;
-        conditions.push(
-          `(head_job.${orderColumn} ${cmp} $${p}::timestamptz OR (head_job.${orderColumn} = $${p}::timestamptz AND head_job.id ${cmp} $${p + 1}::${jobIdType}))`,
-        );
         params.push(cursor.value, cursor.id);
         paramTypes.push(t["date?"](), idDataType);
+        const p = params.length - 1;
+        cursorConditions.push(
+          `(head_job.${orderColumn} ${cmp} $${p}::timestamptz OR (head_job.${orderColumn} = $${p}::timestamptz AND head_job.id ${cmp} $${p + 1}::${jobIdType}))`,
+        );
       }
       params.push(page.limit + 1);
       paramTypes.push(t.number());
 
       const order = `ORDER BY head_job.${orderColumn} ${dir}, head_job.id ${dir}`;
+      const limit = `LIMIT $${params.length}`;
       const rows = await execute(
         txCtx,
         dynamic(
-          blocking === false
-            ? `SELECT row_to_json(head_job) AS head_job, row_to_json(tail_job) AS tail_job FROM ${schema}.${tablePrefix}job head_job${tailLateralInline} WHERE ${conditions.join(" AND ")} ${order} LIMIT $${params.length}`
-            : `SELECT row_to_json(head_job) AS head_job, row_to_json(tail_job) AS tail_job FROM (SELECT * FROM ${schema}.${tablePrefix}job head_job WHERE ${conditions.join(" AND ")} ${order} LIMIT $${params.length}) head_job${tailLateralInline} ${order}`,
+          filter.blocking === false
+            ? `SELECT row_to_json(head_job) AS head_job, row_to_json(tail_job) AS tail_job FROM ${schema}.${tablePrefix}job head_job${tailLateralInline} WHERE ${[...conditions, ...cursorConditions].join(" AND ")} ${order} ${limit}`
+            : `SELECT row_to_json(head_job) AS head_job, row_to_json(tail_job) AS tail_job FROM (SELECT * FROM ${schema}.${tablePrefix}job head_job WHERE ${[...conditions, ...cursorConditions].join(" AND ")} ${order} ${limit}) head_job${tailLateralInline} ${order}`,
           { params: paramTypes, columns: rowToJsonJobColumns },
         ),
         params,
@@ -2007,9 +1997,9 @@ ORDER BY w.ord
           hasMore && lastItem
             ? encodeCursor({
                 type: "timestampWithId",
-                sortKey: orderBy,
+                sortKey: filter.orderBy,
                 value:
-                  orderBy === "completedAt"
+                  filter.orderBy === "completedAt"
                     ? lastItem.head_job.chain_completed_at!
                     : lastItem.head_job.created_at,
                 id: lastItem.head_job.id,
@@ -2018,34 +2008,14 @@ ORDER BY w.ord
       };
     },
 
-    listJobs: async ({ txCtx, typeName, from, to, status, orderBy, orderDirection, page }) => {
-      const sqlColumn = (
-        {
-          createdAt: "created_at",
-          scheduledAt: "scheduled_at",
-          completedAt: "completed_at",
-          attemptAt: "attempt_at",
-        } as const
-      )[orderBy];
-      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, orderBy) : null;
+    listJobs: async ({ txCtx, orderDirection, page, ...filter }) => {
+      const sqlColumn = jobOrderColumns[filter.orderBy];
+      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, filter.orderBy) : null;
       const cmp = orderDirection === "desc" ? "<" : ">";
       const dir = orderDirection === "desc" ? "DESC" : "ASC";
-      const conditions = [
-        ...(status !== undefined ? [jobStatusConditions[status]] : []),
-        "j.type_name = $1::text",
-      ];
-      const params: unknown[] = [typeName];
-      const paramTypes: DataType[] = [t.string()];
-      if (from) {
-        conditions.push(`j.${sqlColumn} >= $${params.length + 1}::timestamptz`);
-        params.push(from);
-        paramTypes.push(t["date?"]());
-      }
-      if (to) {
-        conditions.push(`j.${sqlColumn} <= $${params.length + 1}::timestamptz`);
-        params.push(to);
-        paramTypes.push(t["date?"]());
-      }
+      const params: unknown[] = [];
+      const paramTypes: DataType[] = [];
+      const conditions = jobFilterConditions(filter, params, paramTypes);
       if (cursor) {
         const p = params.length + 1;
         conditions.push(
@@ -2075,7 +2045,7 @@ ORDER BY w.ord
           hasMore && lastRow
             ? encodeCursor({
                 type: "timestampWithId",
-                sortKey: orderBy,
+                sortKey: filter.orderBy,
                 value: lastRow.job[sqlColumn]!,
                 id: lastRow.job.id,
               })
@@ -2174,14 +2144,14 @@ ORDER BY w.ord
       };
     },
 
-    listWorkers: async ({ txCtx, typeName, status, orderDirection, page }) => {
+    listWorkers: async ({ txCtx, typeName, expired, orderDirection, page }) => {
       const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, "startedAt") : null;
       const cmp = orderDirection === "desc" ? "<" : ">";
       const dir = orderDirection === "desc" ? "DESC" : "ASC";
       const conditions = ["($1::text IS NULL OR $1::text = ANY(w.type_names))"];
-      if (status !== undefined) {
+      if (expired !== undefined) {
         conditions.push(
-          status === "live"
+          !expired
             ? "w.lease_until > statement_timestamp()"
             : "w.lease_until <= statement_timestamp()",
         );

@@ -14,16 +14,19 @@ import {
 } from "@queuert/typed-sql";
 import {
   type BaseTxContext,
+  type OrderDirection,
   type RetryConfig,
   SchemaFencedError,
   type StateAdapter,
   type StateBlockedJob,
   type StateChain,
+  type StateChainFilter,
   type StateChainInfo,
   type StateChainStatus,
   type StateCount,
   type StateDependentJob,
   type StateJob,
+  type StateJobFilter,
   type StateJobInfo,
   type StateJobStatus,
   type StateWorkerInfo,
@@ -345,7 +348,12 @@ export const createMysqlStateAdapter = <
   validateWorkerId?: (id: TWorkerId) => boolean;
   /** Most blocker chains a single job may declare. @defaultValue `100` */
   maxBlockersPerJob?: number;
-  /** Per-status count at which counts stop and report `hasMore`. @defaultValue `10_000` */
+  /**
+   * Count at which `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` stop counting
+   * a filter and report `hasMore: true`.
+   *
+   * @defaultValue `10_000`
+   */
   countCap?: number;
   /**
    * Retries of the transactions and statements the adapter runs itself, such as acquisition, lease
@@ -509,6 +517,113 @@ export const createMysqlStateAdapter = <
 
   const tailJoin = (headAlias: string, tailAlias: string) =>
     `LEFT JOIN {{prefix}}job ${tailAlias} FORCE INDEX (PRIMARY) ON ${tailAlias}.id = (SELECT tail_lookup.id FROM {{prefix}}job tail_lookup WHERE tail_lookup.chain_id = ${headAlias}.id AND tail_lookup.chain_index > 0 ORDER BY tail_lookup.chain_index DESC LIMIT 1)`;
+  const jobFilterQuery = ({
+    typeName,
+    minConsecutiveFailures,
+    from,
+    to,
+    status,
+    orderBy,
+  }: StateJobFilter) => {
+    const orderColumn = {
+      createdAt: "created_at",
+      scheduledAt: "scheduled_at",
+      completedAt: "completed_at",
+      attemptAt: "attempt_at",
+    }[orderBy];
+    const statusTimestampColumn =
+      status === undefined
+        ? undefined
+        : {
+            blocked: "scheduled_at",
+            pending: "scheduled_at",
+            running: "attempt_at",
+            completed: "completed_at",
+          }[status];
+    const sortColumn = statusTimestampColumn === orderColumn ? "status_ts" : orderColumn;
+    const conditions = ["j.type_name = ?"];
+    const params: unknown[] = [typeName];
+    const paramTypes: DataType[] = [t.string()];
+    if (status !== undefined) conditions.push(`j.status = '${status}'`);
+    if (minConsecutiveFailures !== undefined) {
+      conditions.push("j.consecutive_failures >= ?");
+      params.push(minConsecutiveFailures);
+      paramTypes.push(t.number());
+    }
+    if (from) {
+      conditions.push(`j.${sortColumn} >= ?`);
+      params.push(formatTimestamp(from));
+      paramTypes.push(t.string());
+    }
+    if (to) {
+      conditions.push(`j.${sortColumn} < ?`);
+      params.push(formatTimestamp(new Date(to.getTime() + 1)));
+      paramTypes.push(t.string());
+    }
+    return { orderColumn, sortColumn, conditions, params, paramTypes };
+  };
+  const chainFilterQuery = (
+    { typeName, blocking, from, to, status, orderBy }: StateChainFilter,
+    {
+      orderDirection,
+      cursor,
+      limit,
+    }: {
+      orderDirection?: OrderDirection;
+      cursor?: { value: string; id: string } | null;
+      limit: number;
+    },
+  ) => {
+    const orderColumn = orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+    const conditions = [
+      "h.type_name = ?",
+      status === undefined ? "h.chain_index = 0" : `h.chain_status = '${status}'`,
+    ];
+    const params: unknown[] = [typeName];
+    const paramTypes: DataType[] = [t.string()];
+    if (blocking !== undefined) conditions.push(`h.blocking = ${blocking ? "TRUE" : "FALSE"}`);
+    if (from) {
+      conditions.push(`h.${orderColumn} >= ?`);
+      params.push(formatTimestamp(from));
+      paramTypes.push(t.string());
+    }
+    if (to) {
+      conditions.push(`h.${orderColumn} < ?`);
+      params.push(formatTimestamp(new Date(to.getTime() + 1)));
+      paramTypes.push(t.string());
+    }
+    if (cursor) {
+      const comparison = orderDirection === "desc" ? "<" : ">";
+      conditions.push(
+        `(h.${orderColumn} ${comparison} ? OR (h.${orderColumn} = ? AND h.id ${comparison} ?))`,
+      );
+      params.push(cursor.value, cursor.value, cursor.id);
+      paramTypes.push(t.string(), t.string(), jobIdDataType);
+    }
+    params.push(limit);
+    paramTypes.push(t.number());
+    const pageIndex =
+      blocking === true
+        ? "chain_blocking_idx"
+        : orderColumn === "created_at"
+          ? status === undefined
+            ? "chain_idx"
+            : "chain_running_idx"
+          : status === "completed"
+            ? "chain_completed_idx"
+            : undefined;
+    const direction = orderDirection === "desc" ? "DESC" : "ASC";
+    const order =
+      orderDirection === undefined
+        ? ""
+        : ` ORDER BY h.${orderColumn} ${direction}, h.id ${direction}`;
+    return {
+      orderColumn,
+      sql: `SELECT h.id FROM {{prefix}}job h${pageIndex ? ` FORCE INDEX ({{name_prefix}}${pageIndex})` : ""} WHERE ${conditions.join(" AND ")}${order} LIMIT ?`,
+      params,
+      paramTypes,
+    };
+  };
   const stateJobSelect = `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM {{prefix}}job j JOIN {{prefix}}job h ON h.id = j.chain_id`;
   const scheduleExpression = (alias: string) =>
     `GREATEST(COALESCE(${alias}.scheduled_at, UTC_TIMESTAMP(6) + INTERVAL ROUND(${alias}.schedule_after_ms * 1000) MICROSECOND, UTC_TIMESTAMP(6)), UTC_TIMESTAMP(6))`;
@@ -1827,196 +1942,127 @@ WHERE {{fence_guard}}`,
       return rows.map((row) => row.type_name as string);
     },
 
-    countChainsByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
-      const cappedCount = (status: StateChainStatus) =>
-        `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}job FORCE INDEX ({{name_prefix}}chain_running_idx) WHERE type_name = ? AND chain_status = '${status}' LIMIT ${countCap + 1}) capped)`;
-      const rows = await execute(
+    countChains: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+      const queries = filters.map((filter) => chainFilterQuery(filter, { limit: countCap + 1 }));
+      const [row] = await execute(
         txCtx,
         dynamic(
-          typeNames
-            .map(
-              (_typeName, index) =>
-                `SELECT ${index} AS ord, ${cappedCount("running")} AS running_count, ${cappedCount("completed")} AS completed_count`,
-            )
-            .join(" UNION ALL "),
+          `SELECT ${queries.map((query, index) => `(SELECT COUNT(*) FROM (${query.sql}) capped) AS c${index}`).join(", ")}`,
           {
-            params: typeNames.flatMap(() => [t.string(), t.string()]),
-            columns: { ord: t.number(), running_count: t.number(), completed_count: t.number() },
+            params: queries.flatMap((query) => query.paramTypes),
+            columns: Object.fromEntries(filters.map((_filter, index) => [`c${index}`, t.number()])),
           },
         ),
-        typeNames.flatMap((typeName) => [typeName, typeName]),
+        queries.flatMap((query) => query.params),
       );
-      const byOrd = new Map(rows.map((row) => [Number(row.ord), row]));
-      return typeNames.map((_typeName, index) => {
-        const row = byOrd.get(index)!;
-        return {
-          running: capCount(row.running_count, countCap),
-          completed: capCount(row.completed_count, countCap),
-        };
-      });
+      return filters.map((_filter, index) => capCount(row[`c${index}`], countCap));
     },
 
-    countJobsByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
-      const cappedCount = (status: StateJobStatus) =>
-        `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = '${status}' LIMIT ${countCap + 1}) capped)`;
-      const rows = await execute(
+    countJobs: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+      const queries = filters.map((filter) => ({
+        ...jobFilterQuery(filter),
+        index:
+          filter.minConsecutiveFailures !== undefined
+            ? "job_failing_idx"
+            : filter.status !== undefined
+              ? "job_status_idx"
+              : "job_idx",
+      }));
+      const [row] = await execute(
         txCtx,
         dynamic(
-          typeNames
-            .map(
-              (_typeName, index) =>
-                `SELECT ${index} AS ord, ${cappedCount("blocked")} AS blocked_count, ${cappedCount("pending")} AS pending_count, ${cappedCount("running")} AS running_count, ${cappedCount("completed")} AS completed_count`,
-            )
-            .join(" UNION ALL "),
+          `SELECT ${queries.map((query, index) => `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}job j FORCE INDEX ({{name_prefix}}${query.index}) WHERE ${query.conditions.join(" AND ")} LIMIT ${countCap + 1}) capped) AS c${index}`).join(", ")}`,
           {
-            params: typeNames.flatMap(() => [t.string(), t.string(), t.string(), t.string()]),
+            params: queries.flatMap((query) => query.paramTypes),
+            columns: Object.fromEntries(filters.map((_filter, index) => [`c${index}`, t.number()])),
+          },
+        ),
+        queries.flatMap((query) => query.params),
+      );
+      return filters.map((_filter, index) => capCount(row[`c${index}`], countCap));
+    },
+
+    countWorkers: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
+      const byTypeName = filters.some((filter) => filter.typeName !== undefined);
+      const counts = filters.flatMap((filter, index) => {
+        if (filter.typeName !== undefined) return [];
+        const condition =
+          filter.expired === undefined
+            ? "TRUE"
+            : filter.expired
+              ? "w.lease_until <= UTC_TIMESTAMP(6)"
+              : "w.lease_until > UTC_TIMESTAMP(6)";
+        return [
+          `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}worker w WHERE ${condition} LIMIT ${countCap + 1}) capped) AS c${index}`,
+        ];
+      });
+      const [row] = await execute(
+        txCtx,
+        dynamic(
+          `SELECT ${[
+            ...(byTypeName
+              ? [
+                  `(SELECT CAST(JSON_OBJECTAGG(grouped.type_name, JSON_ARRAY(grouped.live, grouped.expired)) AS CHAR) FROM (SELECT wt.type_name, COUNT(DISTINCT CASE WHEN w.lease_until > UTC_TIMESTAMP(6) THEN w.id END) AS live, COUNT(DISTINCT CASE WHEN w.lease_until <= UTC_TIMESTAMP(6) THEN w.id END) AS expired FROM {{prefix}}worker w, JSON_TABLE(w.type_names, '$[*]' COLUMNS (type_name {{name_type}} PATH '$')) wt GROUP BY wt.type_name) grouped) AS grouped`,
+                ]
+              : []),
+            ...counts,
+          ].join(", ")}`,
+          {
             columns: {
-              ord: t.number(),
-              blocked_count: t.number(),
-              pending_count: t.number(),
-              running_count: t.number(),
-              completed_count: t.number(),
+              ...(byTypeName ? { grouped: t["string?"]() } : {}),
+              ...Object.fromEntries(
+                filters.flatMap((filter, index) =>
+                  filter.typeName === undefined ? [[`c${index}`, t.number()]] : [],
+                ),
+              ),
             },
           },
         ),
-        typeNames.flatMap((typeName) => [typeName, typeName, typeName, typeName]),
       );
-      const byOrd = new Map(rows.map((row) => [Number(row.ord), row]));
-      return typeNames.map((_typeName, index) => {
-        const row = byOrd.get(index)!;
-        return {
-          blocked: capCount(row.blocked_count, countCap),
-          pending: capCount(row.pending_count, countCap),
-          running: capCount(row.running_count, countCap),
-          completed: capCount(row.completed_count, countCap),
-        };
+      const grouped = (parseJson(row.grouped) ?? {}) as Record<string, [number, number]>;
+      return filters.map((filter, index) => {
+        if (filter.typeName === undefined) return capCount(row[`c${index}`], countCap);
+        const [live, expired] = Object.hasOwn(grouped, filter.typeName)
+          ? grouped[filter.typeName]
+          : [0, 0];
+        return capCount(
+          filter.expired === undefined ? live + expired : filter.expired ? expired : live,
+          countCap,
+        );
       });
     },
 
-    countWorkers: async ({ txCtx }) => {
+    countWorkerJobs: async ({ txCtx, filters }) => {
+      if (filters.length === 0) return [];
       const [row] = await execute(
         txCtx,
-        prepared(
-          "countWorkers",
-          `SELECT COALESCE(SUM(lease_until > UTC_TIMESTAMP(6)), 0) AS live, COALESCE(SUM(lease_until <= UTC_TIMESTAMP(6)), 0) AS expired FROM {{prefix}}worker`,
-          { columns: { live: t.number(), expired: t.number() }, readOnly: true },
-        ),
-      );
-      return { live: Number(row.live), expired: Number(row.expired) };
-    },
-
-    countWorkersByTypeName: async ({ txCtx, typeNames }) => {
-      if (typeNames.length === 0) return [];
-      const rows = await execute(
-        txCtx,
-        prepared(
-          "countWorkersByTypeName",
-          `
-SELECT t.ord, COALESCE(c.live, 0) AS live, COALESCE(c.expired, 0) AS expired
-FROM JSON_TABLE(?, '$[*]' COLUMNS (ord FOR ORDINALITY, type_name {{name_type}} PATH '$')) t
-LEFT JOIN (
-  SELECT
-    wt.type_name,
-    COUNT(DISTINCT CASE WHEN w.lease_until > UTC_TIMESTAMP(6) THEN w.id END) AS live,
-    COUNT(DISTINCT CASE WHEN w.lease_until <= UTC_TIMESTAMP(6) THEN w.id END) AS expired
-  FROM {{prefix}}worker w,
-    JSON_TABLE(w.type_names, '$[*]' COLUMNS (type_name {{name_type}} PATH '$')) wt
-  GROUP BY wt.type_name
-) c ON c.type_name = t.type_name
-ORDER BY t.ord`,
+        dynamic(
+          `SELECT ${filters.map((_filter, index) => `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}job j WHERE j.status = 'running' AND j.attempt_by = ? LIMIT ${countCap + 1}) capped) AS c${index}`).join(", ")}`,
           {
-            params: [t.string()],
-            columns: { ord: t.number(), live: t.number(), expired: t.number() },
-            readOnly: true,
+            params: filters.map(() => workerIdDataType),
+            columns: Object.fromEntries(filters.map((_filter, index) => [`c${index}`, t.number()])),
           },
         ),
-        [JSON.stringify(typeNames)],
+        filters.map((filter) => filter.workerId),
       );
-      return rows.map((row) => ({ live: Number(row.live), expired: Number(row.expired) }));
+      return filters.map((_filter, index) => capCount(row[`c${index}`], countCap));
     },
 
-    countRunningJobsByWorkerId: async ({ txCtx, workerIds: ids }) => {
-      if (ids.length === 0) return [];
-      const rows = await execute(
-        txCtx,
-        prepared(
-          "countRunningJobsByWorkerId",
-          `
-SELECT w.ord, COUNT(j.id) AS running_count
-FROM JSON_TABLE(?, '$[*]' COLUMNS (ord FOR ORDINALITY, id {{worker_id_type}} PATH '$')) w
-LEFT JOIN {{prefix}}job j ON j.attempt_by = w.id AND j.status = 'running'
-GROUP BY w.ord
-ORDER BY w.ord`,
-          {
-            params: [t.string()],
-            columns: { ord: t.number(), running_count: t.number() },
-            readOnly: true,
-          },
-        ),
-        [JSON.stringify(ids)],
-      );
-      return rows.map((row) => Number(row.running_count));
-    },
-
-    listChains: async ({
-      txCtx,
-      typeName,
-      blocking,
-      from,
-      to,
-      status,
-      orderBy,
-      orderDirection,
-      page,
-    }) => {
-      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, orderBy) : null;
-      const orderColumn = orderBy === "completedAt" ? "chain_completed_at" : "created_at";
-      const comparison = orderDirection === "desc" ? "<" : ">";
+    listChains: async ({ txCtx, orderDirection, page, ...filter }) => {
+      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, filter.orderBy) : null;
+      const query = chainFilterQuery(filter, { orderDirection, cursor, limit: page.limit + 1 });
       const direction = orderDirection === "desc" ? "DESC" : "ASC";
-      const conditions = ["h.chain_index = 0", "h.type_name = ?"];
-      const params: unknown[] = [typeName];
-      const paramTypes: DataType[] = [t.string()];
-      if (status !== undefined) conditions.push(`h.chain_status = '${status}'`);
-      if (blocking !== undefined) conditions.push(`h.blocking = ${blocking ? "TRUE" : "FALSE"}`);
-      if (from) {
-        conditions.push(`h.${orderColumn} >= ?`);
-        params.push(formatTimestamp(from));
-        paramTypes.push(t.string());
-      }
-      if (to) {
-        conditions.push(`h.${orderColumn} <= ?`);
-        params.push(formatTimestamp(to));
-        paramTypes.push(t.string());
-      }
-      if (cursor) {
-        conditions.push(
-          `(h.${orderColumn} ${comparison} ? OR (h.${orderColumn} = ? AND h.id ${comparison} ?))`,
-        );
-        params.push(cursor.value, cursor.value, cursor.id);
-        paramTypes.push(t.string(), t.string(), jobIdDataType);
-      }
-      params.push(page.limit + 1);
-      paramTypes.push(t.number());
-      const pageIndex =
-        blocking === true
-          ? "chain_blocking_idx"
-          : orderColumn === "created_at"
-            ? status === undefined
-              ? "chain_idx"
-              : "chain_running_idx"
-            : status === "completed"
-              ? "chain_completed_idx"
-              : undefined;
 
       const rows = await execute(
         txCtx,
         dynamic(
-          `SELECT ${selectJob("h", "h_")}, ${selectJob("t", "t_")} FROM (SELECT h.id FROM {{prefix}}job h${pageIndex ? ` FORCE INDEX ({{name_prefix}}${pageIndex})` : ""} WHERE ${conditions.join(" AND ")} ORDER BY h.${orderColumn} ${direction}, h.id ${direction} LIMIT ?) page STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = page.id ${tailJoin("h", "t")} ORDER BY h.${orderColumn} ${direction}, h.id ${direction}`,
-          { params: paramTypes, columns: dbChainRowColumns },
+          `SELECT ${selectJob("h", "h_")}, ${selectJob("t", "t_")} FROM (${query.sql}) page STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = page.id ${tailJoin("h", "t")} ORDER BY h.${query.orderColumn} ${direction}, h.id ${direction}`,
+          { params: query.paramTypes, columns: dbChainRowColumns },
         ),
-        params,
+        query.params,
       );
       const hasMore = rows.length > page.limit;
       const pageRows = hasMore ? rows.slice(0, page.limit) : rows;
@@ -2027,49 +2073,19 @@ ORDER BY w.ord`,
           hasMore && lastRow
             ? encodeCursor({
                 type: "timestampWithId",
-                sortKey: orderBy,
-                value: lastRow[`h_${orderColumn}`] as string,
+                sortKey: filter.orderBy,
+                value: lastRow[`h_${query.orderColumn}`] as string,
                 id: lastRow.h_id as string,
               })
             : null,
       };
     },
 
-    listJobs: async ({ txCtx, typeName, from, to, status, orderBy, orderDirection, page }) => {
-      const orderColumn = {
-        createdAt: "created_at",
-        scheduledAt: "scheduled_at",
-        completedAt: "completed_at",
-        attemptAt: "attempt_at",
-      }[orderBy];
-      const statusTimestampColumn =
-        status === undefined
-          ? undefined
-          : {
-              blocked: "scheduled_at",
-              pending: "scheduled_at",
-              running: "attempt_at",
-              completed: "completed_at",
-            }[status];
-      const usesStatusIndex = statusTimestampColumn === orderColumn;
-      const sortColumn = usesStatusIndex ? "status_ts" : orderColumn;
-      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, orderBy) : null;
+    listJobs: async ({ txCtx, orderDirection, page, ...filter }) => {
+      const { orderColumn, sortColumn, conditions, params, paramTypes } = jobFilterQuery(filter);
+      const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, filter.orderBy) : null;
       const comparison = orderDirection === "desc" ? "<" : ">";
       const direction = orderDirection === "desc" ? "DESC" : "ASC";
-      const conditions = ["j.type_name = ?"];
-      const params: unknown[] = [typeName];
-      const paramTypes: DataType[] = [t.string()];
-      if (status !== undefined) conditions.push(`j.status = '${status}'`);
-      if (from) {
-        conditions.push(`j.${sortColumn} >= ?`);
-        params.push(formatTimestamp(from));
-        paramTypes.push(t.string());
-      }
-      if (to) {
-        conditions.push(`j.${sortColumn} <= ?`);
-        params.push(formatTimestamp(to));
-        paramTypes.push(t.string());
-      }
       if (cursor) {
         conditions.push(
           `(j.${sortColumn} ${comparison} ? OR (j.${sortColumn} = ? AND j.id ${comparison} ?))`,
@@ -2083,7 +2099,7 @@ ORDER BY w.ord`,
       const rows = await execute(
         txCtx,
         dynamic(
-          `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM {{prefix}}job j${usesStatusIndex ? " FORCE INDEX ({{name_prefix}}job_status_idx)" : ""} JOIN {{prefix}}job h ON h.id = j.chain_id WHERE ${conditions.join(" AND ")} ORDER BY j.${sortColumn} ${direction}, j.id ${direction} LIMIT ?`,
+          `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM {{prefix}}job j${sortColumn === "status_ts" ? " FORCE INDEX ({{name_prefix}}job_status_idx)" : ""} JOIN {{prefix}}job h ON h.id = j.chain_id WHERE ${conditions.join(" AND ")} ORDER BY j.${sortColumn} ${direction}, j.id ${direction} LIMIT ?`,
           { params: paramTypes, columns: dbJobRowColumns },
         ),
         params,
@@ -2097,7 +2113,7 @@ ORDER BY w.ord`,
           hasMore && lastRow
             ? encodeCursor({
                 type: "timestampWithId",
-                sortKey: orderBy,
+                sortKey: filter.orderBy,
                 value: lastRow[orderColumn] as string,
                 id: lastRow.id as string,
               })
@@ -2182,7 +2198,7 @@ ORDER BY w.ord`,
       };
     },
 
-    listWorkers: async ({ txCtx, typeName, status, orderDirection, page }) => {
+    listWorkers: async ({ txCtx, typeName, expired, orderDirection, page }) => {
       const cursor = page.cursor ? decodeTimestampWithIdCursor(page.cursor, "startedAt") : null;
       const comparison = orderDirection === "desc" ? "<" : ">";
       const direction = orderDirection === "desc" ? "DESC" : "ASC";
@@ -2194,11 +2210,9 @@ ORDER BY w.ord`,
         params.push(typeName);
         paramTypes.push(t.string());
       }
-      if (status !== undefined) {
+      if (expired !== undefined) {
         conditions.push(
-          status === "live"
-            ? "w.lease_until > UTC_TIMESTAMP(6)"
-            : "w.lease_until <= UTC_TIMESTAMP(6)",
+          !expired ? "w.lease_until > UTC_TIMESTAMP(6)" : "w.lease_until <= UTC_TIMESTAMP(6)",
         );
       }
       if (cursor) {

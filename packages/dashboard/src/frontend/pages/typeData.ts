@@ -6,9 +6,13 @@ import { type TypeWorkers, isStrandedType } from "../domain/workers.ts";
 
 const COUNT_CHUNK = 50;
 
+export type TypeHealth = "failing" | "overdue";
+
 export type TypeEntry<TStatus extends string> = {
   typeName: string;
   counts: { status: TStatus; count: CappedCount }[];
+  health: { health: TypeHealth; count: CappedCount }[];
+  due?: { count: CappedCount; oldestAgeMs: number | null };
   workers?: TypeWorkers;
 };
 
@@ -32,25 +36,28 @@ export const toStatusCounts = <TStatus extends string>(
 export const loadChainTypes = async (signal: AbortSignal): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getChainTypeNames({ signal });
   const counts = await chunked(names, async (chunk) =>
-    serverFns.countChainsByTypeName({ data: { typeNames: chunk }, signal }),
+    serverFns.countChains({ data: { typeNames: chunk }, signal }),
   );
   return counts.map((entry) => ({
     typeName: entry.typeName,
     counts: toStatusCounts(CHAIN_STATUSES, entry),
+    health: entry.overdue === null ? [] : [{ health: "overdue" as const, count: entry.overdue }],
   }));
 };
 
 export const loadJobTypes = async (signal: AbortSignal): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getJobTypeNames({ signal });
   const counts = await chunked(names, async (chunk) =>
-    serverFns.countJobsByTypeName({ data: { typeNames: chunk }, signal }),
+    serverFns.countJobs({ data: { typeNames: chunk }, signal }),
   );
   return counts.map((entry) => ({
     typeName: entry.typeName,
     counts: toStatusCounts(JOB_STATUSES, entry),
+    health: entry.failing === null ? [] : [{ health: "failing" as const, count: entry.failing }],
+    due: { count: entry.due, oldestAgeMs: entry.oldestDueAgeMs },
     workers: {
       ...entry.workers,
-      stranded: isStrandedType({ pending: entry.pending, liveWorkerCount: entry.workers.live }),
+      stranded: isStrandedType({ due: entry.due, liveWorkerCount: entry.workers.live }),
     },
   }));
 };
@@ -63,6 +70,10 @@ export const countOf = <TStatus extends string>(
     .filter((statusCount) => statuses.includes(statusCount.status))
     .reduce((sum, statusCount) => sum + statusCount.count.count, 0);
 
+export const needsAttention = <TStatus extends string>(entry: TypeEntry<TStatus>): boolean =>
+  entry.workers?.stranded === true ||
+  entry.health.some((healthCount) => healthCount.count.count > 0);
+
 export const narrowToStatuses = <TStatus extends string>(
   entries: TypeEntry<TStatus>[],
   statuses: readonly TStatus[],
@@ -74,8 +85,21 @@ export const narrowToStatuses = <TStatus extends string>(
     }))
     .filter((entry) => entry.counts.some((statusCount) => statusCount.count.count > 0));
 
+export const narrowToHealth = <TStatus extends string>(
+  entries: TypeEntry<TStatus>[],
+  health: TypeHealth | "no-live-workers",
+): TypeEntry<TStatus>[] =>
+  entries.filter((entry) =>
+    health === "no-live-workers"
+      ? entry.workers?.stranded === true
+      : entry.health.some(
+          (healthCount) => healthCount.health === health && healthCount.count.count > 0,
+        ),
+  );
+
 export const typeListHref = (
   base: "/chains" | "/jobs",
   typeName: string,
-  status?: string,
-): string => `${base}?typeName=${encodeURIComponent(typeName)}${status ? `&status=${status}` : ""}`;
+  filter?: { status?: string; health?: TypeHealth },
+): string =>
+  `${base}?typeName=${encodeURIComponent(typeName)}${filter?.status ? `&status=${filter.status}` : ""}${filter?.health ? `&health=${filter.health}` : ""}`;

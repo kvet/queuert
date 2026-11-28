@@ -1,6 +1,8 @@
+import { isPositiveSafeInteger } from "@queuert/helpers/number";
+
 import { JobsTypeMismatchError } from "../errors.ts";
 import type { JobTypes } from "../job-types/job-types.ts";
-import type { StateJob, StateJobInfo } from "../state-adapter/state-adapter.ts";
+import type { StateJob, StateJobFilter, StateJobInfo } from "../state-adapter/state-adapter.ts";
 import type { AnyJob } from "./job.types.ts";
 
 export type * from "./job.types.ts";
@@ -86,4 +88,50 @@ export const assertJobsTypeName = (
       actualTypeNames: mismatched.map(({ actualTypeName }) => actualTypeName),
     },
   );
+};
+
+export const toStateJobFilter = (filter: {
+  typeName: string;
+  minConsecutiveFailures?: number;
+  from?: Date;
+  to?: Date;
+  status?: string;
+  orderBy?: string;
+}): StateJobFilter => {
+  if (
+    filter.minConsecutiveFailures !== undefined &&
+    !isPositiveSafeInteger(filter.minConsecutiveFailures)
+  ) {
+    throw new Error(
+      `minConsecutiveFailures must be a positive integer (got ${String(filter.minConsecutiveFailures)})`,
+    );
+  }
+  if (
+    filter.minConsecutiveFailures !== undefined &&
+    filter.orderBy !== undefined &&
+    filter.orderBy !== "createdAt"
+  ) {
+    throw new Error(
+      `Jobs filtered by minConsecutiveFailures are ordered by createdAt (got orderBy "${filter.orderBy}")`,
+    );
+  }
+  return {
+    typeName: filter.typeName,
+    minConsecutiveFailures: filter.minConsecutiveFailures,
+    from: filter.from,
+    to: filter.to,
+    status: filter.status,
+    orderBy:
+      filter.orderBy ??
+      (filter.minConsecutiveFailures !== undefined ? "createdAt" : undefined) ??
+      (
+        {
+          blocked: "scheduledAt",
+          pending: "scheduledAt",
+          running: "attemptAt",
+          completed: "completedAt",
+        } as Record<string, string>
+      )[filter.status ?? ""] ??
+      "createdAt",
+  } as StateJobFilter;
 };

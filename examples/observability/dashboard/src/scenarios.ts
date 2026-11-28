@@ -4,6 +4,7 @@ import {
   type JobTypesDefinitions,
   type StateAdapter,
   type TxHooks,
+  createHealthDefinitions,
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
@@ -128,6 +129,14 @@ export const jobTypes = defineJobTypes<{
    */
   "render-invoice-pdf": { entry: true; input: { invoiceId: string }; output: { url: string } };
 }>();
+
+export const healthDefinitions = createHealthDefinitions({
+  jobTypes,
+  definitions: {
+    "sync-to-crm": { minConsecutiveFailures: 2 },
+    "render-invoice-pdf": { chainOverdueMs: 1_000 },
+  },
+});
 
 const DASHBOARD_PAGE_SIZE = 100;
 const HOUR_MS = 60 * 60 * 1000;
@@ -411,7 +420,8 @@ export const populateScenarios = async ({
     }),
   );
 
-  // Scenario 10: Failures in a row — two failed attempts, the next one an hour ahead
+  // Scenario 10: Failures in a row — two failed attempts, the next one an hour ahead; the job is
+  // failing from the second
   const failingChain = transaction((ctx) =>
     client.createChain({ ...ctx, typeName: "sync-to-crm", input: { accountId: "acct-42" } }),
   );
@@ -419,7 +429,8 @@ export const populateScenarios = async ({
     await sleep(10);
   }
 
-  // Scenario 11: Reschedule reason — the handler asks to come back in an hour
+  // Scenario 11: Reschedule reason — the handler asks to come back in an hour; the chain is overdue
+  // a second after it starts
   const rescheduledChain = transaction((ctx) =>
     client.createChain({ ...ctx, typeName: "render-invoice-pdf", input: { invoiceId: "INV-7" } }),
   );

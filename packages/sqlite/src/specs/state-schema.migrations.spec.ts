@@ -191,6 +191,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           "queuert_job_blocker",
           "queuert_job_blocker_chain_idx",
           "queuert_job_completed_idx",
+          "queuert_job_failing_idx",
           "queuert_job_idx",
           "queuert_job_pending_idx",
           "queuert_job_running_idx",
@@ -314,7 +315,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
     );
 
     it(
-      "counts one failure for a job that stored an attempt error, and none for a job without one",
+      "counts one failure for a job that stored an attempt error, and none for a job without one, and lists the failing one",
       { timeout: 60_000 },
       async ({ database: { provider, adapter } }) => {
         await migrateThroughHistory(provider, "queuert_", [INSTALL]);
@@ -342,6 +343,14 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           lastAttemptError: null,
           lastRescheduleReason: null,
         });
+        const failingJobs = await adapter.listJobs({
+          typeName: "legacy",
+          minConsecutiveFailures: 1,
+          orderBy: "createdAt",
+          orderDirection: "asc",
+          page: { limit: 10 },
+        });
+        expect(failingJobs.items.map((job) => job.id)).toEqual([failedJobId]);
       },
     );
   });

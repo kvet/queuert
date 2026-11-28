@@ -1,5 +1,14 @@
 import { errorResponse, handleRpc } from "@queuert/rpc/server";
-import type { Client } from "queuert";
+import {
+  type BaseJobTypeDefinitions,
+  type Client,
+  type HealthDefinitions,
+  mergeHealthDefinitions,
+} from "queuert";
+import type {
+  ExtraHealthDefinitionsTypeNames,
+  ValidatedHealthDefinitionsInput,
+} from "queuert/internal";
 
 import { renderHtml } from "./html.ts";
 import { serverFns } from "./serverFns.ts";
@@ -31,15 +40,41 @@ const loadAssets = async (): Promise<Assets | null> => {
  * ```
  *
  * @param options - Dashboard configuration.
+ * @throws DuplicateJobTypeError if two `healthDefinitions` slices define the same job type.
+ * @throws TypeError if two `healthDefinitions` slices set different `healthDefault`s.
  * @experimental
  */
-export const createDashboard = (options: {
+export const createDashboard = <
+  TJobTypeDefinitions extends BaseJobTypeDefinitions,
+  const THealthDefinitions extends HealthDefinitions | readonly HealthDefinitions[] =
+    HealthDefinitions,
+>(options: {
   /** The Queuert client the dashboard reads jobs, chains and workers from, over a state adapter of either mode. */
-  client: Client<any, any>;
+  client: Client<TJobTypeDefinitions, any>;
+  /**
+   * Health thresholds from `createHealthDefinitions`, one slice or an array of slices. With them,
+   * the type, chain and job lists get a Health filter, job types failing counts and chain types
+   * overdue counts, and jobs are labelled failing and chains overdue; a type without its own
+   * threshold takes the `healthDefault`'s, so with the default `healthDefault` every job type is
+   * measured for failing. Slices must cover only the client's job types and must not share job
+   * types: both are type errors, and an overlap, or slices setting different `healthDefault`s,
+   * throws at runtime.
+   *
+   * @experimental
+   */
+  healthDefinitions?: [
+    ExtraHealthDefinitionsTypeNames<THealthDefinitions, TJobTypeDefinitions>,
+  ] extends [never]
+    ? ValidatedHealthDefinitionsInput<THealthDefinitions> & THealthDefinitions
+    : `Error: health definitions contain job types unknown to the client: ${ExtraHealthDefinitionsTypeNames<THealthDefinitions, TJobTypeDefinitions> & string}`;
   /** Mount prefix without trailing slash (e.g. `'/internal/queuert'`). Defaults to `''` (root). */
   basePath?: string;
 }): { fetch: (request: Request) => Response | Promise<Response> } => {
   const { client } = options;
+  const healthDefinitions =
+    options.healthDefinitions === undefined
+      ? undefined
+      : (mergeHealthDefinitions(options.healthDefinitions as never) as HealthDefinitions);
   const basePath = options.basePath?.replace(/\/+$/, "") ?? "";
 
   const handleRequest = async (request: Request): Promise<Response> => {
@@ -53,7 +88,7 @@ export const createDashboard = (options: {
     if (localPath === "/api" || localPath.startsWith("/api/")) {
       if (localPath !== "/api/rpc") return errorResponse("Not found", 404);
       try {
-        return await handleRpc(request, { client }, serverFns);
+        return await handleRpc(request, { client, healthDefinitions }, serverFns);
       } catch (err) {
         return errorResponse(err instanceof Error ? err.message : String(err), 500);
       }

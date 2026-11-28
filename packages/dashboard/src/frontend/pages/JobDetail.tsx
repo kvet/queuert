@@ -1,4 +1,4 @@
-import { Box, Pips, StatusPill } from "@queuert/ui/components";
+import { Box, Chip, Pips, StatusPill, WarningIcon } from "@queuert/ui/components";
 import { shortId } from "@queuert/ui/lib";
 import { useParams } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
@@ -96,6 +96,16 @@ export const JobDetail = () => {
                 {job().typeName}
               </span>
               <StatusPill status={job().status} />
+              <Show when={job().failing}>
+                <Chip
+                  tone="danger"
+                  title={`${job().consecutiveFailures} attempts in a row failed`}
+                  class="shrink-0 font-normal tracking-normal"
+                >
+                  <WarningIcon size={12} class="shrink-0 text-error-dot" />
+                  failing
+                </Chip>
+              </Show>
               <Show when={phase().phase === "rescheduledAfterError"}>
                 <span class="rounded-xs border border-error-border bg-error-bg px-2 py-0.5 text-xs font-medium text-error-fg">
                   Rescheduled after error
@@ -153,7 +163,7 @@ export const JobDetail = () => {
                     hint="The reason a handler or client gave when it last rescheduled the job."
                     wide
                   >
-                    <span class="break-words">{reason()}</span>
+                    <span class="wrap-break-word">{reason()}</span>
                   </Fact>
                 )}
               </Show>

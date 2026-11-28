@@ -44,14 +44,14 @@ export const chainCountsQuery = (typeName: string) =>
   queryOptions({
     queryKey: ["chains", "counts", typeName],
     queryFn: async ({ signal }) =>
-      (await serverFns.countChainsByTypeName({ data: { typeNames: [typeName] }, signal }))[0],
+      (await serverFns.countChains({ data: { typeNames: [typeName] }, signal }))[0],
   });
 
 export const jobCountsQuery = (typeName: string) =>
   queryOptions({
     queryKey: ["jobs", "counts", typeName],
     queryFn: async ({ signal }) =>
-      (await serverFns.countJobsByTypeName({ data: { typeNames: [typeName] }, signal }))[0],
+      (await serverFns.countJobs({ data: { typeNames: [typeName] }, signal }))[0],
   });
 
 type ListParams<TList> = TList extends (options: { data: infer TData }) => unknown

@@ -108,11 +108,40 @@ const typeNames = [
 const readAll = async (stateAdapter: RedisStateAdapter, workerIds: string[]) => ({
   jobTypeNames: (await stateAdapter.getJobTypeNames({})).toSorted(),
   chainTypeNames: (await stateAdapter.getChainTypeNames({})).toSorted(),
-  jobCounts: await stateAdapter.countJobsByTypeName({ typeNames }),
-  chainCounts: await stateAdapter.countChainsByTypeName({ typeNames }),
-  workerCounts: await stateAdapter.countWorkers({}),
-  workerCountsByType: await stateAdapter.countWorkersByTypeName({ typeNames }),
-  runningByWorker: await stateAdapter.countRunningJobsByWorkerId({ workerIds }),
+  jobCounts: await stateAdapter.countJobs({
+    filters: typeNames.flatMap((typeName) => [
+      { typeName, orderBy: "createdAt" as const },
+      { typeName, status: "blocked" as const, orderBy: "createdAt" as const },
+      { typeName, status: "pending" as const, orderBy: "createdAt" as const },
+      { typeName, status: "running" as const, orderBy: "createdAt" as const },
+      { typeName, status: "completed" as const, orderBy: "createdAt" as const },
+      { typeName, orderBy: "createdAt" as const, minConsecutiveFailures: 1 },
+      { typeName, orderBy: "createdAt" as const, minConsecutiveFailures: 2 },
+      {
+        typeName,
+        status: "pending" as const,
+        orderBy: "createdAt" as const,
+        minConsecutiveFailures: 1,
+      },
+    ]),
+  }),
+  chainCounts: await stateAdapter.countChains({
+    filters: typeNames.flatMap((typeName) => [
+      { typeName, orderBy: "createdAt" as const },
+      { typeName, status: "running" as const, orderBy: "createdAt" as const },
+      { typeName, status: "completed" as const, orderBy: "createdAt" as const },
+    ]),
+  }),
+  workerCounts: await stateAdapter.countWorkers({
+    filters: [
+      { expired: false },
+      { expired: true },
+      ...typeNames.flatMap((typeName) => [false, true].map((expired) => ({ typeName, expired }))),
+    ],
+  }),
+  runningByWorker: await stateAdapter.countWorkerJobs({
+    filters: workerIds.map((workerId) => ({ workerId })),
+  }),
   jobs: await Promise.all(
     typeNames.flatMap((typeName) =>
       (

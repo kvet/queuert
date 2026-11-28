@@ -2,15 +2,18 @@ import { chunk } from "@queuert/helpers/chunk";
 import { createLatch } from "@queuert/helpers/latch";
 import type { MigrationResult } from "@queuert/typed-sql";
 import {
+  type OrderDirection,
   type Page,
   type RetryConfig,
   type ScheduleOptions,
   type StateAdapter,
   type StateChain,
+  type StateChainFilter,
   type StateChainInfo,
   type StateChainStatus,
   type StateCount,
   type StateJob,
+  type StateJobFilter,
   type StateJobInfo,
   type StateWorkerInfo,
   createTxHooks,
@@ -358,8 +361,8 @@ export const createRedisStateAdapter = ({
    */
   maxBlockersPerJob?: number;
   /**
-   * Per-status count at which `countChainsByTypeName` and `countJobsByTypeName` stop
-   * counting and report `hasMore: true`.
+   * Count at which `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` stop counting
+   * a filter and report `hasMore: true`.
    *
    * @defaultValue `10_000`
    */
@@ -464,6 +467,14 @@ export const createRedisStateAdapter = ({
       value === undefined ? undefined : deserializeJob(value as StoredJob),
     );
 
+  const peekJobs = async (
+    tx: RedisStoreTransaction,
+    ids: string[],
+  ): Promise<(DbJob | undefined)[]> =>
+    (await tx.peekRecords(ids.map(keys.job))).map((value) =>
+      value === undefined ? undefined : deserializeJob(value as StoredJob),
+    );
+
   const loadJob = async (tx: RedisStoreTransaction, id: string): Promise<DbJob | undefined> =>
     (await loadJobs(tx, [id]))[0];
 
@@ -501,6 +512,115 @@ export const createRedisStateAdapter = ({
         tail: tail === undefined ? undefined : jobInfo(tail),
       };
     });
+  };
+
+  const filterBatches = async function* (
+    members: AsyncGenerator<ZsetMember>,
+    keep: (batch: ZsetMember[]) => Promise<boolean[]>,
+  ): AsyncGenerator<ZsetMember> {
+    let batch: ZsetMember[] = [];
+    const flush = async () => {
+      const kept = await keep(batch);
+      const result = batch.filter((_, index) => kept[index]);
+      batch = [];
+      return result;
+    };
+    for await (const member of members) {
+      batch.push(member);
+      if (batch.length >= 200) yield* await flush();
+    }
+    if (batch.length > 0) yield* await flush();
+  };
+
+  const jobFilterRange = ({
+    typeName,
+    minConsecutiveFailures,
+    from,
+    to,
+    status,
+    orderBy,
+  }: StateJobFilter) => ({
+    key:
+      minConsecutiveFailures === undefined
+        ? keys.jobs(orderBy, status ?? "all", typeName)
+        : keys.failingJobs(typeName),
+    min: from?.getTime() ?? -Infinity,
+    max: to?.getTime() ?? Infinity,
+    scanned:
+      minConsecutiveFailures !== undefined && (minConsecutiveFailures > 1 || status !== undefined),
+  });
+
+  const matchingJobMembers = (
+    tx: RedisStoreTransaction,
+    filter: StateJobFilter,
+    { direction, after, limit }: { direction: OrderDirection; after?: ZsetMember; limit: number },
+  ): AsyncGenerator<ZsetMember> => {
+    const { key, min, max, scanned } = jobFilterRange(filter);
+    const scan = tx.zscan(key, {
+      direction,
+      min,
+      max,
+      after,
+      batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
+    });
+    return scanned
+      ? filterBatches(scan, async (batch) =>
+          (
+            await peekJobs(
+              tx,
+              batch.map(({ member }) => member),
+            )
+          ).map(
+            (job) =>
+              job !== undefined &&
+              job.consecutiveFailures >= filter.minConsecutiveFailures! &&
+              (filter.status === undefined || job.status === filter.status),
+          ),
+        )
+      : scan;
+  };
+
+  const chainFilterRange = ({
+    typeName,
+    blocking,
+    from,
+    to,
+    status,
+    orderBy,
+  }: StateChainFilter) => ({
+    key: (blocking === true ? keys.blockingChains : keys.chains)(
+      orderBy,
+      status ?? "all",
+      typeName,
+    ),
+    min: from?.getTime() ?? -Infinity,
+    max: to?.getTime() ?? Infinity,
+    scanned: blocking === false,
+  });
+
+  const matchingChainMembers = (
+    tx: RedisStoreTransaction,
+    filter: StateChainFilter,
+    { direction, after, limit }: { direction: OrderDirection; after?: ZsetMember; limit: number },
+  ): AsyncGenerator<ZsetMember> => {
+    const { key, min, max, scanned } = chainFilterRange(filter);
+    const scan = tx.zscan(key, {
+      direction,
+      min,
+      max,
+      after,
+      batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
+    });
+    return scanned
+      ? filterBatches(scan, async (batch) =>
+          (
+            await tx.counterValues(
+              keys.blockerReferences,
+              batch.map(({ member }) => member),
+            )
+          ).map((references) => references <= 0),
+        )
+      : scan;
   };
 
   const newChainView = (head: DbJob): StateChain => ({
@@ -698,18 +818,6 @@ export const createRedisStateAdapter = ({
       prev ? schema.workerIndexEntries(serializeWorker(prev)) : undefined,
       stored ? schema.workerIndexEntries(stored) : undefined,
     );
-  };
-
-  const countWorkersByLease = async (
-    tx: RedisStoreTransaction,
-    pairs: [string, string][],
-  ): Promise<{ live: number; expired: number }[]> => {
-    const nowMs = Date.now();
-    const [totals, live] = await Promise.all([
-      tx.zcardMany(pairs.map(([leaseKey]) => leaseKey)),
-      tx.zcountMany(pairs.map(([leaseKey]) => ({ key: leaseKey, min: nowMs + 1, max: Infinity }))),
-    ]);
-    return pairs.map((_, index) => ({ live: live[index], expired: totals[index] - live[index] }));
   };
 
   const unlockedDue = async (
@@ -1409,110 +1517,101 @@ export const createRedisStateAdapter = ({
     getJobTypeNames: async ({ txCtx }) =>
       withRead(txCtx, async (tx) => [...(await tx.counterEntries(keys.jobTypeNames)).keys()]),
 
-    countChainsByTypeName: async ({ txCtx, typeNames }) =>
+    countChains: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) => {
-        const counts = await tx.zcardMany(
-          typeNames.flatMap((typeName) => [
-            keys.chains("createdAt", "running", typeName),
-            keys.chains("createdAt", "completed", typeName),
-          ]),
-        );
-        return typeNames.map((_, index) => ({
-          running: capCount(counts[index * 2], countCap),
-          completed: capCount(counts[index * 2 + 1], countCap),
-        }));
+        const ranges = filters.map(chainFilterRange);
+        const counts = await tx.zcountMany(ranges.filter((range) => !range.scanned));
+        let countIndex = 0;
+        const results: StateCount[] = [];
+        for (const [index, range] of ranges.entries()) {
+          results.push(
+            capCount(
+              range.scanned
+                ? (
+                    await takeMembers(
+                      matchingChainMembers(tx, filters[index], {
+                        direction: "asc",
+                        limit: countCap,
+                      }),
+                      countCap + 1,
+                    )
+                  ).length
+                : counts[countIndex++],
+              countCap,
+            ),
+          );
+        }
+        return results;
       }),
 
-    countJobsByTypeName: async ({ txCtx, typeNames }) =>
+    countJobs: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) => {
-        const statuses = ["blocked", "pending", "running", "completed"] as const;
-        const counts = await tx.zcardMany(
-          typeNames.flatMap((typeName) =>
-            statuses.map((status) => keys.jobs("createdAt", status, typeName)),
-          ),
-        );
-        return typeNames.map((_, index) => ({
-          blocked: capCount(counts[index * 4], countCap),
-          pending: capCount(counts[index * 4 + 1], countCap),
-          running: capCount(counts[index * 4 + 2], countCap),
-          completed: capCount(counts[index * 4 + 3], countCap),
-        }));
+        const ranges = filters.map(jobFilterRange);
+        const counts = await tx.zcountMany(ranges.filter((range) => !range.scanned));
+        let countIndex = 0;
+        const results: StateCount[] = [];
+        for (const [index, range] of ranges.entries()) {
+          results.push(
+            capCount(
+              range.scanned
+                ? (
+                    await takeMembers(
+                      matchingJobMembers(tx, filters[index], { direction: "asc", limit: countCap }),
+                      countCap + 1,
+                    )
+                  ).length
+                : counts[countIndex++],
+              countCap,
+            ),
+          );
+        }
+        return results;
       }),
 
-    countWorkers: async ({ txCtx }) =>
-      withRead(txCtx, async (tx) => (await countWorkersByLease(tx, [[keys.workerLeases, ""]]))[0]),
+    countWorkers: async ({ txCtx, filters }) =>
+      withRead(txCtx, async (tx) => {
+        const nowMs = Date.now();
+        const counts = await tx.zcountMany(
+          filters.map(({ typeName, expired }) => ({
+            key: typeName === undefined ? keys.workerLeases : keys.workerLeasesOfType(typeName),
+            min: expired === false ? nowMs + 1 : -Infinity,
+            max: expired === true ? nowMs : Infinity,
+          })),
+        );
+        return counts.map((count) => capCount(count, countCap));
+      }),
 
-    countWorkersByTypeName: async ({ txCtx, typeNames }) =>
+    countWorkerJobs: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) =>
-        countWorkersByLease(
-          tx,
-          typeNames.map((typeName) => [keys.workerLeasesOfType(typeName), typeName]),
+        (await tx.zcardMany(filters.map(({ workerId }) => keys.running(workerId)))).map((count) =>
+          capCount(count, countCap),
         ),
       ),
 
-    countRunningJobsByWorkerId: async ({ txCtx, workerIds }) =>
-      withRead(txCtx, async (tx) => tx.zcardMany(workerIds.map(keys.running))),
-
-    listChains: async ({
-      txCtx,
-      typeName,
-      blocking,
-      from,
-      to,
-      status,
-      orderBy,
-      orderDirection,
-      page,
-    }) =>
+    listChains: async ({ txCtx, orderDirection, page, ...filter }) =>
       withRead(txCtx, async (tx) => {
-        const members: ZsetMember[] = [];
-        const batchSize = blocking === false ? 200 : scanBatchSize(page.limit);
-        let batch: ZsetMember[] = [];
-        const flush = async () => {
-          if (batch.length === 0) return;
-          const references =
-            blocking !== false
-              ? undefined
-              : await tx.counterValues(
-                  keys.blockerReferences,
-                  batch.map(({ member }) => member),
-                );
-          for (const [index, member] of batch.entries()) {
-            if (references !== undefined && references[index] > 0) continue;
-            if (members.length <= page.limit) members.push(member);
-          }
-          batch = [];
-        };
-        const chainsKey = blocking === true ? keys.blockingChains : keys.chains;
-        for await (const member of tx.zscan(chainsKey(orderBy, status ?? "all", typeName), {
-          direction: orderDirection,
-          min: from?.getTime(),
-          max: to?.getTime(),
-          after: timestampCursorStart(page.cursor, orderBy),
-          batchSize,
-        })) {
-          batch.push(member);
-          if (batch.length >= batchSize) await flush();
-          if (members.length > page.limit) break;
-        }
-        await flush();
+        const members = await takeMembers(
+          matchingChainMembers(tx, filter, {
+            direction: orderDirection,
+            after: timestampCursorStart(page.cursor, filter.orderBy),
+            limit: page.limit,
+          }),
+          page.limit + 1,
+        );
         const heads = await loadPresentJobs(
           tx,
           members.slice(0, page.limit).map(({ member }) => member),
         );
-        return timestampPage(await chainViews(tx, heads), members, page.limit, orderBy);
+        return timestampPage(await chainViews(tx, heads), members, page.limit, filter.orderBy);
       }),
 
-    listJobs: async (params) =>
-      withRead(params.txCtx, async (tx) => {
-        const { typeName, from, to, status, orderBy, orderDirection, page } = params;
+    listJobs: async ({ txCtx, orderDirection, page, ...filter }) =>
+      withRead(txCtx, async (tx) => {
         const members = await takeMembers(
-          tx.zscan(keys.jobs(orderBy, status ?? "all", typeName), {
+          matchingJobMembers(tx, filter, {
             direction: orderDirection,
-            min: from?.getTime(),
-            max: to?.getTime(),
-            after: timestampCursorStart(page.cursor, orderBy),
-            batchSize: scanBatchSize(page.limit),
+            after: timestampCursorStart(page.cursor, filter.orderBy),
+            limit: page.limit,
           }),
           page.limit + 1,
         );
@@ -1520,7 +1619,7 @@ export const createRedisStateAdapter = ({
           tx,
           members.slice(0, page.limit).map(({ member }) => member),
         );
-        return timestampPage(await jobViews(tx, jobs), members, page.limit, orderBy);
+        return timestampPage(await jobViews(tx, jobs), members, page.limit, filter.orderBy);
       }),
 
     listChainJobs: async ({ txCtx, chainId, orderDirection, page }) =>
@@ -1574,7 +1673,7 @@ export const createRedisStateAdapter = ({
         return timestampPage(await jobViews(tx, jobs), members, page.limit, "createdAt");
       }),
 
-    listWorkers: async ({ txCtx, typeName, status, orderDirection, page }) =>
+    listWorkers: async ({ txCtx, typeName, expired, orderDirection, page }) =>
       withRead(txCtx, async (tx) => {
         const nowMs = Date.now();
         const workers: DbWorker[] = [];
@@ -1587,7 +1686,7 @@ export const createRedisStateAdapter = ({
           for (const [index, value] of values.entries()) {
             if (value === undefined) continue;
             const worker = deserializeWorker(value as StoredWorker);
-            if (status !== undefined && isLive(worker, nowMs) !== (status === "live")) continue;
+            if (expired !== undefined && isLive(worker, nowMs) === expired) continue;
             if (members.length <= page.limit) {
               members.push(batch[index]);
               workers.push(worker);

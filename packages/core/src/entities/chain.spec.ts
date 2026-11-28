@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ChainsTypeMismatchError } from "../errors.ts";
 import { createNoopJobTypes } from "../job-types/job-types.ts";
 import type { StateChain, StateChainInfo, StateJobInfo } from "../state-adapter/state-adapter.ts";
-import { assertChainsTypeName, mapStateChainToChain } from "./chain.ts";
+import { assertChainsTypeName, mapStateChainToChain, toStateChainFilter } from "./chain.ts";
 
 const headJob: StateJobInfo = {
   id: "chain-1",
@@ -152,5 +152,21 @@ describe("assertChainsTypeName", () => {
         actualTypeNames: ["other", "another"],
       }),
     );
+  });
+});
+
+describe("toStateChainFilter", () => {
+  it("orders completed chains by completedAt and the rest by createdAt unless orderBy is given", () => {
+    expect(toStateChainFilter({ typeName: "place-order", status: "completed" }).orderBy).toBe(
+      "completedAt",
+    );
+    expect(toStateChainFilter({ typeName: "place-order", status: "running" }).orderBy).toBe(
+      "createdAt",
+    );
+    expect(toStateChainFilter({ typeName: "place-order" }).orderBy).toBe("createdAt");
+    expect(
+      toStateChainFilter({ typeName: "place-order", status: "completed", orderBy: "createdAt" })
+        .orderBy,
+    ).toBe("createdAt");
   });
 });

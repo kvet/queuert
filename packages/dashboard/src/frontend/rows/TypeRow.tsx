@@ -1,10 +1,12 @@
-import { Chip, RowLink, WarningIcon } from "@queuert/ui/components";
+import { Chip, ClockIcon, RowLink, WarningIcon } from "@queuert/ui/components";
 import type { AnyStatus } from "@queuert/ui/lib";
 import { For, Match, Show, Switch } from "solid-js";
 
 import { appHref } from "../base.ts";
 import { type CappedCount, formatCount } from "../domain/counts.ts";
+import { formatDuration } from "../domain/duration.ts";
 import type { TypeWorkers } from "../domain/workers.ts";
+import type { TypeHealth } from "../pages/typeData.ts";
 
 const WorkersChip = (props: { typeName: string; workers: TypeWorkers }) => (
   <Switch>
@@ -45,7 +47,9 @@ const WorkersChip = (props: { typeName: string; workers: TypeWorkers }) => (
 export const TypeRow = (props: {
   typeName: string;
   counts: { status: AnyStatus; count: CappedCount }[];
-  href: (status?: AnyStatus) => string;
+  health: { health: TypeHealth; count: CappedCount }[];
+  due?: { count: CappedCount; oldestAgeMs: number | null };
+  href: (filter?: { status?: AnyStatus; health?: TypeHealth }) => string;
   workers?: TypeWorkers;
 }) => (
   <li class="relative px-4 py-3 hover:bg-surface-2/50">
@@ -64,12 +68,46 @@ export const TypeRow = (props: {
           {(statusCount) => (
             <Show when={statusCount.count.count > 0}>
               <Chip
-                href={appHref(props.href(statusCount.status))}
+                href={appHref(props.href({ status: statusCount.status }))}
                 status={statusCount.status}
                 class="tabular-nums hover:text-fg"
               >
                 <span class="font-medium text-fg">{formatCount(statusCount.count)}</span>
                 {statusCount.status}
+              </Chip>
+            </Show>
+          )}
+        </For>
+        <Show when={props.due?.count.count ? props.due : undefined}>
+          {(due) => (
+            <Chip
+              href={appHref(`${props.href({ status: "pending" })}&orderDirection=asc`)}
+              class="tabular-nums hover:text-fg"
+            >
+              <ClockIcon size={12} class="shrink-0" />
+              <span class="font-medium text-fg">{formatCount(due().count)}</span>
+              due
+              <Show when={due().oldestAgeMs}>
+                {(oldestAgeMs) => <span>· oldest {formatDuration(oldestAgeMs())}</span>}
+              </Show>
+            </Chip>
+          )}
+        </Show>
+        <For each={props.health}>
+          {(healthCount) => (
+            <Show when={healthCount.count.count > 0}>
+              <Chip
+                href={appHref(props.href({ health: healthCount.health }))}
+                tone={healthCount.health === "failing" ? "danger" : "caution"}
+                class="tabular-nums"
+              >
+                {healthCount.health === "failing" ? (
+                  <WarningIcon size={12} class="shrink-0 text-error-dot" />
+                ) : (
+                  <ClockIcon size={12} class="shrink-0 text-status-pending-dot" />
+                )}
+                <span class="font-medium">{formatCount(healthCount.count)}</span>
+                {healthCount.health}
               </Chip>
             </Show>
           )}

@@ -1,13 +1,13 @@
 # Short term
 
-- [TASK] Failing and overdue. See `design/failing-and-overdue.md`.
-- [TASK] State gauges. See `design/state-gauges.md`.
 - [EPIC] Redis state adapter performance and open problems. See `design/redis-state-adapter-performance.md`.
 - [EPIC] MongoDB adapter. See `design/mongodb-adapter.md`.
+- [TASK] Fix slow list blockers and blocking query
 
 # Medium term
 
 - [TASK] Built-in cleanup. See `design/builtin-cleanup.md`.
+- [TASK] Built-in state metrics. See `design/builtin-state-metrics.md`.
 - [TASK] Move the hand-rolled overlays (the dashboard's chain actions menu and mobile menu, the docs mobile drawer, the dashboard's `Fact` hint) onto Kobalte's `DropdownMenu`, `Popover`, `Dialog` and `Tooltip` once they work on Solid 2: on `@kobalte/core@2.0.0-alpha.5` the dialog ignores Escape and the popover never renders its content
 - [EPIC] Chain identity. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-identity.md`.
   - [TASK] List chains by identity — `listChains` gains an `identity` filter to page through the full recurrence history of a key

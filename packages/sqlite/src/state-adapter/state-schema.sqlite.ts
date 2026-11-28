@@ -108,5 +108,9 @@ CREATE INDEX {{table_prefix}}chain_blocking_idx
 ON {{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0 AND blocking = 1`),
   sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_failing_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE consecutive_failures > 0`),
+  sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v${SCHEMA_VERSION} (id INTEGER PRIMARY KEY)`),
 ];

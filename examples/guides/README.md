@@ -16,6 +16,7 @@ The runnable code behind the [guides](https://kvet.github.io/queuert/guides/). E
 - `src/queries.ts` — [Queries](https://kvet.github.io/queuert/guides/queries/)
 - `src/scheduling.ts` — [Scheduling](https://kvet.github.io/queuert/guides/scheduling/)
 - `src/signals.ts` — [Job Processing](https://kvet.github.io/queuert/how-it-works/job-processing/)
+- `src/state-metrics.ts` — [State Metrics](https://kvet.github.io/queuert/guides/state-metrics/)
 - `src/timeouts.ts` — [Timeouts](https://kvet.github.io/queuert/guides/timeouts/)
 - `src/workerless-outcomes.ts` — [Workerless Outcomes](https://kvet.github.io/queuert/guides/workerless-outcomes/)
 

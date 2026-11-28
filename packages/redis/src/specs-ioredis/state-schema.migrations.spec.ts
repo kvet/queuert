@@ -294,7 +294,9 @@ describe("Redis state adapter migrations", () => {
     expect(completed!.chain.blocking).toBe(true);
   });
 
-  it("counts one failure for a v1 job that kept an attempt error", async ({ setup }) => {
+  it("counts one failure for a v1 job that kept an attempt error and lists it as failing", async ({
+    setup,
+  }) => {
     const { client, keyPrefix } = setup;
     await using stateAdapter = setup.createStateAdapter();
     const v1Job = (id: string) => ({
@@ -321,6 +323,7 @@ describe("Redis state adapter migrations", () => {
       u: JSON.stringify({ input: [], blockers: [] }),
     });
     await client.zadd(`${keyPrefix}jobs:createdAt:all:charge-card`, 0, "failed", 0, "waiting");
+    await client.zadd(`${keyPrefix}chains:createdAt:all:charge-card`, 0, "failed", 0, "waiting");
     await client.hset(`${keyPrefix}job-type-names`, "charge-card", "2");
     await client.sadd(`${keyPrefix}schema-fences`, "1");
     await client.sadd(`${keyPrefix}migrations`, "001_schema_fence_v1");
@@ -333,6 +336,14 @@ describe("Redis state adapter migrations", () => {
       { consecutiveFailures: 1, lastAttemptError: "card declined", lastRescheduleReason: null },
       { consecutiveFailures: 0, lastAttemptError: null, lastRescheduleReason: null, input: [] },
     ]);
+    const failingJobs = await stateAdapter.listJobs({
+      typeName: "charge-card",
+      minConsecutiveFailures: 1,
+      orderBy: "createdAt",
+      orderDirection: "asc",
+      page: { limit: 10 },
+    });
+    expect(failingJobs.items.map((job) => job.id)).toEqual(["failed"]);
   });
 
   it("keeps a job write that lands while 002_schema_v2 rewrites consecutive failures", async ({

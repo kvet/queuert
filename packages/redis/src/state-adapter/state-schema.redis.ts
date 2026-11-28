@@ -16,6 +16,7 @@ export type IndexedJob = {
   attemptAt: number | null;
   attemptBy: string | null;
   chainCompletedAt: number | null;
+  consecutiveFailures: number;
   blocking: boolean;
   blockers: { blockedByChainId: string }[];
 };
@@ -36,6 +37,7 @@ export type IndexDefinition<TRecord> = {
   name: string;
   type: "zset" | "set" | "counter";
   where?: Partial<Record<keyof TRecord & string, string | number | boolean>>;
+  whereAbove?: Partial<Record<NumericField<TRecord>, number>>;
   each?: (record: TRecord) => string[];
   key: (record: TRecord, each: string) => string;
   member: (record: TRecord, each: string) => string;
@@ -63,6 +65,7 @@ export type RedisKeys = {
   deduplication: (typeName: string, key: string) => string;
   due: (typeName: string) => string;
   jobs: (orderBy: string, status: StateJobStatus | "all", typeName: string) => string;
+  failingJobs: (typeName: string) => string;
   chains: (orderBy: string, status: StateChainStatus | "all", typeName: string) => string;
   blockingChains: (orderBy: string, status: StateChainStatus | "all", typeName: string) => string;
   chainJobs: (chainId: string) => string;
@@ -140,6 +143,7 @@ export const createRedisKeys = (keyPrefix: string): RedisKeys => ({
   deduplication: (typeName, key) => `${keyPrefix}deduplication:${JSON.stringify([typeName, key])}`,
   due: (typeName) => `${keyPrefix}due:${typeName}`,
   jobs: (orderBy, status, typeName) => `${keyPrefix}jobs:${orderBy}:${status}:${typeName}`,
+  failingJobs: (typeName) => `${keyPrefix}failing-jobs:${typeName}`,
   chains: (orderBy, status, typeName) => `${keyPrefix}chains:${orderBy}:${status}:${typeName}`,
   blockingChains: (orderBy, status, typeName) =>
     `${keyPrefix}blocking-chains:${orderBy}:${status}:${typeName}`,
@@ -225,6 +229,14 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     key: (job) => keys.running(job.attemptBy!),
     member: (job) => job.id,
     score: "attemptAt",
+  },
+  {
+    name: "job_failing_idx",
+    type: "zset",
+    whereAbove: { consecutiveFailures: 0 },
+    key: (job) => keys.failingJobs(job.typeName),
+    member: (job) => job.id,
+    score: "createdAt",
   },
   {
     name: "job_type_name_count",
@@ -355,6 +367,7 @@ const compileIndexes = <TRecord>(
     return {
       definition,
       where: Object.entries(definition.where ?? {}) as [keyof TRecord, unknown][],
+      above: Object.entries(definition.whereAbove ?? {}) as [keyof TRecord, number][],
       required: [
         ...fields,
         ...(definition.score === undefined ? [] : [definition.score]),
@@ -363,8 +376,9 @@ const compileIndexes = <TRecord>(
   });
   return (record) => {
     const entries: IndexEntries = { zsets: [], sets: [], counters: [] };
-    for (const { definition, where, required } of compiled) {
+    for (const { definition, where, above, required } of compiled) {
       if (where.some(([field, value]) => record[field] !== value)) continue;
+      if (above.some(([field, bound]) => !((record[field] as number) > bound))) continue;
       if (required.some((field) => record[field] === null || record[field] === undefined)) continue;
       const fanOut = definition.each === undefined ? [""] : new Set(definition.each(record));
       for (const each of fanOut) {

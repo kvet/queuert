@@ -482,10 +482,16 @@ export const withTransactionGroup: ConformanceGroup<StateAdapterConformanceConte
         assert.equal(chainAfter?.tail?.status, "pending");
 
         const counts = yield* step(
-          stateAdapter.countChainsByTypeName({ typeNames: ["tail-rollback"] }),
+          stateAdapter.countChains({
+            filters: [
+              { typeName: "tail-rollback", status: "running", orderBy: "createdAt" },
+              { typeName: "tail-rollback", status: "completed", orderBy: "createdAt" },
+            ],
+          }),
         );
         assert.deepEqual(counts, [
-          { running: { count: 1, hasMore: false }, completed: { count: 0, hasMore: false } },
+          { count: 1, hasMore: false },
+          { count: 0, hasMore: false },
         ]);
       }),
     },

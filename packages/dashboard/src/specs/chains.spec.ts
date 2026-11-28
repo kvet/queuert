@@ -263,10 +263,10 @@ describe("chain server functions", () => {
     });
   });
 
-  describe("countChainsByTypeName", () => {
+  describe("countChains", () => {
     it("returns an empty array for no type names", async () => {
       const { call } = await createTestDashboard();
-      expect(await parseBody(await call("countChainsByTypeName", { typeNames: [] }))).toEqual([]);
+      expect(await parseBody(await call("countChains", { typeNames: [] }))).toEqual([]);
     });
 
     it("returns per-status counts for each requested type name", async () => {
@@ -277,15 +277,92 @@ describe("chain server functions", () => {
       await startAttempt(stateAdapter, "type-b");
       await completeJob(stateAdapter, done.id, { output: null });
 
-      const body = await parseBody(
-        await call("countChainsByTypeName", { typeNames: ["type-a", "type-b"] }),
-      );
+      const body = await parseBody(await call("countChains", { typeNames: ["type-a", "type-b"] }));
 
       expect(body).toHaveLength(2);
       expect(body[0].typeName).toBe("type-a");
       expect(body[0].running.count).toBe(1);
       expect(body[1].typeName).toBe("type-b");
       expect(body[1].completed.count).toBe(1);
+    });
+  });
+
+  describe("health definitions", () => {
+    it("lists and counts overdue chains and labels them by their definitions", async () => {
+      const { call, stateAdapter } = await createTestDashboard(undefined, {
+        flaky: { chainOverdueMs: 0 },
+        steady: { chainOverdueMs: 60_000 },
+      });
+      const first = await createJob(stateAdapter, "flaky", null);
+      const second = await createJob(stateAdapter, "flaky", null);
+      await createJob(stateAdapter, "steady", null);
+
+      const overduePage = await parseBody(
+        await call("listChains", { typeName: "flaky", health: "overdue" }),
+      );
+      expect(overduePage.items.map((chain: { id: string }) => chain.id).toSorted()).toEqual(
+        [first.id, second.id].toSorted(),
+      );
+      expect(overduePage.items[0].overdueAt).toEqual(overduePage.items[0].createdAt);
+      const steadyPage = await parseBody(await call("listChains", { typeName: "steady" }));
+      expect(steadyPage.items[0].overdueAt.getTime()).toBe(
+        steadyPage.items[0].createdAt.getTime() + 60_000,
+      );
+      expect(
+        (await parseBody(await call("listChains", { typeName: "steady", health: "overdue" })))
+          .items,
+      ).toEqual([]);
+
+      const counts = await parseBody(
+        await call("countChains", { typeNames: ["flaky", "steady", "other"] }),
+      );
+      expect(counts).toEqual([
+        {
+          typeName: "flaky",
+          running: { count: 2, hasMore: false },
+          completed: { count: 0, hasMore: false },
+          overdue: { count: 2, hasMore: false },
+        },
+        {
+          typeName: "steady",
+          running: { count: 1, hasMore: false },
+          completed: { count: 0, hasMore: false },
+          overdue: { count: 0, hasMore: false },
+        },
+        {
+          typeName: "other",
+          running: { count: 0, hasMore: false },
+          completed: { count: 0, hasMore: false },
+          overdue: null,
+        },
+      ]);
+    });
+
+    it("rejects a health filter the definitions do not cover", async () => {
+      const { call } = await createTestDashboard(undefined, { steady: { chainOverdueMs: 1000 } });
+
+      expect((await call("listChains", { typeName: "flaky", health: "overdue" })).status).toBe(400);
+      expect((await call("listChains", { typeName: "steady", health: "failing" })).status).toBe(
+        400,
+      );
+    });
+
+    it("returns null overdue counts and no labels without definitions", async () => {
+      const { call, stateAdapter } = await createTestDashboard();
+      await createJob(stateAdapter, "plain", null);
+
+      expect(await parseBody(await call("countChains", { typeNames: ["plain"] }))).toEqual([
+        {
+          typeName: "plain",
+          running: { count: 1, hasMore: false },
+          completed: { count: 0, hasMore: false },
+          overdue: null,
+        },
+      ]);
+      expect(
+        (await parseBody(await call("listChains", { typeName: "plain" }))).items[0].overdueAt,
+      ).toBeNull();
+      expect((await call("listChains", { typeName: "plain", health: "overdue" })).status).toBe(400);
     });
   });
 

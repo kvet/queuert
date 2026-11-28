@@ -8,6 +8,9 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/resources": "3.1.1",
+    "@opentelemetry/sdk-metrics": "3.1.1",
     "queuert": "workspace:*"
   },
   "devDependencies": {

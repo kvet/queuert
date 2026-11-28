@@ -4,7 +4,7 @@ import {
   createInProcessNotifyAdapter,
   createInProcessStateAdapter,
 } from "queuert";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createDashboard } from "../api/dashboard.ts";
 import {
@@ -18,6 +18,7 @@ import {
   completeJob,
   createUuidStrictDashboard,
   addBlocker,
+  failAttempt,
 } from "./dashboard.spec-helper.ts";
 
 describe("job server functions", () => {
@@ -124,7 +125,86 @@ describe("job server functions", () => {
     });
   });
 
-  describe("countJobsByTypeName", () => {
+  describe("health definitions", () => {
+    it("lists and counts failing jobs and labels them by their type's minConsecutiveFailures", async () => {
+      const { call, stateAdapter } = await createTestDashboard(undefined, {
+        flaky: { minConsecutiveFailures: 1 },
+      });
+      const failing = await createJob(stateAdapter, "flaky", null);
+      await createJob(stateAdapter, "flaky", null);
+      await createJob(stateAdapter, "steady", null);
+      await startWorker(stateAdapter, "worker-1", ["flaky"]);
+      await failAttempt(stateAdapter, "flaky");
+
+      const page = await parseBody(
+        await call("listJobs", { typeName: "flaky", health: "failing" }),
+      );
+      expect(
+        page.items.map((job: { id: string; failing: boolean }) => [job.id, job.failing]),
+      ).toEqual([[failing.id, true]]);
+      expect(
+        (
+          await parseBody(
+            await call("listJobs", {
+              typeName: "flaky",
+              status: "pending",
+              health: "failing",
+              orderBy: "scheduledAt",
+            }),
+          )
+        ).items.map((job: { id: string }) => job.id),
+      ).toEqual([failing.id]);
+      expect(
+        (await parseBody(await call("listJobs", { typeName: "flaky" }))).items
+          .map((job: { failing: boolean }) => job.failing)
+          .toSorted(),
+      ).toEqual([false, true]);
+
+      const counts = await parseBody(await call("countJobs", { typeNames: ["flaky", "steady"] }));
+      expect(counts.map((count: { failing: unknown }) => count.failing)).toEqual([
+        { count: 1, hasMore: false },
+        { count: 0, hasMore: false },
+      ]);
+      expect(counts[0].pending).toEqual({ count: 2, hasMore: false });
+      expect(
+        (await parseBody(await call("listJobs", { typeName: "steady", health: "failing" }))).items,
+      ).toEqual([]);
+      expect((await call("listJobs", { typeName: "flaky", health: "overdue" })).status).toBe(400);
+    });
+
+    it("measures a type without its own definition at the healthDefault", async () => {
+      const { call, stateAdapter } = await createTestDashboard(undefined, {
+        steady: { chainOverdueMs: 60_000 },
+      });
+      const failing = await createJob(stateAdapter, "flaky", null);
+      await startWorker(stateAdapter, "worker-1", ["flaky"]);
+      await failAttempt(stateAdapter, "flaky");
+
+      const [flaky] = await parseBody(await call("countJobs", { typeNames: ["flaky"] }));
+      expect(flaky.failing).toEqual({ count: 1, hasMore: false });
+      expect(
+        (
+          await parseBody(await call("listJobs", { typeName: "flaky", health: "failing" }))
+        ).items.map((job: { id: string; failing: boolean }) => [job.id, job.failing]),
+      ).toEqual([[failing.id, true]]);
+    });
+
+    it("measures nothing without health definitions", async () => {
+      const { call, stateAdapter } = await createTestDashboard();
+      await createJob(stateAdapter, "flaky", null);
+      await startWorker(stateAdapter, "worker-1", ["flaky"]);
+      await failAttempt(stateAdapter, "flaky");
+
+      const [flaky] = await parseBody(await call("countJobs", { typeNames: ["flaky"] }));
+      expect(flaky.failing).toBeNull();
+      expect(
+        (await parseBody(await call("listJobs", { typeName: "flaky" }))).items[0].failing,
+      ).toBe(false);
+      expect((await call("listJobs", { typeName: "flaky", health: "failing" })).status).toBe(400);
+    });
+  });
+
+  describe("countJobs", () => {
     it("returns per-status counts and live workers for each requested type name", async () => {
       const { call, stateAdapter } = await createTestDashboard();
       await startWorker(stateAdapter, "worker-1", ["type-b"]);
@@ -134,9 +214,7 @@ describe("job server functions", () => {
       const blocked = await createJob(stateAdapter, "type-a", null);
       await addBlocker(stateAdapter, blocked.id, blockerChain.chainId);
 
-      const body = await parseBody(
-        await call("countJobsByTypeName", { typeNames: ["type-a", "type-b"] }),
-      );
+      const body = await parseBody(await call("countJobs", { typeNames: ["type-a", "type-b"] }));
 
       expect(body).toHaveLength(2);
       expect(body[0].typeName).toBe("type-a");
@@ -148,7 +226,48 @@ describe("job server functions", () => {
       expect(body[1].blocked.count).toBe(0);
       expect(body[1].running.count).toBe(1);
       expect(body[1].workers).toEqual({ live: 1, expired: 0 });
-      expect(await parseBody(await call("countJobsByTypeName", { typeNames: [] }))).toEqual([]);
+      expect(await parseBody(await call("countJobs", { typeNames: [] }))).toEqual([]);
+    });
+
+    it("counts due jobs and the age of the oldest due job, leaving out scheduled ones", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-01T00:00:00Z") });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { call, stateAdapter } = await createTestDashboard();
+      await createJob(stateAdapter, "send-email", null);
+      vi.setSystemTime(new Date("2026-01-01T00:00:30Z"));
+      await stateAdapter.withTransaction(async (txCtx) =>
+        stateAdapter.createJobs({
+          txCtx,
+          jobs: [
+            { id: stateAdapter.config.generateJobId(), typeName: "send-email", input: null },
+            {
+              id: stateAdapter.config.generateJobId(),
+              typeName: "send-email",
+              input: null,
+              schedule: { afterMs: 3_600_000 },
+            },
+            {
+              id: stateAdapter.config.generateJobId(),
+              typeName: "send-digest",
+              input: null,
+              schedule: { afterMs: 3_600_000 },
+            },
+          ],
+        }),
+      );
+
+      vi.setSystemTime(new Date("2026-01-01T00:01:00Z"));
+      const [email, digest] = await parseBody(
+        await call("countJobs", { typeNames: ["send-email", "send-digest"] }),
+      );
+
+      expect(email.pending).toEqual({ count: 3, hasMore: false });
+      expect(email.due).toEqual({ count: 2, hasMore: false });
+      expect(email.oldestDueAgeMs).toBe(60_000);
+      expect(digest.due).toEqual({ count: 0, hasMore: false });
+      expect(digest.oldestDueAgeMs).toBeNull();
     });
   });
 

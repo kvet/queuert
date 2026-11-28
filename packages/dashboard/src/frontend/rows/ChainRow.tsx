@@ -1,9 +1,11 @@
-import { Row, SubLine, StatusPill } from "@queuert/ui/components";
+import { ClockIcon, Row, SubLine, StatusPill } from "@queuert/ui/components";
 import { Show } from "solid-js";
 
 import type { UnknownChain } from "../../shared/types.ts";
 import { appHref } from "../base.ts";
 import { jsonPreview } from "../domain/json.ts";
+import { formatRelative } from "../domain/time.ts";
+import { now } from "../state/clock.ts";
 import { IdChip } from "../ui/IdChip.tsx";
 import { Time } from "../ui/Time.tsx";
 
@@ -34,6 +36,12 @@ export const ChainRow = (props: {
     props.sortKey === "completedAt" && props.chain.status === "completed"
       ? props.chain.completedAt
       : props.chain.createdAt;
+  const overdueAt = () =>
+    props.chain.status === "running" &&
+    props.chain.overdueAt !== null &&
+    props.chain.overdueAt.getTime() <= now()
+      ? props.chain.overdueAt
+      : undefined;
 
   return (
     <Row href={appHref(`/chains/${props.chain.id}`)} label={`Open chain ${props.chain.id}`}>
@@ -45,6 +53,17 @@ export const ChainRow = (props: {
           </span>
         </Show>
         <IdChip id={props.chain.id} />
+        <Show when={overdueAt()}>
+          {(date) => (
+            <span
+              class="inline-flex shrink-0 items-center gap-1 text-xs text-status-pending-fg"
+              title={date().toISOString()}
+            >
+              <ClockIcon size={12} class="shrink-0 text-status-pending-dot" />
+              overdue {formatRelative(date(), now())}
+            </span>
+          )}
+        </Show>
       </div>
       <Time date={sortTime()} class="text-xs text-fg-muted" />
       <DataLine

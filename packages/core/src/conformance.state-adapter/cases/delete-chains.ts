@@ -330,18 +330,35 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           [stateChain.id],
         );
         assert.deepEqual(
-          yield* step(stateAdapter.countChainsByTypeName({ typeNames: ["delete-repeated"] })),
-          [{ running: { count: 1, hasMore: false }, completed: { count: 0, hasMore: false } }],
+          yield* step(
+            stateAdapter.countChains({
+              filters: [
+                { typeName: "delete-repeated", status: "running", orderBy: "createdAt" },
+                { typeName: "delete-repeated", status: "completed", orderBy: "createdAt" },
+              ],
+            }),
+          ),
+          [
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+          ],
         );
         assert.deepEqual(
-          yield* step(stateAdapter.countJobsByTypeName({ typeNames: ["delete-repeated:step"] })),
+          yield* step(
+            stateAdapter.countJobs({
+              filters: [
+                { typeName: "delete-repeated:step", status: "blocked", orderBy: "createdAt" },
+                { typeName: "delete-repeated:step", status: "pending", orderBy: "createdAt" },
+                { typeName: "delete-repeated:step", status: "running", orderBy: "createdAt" },
+                { typeName: "delete-repeated:step", status: "completed", orderBy: "createdAt" },
+              ],
+            }),
+          ),
           [
-            {
-              blocked: { count: 0, hasMore: false },
-              pending: { count: 1, hasMore: false },
-              running: { count: 0, hasMore: false },
-              completed: { count: 0, hasMore: false },
-            },
+            { count: 0, hasMore: false },
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 0, hasMore: false },
           ],
         );
 

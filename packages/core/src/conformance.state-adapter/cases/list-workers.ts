@@ -379,7 +379,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
-      name: "filters by status, live or expired",
+      name: "filters by whether the lease expired",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -425,7 +425,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
 
         const firstLivePage = yield* step(
           stateAdapter.listWorkers({
-            status: "live",
+            expired: false,
             orderDirection: "asc",
             page: { limit: 2 },
           }),
@@ -441,7 +441,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
 
         const secondLivePage = yield* step(
           stateAdapter.listWorkers({
-            status: "live",
+            expired: false,
             orderDirection: "asc",
             page: { limit: 2, cursor: firstLivePage.nextCursor! },
           }),
@@ -454,7 +454,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
 
         const expiredPage = yield* step(
           stateAdapter.listWorkers({
-            status: "expired",
+            expired: true,
             orderDirection: "asc",
             page: { limit: 10 },
           }),
@@ -478,7 +478,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
-      name: "filters by status and typeName together",
+      name: "filters by expired and typeName together",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -513,7 +513,7 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
         const { items: workers } = yield* step(
           stateAdapter.listWorkers({
             typeName: "send-welcome-email",
-            status: "expired",
+            expired: true,
             orderDirection: "asc",
             page: { limit: 10 },
           }),

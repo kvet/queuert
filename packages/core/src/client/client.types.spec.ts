@@ -256,12 +256,35 @@ describe("queries", () => {
     }).toBeFunction();
   });
 
-  it("listBlockedJobs narrows return type when typeName is provided", () => {
+  it("listBlockedJobs narrows return type when chainTypeName is provided", () => {
     expectTypeOf(async (client: QueryClient) => {
-      const page = await client.listBlockedJobs({ chainId: "order-id", typeName: "order" });
+      const page = await client.listBlockedJobs({ chainId: "order-id", chainTypeName: "order" });
 
       expectTypeOf(page.items[0].typeName).toEqualTypeOf<"report">();
       expectTypeOf(page.items[0].input).toEqualTypeOf<{ type: string }>();
+    }).toBeFunction();
+  });
+
+  it("listWorkers and countWorkers take only defined job type names", () => {
+    expectTypeOf(async (client: QueryClient) => {
+      await client.listWorkers({ typeName: "report", expired: false });
+      await client.countWorkers({ filters: [{ typeName: "order" }, { expired: true }] });
+      // @ts-expect-error non-existent type
+      await client.listWorkers({ typeName: "unknown" });
+      // @ts-expect-error non-existent type
+      await client.countWorkers({ filters: [{ typeName: "unknown" }] });
+    }).toBeFunction();
+  });
+
+  it("types a worker's typeNames as the client's job type names", () => {
+    type JobTypeName = "order" | "order_fulfill" | "notification" | "report";
+    expectTypeOf(async (client: QueryClient) => {
+      const page = await client.listWorkers();
+      expectTypeOf(page.items[0].typeNames).toEqualTypeOf<JobTypeName[]>();
+      const [worker] = await client.getWorkers({ ids: ["worker-1"] });
+      expectTypeOf(worker!.typeNames).toEqualTypeOf<JobTypeName[]>();
+      const single = await client.getWorker({ id: "worker-1" });
+      expectTypeOf(single!.typeNames).toEqualTypeOf<JobTypeName[]>();
     }).toBeFunction();
   });
 });

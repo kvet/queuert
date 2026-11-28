@@ -99,17 +99,24 @@ describe("worker server functions", () => {
   });
 
   describe("countWorkers", () => {
-    it("returns the live and expired worker counts", async () => {
+    it("returns the worker counts and the live workers' running jobs over their capacity", async () => {
       const { call, stateAdapter } = await createTestDashboard();
-      await startWorker(stateAdapter, "worker-a", ["type-a"]);
+      await startWorker(stateAdapter, "worker-1", ["type-a"]);
       await stateAdapter.startWorker({
         workerId: "worker-b",
         typeNames: ["type-a"],
         concurrency: 1,
         leaseMs: 0,
       });
+      await createJob(stateAdapter, "type-a", null);
+      await startAttempt(stateAdapter, "type-a");
 
-      expect(await parseBody(await call("countWorkers"))).toEqual({ live: 1, expired: 1 });
+      expect(await parseBody(await call("countWorkers"))).toEqual({
+        live: 1,
+        expired: 1,
+        capacity: 2,
+        runningJobs: 1,
+      });
     });
   });
 

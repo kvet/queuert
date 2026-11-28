@@ -9,12 +9,22 @@ import type {
   JobOutcome,
   JobRescheduleOutcome,
 } from "../attempt/attempt-handler.types.ts";
-import { assertChainsTypeName, mapStateChainToChain } from "../entities/chain.ts";
+import {
+  type ChainFilter,
+  assertChainsTypeName,
+  mapStateChainToChain,
+  toStateChainFilter,
+} from "../entities/chain.ts";
 import type { AnyChain, ChainRef } from "../entities/chain.types.ts";
-import { assertJobsTypeName, mapStateJobToJob } from "../entities/job.ts";
+import {
+  type JobFilter,
+  assertJobsTypeName,
+  mapStateJobToJob,
+  toStateJobFilter,
+} from "../entities/job.ts";
 import type { JobRef } from "../entities/job.types.ts";
 import type { OrderDirection, Page } from "../entities/pagination.ts";
-import { type Worker, mapStateWorkerToWorker } from "../entities/worker.ts";
+import { type Worker, type WorkerFilter, mapStateWorkerToWorker } from "../entities/worker.ts";
 import {
   ChainsNotFoundError,
   JobsAlreadyCompletedError,
@@ -182,7 +192,7 @@ type CreateChainsResult<
  *
  * Methods are split into three categories:
  * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, SQLite, Redis), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
- * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChainsByTypeName`, `countJobsByTypeName`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkersByTypeName`, `countRunningJobsByWorkerId`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
+ * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
  */
 export type Client<
@@ -515,17 +525,21 @@ export type Client<
   >;
 
   /** Get a worker by ID, `undefined` when it has no row: it stopped or its lease was reclaimed. */
-  getWorker: (
+  getWorker: <
+    TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+  >(
     options: { id: TWorkerId } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, Worker<TWorkerId> | undefined>;
+  ) => ModeResult<TMode, Worker<TWorkerId, TJobTypeName> | undefined>;
 
   /**
    * Get multiple workers by ID. Returns a positional array aligned with the input `ids` —
    * `undefined` for any ID with no row.
    */
-  getWorkers: (
+  getWorkers: <
+    TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+  >(
     options: { ids: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, (Worker<TWorkerId> | undefined)[]>;
+  ) => ModeResult<TMode, (Worker<TWorkerId, TJobTypeName> | undefined)[]>;
 
   /**
    * Returns distinct chain type names present in the data, sorted alphabetically.
@@ -547,99 +561,77 @@ export type Client<
   ) => ModeResult<TMode, TJobTypeName[]>;
 
   /**
-   * Returns capped per-status counts for the given chain type names, in input order.
+   * Count the chains each filter matches, in input order. A count stops at the state adapter's
+   * `countCap` and then reports `hasMore`.
    */
-  countChainsByTypeName: (
+  countChains: (
     options: {
-      typeNames: JobTypeEntryNames<TJobTypeDefinitions>[];
+      filters: ChainFilter<TJobTypeDefinitions>[];
     } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<
-    TMode,
-    {
-      running: { count: number; hasMore: boolean };
-      completed: { count: number; hasMore: boolean };
-    }[]
-  >;
+  ) => ModeResult<TMode, { count: number; hasMore: boolean }[]>;
 
   /**
-   * Returns capped per-status counts for the given job type names, in input order.
+   * Count the jobs each filter matches, in input order. A count stops at the state adapter's
+   * `countCap` and then reports `hasMore`.
+   *
+   * @throws Error if `minConsecutiveFailures` is not a positive integer.
    */
-  countJobsByTypeName: (
+  countJobs: (
     options: {
-      typeNames: JobTypeNames<TJobTypeDefinitions>[];
+      filters: JobFilter<TJobTypeDefinitions>[];
     } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<
-    TMode,
-    {
-      blocked: { count: number; hasMore: boolean };
-      pending: { count: number; hasMore: boolean };
-      running: { count: number; hasMore: boolean };
-      completed: { count: number; hasMore: boolean };
-    }[]
-  >;
+  ) => ModeResult<TMode, { count: number; hasMore: boolean }[]>;
 
-  /** Count the workers with a live lease and the expired ones not reclaimed yet. */
+  /**
+   * Count the workers each filter matches, in input order. Without `expired`, includes workers
+   * whose lease is no longer live and that were not reclaimed yet. A count stops at the state adapter's `countCap`
+   * and then reports `hasMore`.
+   */
   countWorkers: (
-    options?: Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, { live: number; expired: number }>;
-
-  /** Count, for each job type name in input order, the live and expired workers that process it. */
-  countWorkersByTypeName: (
-    options: { typeNames: string[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, { live: number; expired: number }[]>;
-
-  /** Count the jobs running under each worker ID, in input order. */
-  countRunningJobsByWorkerId: (
-    options: { workerIds: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, number[]>;
+    options: {
+      filters: WorkerFilter<TJobTypeDefinitions>[];
+    } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
+  ) => ModeResult<TMode, { count: number; hasMore: boolean }[]>;
 
   /**
-   * List chains with filtering and cursor-based pagination. Defaults to `orderDirection: "desc"`,
-   * `limit: 50`, and `orderBy: "completedAt"` when `status` is `"completed"`, `"createdAt"` otherwise.
+   * Count the jobs running under each filter's worker, in input order, whether or not the worker
+   * still has a row. A count stops at the state adapter's `countCap` and then reports `hasMore`.
+   */
+  countWorkerJobs: (
+    options: {
+      filters: { workerId: TWorkerId }[];
+    } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
+  ) => ModeResult<TMode, { count: number; hasMore: boolean }[]>;
+
+  /**
+   * List the chains the filter matches, with cursor-based pagination. Defaults to
+   * `orderDirection: "desc"` and `limit: 50`.
    */
   listChains: <
     TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
       JobTypeEntryNames<TJobTypeDefinitions>,
   >(
-    options: {
-      typeName: TChainTypeName;
-      blocking?: boolean;
-      from?: Date;
-      to?: Date;
+    options: ChainFilter<TJobTypeDefinitions, TChainTypeName> & {
       orderDirection?: OrderDirection;
       cursor?: string;
       limit?: number;
-    } & (
-      | { status?: undefined; orderBy?: "createdAt" }
-      | { status: "running"; orderBy?: "createdAt" }
-      | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
-    ) &
-      Partial<GetStateAdapterTxContext<TStateAdapter>>,
+    } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
   ) => ModeResult<TMode, Page<ResolvedChain<TJobId, TJobTypeDefinitions, TChainTypeName>>>;
 
   /**
-   * List jobs with filtering and cursor-based pagination. Defaults to `orderDirection: "desc"`,
-   * `limit: 50`, and an `orderBy` that follows `status`: `scheduledAt` for blocked/pending,
-   * `attemptAt` for running, `completedAt` for completed, `createdAt` when unfiltered.
+   * List the jobs the filter matches, with cursor-based pagination. Defaults to
+   * `orderDirection: "desc"` and `limit: 50`.
+   *
+   * @throws Error if `minConsecutiveFailures` is not a positive integer.
    */
   listJobs: <
     TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
   >(
-    options: {
-      typeName: TJobTypeName;
-      from?: Date;
-      to?: Date;
+    options: JobFilter<TJobTypeDefinitions, TJobTypeName> & {
       orderDirection?: OrderDirection;
       cursor?: string;
       limit?: number;
-    } & (
-      | { status?: undefined; orderBy?: "createdAt" }
-      | { status: "blocked"; orderBy?: "createdAt" | "scheduledAt" }
-      | { status: "pending"; orderBy?: "createdAt" | "scheduledAt" }
-      | { status: "running"; orderBy?: "createdAt" | "attemptAt" }
-      | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
-    ) &
-      Partial<GetStateAdapterTxContext<TStateAdapter>>,
+    } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
   ) => ModeResult<TMode, Page<ResolvedJob<TJobId, TWorkerId, TJobTypeDefinitions, TJobTypeName>>>;
 
   /**
@@ -683,10 +675,10 @@ export type Client<
 
   /**
    * List jobs from other chains that are blocked by a given chain. Useful for
-   * understanding downstream impact before deletion. Pass `typeName` for type
+   * understanding downstream impact before deletion. Pass `chainTypeName` for type
    * narrowing.
    *
-   * @throws {@link ChainTypeMismatchError} if `typeName` is provided and does not match.
+   * @throws {@link ChainTypeMismatchError} if `chainTypeName` is provided and does not match.
    */
   listBlockedJobs: <
     TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
@@ -700,7 +692,7 @@ export type Client<
   >(
     options: {
       chainId: TJobId;
-      typeName?: TChainTypeName;
+      chainTypeName?: TChainTypeName;
       orderDirection?: OrderDirection;
       cursor?: string;
       limit?: number;
@@ -708,18 +700,19 @@ export type Client<
   ) => ModeResult<TMode, Page<TBlockedJob>>;
 
   /**
-   * List workers with cursor-based pagination, ordered by `startedAt`, then id. Defaults to
-   * `orderDirection: "asc"` and `limit: 50`. Pass `typeName` for only the workers that process
-   * it. Includes workers whose lease is no longer live and that were not reclaimed yet.
+   * List the workers the filter matches with cursor-based pagination, ordered by `startedAt`, then
+   * id. Defaults to `orderDirection: "desc"` and `limit: 50`. Without `expired`, includes workers
+   * whose lease is no longer live and that were not reclaimed yet.
    */
-  listWorkers: (
-    options?: {
-      typeName?: string;
+  listWorkers: <
+    TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+  >(
+    options?: WorkerFilter<TJobTypeDefinitions> & {
       orderDirection?: OrderDirection;
       cursor?: string;
       limit?: number;
     } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
-  ) => ModeResult<TMode, Page<Worker<TWorkerId>>>;
+  ) => ModeResult<TMode, Page<Worker<TWorkerId, TJobTypeName>>>;
 
   /**
    * List the jobs running under a worker with cursor-based pagination, ordered by `attemptAt`,
@@ -1446,12 +1439,17 @@ export const createClient = <
         }),
       ),
 
-    getWorker: ({ id, ...rest }) =>
+    getWorker: <
+      TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+    >({
+      id,
+      ...rest
+    }: { id: TWorkerId } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
       runInMode(
         helpers,
         syncAsync(function* () {
           const [worker] = yield* step(
-            client.getWorkers({
+            client.getWorkers<TJobTypeName>({
               ids: [id],
               ...(rest as Partial<GetStateAdapterTxContext<TStateAdapter>>),
             }),
@@ -1460,11 +1458,18 @@ export const createClient = <
         }),
       ),
 
-    getWorkers: ({ ids, ...rest }) =>
+    getWorkers: <
+      TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+    >({
+      ids,
+      ...rest
+    }: { ids: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
       runInMode(
         helpers,
         syncAsync(function* () {
-          if (ids.length === 0) return [] as (Worker<TWorkerId> | undefined)[];
+          if (ids.length === 0) {
+            return [] as (Worker<TWorkerId, TJobTypeName> | undefined)[];
+          }
           const stateWorkers = yield* step(
             helpers.stateAdapter.getWorkers({
               txCtx: normalizeTxCtx(rest),
@@ -1472,7 +1477,9 @@ export const createClient = <
             }),
           );
           return stateWorkers.map((stateWorker) =>
-            stateWorker ? (mapStateWorkerToWorker(stateWorker) as Worker<TWorkerId>) : undefined,
+            stateWorker
+              ? (mapStateWorkerToWorker(stateWorker) as Worker<TWorkerId, TJobTypeName>)
+              : undefined,
           );
         }),
       ),
@@ -1506,61 +1513,54 @@ export const createClient = <
         }),
       ),
 
-    countJobsByTypeName: ({ typeNames, ...rest }) =>
+    countChains: ({ filters, ...rest }) =>
       runInMode(
         helpers,
         syncAsync(function* () {
+          const stateFilters = filters.map(toStateChainFilter);
+          if (stateFilters.length === 0) return [];
           return yield* step(
-            helpers.stateAdapter.countJobsByTypeName({
+            helpers.stateAdapter.countChains({
               txCtx: normalizeTxCtx(rest as Record<string, unknown>),
-              typeNames,
+              filters: stateFilters,
             }),
           );
         }),
       ),
 
-    countChainsByTypeName: ({ typeNames, ...rest }) =>
+    countJobs: ({ filters, ...rest }) =>
       runInMode(
         helpers,
         syncAsync(function* () {
+          const stateFilters = filters.map(toStateJobFilter);
+          if (stateFilters.length === 0) return [];
           return yield* step(
-            helpers.stateAdapter.countChainsByTypeName({
+            helpers.stateAdapter.countJobs({
               txCtx: normalizeTxCtx(rest as Record<string, unknown>),
-              typeNames,
+              filters: stateFilters,
             }),
           );
         }),
       ),
 
-    countWorkers: (options) =>
+    countWorkers: ({ filters, ...rest }) =>
       runInMode(
         helpers,
         syncAsync(function* () {
+          if (filters.length === 0) return [];
           return yield* step(
-            helpers.stateAdapter.countWorkers({ txCtx: normalizeTxCtx(options ?? {}) }),
+            helpers.stateAdapter.countWorkers({ txCtx: normalizeTxCtx(rest), filters }),
           );
         }),
       ),
 
-    countWorkersByTypeName: ({ typeNames, ...rest }) =>
+    countWorkerJobs: ({ filters, ...rest }) =>
       runInMode(
         helpers,
         syncAsync(function* () {
+          if (filters.length === 0) return [];
           return yield* step(
-            helpers.stateAdapter.countWorkersByTypeName({ txCtx: normalizeTxCtx(rest), typeNames }),
-          );
-        }),
-      ),
-
-    countRunningJobsByWorkerId: ({ workerIds, ...rest }) =>
-      runInMode(
-        helpers,
-        syncAsync(function* () {
-          return yield* step(
-            helpers.stateAdapter.countRunningJobsByWorkerId({
-              txCtx: normalizeTxCtx(rest),
-              workerIds,
-            }),
+            helpers.stateAdapter.countWorkerJobs({ txCtx: normalizeTxCtx(rest), filters }),
           );
         }),
       ),
@@ -1569,20 +1569,11 @@ export const createClient = <
       TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
         JobTypeEntryNames<TJobTypeDefinitions>,
     >(
-      options: {
-        typeName: TChainTypeName;
-        blocking?: boolean;
-        from?: Date;
-        to?: Date;
+      options: ChainFilter<TJobTypeDefinitions, TChainTypeName> & {
         orderDirection?: OrderDirection;
         cursor?: string;
         limit?: number;
-      } & (
-        | { status?: undefined; orderBy?: "createdAt" }
-        | { status: "running"; orderBy?: "createdAt" }
-        | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
-      ) &
-        Partial<GetStateAdapterTxContext<TStateAdapter>>,
+      } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
       runInMode(
         helpers,
@@ -1598,21 +1589,21 @@ export const createClient = <
             cursor,
             limit = 50,
             ...rest
-          } = options as typeof options & { status?: string; orderBy?: string };
-          const txCtx = normalizeTxCtx(rest);
-
+          } = options;
           const result = yield* step(
             helpers.stateAdapter.listChains({
-              txCtx,
-              typeName,
-              blocking,
-              from,
-              to,
-              status,
-              orderBy: orderBy ?? (status === "completed" ? "completedAt" : "createdAt"),
+              txCtx: normalizeTxCtx(rest),
+              ...toStateChainFilter({
+                typeName,
+                blocking,
+                from,
+                to,
+                status,
+                orderBy,
+              }),
               orderDirection,
               page: { cursor, limit },
-            } as Parameters<typeof helpers.stateAdapter.listChains>[0]),
+            }),
           );
           return {
             items: result.items.map(
@@ -1631,27 +1622,18 @@ export const createClient = <
     listJobs: <
       TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
     >(
-      options: {
-        typeName: TJobTypeName;
-        from?: Date;
-        to?: Date;
+      options: JobFilter<TJobTypeDefinitions, TJobTypeName> & {
         orderDirection?: OrderDirection;
         cursor?: string;
         limit?: number;
-      } & (
-        | { status?: undefined; orderBy?: "createdAt" }
-        | { status: "blocked"; orderBy?: "createdAt" | "scheduledAt" }
-        | { status: "pending"; orderBy?: "createdAt" | "scheduledAt" }
-        | { status: "running"; orderBy?: "createdAt" | "attemptAt" }
-        | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
-      ) &
-        Partial<GetStateAdapterTxContext<TStateAdapter>>,
+      } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
       runInMode(
         helpers,
         syncAsync(function* () {
           const {
             typeName,
+            minConsecutiveFailures,
             from,
             to,
             status,
@@ -1660,31 +1642,14 @@ export const createClient = <
             cursor,
             limit = 50,
             ...rest
-          } = options as typeof options & {
-            status?: string;
-            orderBy?: string;
-          };
-          const txCtx = normalizeTxCtx(rest);
-
-          const defaultOrderBy: Record<string, string> = {
-            blocked: "scheduledAt",
-            pending: "scheduledAt",
-            running: "attemptAt",
-            completed: "completedAt",
-          };
-          const resolvedOrderBy = orderBy ?? (status ? defaultOrderBy[status] : "createdAt");
-
+          } = options;
           const result = yield* step(
             helpers.stateAdapter.listJobs({
-              txCtx,
-              typeName,
-              from,
-              to,
-              status,
-              orderBy: resolvedOrderBy,
+              txCtx: normalizeTxCtx(rest),
+              ...toStateJobFilter({ typeName, minConsecutiveFailures, from, to, status, orderBy }),
               orderDirection,
               page: { cursor, limit },
-            } as Parameters<typeof helpers.stateAdapter.listJobs>[0]),
+            }),
           );
           return {
             items: result.items.map(
@@ -1822,7 +1787,7 @@ export const createClient = <
     >(
       options: {
         chainId: TJobId;
-        typeName?: TChainTypeName;
+        chainTypeName?: TChainTypeName;
         orderDirection?: OrderDirection;
         cursor?: string;
         limit?: number;
@@ -1833,7 +1798,7 @@ export const createClient = <
         syncAsync(function* () {
           const {
             chainId,
-            typeName,
+            chainTypeName,
             orderDirection = "desc",
             cursor,
             limit = 50,
@@ -1841,7 +1806,7 @@ export const createClient = <
           } = options;
           const txCtx = normalizeTxCtx(rest);
 
-          if (typeName) {
+          if (chainTypeName) {
             const [stateChain] = yield* step(
               helpers.stateAdapter.getChains({
                 txCtx,
@@ -1849,7 +1814,10 @@ export const createClient = <
               }),
             );
             try {
-              assertChainsTypeName([stateChain], { chainIds: [chainId], typeNames: [typeName] });
+              assertChainsTypeName([stateChain], {
+                chainIds: [chainId],
+                typeNames: [chainTypeName],
+              });
             } catch (error) {
               throw toSingleChainError(error);
             }
@@ -1871,22 +1839,39 @@ export const createClient = <
         }),
       ),
 
-    listWorkers: (options) =>
+    listWorkers: <
+      TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+    >(
+      options?: WorkerFilter<TJobTypeDefinitions> & {
+        orderDirection?: OrderDirection;
+        cursor?: string;
+        limit?: number;
+      } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
+    ) =>
       runInMode(
         helpers,
         syncAsync(function* () {
-          const { typeName, orderDirection = "asc", cursor, limit = 50, ...rest } = options ?? {};
+          const {
+            typeName,
+            expired,
+            orderDirection = "desc",
+            cursor,
+            limit = 50,
+            ...rest
+          } = options ?? {};
           const stateWorkerPage = yield* step(
             helpers.stateAdapter.listWorkers({
               txCtx: normalizeTxCtx(rest),
               typeName,
+              expired,
               orderDirection,
               page: { cursor, limit },
             }),
           );
           return {
             items: stateWorkerPage.items.map(
-              (stateWorker) => mapStateWorkerToWorker(stateWorker) as Worker<TWorkerId>,
+              (stateWorker) =>
+                mapStateWorkerToWorker(stateWorker) as Worker<TWorkerId, TJobTypeName>,
             ),
             nextCursor: stateWorkerPage.nextCursor,
           };

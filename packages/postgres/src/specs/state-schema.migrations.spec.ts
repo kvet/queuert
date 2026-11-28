@@ -238,6 +238,7 @@ describe("migrateToLatest", () => {
       "queuert_job_blocker_chain_idx",
       "queuert_job_blocker_pkey",
       "queuert_job_completed_idx",
+      "queuert_job_failing_idx",
       "queuert_job_idx",
       "queuert_job_pending_idx",
       "queuert_job_pkey",
@@ -382,7 +383,7 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "counts one failure for a job that kept an attempt error and none for a job without one",
+    "counts one failure for a job that kept an attempt error and none for a job without one, and lists the failing one",
     { timeout: 120_000 },
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
@@ -410,6 +411,14 @@ describe("upgrading from 001_schema_v1", () => {
         lastAttemptError: null,
         lastRescheduleReason: null,
       });
+      const failingJobs = await adapter.listJobs({
+        typeName: "legacy",
+        minConsecutiveFailures: 1,
+        orderBy: "createdAt",
+        orderDirection: "asc",
+        page: { limit: 10 },
+      });
+      expect(failingJobs.items.map((job) => job.id)).toEqual([failedJobId]);
     },
   );
 

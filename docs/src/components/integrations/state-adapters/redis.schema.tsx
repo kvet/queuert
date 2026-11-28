@@ -165,6 +165,12 @@ export const redisIndexKeys = (): FieldItem[] => [
     description: "Completed chain heads a job references as a blocker, by completion time.",
   },
   {
+    name: "failing-jobs:<typeName>",
+    chips: ["zset", "job_failing_idx"],
+    description:
+      "Jobs whose last attempt failed, by creation time: the candidates that job listings and counts filtered by minConsecutiveFailures check against it.",
+  },
+  {
     name: "chain-type-names",
     chips: ["hash"],
     description: "The number of chains of each type: the chain type names in use.",

@@ -22,16 +22,10 @@ describe("jobLease", () => {
 });
 
 describe("isStrandedType", () => {
-  it("flags a type with pending jobs and no live worker as stranded", () => {
-    expect(isStrandedType({ pending: { count: 3, hasMore: false }, liveWorkerCount: 0 })).toBe(
-      true,
-    );
-    expect(isStrandedType({ pending: { count: 3, hasMore: false }, liveWorkerCount: 1 })).toBe(
-      false,
-    );
-    expect(isStrandedType({ pending: { count: 0, hasMore: false }, liveWorkerCount: 0 })).toBe(
-      false,
-    );
+  it("flags a type with due jobs and no live worker as stranded", () => {
+    expect(isStrandedType({ due: { count: 3, hasMore: false }, liveWorkerCount: 0 })).toBe(true);
+    expect(isStrandedType({ due: { count: 3, hasMore: false }, liveWorkerCount: 1 })).toBe(false);
+    expect(isStrandedType({ due: { count: 0, hasMore: false }, liveWorkerCount: 0 })).toBe(false);
   });
 });
 

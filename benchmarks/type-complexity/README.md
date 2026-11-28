@@ -27,6 +27,7 @@ tsrs tracks a newer TS 7.x release than the `typescript-7` dependency, so its in
 | `blockers`   | Cross-chain blocker dependencies (≤ 3)       | ~10 → 98 types    |
 | `loop`       | Every step can loop back via unions          | ~6 → 101 types    |
 | `merge`      | Multiple slices merged into one client       | 100 → 2,500 types |
+| `health`     | `merge` plus a health definitions slice each | 100 → 2,500 types |
 | `middleware` | `linear-100` with 1 → 10 attempt middlewares | 100 types         |
 
 ## Metrics

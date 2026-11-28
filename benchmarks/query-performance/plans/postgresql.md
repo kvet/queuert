@@ -2168,164 +2168,3503 @@ CTE Scan on types
                 Filter: (type_name IS NOT NULL)
 ```
 
-## countChainsByTypeName/default
+## countChains/default
 
-1. `countChainsByTypeName`
-
-```
-Function Scan on unnest t
-  SubPlan 1
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_chain_running_idx on queuert_job
-                      Index Cond: (type_name = t.name)
-  SubPlan 2
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job queuert_job_1
-                      Index Cond: (type_name = t.name)
-```
-
-## countChainsByTypeName/batch100
-
-1. `countChainsByTypeName`
+1. `dynamic`
 
 ```
-Function Scan on unnest t
-  SubPlan 1
+Result
+  InitPlan 1
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_running_idx on queuert_job
-                      Index Cond: (type_name = t.name)
-  SubPlan 2
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 2
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job queuert_job_1
-                      Index Cond: (type_name = t.name)
+                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job head_job_1
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job head_job_3
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_4
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job head_job_5
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_6
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_completed_idx on queuert_job head_job_7
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
 ```
 
-## countJobsByTypeName/default
+## countChains/overdue
 
-1. `countJobsByTypeName`
-
-```
-Function Scan on unnest t
-  SubPlan 1
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job
-                      Index Cond: (type_name = t.name)
-  SubPlan 2
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
-                      Index Cond: (type_name = t.name)
-  SubPlan 3
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_job_running_idx on queuert_job queuert_job_2
-                      Index Cond: (type_name = t.name)
-  SubPlan 4
-    ->  Aggregate
-          ->  Limit
-                ->  Index Only Scan using queuert_job_completed_idx on queuert_job queuert_job_3
-                      Index Cond: (type_name = t.name)
-```
-
-## countJobsByTypeName/batch100
-
-1. `countJobsByTypeName`
+1. `dynamic`
 
 ```
-Function Scan on unnest t
-  SubPlan 1
+Result
+  InitPlan 1
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job
-                      Index Cond: (type_name = t.name)
-  SubPlan 2
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
+                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 2
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
-                      Index Cond: (type_name = t.name)
-  SubPlan 3
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_1
+                      Index Cond: ((type_name = 'seed:pending:payment'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 3
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_running_idx on queuert_job queuert_job_2
-                      Index Cond: (type_name = t.name)
-  SubPlan 4
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
+                      Index Cond: ((type_name = 'seed:pending:notify'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 4
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_completed_idx on queuert_job queuert_job_3
-                      Index Cond: (type_name = t.name)
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_3
+                      Index Cond: ((type_name = 'seed:bg:0'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+```
+
+## countChains/batch100
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
+                      Index Cond: (type_name = 'seed:throwaway:pending'::text)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_1
+                      Index Cond: (type_name = 'idx:type:0'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
+                      Index Cond: (type_name = 'idx:type:1'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_3
+                      Index Cond: (type_name = 'idx:type:2'::text)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_4
+                      Index Cond: (type_name = 'idx:type:3'::text)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_5
+                      Index Cond: (type_name = 'idx:type:4'::text)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_6
+                      Index Cond: (type_name = 'idx:type:5'::text)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_7
+                      Index Cond: (type_name = 'idx:type:6'::text)
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_8
+                      Index Cond: (type_name = 'idx:type:7'::text)
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_9
+                      Index Cond: (type_name = 'idx:type:8'::text)
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_10
+                      Index Cond: (type_name = 'idx:type:9'::text)
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_11
+                      Index Cond: (type_name = 'idx:type:10'::text)
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_12
+                      Index Cond: (type_name = 'idx:type:11'::text)
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_13
+                      Index Cond: (type_name = 'idx:type:12'::text)
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_14
+                      Index Cond: (type_name = 'idx:type:13'::text)
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_15
+                      Index Cond: (type_name = 'idx:type:14'::text)
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_16
+                      Index Cond: (type_name = 'idx:type:15'::text)
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_17
+                      Index Cond: (type_name = 'idx:type:16'::text)
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_18
+                      Index Cond: (type_name = 'idx:type:17'::text)
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_19
+                      Index Cond: (type_name = 'idx:type:18'::text)
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_20
+                      Index Cond: (type_name = 'idx:type:19'::text)
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_21
+                      Index Cond: (type_name = 'idx:type:20'::text)
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_22
+                      Index Cond: (type_name = 'idx:type:21'::text)
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_23
+                      Index Cond: (type_name = 'idx:type:22'::text)
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_24
+                      Index Cond: (type_name = 'idx:type:23'::text)
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_25
+                      Index Cond: (type_name = 'idx:type:24'::text)
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_26
+                      Index Cond: (type_name = 'idx:type:25'::text)
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_27
+                      Index Cond: (type_name = 'idx:type:26'::text)
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_28
+                      Index Cond: (type_name = 'idx:type:27'::text)
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_29
+                      Index Cond: (type_name = 'idx:type:28'::text)
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_30
+                      Index Cond: (type_name = 'idx:type:29'::text)
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_31
+                      Index Cond: (type_name = 'idx:type:30'::text)
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_32
+                      Index Cond: (type_name = 'idx:type:31'::text)
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_33
+                      Index Cond: (type_name = 'idx:type:32'::text)
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_34
+                      Index Cond: (type_name = 'idx:type:33'::text)
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_35
+                      Index Cond: (type_name = 'idx:type:34'::text)
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_36
+                      Index Cond: (type_name = 'idx:type:35'::text)
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_37
+                      Index Cond: (type_name = 'idx:type:36'::text)
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_38
+                      Index Cond: (type_name = 'idx:type:37'::text)
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_39
+                      Index Cond: (type_name = 'idx:type:38'::text)
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_40
+                      Index Cond: (type_name = 'idx:type:39'::text)
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_41
+                      Index Cond: (type_name = 'idx:type:40'::text)
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_42
+                      Index Cond: (type_name = 'idx:type:41'::text)
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_43
+                      Index Cond: (type_name = 'idx:type:42'::text)
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_44
+                      Index Cond: (type_name = 'idx:type:43'::text)
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_45
+                      Index Cond: (type_name = 'idx:type:44'::text)
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_46
+                      Index Cond: (type_name = 'idx:type:45'::text)
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_47
+                      Index Cond: (type_name = 'idx:type:46'::text)
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_48
+                      Index Cond: (type_name = 'idx:type:47'::text)
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_49
+                      Index Cond: (type_name = 'idx:type:48'::text)
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_50
+                      Index Cond: (type_name = 'idx:type:49'::text)
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_51
+                      Index Cond: (type_name = 'idx:type:50'::text)
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_52
+                      Index Cond: (type_name = 'idx:type:51'::text)
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_53
+                      Index Cond: (type_name = 'idx:type:52'::text)
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_54
+                      Index Cond: (type_name = 'idx:type:53'::text)
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_55
+                      Index Cond: (type_name = 'idx:type:54'::text)
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_56
+                      Index Cond: (type_name = 'idx:type:55'::text)
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_57
+                      Index Cond: (type_name = 'idx:type:56'::text)
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_58
+                      Index Cond: (type_name = 'idx:type:57'::text)
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_59
+                      Index Cond: (type_name = 'idx:type:58'::text)
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_60
+                      Index Cond: (type_name = 'idx:type:59'::text)
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_61
+                      Index Cond: (type_name = 'idx:type:60'::text)
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_62
+                      Index Cond: (type_name = 'idx:type:61'::text)
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_63
+                      Index Cond: (type_name = 'idx:type:62'::text)
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_64
+                      Index Cond: (type_name = 'idx:type:63'::text)
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_65
+                      Index Cond: (type_name = 'idx:type:64'::text)
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_66
+                      Index Cond: (type_name = 'idx:type:65'::text)
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_67
+                      Index Cond: (type_name = 'idx:type:66'::text)
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_68
+                      Index Cond: (type_name = 'idx:type:67'::text)
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_69
+                      Index Cond: (type_name = 'idx:type:68'::text)
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_70
+                      Index Cond: (type_name = 'idx:type:69'::text)
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_71
+                      Index Cond: (type_name = 'idx:type:70'::text)
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_72
+                      Index Cond: (type_name = 'idx:type:71'::text)
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_73
+                      Index Cond: (type_name = 'idx:type:72'::text)
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_74
+                      Index Cond: (type_name = 'idx:type:73'::text)
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_75
+                      Index Cond: (type_name = 'idx:type:74'::text)
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_76
+                      Index Cond: (type_name = 'idx:type:75'::text)
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_77
+                      Index Cond: (type_name = 'idx:type:76'::text)
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_78
+                      Index Cond: (type_name = 'idx:type:77'::text)
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_79
+                      Index Cond: (type_name = 'idx:type:78'::text)
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_80
+                      Index Cond: (type_name = 'idx:type:79'::text)
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_81
+                      Index Cond: (type_name = 'idx:type:80'::text)
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_82
+                      Index Cond: (type_name = 'idx:type:81'::text)
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_83
+                      Index Cond: (type_name = 'idx:type:82'::text)
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_84
+                      Index Cond: (type_name = 'idx:type:83'::text)
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_85
+                      Index Cond: (type_name = 'idx:type:84'::text)
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_86
+                      Index Cond: (type_name = 'idx:type:85'::text)
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_87
+                      Index Cond: (type_name = 'idx:type:86'::text)
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_88
+                      Index Cond: (type_name = 'idx:type:87'::text)
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_89
+                      Index Cond: (type_name = 'idx:type:88'::text)
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_90
+                      Index Cond: (type_name = 'idx:type:89'::text)
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_91
+                      Index Cond: (type_name = 'idx:type:90'::text)
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_92
+                      Index Cond: (type_name = 'idx:type:91'::text)
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_93
+                      Index Cond: (type_name = 'idx:type:92'::text)
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_94
+                      Index Cond: (type_name = 'idx:type:93'::text)
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_95
+                      Index Cond: (type_name = 'idx:type:94'::text)
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_96
+                      Index Cond: (type_name = 'idx:type:95'::text)
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_97
+                      Index Cond: (type_name = 'idx:type:96'::text)
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_98
+                      Index Cond: (type_name = 'idx:type:97'::text)
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_99
+                      Index Cond: (type_name = 'idx:type:98'::text)
+```
+
+## countChains/overdueBatch100
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
+                      Index Cond: ((type_name = 'seed:retried'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_1
+                      Index Cond: ((type_name = 'seed:bg:0'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
+                      Index Cond: ((type_name = 'seed:bg:1'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_3
+                      Index Cond: ((type_name = 'seed:bg:2'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_4
+                      Index Cond: ((type_name = 'seed:bg:3'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_5
+                      Index Cond: ((type_name = 'seed:bg:4'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_6
+                      Index Cond: ((type_name = 'seed:bg:5'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_7
+                      Index Cond: ((type_name = 'seed:bg:6'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_8
+                      Index Cond: ((type_name = 'seed:bg:7'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_9
+                      Index Cond: ((type_name = 'seed:bg:8'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_10
+                      Index Cond: ((type_name = 'seed:bg:9'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_11
+                      Index Cond: ((type_name = 'seed:bg:10'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_12
+                      Index Cond: ((type_name = 'seed:bg:11'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_13
+                      Index Cond: ((type_name = 'seed:bg:12'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_14
+                      Index Cond: ((type_name = 'seed:bg:13'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_15
+                      Index Cond: ((type_name = 'seed:bg:14'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_16
+                      Index Cond: ((type_name = 'seed:bg:15'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_17
+                      Index Cond: ((type_name = 'seed:bg:16'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_18
+                      Index Cond: ((type_name = 'seed:bg:17'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_19
+                      Index Cond: ((type_name = 'seed:bg:18'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_20
+                      Index Cond: ((type_name = 'seed:bg:19'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_21
+                      Index Cond: ((type_name = 'idx:type:0'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_22
+                      Index Cond: ((type_name = 'idx:type:1'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_23
+                      Index Cond: ((type_name = 'idx:type:2'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_24
+                      Index Cond: ((type_name = 'idx:type:3'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_25
+                      Index Cond: ((type_name = 'idx:type:4'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_26
+                      Index Cond: ((type_name = 'idx:type:5'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_27
+                      Index Cond: ((type_name = 'idx:type:6'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_28
+                      Index Cond: ((type_name = 'idx:type:7'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_29
+                      Index Cond: ((type_name = 'idx:type:8'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_30
+                      Index Cond: ((type_name = 'idx:type:9'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_31
+                      Index Cond: ((type_name = 'idx:type:10'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_32
+                      Index Cond: ((type_name = 'idx:type:11'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_33
+                      Index Cond: ((type_name = 'idx:type:12'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_34
+                      Index Cond: ((type_name = 'idx:type:13'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_35
+                      Index Cond: ((type_name = 'idx:type:14'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_36
+                      Index Cond: ((type_name = 'idx:type:15'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_37
+                      Index Cond: ((type_name = 'idx:type:16'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_38
+                      Index Cond: ((type_name = 'idx:type:17'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_39
+                      Index Cond: ((type_name = 'idx:type:18'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_40
+                      Index Cond: ((type_name = 'idx:type:19'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_41
+                      Index Cond: ((type_name = 'idx:type:20'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_42
+                      Index Cond: ((type_name = 'idx:type:21'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_43
+                      Index Cond: ((type_name = 'idx:type:22'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_44
+                      Index Cond: ((type_name = 'idx:type:23'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_45
+                      Index Cond: ((type_name = 'idx:type:24'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_46
+                      Index Cond: ((type_name = 'idx:type:25'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_47
+                      Index Cond: ((type_name = 'idx:type:26'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_48
+                      Index Cond: ((type_name = 'idx:type:27'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_49
+                      Index Cond: ((type_name = 'idx:type:28'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_50
+                      Index Cond: ((type_name = 'idx:type:29'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_51
+                      Index Cond: ((type_name = 'idx:type:30'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_52
+                      Index Cond: ((type_name = 'idx:type:31'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_53
+                      Index Cond: ((type_name = 'idx:type:32'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_54
+                      Index Cond: ((type_name = 'idx:type:33'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_55
+                      Index Cond: ((type_name = 'idx:type:34'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_56
+                      Index Cond: ((type_name = 'idx:type:35'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_57
+                      Index Cond: ((type_name = 'idx:type:36'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_58
+                      Index Cond: ((type_name = 'idx:type:37'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_59
+                      Index Cond: ((type_name = 'idx:type:38'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_60
+                      Index Cond: ((type_name = 'idx:type:39'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_61
+                      Index Cond: ((type_name = 'idx:type:40'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_62
+                      Index Cond: ((type_name = 'idx:type:41'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_63
+                      Index Cond: ((type_name = 'idx:type:42'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_64
+                      Index Cond: ((type_name = 'idx:type:43'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_65
+                      Index Cond: ((type_name = 'idx:type:44'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_66
+                      Index Cond: ((type_name = 'idx:type:45'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_67
+                      Index Cond: ((type_name = 'idx:type:46'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_68
+                      Index Cond: ((type_name = 'idx:type:47'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_69
+                      Index Cond: ((type_name = 'idx:type:48'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_70
+                      Index Cond: ((type_name = 'idx:type:49'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_71
+                      Index Cond: ((type_name = 'idx:type:50'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_72
+                      Index Cond: ((type_name = 'idx:type:51'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_73
+                      Index Cond: ((type_name = 'idx:type:52'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_74
+                      Index Cond: ((type_name = 'idx:type:53'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_75
+                      Index Cond: ((type_name = 'idx:type:54'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_76
+                      Index Cond: ((type_name = 'idx:type:55'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_77
+                      Index Cond: ((type_name = 'idx:type:56'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_78
+                      Index Cond: ((type_name = 'idx:type:57'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_79
+                      Index Cond: ((type_name = 'idx:type:58'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_80
+                      Index Cond: ((type_name = 'idx:type:59'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_81
+                      Index Cond: ((type_name = 'idx:type:60'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_82
+                      Index Cond: ((type_name = 'idx:type:61'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_83
+                      Index Cond: ((type_name = 'idx:type:62'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_84
+                      Index Cond: ((type_name = 'idx:type:63'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_85
+                      Index Cond: ((type_name = 'idx:type:64'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_86
+                      Index Cond: ((type_name = 'idx:type:65'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_87
+                      Index Cond: ((type_name = 'idx:type:66'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_88
+                      Index Cond: ((type_name = 'idx:type:67'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_89
+                      Index Cond: ((type_name = 'idx:type:68'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_90
+                      Index Cond: ((type_name = 'idx:type:69'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_91
+                      Index Cond: ((type_name = 'idx:type:70'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_92
+                      Index Cond: ((type_name = 'idx:type:71'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_93
+                      Index Cond: ((type_name = 'idx:type:72'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_94
+                      Index Cond: ((type_name = 'idx:type:73'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_95
+                      Index Cond: ((type_name = 'idx:type:74'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_96
+                      Index Cond: ((type_name = 'idx:type:75'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_97
+                      Index Cond: ((type_name = 'idx:type:76'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_98
+                      Index Cond: ((type_name = 'idx:type:77'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_99
+                      Index Cond: ((type_name = 'idx:type:78'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+```
+
+## countJobs/default
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job j
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_running_idx on queuert_job j_2
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_completed_idx on queuert_job j_3
+                      Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job j_4
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_5
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_running_idx on queuert_job j_6
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_completed_idx on queuert_job j_7
+                      Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job j_8
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_9
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_running_idx on queuert_job j_10
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_completed_idx on queuert_job j_11
+                      Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_blocked_idx on queuert_job j_12
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_13
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_running_idx on queuert_job j_14
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_completed_idx on queuert_job j_15
+                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+```
+
+## countJobs/failing
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j
+                      Recheck Cond: ((type_name = 'seed:pending:order'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 1)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:pending:order'::text)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_1
+                      Recheck Cond: ((type_name = 'seed:pending:payment'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 1)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:pending:payment'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_2
+                      Recheck Cond: ((type_name = 'seed:pending:notify'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 1)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:pending:notify'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_3
+                      Recheck Cond: ((type_name = 'seed:retried'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 1)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:retried'::text)
+```
+
+## countJobs/due
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j
+                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                      Index Cond: ((type_name = 'seed:pending:payment'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_2
+                      Index Cond: ((type_name = 'seed:pending:notify'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+```
+
+## countJobs/batch100
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j
+                      Index Cond: (type_name = 'seed:throwaway:pending'::text)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                      Index Cond: (type_name = 'idx:type:0'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_2
+                      Index Cond: (type_name = 'idx:type:1'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_3
+                      Index Cond: (type_name = 'idx:type:2'::text)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_4
+                      Index Cond: (type_name = 'idx:type:3'::text)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_5
+                      Index Cond: (type_name = 'idx:type:4'::text)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_6
+                      Index Cond: (type_name = 'idx:type:5'::text)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_7
+                      Index Cond: (type_name = 'idx:type:6'::text)
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_8
+                      Index Cond: (type_name = 'idx:type:7'::text)
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_9
+                      Index Cond: (type_name = 'idx:type:8'::text)
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_10
+                      Index Cond: (type_name = 'idx:type:9'::text)
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_11
+                      Index Cond: (type_name = 'idx:type:10'::text)
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_12
+                      Index Cond: (type_name = 'idx:type:11'::text)
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_13
+                      Index Cond: (type_name = 'idx:type:12'::text)
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_14
+                      Index Cond: (type_name = 'idx:type:13'::text)
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_15
+                      Index Cond: (type_name = 'idx:type:14'::text)
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_16
+                      Index Cond: (type_name = 'idx:type:15'::text)
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_17
+                      Index Cond: (type_name = 'idx:type:16'::text)
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_18
+                      Index Cond: (type_name = 'idx:type:17'::text)
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_19
+                      Index Cond: (type_name = 'idx:type:18'::text)
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_20
+                      Index Cond: (type_name = 'idx:type:19'::text)
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_21
+                      Index Cond: (type_name = 'idx:type:20'::text)
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_22
+                      Index Cond: (type_name = 'idx:type:21'::text)
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_23
+                      Index Cond: (type_name = 'idx:type:22'::text)
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_24
+                      Index Cond: (type_name = 'idx:type:23'::text)
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_25
+                      Index Cond: (type_name = 'idx:type:24'::text)
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_26
+                      Index Cond: (type_name = 'idx:type:25'::text)
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_27
+                      Index Cond: (type_name = 'idx:type:26'::text)
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_28
+                      Index Cond: (type_name = 'idx:type:27'::text)
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_29
+                      Index Cond: (type_name = 'idx:type:28'::text)
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_30
+                      Index Cond: (type_name = 'idx:type:29'::text)
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_31
+                      Index Cond: (type_name = 'idx:type:30'::text)
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_32
+                      Index Cond: (type_name = 'idx:type:31'::text)
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_33
+                      Index Cond: (type_name = 'idx:type:32'::text)
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_34
+                      Index Cond: (type_name = 'idx:type:33'::text)
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_35
+                      Index Cond: (type_name = 'idx:type:34'::text)
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_36
+                      Index Cond: (type_name = 'idx:type:35'::text)
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_37
+                      Index Cond: (type_name = 'idx:type:36'::text)
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_38
+                      Index Cond: (type_name = 'idx:type:37'::text)
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_39
+                      Index Cond: (type_name = 'idx:type:38'::text)
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_40
+                      Index Cond: (type_name = 'idx:type:39'::text)
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_41
+                      Index Cond: (type_name = 'idx:type:40'::text)
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_42
+                      Index Cond: (type_name = 'idx:type:41'::text)
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_43
+                      Index Cond: (type_name = 'idx:type:42'::text)
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_44
+                      Index Cond: (type_name = 'idx:type:43'::text)
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_45
+                      Index Cond: (type_name = 'idx:type:44'::text)
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_46
+                      Index Cond: (type_name = 'idx:type:45'::text)
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_47
+                      Index Cond: (type_name = 'idx:type:46'::text)
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_48
+                      Index Cond: (type_name = 'idx:type:47'::text)
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_49
+                      Index Cond: (type_name = 'idx:type:48'::text)
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_50
+                      Index Cond: (type_name = 'idx:type:49'::text)
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_51
+                      Index Cond: (type_name = 'idx:type:50'::text)
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_52
+                      Index Cond: (type_name = 'idx:type:51'::text)
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_53
+                      Index Cond: (type_name = 'idx:type:52'::text)
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_54
+                      Index Cond: (type_name = 'idx:type:53'::text)
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_55
+                      Index Cond: (type_name = 'idx:type:54'::text)
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_56
+                      Index Cond: (type_name = 'idx:type:55'::text)
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_57
+                      Index Cond: (type_name = 'idx:type:56'::text)
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_58
+                      Index Cond: (type_name = 'idx:type:57'::text)
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_59
+                      Index Cond: (type_name = 'idx:type:58'::text)
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_60
+                      Index Cond: (type_name = 'idx:type:59'::text)
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_61
+                      Index Cond: (type_name = 'idx:type:60'::text)
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_62
+                      Index Cond: (type_name = 'idx:type:61'::text)
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_63
+                      Index Cond: (type_name = 'idx:type:62'::text)
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_64
+                      Index Cond: (type_name = 'idx:type:63'::text)
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_65
+                      Index Cond: (type_name = 'idx:type:64'::text)
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_66
+                      Index Cond: (type_name = 'idx:type:65'::text)
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_67
+                      Index Cond: (type_name = 'idx:type:66'::text)
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_68
+                      Index Cond: (type_name = 'idx:type:67'::text)
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_69
+                      Index Cond: (type_name = 'idx:type:68'::text)
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_70
+                      Index Cond: (type_name = 'idx:type:69'::text)
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_71
+                      Index Cond: (type_name = 'idx:type:70'::text)
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_72
+                      Index Cond: (type_name = 'idx:type:71'::text)
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_73
+                      Index Cond: (type_name = 'idx:type:72'::text)
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_74
+                      Index Cond: (type_name = 'idx:type:73'::text)
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_75
+                      Index Cond: (type_name = 'idx:type:74'::text)
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_76
+                      Index Cond: (type_name = 'idx:type:75'::text)
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_77
+                      Index Cond: (type_name = 'idx:type:76'::text)
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_78
+                      Index Cond: (type_name = 'idx:type:77'::text)
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_79
+                      Index Cond: (type_name = 'idx:type:78'::text)
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_80
+                      Index Cond: (type_name = 'idx:type:79'::text)
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_81
+                      Index Cond: (type_name = 'idx:type:80'::text)
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_82
+                      Index Cond: (type_name = 'idx:type:81'::text)
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_83
+                      Index Cond: (type_name = 'idx:type:82'::text)
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_84
+                      Index Cond: (type_name = 'idx:type:83'::text)
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_85
+                      Index Cond: (type_name = 'idx:type:84'::text)
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_86
+                      Index Cond: (type_name = 'idx:type:85'::text)
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_87
+                      Index Cond: (type_name = 'idx:type:86'::text)
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_88
+                      Index Cond: (type_name = 'idx:type:87'::text)
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_89
+                      Index Cond: (type_name = 'idx:type:88'::text)
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_90
+                      Index Cond: (type_name = 'idx:type:89'::text)
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_91
+                      Index Cond: (type_name = 'idx:type:90'::text)
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_92
+                      Index Cond: (type_name = 'idx:type:91'::text)
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_93
+                      Index Cond: (type_name = 'idx:type:92'::text)
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_94
+                      Index Cond: (type_name = 'idx:type:93'::text)
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_95
+                      Index Cond: (type_name = 'idx:type:94'::text)
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_96
+                      Index Cond: (type_name = 'idx:type:95'::text)
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_97
+                      Index Cond: (type_name = 'idx:type:96'::text)
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_98
+                      Index Cond: (type_name = 'idx:type:97'::text)
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_99
+                      Index Cond: (type_name = 'idx:type:98'::text)
+```
+
+## countJobs/failingBatch100
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j
+                      Recheck Cond: ((type_name = 'seed:retried'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 1)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:retried'::text)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_1
+                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:0'::text)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_2
+                      Recheck Cond: ((type_name = 'seed:bg:1'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:1'::text)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_3
+                      Recheck Cond: ((type_name = 'seed:bg:2'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:2'::text)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_4
+                      Recheck Cond: ((type_name = 'seed:bg:3'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:3'::text)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_5
+                      Recheck Cond: ((type_name = 'seed:bg:4'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:4'::text)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_6
+                      Recheck Cond: ((type_name = 'seed:bg:5'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:5'::text)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_7
+                      Recheck Cond: ((type_name = 'seed:bg:6'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:6'::text)
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_8
+                      Recheck Cond: ((type_name = 'seed:bg:7'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:7'::text)
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_9
+                      Recheck Cond: ((type_name = 'seed:bg:8'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:8'::text)
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_10
+                      Recheck Cond: ((type_name = 'seed:bg:9'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:9'::text)
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_11
+                      Recheck Cond: ((type_name = 'seed:bg:10'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:10'::text)
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_12
+                      Recheck Cond: ((type_name = 'seed:bg:11'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:11'::text)
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_13
+                      Recheck Cond: ((type_name = 'seed:bg:12'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:12'::text)
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_14
+                      Recheck Cond: ((type_name = 'seed:bg:13'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:13'::text)
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_15
+                      Recheck Cond: ((type_name = 'seed:bg:14'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:14'::text)
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_16
+                      Recheck Cond: ((type_name = 'seed:bg:15'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:15'::text)
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_17
+                      Recheck Cond: ((type_name = 'seed:bg:16'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:16'::text)
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_18
+                      Recheck Cond: ((type_name = 'seed:bg:17'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:17'::text)
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Bitmap Heap Scan on queuert_job j_19
+                      Recheck Cond: ((type_name = 'seed:bg:18'::text) AND (consecutive_failures > 0))
+                      Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:18'::text)
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_20
+                      Index Cond: (type_name = 'seed:bg:19'::text)
+                      Filter: (consecutive_failures >= 2)
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_21
+                      Index Cond: (type_name = 'idx:type:0'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_22
+                      Index Cond: (type_name = 'idx:type:1'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_23
+                      Index Cond: (type_name = 'idx:type:2'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_24
+                      Index Cond: (type_name = 'idx:type:3'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_25
+                      Index Cond: (type_name = 'idx:type:4'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_26
+                      Index Cond: (type_name = 'idx:type:5'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_27
+                      Index Cond: (type_name = 'idx:type:6'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_28
+                      Index Cond: (type_name = 'idx:type:7'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_29
+                      Index Cond: (type_name = 'idx:type:8'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_30
+                      Index Cond: (type_name = 'idx:type:9'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_31
+                      Index Cond: (type_name = 'idx:type:10'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_32
+                      Index Cond: (type_name = 'idx:type:11'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_33
+                      Index Cond: (type_name = 'idx:type:12'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_34
+                      Index Cond: (type_name = 'idx:type:13'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_35
+                      Index Cond: (type_name = 'idx:type:14'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_36
+                      Index Cond: (type_name = 'idx:type:15'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_37
+                      Index Cond: (type_name = 'idx:type:16'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_38
+                      Index Cond: (type_name = 'idx:type:17'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_39
+                      Index Cond: (type_name = 'idx:type:18'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_40
+                      Index Cond: (type_name = 'idx:type:19'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_41
+                      Index Cond: (type_name = 'idx:type:20'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_42
+                      Index Cond: (type_name = 'idx:type:21'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_43
+                      Index Cond: (type_name = 'idx:type:22'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_44
+                      Index Cond: (type_name = 'idx:type:23'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_45
+                      Index Cond: (type_name = 'idx:type:24'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_46
+                      Index Cond: (type_name = 'idx:type:25'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_47
+                      Index Cond: (type_name = 'idx:type:26'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_48
+                      Index Cond: (type_name = 'idx:type:27'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_49
+                      Index Cond: (type_name = 'idx:type:28'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_50
+                      Index Cond: (type_name = 'idx:type:29'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_51
+                      Index Cond: (type_name = 'idx:type:30'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_52
+                      Index Cond: (type_name = 'idx:type:31'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_53
+                      Index Cond: (type_name = 'idx:type:32'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_54
+                      Index Cond: (type_name = 'idx:type:33'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_55
+                      Index Cond: (type_name = 'idx:type:34'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_56
+                      Index Cond: (type_name = 'idx:type:35'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_57
+                      Index Cond: (type_name = 'idx:type:36'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_58
+                      Index Cond: (type_name = 'idx:type:37'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_59
+                      Index Cond: (type_name = 'idx:type:38'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_60
+                      Index Cond: (type_name = 'idx:type:39'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_61
+                      Index Cond: (type_name = 'idx:type:40'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_62
+                      Index Cond: (type_name = 'idx:type:41'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_63
+                      Index Cond: (type_name = 'idx:type:42'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_64
+                      Index Cond: (type_name = 'idx:type:43'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_65
+                      Index Cond: (type_name = 'idx:type:44'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_66
+                      Index Cond: (type_name = 'idx:type:45'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_67
+                      Index Cond: (type_name = 'idx:type:46'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_68
+                      Index Cond: (type_name = 'idx:type:47'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_69
+                      Index Cond: (type_name = 'idx:type:48'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_70
+                      Index Cond: (type_name = 'idx:type:49'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_71
+                      Index Cond: (type_name = 'idx:type:50'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_72
+                      Index Cond: (type_name = 'idx:type:51'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_73
+                      Index Cond: (type_name = 'idx:type:52'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_74
+                      Index Cond: (type_name = 'idx:type:53'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_75
+                      Index Cond: (type_name = 'idx:type:54'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_76
+                      Index Cond: (type_name = 'idx:type:55'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_77
+                      Index Cond: (type_name = 'idx:type:56'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_78
+                      Index Cond: (type_name = 'idx:type:57'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_79
+                      Index Cond: (type_name = 'idx:type:58'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_80
+                      Index Cond: (type_name = 'idx:type:59'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_81
+                      Index Cond: (type_name = 'idx:type:60'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_82
+                      Index Cond: (type_name = 'idx:type:61'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_83
+                      Index Cond: (type_name = 'idx:type:62'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_84
+                      Index Cond: (type_name = 'idx:type:63'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_85
+                      Index Cond: (type_name = 'idx:type:64'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_86
+                      Index Cond: (type_name = 'idx:type:65'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_87
+                      Index Cond: (type_name = 'idx:type:66'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_88
+                      Index Cond: (type_name = 'idx:type:67'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_89
+                      Index Cond: (type_name = 'idx:type:68'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_90
+                      Index Cond: (type_name = 'idx:type:69'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_91
+                      Index Cond: (type_name = 'idx:type:70'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_92
+                      Index Cond: (type_name = 'idx:type:71'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_93
+                      Index Cond: (type_name = 'idx:type:72'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_94
+                      Index Cond: (type_name = 'idx:type:73'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_95
+                      Index Cond: (type_name = 'idx:type:74'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_96
+                      Index Cond: (type_name = 'idx:type:75'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_97
+                      Index Cond: (type_name = 'idx:type:76'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_98
+                      Index Cond: (type_name = 'idx:type:77'::text)
+                      Filter: (consecutive_failures >= 1)
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_99
+                      Index Cond: (type_name = 'idx:type:78'::text)
+                      Filter: (consecutive_failures >= 1)
 ```
 
 ## countWorkers/default
 
-1. `countWorkers`
+1. `dynamic`
 
 ```
-Aggregate
-  ->  Seq Scan on queuert_worker
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w
+                      Filter: (lease_until > statement_timestamp())
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_1
+                      Filter: (lease_until <= statement_timestamp())
 ```
 
-## countWorkersByTypeName/default
+## countWorkers/typeName
 
-1. `countWorkersByTypeName`
-
-```
-GroupAggregate
-  Group Key: t.ord
-  ->  Nested Loop Left Join
-        Join Filter: (t.type_name = ANY (w.type_names))
-        ->  Function Scan on unnest t
-        ->  Materialize
-              ->  Seq Scan on queuert_worker w
-```
-
-## countWorkersByTypeName/batch100
-
-1. `countWorkersByTypeName`
+1. `dynamic`
 
 ```
-GroupAggregate
-  Group Key: t.ord
-  ->  Nested Loop Left Join
-        Join Filter: (t.type_name = ANY (w.type_names))
-        ->  Function Scan on unnest t
-        ->  Materialize
-              ->  Seq Scan on queuert_worker w
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w
+                      Filter: (('seed:pending:order'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_1
+                      Filter: (('seed:pending:order'::text = ANY (type_names)) AND (lease_until <= statement_timestamp()))
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_2
+                      Filter: (('seed:pending:payment'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_3
+                      Filter: (('seed:pending:payment'::text = ANY (type_names)) AND (lease_until <= statement_timestamp()))
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_4
+                      Filter: (('seed:pending:notify'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_5
+                      Filter: (('seed:pending:notify'::text = ANY (type_names)) AND (lease_until <= statement_timestamp()))
 ```
 
-## countRunningJobsByWorkerId/default
+## countWorkers/batch100
 
-1. `countRunningJobsByWorkerId`
-
-```
-GroupAggregate
-  Group Key: w.ord
-  ->  Nested Loop Left Join
-        ->  Function Scan on unnest w
-        ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j
-              Index Cond: (attempt_by = w.id)
-```
-
-## countRunningJobsByWorkerId/batch100
-
-1. `countRunningJobsByWorkerId`
+1. `dynamic`
 
 ```
-GroupAggregate
-  Group Key: w.ord
-  ->  Sort
-        Sort Key: w.ord
-        ->  Hash Right Join
-              Hash Cond: (j.attempt_by = w.id)
-              ->  Bitmap Heap Scan on queuert_job j
-                    Recheck Cond: (status = 'running'::text)
-                    ->  Bitmap Index Scan on queuert_job_attempt_by_idx
-              ->  Hash
-                    ->  Function Scan on unnest w
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w
+                      Filter: (('seed:throwaway:pending'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_1
+                      Filter: (('idx:type:0'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_2
+                      Filter: (('idx:type:1'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_3
+                      Filter: (('idx:type:2'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_4
+                      Filter: (('idx:type:3'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_5
+                      Filter: (('idx:type:4'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_6
+                      Filter: (('idx:type:5'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_7
+                      Filter: (('idx:type:6'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_8
+                      Filter: (('idx:type:7'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_9
+                      Filter: (('idx:type:8'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_10
+                      Filter: (('idx:type:9'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_11
+                      Filter: (('idx:type:10'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_12
+                      Filter: (('idx:type:11'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_13
+                      Filter: (('idx:type:12'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_14
+                      Filter: (('idx:type:13'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_15
+                      Filter: (('idx:type:14'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_16
+                      Filter: (('idx:type:15'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_17
+                      Filter: (('idx:type:16'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_18
+                      Filter: (('idx:type:17'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_19
+                      Filter: (('idx:type:18'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_20
+                      Filter: (('idx:type:19'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_21
+                      Filter: (('idx:type:20'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_22
+                      Filter: (('idx:type:21'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_23
+                      Filter: (('idx:type:22'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_24
+                      Filter: (('idx:type:23'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_25
+                      Filter: (('idx:type:24'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_26
+                      Filter: (('idx:type:25'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_27
+                      Filter: (('idx:type:26'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_28
+                      Filter: (('idx:type:27'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_29
+                      Filter: (('idx:type:28'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_30
+                      Filter: (('idx:type:29'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_31
+                      Filter: (('idx:type:30'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_32
+                      Filter: (('idx:type:31'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_33
+                      Filter: (('idx:type:32'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_34
+                      Filter: (('idx:type:33'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_35
+                      Filter: (('idx:type:34'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_36
+                      Filter: (('idx:type:35'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_37
+                      Filter: (('idx:type:36'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_38
+                      Filter: (('idx:type:37'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_39
+                      Filter: (('idx:type:38'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_40
+                      Filter: (('idx:type:39'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_41
+                      Filter: (('idx:type:40'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_42
+                      Filter: (('idx:type:41'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_43
+                      Filter: (('idx:type:42'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_44
+                      Filter: (('idx:type:43'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_45
+                      Filter: (('idx:type:44'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_46
+                      Filter: (('idx:type:45'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_47
+                      Filter: (('idx:type:46'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_48
+                      Filter: (('idx:type:47'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_49
+                      Filter: (('idx:type:48'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_50
+                      Filter: (('idx:type:49'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_51
+                      Filter: (('idx:type:50'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_52
+                      Filter: (('idx:type:51'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_53
+                      Filter: (('idx:type:52'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_54
+                      Filter: (('idx:type:53'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_55
+                      Filter: (('idx:type:54'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_56
+                      Filter: (('idx:type:55'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_57
+                      Filter: (('idx:type:56'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_58
+                      Filter: (('idx:type:57'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_59
+                      Filter: (('idx:type:58'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_60
+                      Filter: (('idx:type:59'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_61
+                      Filter: (('idx:type:60'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_62
+                      Filter: (('idx:type:61'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_63
+                      Filter: (('idx:type:62'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_64
+                      Filter: (('idx:type:63'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_65
+                      Filter: (('idx:type:64'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_66
+                      Filter: (('idx:type:65'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_67
+                      Filter: (('idx:type:66'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_68
+                      Filter: (('idx:type:67'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_69
+                      Filter: (('idx:type:68'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_70
+                      Filter: (('idx:type:69'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_71
+                      Filter: (('idx:type:70'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_72
+                      Filter: (('idx:type:71'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_73
+                      Filter: (('idx:type:72'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_74
+                      Filter: (('idx:type:73'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_75
+                      Filter: (('idx:type:74'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_76
+                      Filter: (('idx:type:75'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_77
+                      Filter: (('idx:type:76'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_78
+                      Filter: (('idx:type:77'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_79
+                      Filter: (('idx:type:78'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_80
+                      Filter: (('idx:type:79'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_81
+                      Filter: (('idx:type:80'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_82
+                      Filter: (('idx:type:81'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_83
+                      Filter: (('idx:type:82'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_84
+                      Filter: (('idx:type:83'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_85
+                      Filter: (('idx:type:84'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_86
+                      Filter: (('idx:type:85'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_87
+                      Filter: (('idx:type:86'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_88
+                      Filter: (('idx:type:87'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_89
+                      Filter: (('idx:type:88'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_90
+                      Filter: (('idx:type:89'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_91
+                      Filter: (('idx:type:90'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_92
+                      Filter: (('idx:type:91'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_93
+                      Filter: (('idx:type:92'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_94
+                      Filter: (('idx:type:93'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_95
+                      Filter: (('idx:type:94'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_96
+                      Filter: (('idx:type:95'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_97
+                      Filter: (('idx:type:96'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_98
+                      Filter: (('idx:type:97'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Seq Scan on queuert_worker w_99
+                      Filter: (('idx:type:98'::text = ANY (type_names)) AND (lease_until > statement_timestamp()))
+```
+
+## countWorkerJobs/default
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_1
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_2
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_3
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+```
+
+## countWorkerJobs/batch100
+
+1. `dynamic`
+
+```
+Result
+  InitPlan 1
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 2
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_1
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 3
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_2
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 4
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_3
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 5
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_4
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 6
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_5
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 7
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_6
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 8
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_7
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 9
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_8
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 10
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_9
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 11
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_10
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 12
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_11
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 13
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_12
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 14
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_13
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 15
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_14
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 16
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_15
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 17
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_16
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 18
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_17
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 19
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_18
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 20
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_19
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 21
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_20
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 22
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_21
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 23
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_22
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 24
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_23
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 25
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_24
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 26
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_25
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 27
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_26
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 28
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_27
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 29
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_28
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 30
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_29
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 31
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_30
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 32
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_31
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 33
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_32
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 34
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_33
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 35
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_34
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 36
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_35
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 37
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_36
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 38
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_37
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 39
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_38
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 40
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_39
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 41
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_40
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 42
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_41
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 43
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_42
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 44
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_43
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 45
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_44
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 46
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_45
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 47
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_46
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 48
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_47
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 49
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_48
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 50
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_49
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 51
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_50
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 52
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_51
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 53
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_52
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 54
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_53
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 55
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_54
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 56
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_55
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 57
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_56
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 58
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_57
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 59
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_58
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 60
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_59
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 61
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_60
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 62
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_61
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 63
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_62
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 64
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_63
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 65
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_64
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 66
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_65
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 67
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_66
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 68
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_67
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 69
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_68
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 70
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_69
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 71
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_70
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 72
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_71
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 73
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_72
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 74
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_73
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 75
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_74
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 76
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_75
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 77
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_76
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 78
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_77
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 79
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_78
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 80
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_79
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 81
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_80
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 82
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_81
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 83
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_82
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 84
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_83
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 85
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_84
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 86
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_85
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 87
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_86
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 88
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_87
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 89
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_88
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 90
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_89
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 91
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_90
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 92
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_91
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 93
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_92
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 94
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_93
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 95
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_94
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 96
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_95
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 97
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_96
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 98
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_97
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 99
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_98
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
+  InitPlan 100
+    ->  Aggregate
+          ->  Limit
+                ->  Index Only Scan using queuert_job_attempt_by_idx on queuert_job j_99
+                      Index Cond: (attempt_by = '<uuid>'::uuid)
 ```
 
 ## listJobs/noStatus/default
@@ -2360,7 +5699,7 @@ Nested Loop
                     Sort Key: j_1.created_at DESC, j_1.id DESC
                     Presorted Key: j_1.created_at
                     ->  Index Scan Backward using queuert_job_idx on queuert_job j_1
-                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at >= '<timestamp>'::timestamp with time zone) AND (created_at <= '<timestamp>'::timestamp with time zone))
+                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at >= '<timestamp>'::timestamp with time zone) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   ->  Memoize
         Cache Key: j.chain_id
         Cache Mode: logical
@@ -2439,7 +5778,7 @@ Nested Loop
                     Sort Key: j_1.scheduled_at DESC, j_1.id DESC
                     Presorted Key: j_1.scheduled_at
                     ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_1
-                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at <= '<timestamp>'::timestamp with time zone))
+                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   ->  Memoize
         Cache Key: j.chain_id
         Cache Mode: logical
@@ -2539,7 +5878,7 @@ Nested Loop
                     Sort Key: j_1.scheduled_at DESC, j_1.id DESC
                     Presorted Key: j_1.scheduled_at
                     ->  Index Scan Backward using queuert_job_blocked_idx on queuert_job j_1
-                          Index Cond: ((type_name = 'seed:blocked:fanin:1'::text) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at <= '<timestamp>'::timestamp with time zone))
+                          Index Cond: ((type_name = 'seed:blocked:fanin:1'::text) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   ->  Memoize
         Cache Key: j.chain_id
         Cache Mode: logical
@@ -2771,6 +6110,91 @@ Nested Loop
               Index Cond: (id = j.chain_id)
 ```
 
+## listJobs/failing/default
+
+1. `dynamic`
+
+```
+Nested Loop
+  ->  Subquery Scan on j
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: j_1.created_at DESC, j_1.id DESC
+                    Presorted Key: j_1.created_at
+                    ->  Index Scan Backward using queuert_job_failing_idx on queuert_job j_1
+                          Index Cond: (type_name = 'seed:retried'::text)
+                          Filter: (consecutive_failures >= 1)
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
+```
+
+## listJobs/failing/sparse
+
+1. `dynamic`
+
+```
+Nested Loop
+  ->  Subquery Scan on j
+        ->  Limit
+              ->  Sort
+                    Sort Key: j_1.created_at DESC, j_1.id DESC
+                    ->  Bitmap Heap Scan on queuert_job j_1
+                          Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (consecutive_failures > 0))
+                          Filter: (consecutive_failures >= 2)
+                          ->  Bitmap Index Scan on queuert_job_failing_idx
+                                Index Cond: (type_name = 'seed:bg:0'::text)
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
+```
+
+## listJobs/failing/pending
+
+1. `dynamic`
+
+```
+Nested Loop
+  ->  Subquery Scan on j
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: j_1.created_at DESC, j_1.id DESC
+                    Presorted Key: j_1.created_at
+                    ->  Index Scan Backward using queuert_job_failing_idx on queuert_job j_1
+                          Index Cond: (type_name = 'seed:retried'::text)
+                          Filter: ((consecutive_failures >= 1) AND (status = 'pending'::text))
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
+```
+
+## listJobs/failing/running
+
+1. `dynamic`
+
+```
+Nested Loop
+  ->  Subquery Scan on j
+        ->  Limit
+              ->  Sort
+                    Sort Key: j_1.created_at DESC, j_1.id DESC
+                    ->  Bitmap Heap Scan on queuert_job j_1
+                          Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (consecutive_failures > 0) AND (status = 'running'::text))
+                          Filter: (consecutive_failures >= 1)
+                          ->  BitmapAnd
+                                ->  Bitmap Index Scan on queuert_job_failing_idx
+                                      Index Cond: (type_name = 'seed:bg:0'::text)
+                                ->  Bitmap Index Scan on queuert_job_attempt_by_idx
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
+```
+
 ## listChains/noStatus/default
 
 1. `dynamic`
@@ -2840,7 +6264,7 @@ Nested Loop Left Join
                     Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
-                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at >= '<timestamp>'::timestamp with time zone) AND (created_at <= '<timestamp>'::timestamp with time zone))
+                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at >= '<timestamp>'::timestamp with time zone) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   ->  Subquery Scan on tail_job
         ->  Limit
               ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
@@ -2973,6 +6397,25 @@ Nested Loop Left Join
                     ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:running:order'::text)
                           Filter: ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+  ->  Subquery Scan on tail_job
+        ->  Limit
+              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
+                    Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/running/overdue
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job_1
+                          Index Cond: ((type_name = 'seed:bg:0'::text) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   ->  Subquery Scan on tail_job
         ->  Limit
               ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
@@ -3365,7 +6808,7 @@ Limit
               Filter: ('seed:pending:order'::text = ANY (type_names))
 ```
 
-## listWorkers/status
+## listWorkers/expired
 
 1. `dynamic`
 
@@ -3413,8 +6856,11 @@ Nested Loop
                     Presorted Key: j_1.attempt_at
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
-  ->  Index Scan using queuert_job_pkey on queuert_job h
-        Index Cond: (id = j.chain_id)
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
 ```
 
 ## listWorkerJobs/cursor
@@ -3430,8 +6876,11 @@ Nested Loop
                     Presorted Key: j_1.attempt_at
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
-  ->  Index Scan using queuert_job_pkey on queuert_job h
-        Index Cond: (id = j.chain_id)
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
 ```
 
 2. `dynamic`
@@ -3446,6 +6895,9 @@ Nested Loop
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
                           Filter: ((attempt_at > '<timestamp>'::timestamp with time zone) OR ((attempt_at = '<timestamp>'::timestamp with time zone) AND (id > '<uuid>'::uuid)))
-  ->  Index Scan using queuert_job_pkey on queuert_job h
-        Index Cond: (id = j.chain_id)
+  ->  Memoize
+        Cache Key: j.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = j.chain_id)
 ```

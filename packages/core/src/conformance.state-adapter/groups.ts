@@ -12,10 +12,9 @@ import {
 } from "./cases/complete-jobs.ts";
 import { continueJobsGroup } from "./cases/continue-jobs.ts";
 import { countCapGroup } from "./cases/count-cap.ts";
-import { countChainsByTypeNameGroup } from "./cases/count-chains-by-type-name.ts";
-import { countJobsByTypeNameGroup } from "./cases/count-jobs-by-type-name.ts";
-import { countRunningJobsByWorkerIdGroup } from "./cases/count-running-jobs-by-worker-id.ts";
-import { countWorkersByTypeNameGroup } from "./cases/count-workers-by-type-name.ts";
+import { countChainsGroup } from "./cases/count-chains.ts";
+import { countJobsGroup } from "./cases/count-jobs.ts";
+import { countWorkerJobsGroup } from "./cases/count-worker-jobs.ts";
 import { countWorkersGroup } from "./cases/count-workers.ts";
 import { createJobsGroup } from "./cases/create-jobs.ts";
 import {
@@ -127,11 +126,10 @@ export const stateAdapterBaseGroups: ConformanceGroup<StateAdapterConformanceCon
   deleteChainsGroup,
   getJobTypeNamesGroup,
   getChainTypeNamesGroup,
-  countJobsByTypeNameGroup,
-  countChainsByTypeNameGroup,
+  countJobsGroup,
+  countChainsGroup,
   countWorkersGroup,
-  countWorkersByTypeNameGroup,
-  countRunningJobsByWorkerIdGroup,
+  countWorkerJobsGroup,
   listChainsGroup,
   listJobsGroup,
   listChainJobsGroup,

@@ -153,4 +153,75 @@ describe("Redis state adapter storage", () => {
     ]);
     expect(await client.hget(recordKeyOf("dropped"), "d")).toBeNull();
   });
+
+  it("counts and lists the failing jobs a transaction wrote before it commits", async ({
+    setup,
+  }) => {
+    const { stateAdapter, createChain } = setup;
+    const committed = await createChain("charge-card");
+    const uncommitted = await createChain("charge-card");
+    const worker = await stateAdapter.startWorker({
+      workerId: stateAdapter.config.generateWorkerId(),
+      typeNames: ["charge-card"],
+      concurrency: 2,
+      leaseMs: 60_000,
+    });
+    const attempts = await stateAdapter.startJobAttempts({
+      workerId: worker.id,
+      workerToken: worker.token,
+      batchLimits: { "charge-card": 1 },
+      limit: 2,
+    });
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.rescheduleJobs({
+        txCtx,
+        jobs: [
+          {
+            jobId: committed.head.id,
+            error: "boom",
+            attemptToken: attempts.find((attempt) => attempt.id === committed.head.id)!
+              .attemptToken!,
+          },
+        ],
+      }),
+    );
+    const filter = {
+      typeName: "charge-card",
+      orderBy: "createdAt" as const,
+      minConsecutiveFailures: 1,
+    };
+
+    const [counts, page] = await stateAdapter.withTransaction(async (txCtx) => {
+      await stateAdapter.rescheduleJobs({
+        txCtx,
+        jobs: [
+          {
+            jobId: uncommitted.head.id,
+            error: "boom",
+            attemptToken: attempts.find((attempt) => attempt.id === uncommitted.head.id)!
+              .attemptToken!,
+          },
+        ],
+      });
+      return [
+        await stateAdapter.countJobs({ txCtx, filters: [filter] }),
+        await stateAdapter.listJobs({
+          txCtx,
+          ...filter,
+          orderDirection: "asc",
+          page: { limit: 10 },
+        }),
+      ];
+    });
+
+    expect(counts).toEqual([{ count: 2, hasMore: false }]);
+    expect(page.items.map((job) => job.id)).toEqual(
+      [committed, uncommitted]
+        .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((chain) => chain.id),
+    );
+    expect(await stateAdapter.countJobs({ filters: [filter] })).toEqual([
+      { count: 2, hasMore: false },
+    ]);
+  });
 });

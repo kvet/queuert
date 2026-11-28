@@ -259,7 +259,7 @@ const reclaimExpiredWorker = async (
 ): Promise<boolean> => {
   const { stateAdapter } = helpers;
   const { items: candidates } = await stateAdapter.listWorkers({
-    status: "expired",
+    expired: true,
     orderDirection: "asc",
     page: { limit: 8 },
   });

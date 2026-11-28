@@ -1,7 +1,9 @@
 import { readRpcResponse } from "@queuert/rpc/testing";
 import {
   createClient,
+  createHealthDefinitions,
   defineJobTypes,
+  type HealthDefinition,
   type StateJobInfo,
   type InProcessStateAdapter,
   createInProcessStateAdapter,
@@ -22,14 +24,24 @@ type DashboardCall = (fn: string, data?: unknown) => Promise<Response>;
 
 export const createTestDashboard = async (
   basePath?: string,
+  healthDefinitions?: Record<string, HealthDefinition>,
 ): Promise<{
   request: (path: string, init?: RequestInit) => Promise<Response>;
   call: DashboardCall;
   stateAdapter: InProcessStateAdapter<"async">;
 }> => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
-  const client = createClient({ stateAdapter, jobTypes: defineJobTypes() });
-  const dashboard = createDashboard({ client, basePath });
+  const jobTypes =
+    defineJobTypes<Record<string, { entry: true; input: unknown; output: unknown }>>();
+  const client = createClient({ stateAdapter, jobTypes });
+  const dashboard = createDashboard({
+    client,
+    basePath,
+    healthDefinitions:
+      healthDefinitions === undefined
+        ? undefined
+        : createHealthDefinitions({ jobTypes, definitions: healthDefinitions }),
+  });
   const prefix = basePath ?? "";
   const request = async (path: string, init?: RequestInit) =>
     dashboard.fetch(new Request(`http://test${prefix}${path}`, init));
@@ -77,6 +89,22 @@ export const startAttempt = async (
     workerToken: worker!.token,
     batchLimits: { [typeName]: 1 },
     limit: 1,
+  });
+};
+
+export const failAttempt = async (
+  stateAdapter: InProcessStateAdapter<"async">,
+  typeName: string,
+): Promise<void> => {
+  const [worker] = await stateAdapter.getWorkers({ workerIds: ["worker-1"] });
+  const [attempt] = await stateAdapter.startJobAttempts({
+    workerId: "worker-1",
+    workerToken: worker!.token,
+    batchLimits: { [typeName]: 1 },
+    limit: 1,
+  });
+  await stateAdapter.rescheduleJobs({
+    jobs: [{ jobId: attempt.id, error: "boom", attemptToken: attempt.attemptToken! }],
   });
 };
 

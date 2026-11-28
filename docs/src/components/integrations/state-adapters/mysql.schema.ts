@@ -222,6 +222,12 @@ export const mysqlIndexes: SchemaIndex[] = [
     purpose: "All jobs by type and time",
   },
   {
+    name: "job_failing_idx",
+    table: "job",
+    definition: "(type_name, consecutive_failures)",
+    purpose: "Failing job lists and counts",
+  },
+  {
     name: "chain_idx",
     table: "job",
     definition: "(type_name, chain_index, created_at)",

@@ -75,6 +75,8 @@ Both fields accept a single slice or an array of slices. When an array is passed
 - **`createClient` / `jobTypes`** — overlapping type names produce a TypeScript error at compile time; validated registries with overlapping `getTypeNames()` throw `DuplicateJobTypeError` at runtime.
 - **`createWorkerRunner` / `processors`** — overlapping processor keys produce a TypeScript error at compile time and throw `DuplicateJobTypeError` at runtime.
 
+A slice's health thresholds follow the same shape: `createHealthDefinitions` per slice and an array of them for their consumers — see [Health](../health/#define-them-per-slice).
+
 To run a slice's job types on different workers, split its registry with `pickProcessors` / `omitProcessors` — see [Splitting a Registry](../horizontal-scaling/#splitting-a-registry).
 
 ## Cross-slice references

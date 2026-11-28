@@ -19,9 +19,10 @@ export const stateAdapterConfigItems = (): FieldItem[] => [
     chips: [{ label: "10_000", mono: true }],
     description: (
       <>
-        The per-status count at which <code>countChainsByTypeName</code> and{" "}
-        <code>countJobsByTypeName</code> (and the dashboard's type counts) stop counting and report{" "}
-        <code>hasMore</code>. A higher cap means a longer index scan per count.
+        The count at which <code>countChains</code>, <code>countJobs</code>,{" "}
+        <code>countWorkers</code> and <code>countWorkerJobs</code> (and the dashboard's type counts)
+        stop counting a filter and report <code>hasMore</code>. A higher cap means a longer index
+        scan per count.
       </>
     ),
   },

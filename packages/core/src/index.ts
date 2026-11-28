@@ -1,6 +1,7 @@
 export { createClient, type Client } from "./client/client.ts";
 export {
   type Chain,
+  type ChainFilter,
   type ChainRef,
   type ChainStatus,
   type CompletedChain,
@@ -18,8 +19,14 @@ export {
 } from "./job-types/job-type.validation.ts";
 export { createJobTypes, type JobTypeDefinitions, type JobTypes } from "./job-types/job-types.ts";
 export { type JobTypeEntryNames, type JobTypeNames } from "./job-types/job-types.resolvers.ts";
-export { type CompletedJob, type Job, type JobRef, type JobStatus } from "./entities/job.ts";
-export { type Worker } from "./entities/worker.ts";
+export {
+  type CompletedJob,
+  type Job,
+  type JobFilter,
+  type JobRef,
+  type JobStatus,
+} from "./entities/job.ts";
+export { type Worker, type WorkerFilter } from "./entities/worker.ts";
 export {
   isJsonSerializable,
   type EnsureJsonSerializable,
@@ -83,9 +90,11 @@ export {
   type StateDependentJob,
   type StateJob,
   type StateJobBlockerInfo,
+  type StateChainFilter,
+  type StateJobFilter,
   type StateJobInfo,
   type StateJobStatus,
-  type StateWorkerCounts,
+  type StateWorkerFilter,
   type StateWorkerInfo,
 } from "./state-adapter/state-adapter.ts";
 export {
@@ -97,6 +106,12 @@ export {
 } from "./tx-hooks/tx-hooks.ts";
 export { type AttemptMiddleware } from "./attempt-middleware/attempt-middleware.ts";
 export { createProcessors } from "./job-type-processors/create-job-type-processors.ts";
+export {
+  createHealthDefinitions,
+  type HealthDefinition,
+  type HealthDefinitions,
+  mergeHealthDefinitions,
+} from "./health-definitions/health-definitions.ts";
 export { omitProcessors, pickProcessors } from "./job-type-processors/pick-job-type-processors.ts";
 export { type Processors } from "./job-type-processors/job-type-processors.ts";
 export { createInProcessNotifyAdapter } from "./notify-adapter.in-process/notify-adapter.in-process.ts";

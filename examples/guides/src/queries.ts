@@ -113,14 +113,22 @@ assert.equal(chainInTransaction?.id, orderChain.id);
 const chainTypeNames = await client.getChainTypeNames();
 const jobTypeNames = await client.getJobTypeNames();
 
-const [orderChainCounts] = await client.countChainsByTypeName({ typeNames: ["process-order"] });
-const [shipJobCounts] = await client.countJobsByTypeName({ typeNames: ["ship-order"] });
+const [completedOrders, runningOrders] = await client.countChains({
+  filters: [
+    { typeName: "process-order", status: "completed" },
+    { typeName: "process-order", status: "running" },
+  ],
+});
+const [completedShipJobs] = await client.countJobs({
+  filters: [{ typeName: "ship-order", status: "completed" }],
+});
 // #endregion
 
 assert.deepEqual([...chainTypeNames].sort(), ["process-order", "reserve-stock"]);
 assert.ok(jobTypeNames.includes("ship-order"));
-assert.equal(orderChainCounts.completed.count, 2);
-assert.equal(shipJobCounts.completed.count, 2);
+assert.deepEqual(completedOrders, { count: 2, hasMore: false });
+assert.deepEqual(runningOrders, { count: 0, hasMore: false });
+assert.deepEqual(completedShipJobs, { count: 2, hasMore: false });
 
 // #region lists
 const firstPage = await client.listChains({
@@ -144,6 +152,27 @@ const shipJobs = await client.listJobs({
 
 assert.notEqual(firstPage.items[0].id, secondPage.items[0].id);
 assert.equal(shipJobs.items.length, 2);
+
+// #region failing-and-overdue
+const failingShipJobs = await client.listJobs({
+  typeName: "ship-order",
+  minConsecutiveFailures: 3,
+});
+const overdueOrders = await client.listChains({
+  typeName: "process-order",
+  status: "running",
+  to: new Date(Date.now() - 60 * 60 * 1000),
+});
+const [overdueOrderCount] = await client.countChains({
+  filters: [
+    { typeName: "process-order", status: "running", to: new Date(Date.now() - 60 * 60 * 1000) },
+  ],
+});
+// #endregion
+
+assert.deepEqual(failingShipJobs.items, []);
+assert.deepEqual(overdueOrders.items, []);
+assert.deepEqual(overdueOrderCount, { count: 0, hasMore: false });
 
 // #region chain-jobs
 const chainJobs = await client.listChainJobs({
@@ -189,18 +218,20 @@ assert.equal(blockers[0].status === "completed" && blockers[0].output.reserved, 
 assert.equal(blockedJobs.items[0].id, orderChain.id);
 
 // #region workers
-const workerPage = await client.listWorkers({ limit: 20 });
+const workerPage = await client.listWorkers({ expired: false, limit: 20 });
 const workerId = workerPage.items[0].id;
 
 const worker = await client.getWorker({ id: workerId });
-const { live, expired } = await client.countWorkers();
-const [shipWorkers] = await client.countWorkersByTypeName({ typeNames: ["ship-order"] });
-const [runningJobCount] = await client.countRunningJobsByWorkerId({ workerIds: [workerId] });
+const [liveWorkers, expiredWorkers, shipWorkers] = await client.countWorkers({
+  filters: [{ expired: false }, { expired: true }, { typeName: "ship-order", expired: false }],
+});
+const [runningJobCount] = await client.countWorkerJobs({ filters: [{ workerId }] });
 const runningJobs = await client.listWorkerJobs({ workerId });
 // #endregion
 
 assert.equal(worker?.id, workerId);
-assert.deepEqual({ live, expired }, { live: 1, expired: 0 });
-assert.equal(shipWorkers.live, 1);
-assert.equal(runningJobCount, 0);
+assert.equal(liveWorkers.count, 1);
+assert.equal(expiredWorkers.count, 0);
+assert.equal(shipWorkers.count, 1);
+assert.equal(runningJobCount.count, 0);
 assert.equal(runningJobs.items.length, 0);

@@ -1,7 +1,7 @@
 import { RpcError } from "@queuert/rpc";
 import type { ServerFn } from "@queuert/rpc/server";
 import { step, syncAsync } from "@queuert/sync-async";
-import { BlockerReferenceError, type Client, type Page } from "queuert";
+import { BlockerReferenceError, type Client, type HealthDefinitions, type Page } from "queuert";
 import { helpersSymbol } from "queuert/internal";
 import * as v from "valibot";
 
@@ -19,6 +19,7 @@ import {
   type PageArguments,
   pageArguments,
 } from "./arguments.ts";
+import { definitionOf, withChainHealth, withJobHealth } from "./health.ts";
 import { lookupEachOrNotFound, lookupOrNotFound } from "./lookup.ts";
 
 type ChainJobsPage = {
@@ -33,6 +34,7 @@ const chainNotFound = () => new RpcError("Chain not found", { status: 404 });
 
 const listChainJobsWithBlockers = async (
   client: Client<any, any>,
+  healthDefinitions: HealthDefinitions | undefined,
   chainId: string,
   options: { cursor?: string; limit: number },
 ): Promise<ChainJobsPage> => {
@@ -46,12 +48,15 @@ const listChainJobsWithBlockers = async (
   const jobBlockers = await Promise.all(
     jobs.items.map(async (job) => {
       const blockers = await client.getJobBlockers({ jobId: job.id });
-      return [job.id, blockers] as const;
+      return [
+        job.id,
+        blockers.map((blocker) => withChainHealth(healthDefinitions, blocker)),
+      ] as const;
     }),
   );
 
   return {
-    jobs: jobs.items,
+    jobs: jobs.items.map((job) => withJobHealth(healthDefinitions, job)),
     jobBlockers: Object.fromEntries(jobBlockers),
     nextCursor: jobs.nextCursor,
   };
@@ -62,6 +67,7 @@ export const listChains: ServerFn<
     typeName: string;
     status?: "running" | "completed";
     blocking?: boolean;
+    health?: "overdue";
     orderBy?: string;
     orderDirection?: "asc" | "desc";
   } & PageArguments,
@@ -72,19 +78,35 @@ export const listChains: ServerFn<
       typeName: id,
       status: v.optional(v.picklist(["running", "completed"])),
       blocking: v.optional(v.boolean()),
+      health: v.optional(v.picklist(["overdue"])),
       orderBy: v.optional(v.string()),
       orderDirection: v.optional(orderDirection, "desc"),
       ...pageArguments,
     }),
   )
-  .handler(async ({ data, client }) => {
+  .handler(async ({ data, client, healthDefinitions }) => {
+    if (data.health === "overdue" && data.status === "completed") {
+      return { items: [], nextCursor: null };
+    }
+    const chainOverdueMs = definitionOf(healthDefinitions, data.typeName)?.chainOverdueMs;
+    if (data.health === "overdue" && chainOverdueMs === undefined) {
+      throw new RpcError(`No chainOverdueMs is defined for chain type "${data.typeName}"`, {
+        status: 400,
+      });
+    }
+    const overdueTo =
+      data.health === "overdue" ? new Date(Date.now() - chainOverdueMs!).getTime() : undefined;
     const listing =
       data.status === "completed"
         ? ({
             status: data.status,
             orderBy: orderByFor(data.orderBy, ["completedAt", "createdAt"]),
           } as const)
-        : ({ status: data.status, orderBy: orderByFor(data.orderBy, ["createdAt"]) } as const);
+        : ({
+            status: overdueTo === undefined ? data.status : ("running" as const),
+            orderBy: orderByFor(data.orderBy, ["createdAt"]),
+            to: overdueTo === undefined ? undefined : new Date(overdueTo),
+          } as const);
 
     const result = await client.listChains({
       typeName: data.typeName,
@@ -94,7 +116,10 @@ export const listChains: ServerFn<
       limit: data.limit,
       ...listing,
     });
-    return result;
+    return {
+      ...result,
+      items: result.items.map((chain) => withChainHealth(healthDefinitions, chain)),
+    };
   });
 
 export const getChainDetail: ServerFn<
@@ -102,13 +127,13 @@ export const getChainDetail: ServerFn<
   { chain: UnknownChain; currentJob: UnknownJob | null } & ChainJobsPage
 > = createServerFn()
   .inputValidator(v.strictObject({ id, limit: v.optional(pageLimit, DEFAULT_PAGE_LIMIT) }))
-  .handler(async ({ data, client }) => {
-    const chain: UnknownChain | undefined = await lookupOrNotFound(client, async () =>
-      client.getChain({ id: data.id }),
-    );
+  .handler(async ({ data, client, healthDefinitions }) => {
+    const chain = await lookupOrNotFound(client, async () => client.getChain({ id: data.id }));
     if (!chain) throw chainNotFound();
 
-    const page = await listChainJobsWithBlockers(client, data.id, { limit: data.limit });
+    const page = await listChainJobsWithBlockers(client, healthDefinitions, data.id, {
+      limit: data.limit,
+    });
 
     let currentJob: UnknownJob | null = null;
     if (chain.status !== "completed") {
@@ -117,10 +142,10 @@ export const getChainDetail: ServerFn<
           ? page.jobs.at(-1)
           : (await client.listChainJobs({ chainId: data.id, orderDirection: "desc", limit: 1 }))
               .items[0];
-      currentJob = tailJob ?? null;
+      currentJob = tailJob === undefined ? null : withJobHealth(healthDefinitions, tailJob);
     }
 
-    return { chain, currentJob, ...page };
+    return { chain: withChainHealth(healthDefinitions, chain), currentJob, ...page };
   });
 
 export const listChainJobs: ServerFn<{ chainId: string } & PageArguments, ChainJobsPage> =
@@ -131,10 +156,13 @@ export const listChainJobs: ServerFn<{ chainId: string } & PageArguments, ChainJ
         ...pageArguments,
       }),
     )
-    .handler(async ({ data, client }) => {
+    .handler(async ({ data, client, healthDefinitions }) => {
       const validCursor = checkCursor(data.cursor, { type: "id" });
       const page = await lookupOrNotFound(client, async () =>
-        listChainJobsWithBlockers(client, data.chainId, { cursor: validCursor, limit: data.limit }),
+        listChainJobsWithBlockers(client, healthDefinitions, data.chainId, {
+          cursor: validCursor,
+          limit: data.limit,
+        }),
       );
       if (!page) throw chainNotFound();
       return page;
@@ -150,7 +178,7 @@ export const listBlockedJobs: ServerFn<
       ...pageArguments,
     }),
   )
-  .handler(async ({ data, client }) => {
+  .handler(async ({ data, client, healthDefinitions }) => {
     const validCursor = checkCursor(data.cursor, {
       type: "timestampWithId",
       sortKey: "createdAt",
@@ -164,7 +192,7 @@ export const listBlockedJobs: ServerFn<
       }),
     );
     if (!result) throw chainNotFound();
-    return result;
+    return { ...result, items: result.items.map((job) => withJobHealth(healthDefinitions, job)) };
   });
 
 const deleteChainInTransaction = syncAsync(function* (
@@ -207,26 +235,48 @@ export const getChainTypeNames: ServerFn<undefined, string[]> = createServerFn()
   async ({ client }) => client.getChainTypeNames(),
 );
 
-export const countChainsByTypeName: ServerFn<
+export const countChains: ServerFn<
   { typeNames: string[] },
   {
     typeName: string;
     running: { count: number; hasMore: boolean };
     completed: { count: number; hasMore: boolean };
+    overdue: { count: number; hasMore: boolean } | null;
   }[]
 > = createServerFn()
   .inputValidator(v.strictObject({ typeNames }))
-  .handler(async ({ data, client }) => {
+  .handler(async ({ data, client, healthDefinitions }) => {
     if (data.typeNames.length === 0) return [];
-    const counts = await client.countChainsByTypeName({ typeNames: data.typeNames });
-    return data.typeNames.map((typeName, index) => ({ typeName, ...counts[index] }));
+    const now = Date.now();
+    const perType = data.typeNames.map((typeName) => {
+      const chainOverdueMs = definitionOf(healthDefinitions, typeName)?.chainOverdueMs;
+      return {
+        typeName,
+        filters: [
+          { typeName, status: "running" as const },
+          { typeName, status: "completed" as const },
+          ...(chainOverdueMs === undefined
+            ? []
+            : [{ typeName, status: "running" as const, to: new Date(now - chainOverdueMs) }]),
+        ],
+        overdue: chainOverdueMs !== undefined,
+      };
+    });
+    const counts = await client.countChains({ filters: perType.flatMap((type) => type.filters) });
+    let offset = 0;
+    return perType.map(({ typeName, filters, overdue }) => {
+      const [running, completed, overdueCount] = counts.slice(offset, offset + filters.length);
+      offset += filters.length;
+      return { typeName, running, completed, overdue: overdue ? overdueCount : null };
+    });
   });
 
 export const getChains: ServerFn<{ ids: string[] }, UnknownChain[]> = createServerFn()
   .inputValidator(v.strictObject({ ids }))
-  .handler(async ({ data, client }) => {
+  .handler(async ({ data, client, healthDefinitions }) => {
     if (data.ids.length === 0) return [];
-    return lookupEachOrNotFound(client, data.ids, async (batch) =>
+    const chains = await lookupEachOrNotFound(client, data.ids, async (batch) =>
       client.getChains({ ids: batch }),
     );
+    return chains.map((chain) => withChainHealth(healthDefinitions, chain));
   });

@@ -96,6 +96,7 @@ export const takeFromSortedList = <T>(
   skip: (item: T) => boolean,
   stop: ((item: T) => boolean) | undefined,
   limit: number,
+  include?: (item: T) => boolean,
 ): T[] => {
   const { chunks } = list;
   const items: T[] = [];
@@ -109,6 +110,7 @@ export const takeFromSortedList = <T>(
       for (let index = startIndex; index < chunk.length; index++) {
         const item = chunk[index];
         if (stop !== undefined && stop(item)) return items;
+        if (include !== undefined && !include(item)) continue;
         items.push(item);
         if (items.length === limit) return items;
       }
@@ -123,6 +125,7 @@ export const takeFromSortedList = <T>(
     for (let index = startIndex; index >= 0; index--) {
       const item = chunk[index];
       if (stop !== undefined && stop(item)) return items;
+      if (include !== undefined && !include(item)) continue;
       items.push(item);
       if (items.length === limit) return items;
     }

@@ -12,12 +12,14 @@ import { createServer } from "node:http";
 import { createDashboard } from "@queuert/dashboard";
 
 import { client, db, stateAdapter } from "./common.ts";
+import { healthDefinitions } from "./scenarios.ts";
 
 const PORT = 3334;
 
 // #region base-path
 const dashboard = createDashboard({
   client,
+  healthDefinitions,
   basePath: "/internal/queuert",
 });
 // #endregion

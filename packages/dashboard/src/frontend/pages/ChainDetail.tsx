@@ -1,4 +1,12 @@
-import { Box, MoreIcon, StatusDot, StatusPill } from "@queuert/ui/components";
+import {
+  Box,
+  Chip,
+  ClockIcon,
+  MoreIcon,
+  StatusDot,
+  StatusPill,
+  WarningIcon,
+} from "@queuert/ui/components";
 import { shortId } from "@queuert/ui/lib";
 import { useNavigate, useParams } from "@solidjs/router";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/solid-query";
@@ -11,9 +19,11 @@ import { formatCount } from "../domain/counts.ts";
 import { elapsedMs, formatDuration } from "../domain/duration.ts";
 import { type JobEntry, foldJobs } from "../domain/foldJobs.ts";
 import { loadedAnnouncement, loadedItems, shouldLoadNextPage } from "../domain/pages.ts";
+import { formatRelative } from "../domain/time.ts";
 import { BlockedJobRow } from "../rows/BlockedJobRow.tsx";
 import { FoldItem, JobItem } from "../rows/JobItem.tsx";
 import { PageHeader } from "../shell/PageHeader.tsx";
+import { now } from "../state/clock.ts";
 import { deleteChainMutation } from "../state/mutations.ts";
 import { blockedJobsQuery, chainDetailQuery, chainJobsQuery } from "../state/queries.ts";
 import { IdChip } from "../ui/IdChip.tsx";
@@ -348,6 +358,38 @@ const ChainDetailBody = (props: { id: string }) => {
             </span>
             <StatusPill status={chain().status} />
             <Show when={detail.data.currentJob}>{(job) => <CurrentJobChip job={job()} />}</Show>
+            <Show
+              when={
+                chain().status === "running" &&
+                chain().overdueAt !== null &&
+                chain().overdueAt!.getTime() <= now()
+                  ? chain().overdueAt
+                  : undefined
+              }
+            >
+              {(overdueAt) => (
+                <Chip
+                  tone="caution"
+                  title={overdueAt().toISOString()}
+                  class="shrink-0 font-normal tracking-normal"
+                >
+                  <ClockIcon size={12} class="shrink-0 text-status-pending-dot" />
+                  overdue {formatRelative(overdueAt(), now())}
+                </Chip>
+              )}
+            </Show>
+            <Show when={detail.data.currentJob?.failing ? detail.data.currentJob : undefined}>
+              {(failingJob) => (
+                <Chip
+                  tone="danger"
+                  title={`${failingJob().consecutiveFailures} attempts in a row failed`}
+                  class="shrink-0 font-normal tracking-normal"
+                >
+                  <WarningIcon size={12} class="shrink-0 text-error-dot" />
+                  failing
+                </Chip>
+              )}
+            </Show>
           </h1>
           <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-fg-muted">
             <IdChip id={chain().id} full />

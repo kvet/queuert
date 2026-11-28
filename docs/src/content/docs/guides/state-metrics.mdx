@@ -1,0 +1,99 @@
+---
+title: State metrics
+description: Export the state of the job table as OpenTelemetry gauges from a periodic snapshot job.
+sidebar:
+  order: 17
+---
+
+import { Arrow, Diagram, Flow, Loop, Node } from "../../../components/diagram";
+
+The [observability adapter](/queuert/integrations/observability/) emits events, so its metrics see transitions and miss state: work that is due and not picked up, job types no live worker takes, how busy the workers are, and jobs that keep failing. A histogram such as `queuert.chain.duration` records a chain only when it completes, so it never sees chains that have not completed. This guide shows how to take a snapshot of that state as a regular Queuert job and export it as OpenTelemetry gauges.
+
+The snapshot job runs on one worker at a time and exports the gauges itself, under a resource that names no pod. However many pods run workers, the table is scanned once per interval, and each gauge is one series that the pod running the current snapshot updates:
+
+<Diagram label="Each queuert.state-snapshot run counts the state with the client, exports the gauges once through its own meter provider, then completes and schedules the next run">
+  <Flow>
+    <Loop label="schedules the next run">
+      <Node sub="deduplication scope running">queuert.state-snapshot</Node>
+    </Loop>
+    <Arrow label="counts with the client" />
+    <Node sub="service.name queuert-state">meter provider</Node>
+    <Arrow label="exports once" />
+    <Node sub="one series per gauge">collector</Node>
+  </Flow>
+</Diagram>
+
+The failing and overdue gauges use the thresholds from your [health definitions](../health/).
+
+## Define the snapshot job type
+
+The snapshot is a plain object the handler builds and exports; the job itself has no output, and each run schedules the next one as a new chain:
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="snapshot" />
+
+## Take the snapshot
+
+The snapshot counts the state with the client's read methods:
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="take-snapshot" />
+
+Key patterns used:
+
+- **Batched counts** — `countJobs`, `countChains` and `countWorkers` take one filter per job or chain type and return the counts in input order, one round trip per question
+- **Due work** — pending jobs with `orderBy: "scheduledAt"` and `to: now` are due and not picked up; a reschedule moves `scheduledAt` forward, so a rescheduled job is not waiting
+- **Failing and overdue from the definitions** — `minConsecutiveFailures` on the job filters, and for a type without its own `1`, the default `healthDefault`'s (an app that sets a `healthDefault` uses its value there), and `status: "running"` with `to` on `createdAt` for overdue chains
+- **Capacity** — `listWorkers({ expired: false })` pages through the live workers, sums their `concurrency`, and counts their running jobs with `countWorkerJobs`; utilization divides the two, so jobs still held by an expired worker don't count as load
+
+Counts stop at the state adapter's `countCap` (10,000 by default), so a snapshot count is a lower bound once it reaches it.
+
+## Export the gauges
+
+Each run records the gauges on a meter provider of its own and shuts it down, which exports them once:
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="export-snapshot" />
+
+- **A resource without the pod** — the provider's resource carries only `service.name`, so the series are the same whichever pod runs the snapshot. A pod's own meter provider would tag them with its instance and leave one series per pod
+- **One export per run** — `shutdown` collects and exports once; a long-lived provider would keep re-exporting the last values from a pod that no longer runs the snapshot
+- **Exporter per run** — `createMetricExporter` returns a new exporter each time, such as an `OTLPMetricExporter`, since shutting the provider down shuts its exporter down too
+
+A collector that adds pod attributes to everything it receives, such as the Kubernetes attributes processor, splits the series again; leave the `queuert-state` service out of it.
+
+| Gauge                              | Attributes                                | Value                                                 |
+| ---------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| `queuert.state.snapshot.taken_at`  |                                           | When the snapshot was taken, in Unix seconds          |
+| `queuert.state.job.count`          | `queuert.job.type`, `queuert.job.status`  | Blocked, pending and running jobs                     |
+| `queuert.state.job.due`            | `queuert.job.type`                        | Pending jobs that are due                             |
+| `queuert.state.job.wait`           | `queuert.job.type`                        | Seconds the oldest due job has waited                 |
+| `queuert.state.job.workers`        | `queuert.job.type`                        | Live workers that process the type                    |
+| `queuert.state.job.failing`        | `queuert.job.type`                        | Failing jobs                                          |
+| `queuert.state.chain.count`        | `queuert.chain.type`, `queuert.chain.status` | Running chains                                     |
+| `queuert.state.chain.overdue`      | `queuert.chain.type`                      | Overdue chains, for types with `chainOverdueMs`       |
+| `queuert.state.worker.count`       | `queuert.worker.state` (`live`, `expired`) | Workers                                               |
+| `queuert.state.worker.utilization` |                                           | Live workers' running jobs over their concurrency     |
+
+Failing is a gauge of its own rather than a `status` value: a failing job is still pending or running, so summing `count` over `status` stays a total.
+
+Alerts follow from the gauges: `queuert.state.job.wait` growing means workers are missing or too few, `queuert.state.job.due` above zero with `queuert.state.job.workers` at zero means no live worker takes the type, and `queuert.state.snapshot.taken_at` falling a few intervals behind the current time means the snapshot job itself stopped.
+
+## Run the snapshot
+
+The processor exports the snapshot, then completes and schedules the next run in one transaction:
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="processor" />
+
+- **Export before completing** — a failed export throws before the transaction, so the attempt is rescheduled and retried instead of completing without exporting
+- **`deduplication`** with `scope: "running"` — ensures only one snapshot chain is active at a time, as in [Cleanup](../cleanup/); completed snapshot chains are left to Cleanup
+
+## Schedule the first run
+
+Schedule the first snapshot at application startup. Deduplication makes this idempotent, and each run schedules the next:
+
+<ExampleCode example="guides" file="src/state-metrics.ts" region="schedule-first-run" />
+
+## Customization ideas
+
+- **Fewer types** — leave out job types that never back up, or the snapshot type itself
+- **Percentiles of waiting** — list a page of the oldest due jobs instead of one and report more than the oldest age
+- **Interval** — `SNAPSHOT_INTERVAL_MS` trades freshness against one scan per interval
+
+The runnable code is in [examples/guides/src/state-metrics.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/state-metrics.ts). Related: [Health](../health/) for the failing and overdue thresholds, [Cleanup](../cleanup/) for the recurring job pattern, [Job, chain and worker queries](../queries/) for the list and count filters, and [Feature slices](../slices/) for merging registries.

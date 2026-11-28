@@ -14,10 +14,8 @@ export const jobLease = (worker: { leaseUntil: Date; expired: boolean } | null):
 
 export type TypeWorkers = { live: number; expired: number; stranded: boolean };
 
-export const isStrandedType = (counts: {
-  pending: CappedCount;
-  liveWorkerCount: number;
-}): boolean => counts.pending.count > 0 && counts.liveWorkerCount === 0;
+export const isStrandedType = (counts: { due: CappedCount; liveWorkerCount: number }): boolean =>
+  counts.due.count > 0 && counts.liveWorkerCount === 0;
 
 export const decodeWorkerId = (segment: string): string => {
   try {

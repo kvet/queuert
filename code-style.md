@@ -72,6 +72,8 @@ Once a concept has a word, that word is the only one for it — everywhere, incl
 - **`reschedule`**: a job is `reschedule`d, not "requeued" or "retried".
 - **consecutive failures**: `consecutiveFailures` / `consecutive_failures`, the attempts in a row that failed or were reclaimed; never a "streak" or "retry count".
 - **attempt error**: `lastAttemptError` / `last_attempt_error`, the serialized error of the last attempt when it failed or was reclaimed; never a "failure reason".
+- **failing**: a job is failing while its `consecutiveFailures` are at or above the `minConsecutiveFailures` its job type has in its `createHealthDefinitions` slice, or the `healthDefault`'s when it has none; nothing is stored for it. Core only filters jobs on `minConsecutiveFailures`. Never "unhealthy", "stuck" or "erroring".
+- **overdue**: a running chain past its `overdueAt`, its `createdAt` plus the `chainOverdueMs` its entry type has in its `createHealthDefinitions` slice. Core only filters by status and `to` on `createdAt`. Never "late", "stale" or "expired" (`expired` belongs to a worker's lease).
 - **reschedule reason**: `lastRescheduleReason` / `last_reschedule_reason`, the `reason` a handler or client gave for the last reschedule; never a "note" or "message".
 - **`continueWith`**: a chain `continueWith`s, not "chains to" or "forwards".
 - **`entry`**: an `entry` job type is one that can start a chain; don't reuse "entry" for list items or other inputs.

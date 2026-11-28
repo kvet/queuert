@@ -104,6 +104,10 @@ CREATE INDEX {{table_prefix}}chain_blocking_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0 AND blocking`),
       sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_failing_idx
+ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE consecutive_failures > 0`),
+      sql(/* sql */ `
 CREATE TABLE {{schema}}.{{table_prefix}}job_blocker (
   job_id                        {{job_id_type}} NOT NULL,
   blocked_by_chain_id           {{job_id_type}} NOT NULL,

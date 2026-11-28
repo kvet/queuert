@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { JobsTypeMismatchError } from "../errors.ts";
 import { createNoopJobTypes } from "../job-types/job-types.ts";
 import type { StateJobInfo } from "../state-adapter/state-adapter.ts";
-import { type Job, assertJobsTypeName, mapStateJobToJob } from "./job.ts";
+import { type Job, assertJobsTypeName, mapStateJobToJob, toStateJobFilter } from "./job.ts";
 
 const chainInfo = {
   id: "chain-1",
@@ -154,6 +154,53 @@ describe("assertJobsTypeName", () => {
         expectedTypeNames: ["test", "test"],
         actualTypeNames: ["other", "another"],
       }),
+    );
+  });
+});
+
+describe("toStateJobFilter", () => {
+  it("orders by the status's own timestamp, or createdAt without a status, unless orderBy is given", () => {
+    expect(toStateJobFilter({ typeName: "sync-to-crm", status: "blocked" }).orderBy).toBe(
+      "scheduledAt",
+    );
+    expect(toStateJobFilter({ typeName: "sync-to-crm", status: "pending" }).orderBy).toBe(
+      "scheduledAt",
+    );
+    expect(toStateJobFilter({ typeName: "sync-to-crm", status: "running" }).orderBy).toBe(
+      "attemptAt",
+    );
+    expect(toStateJobFilter({ typeName: "sync-to-crm", status: "completed" }).orderBy).toBe(
+      "completedAt",
+    );
+    expect(toStateJobFilter({ typeName: "sync-to-crm" }).orderBy).toBe("createdAt");
+    expect(
+      toStateJobFilter({ typeName: "sync-to-crm", status: "pending", orderBy: "createdAt" })
+        .orderBy,
+    ).toBe("createdAt");
+  });
+
+  it("rejects a minConsecutiveFailures that is not a positive integer", () => {
+    for (const value of [0, -1, 1.5, Number.NaN]) {
+      expect(() =>
+        toStateJobFilter({ typeName: "sync-to-crm", minConsecutiveFailures: value }),
+      ).toThrow(`minConsecutiveFailures must be a positive integer (got ${String(value)})`);
+    }
+  });
+
+  it("orders jobs filtered by minConsecutiveFailures by createdAt and rejects another orderBy", () => {
+    expect(
+      toStateJobFilter({ typeName: "sync-to-crm", status: "pending", minConsecutiveFailures: 2 })
+        .orderBy,
+    ).toBe("createdAt");
+    expect(() =>
+      toStateJobFilter({
+        typeName: "sync-to-crm",
+        status: "pending",
+        minConsecutiveFailures: 2,
+        orderBy: "scheduledAt",
+      }),
+    ).toThrow(
+      'Jobs filtered by minConsecutiveFailures are ordered by createdAt (got orderBy "scheduledAt")',
     );
   });
 });

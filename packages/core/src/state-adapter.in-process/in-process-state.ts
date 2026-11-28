@@ -13,10 +13,12 @@ import type {
   StateAdapter,
   StateChain,
   StateChainInfo,
+  StateChainFilter,
   StateChainStatus,
   StateDependentJob,
   StateJob,
   StateJobInfo,
+  StateJobFilter,
   StateJobStatus,
   StateWorkerInfo,
 } from "../state-adapter/state-adapter.ts";
@@ -181,12 +183,14 @@ const paginateByTimestamp = <T extends { id: string }>(
     sortKey,
     from,
     to,
+    include,
     orderDirection,
     page,
   }: {
     sortKey: string;
     from?: Date;
     to?: Date;
+    include?: (item: T) => boolean;
     orderDirection: OrderDirection;
     page: PageParams;
   },
@@ -211,6 +215,7 @@ const paginateByTimestamp = <T extends { id: string }>(
           },
           toMs === undefined ? undefined : (item) => keyOf(item) > toMs,
           page.limit + 1,
+          include,
         )
       : takeFromSortedList(
           list,
@@ -224,6 +229,7 @@ const paginateByTimestamp = <T extends { id: string }>(
           },
           fromMs === undefined ? undefined : (item) => keyOf(item) < fromMs,
           page.limit + 1,
+          include,
         );
 
   const hasMore = items.length > page.limit;
@@ -303,8 +309,8 @@ export type InProcessStateAdapterOptions = {
    */
   maxBlockersPerJob?: number;
   /**
-   * Per-status count at which `countChainsByTypeName` and `countJobsByTypeName` stop
-   * counting and report `hasMore: true`.
+   * Count at which `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` stop counting
+   * a filter and report `hasMore: true`.
    *
    * @defaultValue `10_000`
    */
@@ -359,7 +365,13 @@ export const createInProcessState = (
     tie: compareIds,
     slots: [],
   });
-  const jobIndexes: JobIndex[] = [claimIndex, workerJobIndex];
+  const failedJobIndex = createSlotIndex<JobSlot, StateJobInfo>({
+    bucketOf: (job) => (job.consecutiveFailures > 0 ? job.typeName : undefined),
+    keyOf: jobKeys.createdAt,
+    tie: compareIds,
+    slots: [],
+  });
+  const jobIndexes: JobIndex[] = [claimIndex, workerJobIndex, failedJobIndex];
   const chainIndexes: ChainIndex[] = [];
   const jobListIndexes = new Map<string, JobIndex>();
   const chainListIndexes = new Map<string, ChainIndex>();
@@ -409,6 +421,43 @@ export const createInProcessState = (
     }
     return index;
   };
+
+  const selectChains = (
+    { typeName, blocking, from, to, status, orderBy }: StateChainFilter,
+    orderDirection: OrderDirection,
+    page: PageParams,
+  ): Page<ChainSlot> =>
+    paginateByTimestamp(
+      chainListIndex(status, orderBy, blocking).buckets.get(typeName),
+      (chain) => chainKeys[orderBy](chain.state!),
+      { sortKey: orderBy, from, to, orderDirection, page },
+    );
+
+  const selectJobs = (
+    { typeName, minConsecutiveFailures, from, to, status, orderBy }: StateJobFilter,
+    orderDirection: OrderDirection,
+    page: PageParams,
+  ): Page<JobSlot> =>
+    paginateByTimestamp(
+      (minConsecutiveFailures === undefined
+        ? jobListIndex(status, orderBy)
+        : failedJobIndex
+      ).buckets.get(typeName),
+      (slot) => jobKeys[orderBy](slot.state!),
+      {
+        sortKey: orderBy,
+        from,
+        to,
+        include:
+          minConsecutiveFailures === undefined
+            ? undefined
+            : (slot) =>
+                slot.state!.consecutiveFailures >= minConsecutiveFailures &&
+                (status === undefined || slot.state!.status === status),
+        orderDirection,
+        page,
+      },
+    );
 
   const applyJob = (slot: JobSlot, next: StateJobInfo | undefined): void => {
     const prev = slot.state;
@@ -1112,80 +1161,95 @@ export const createInProcessState = (
           .map(([typeName]) => typeName),
       ),
 
-    countChainsByTypeName: ({ txCtx, typeNames }) =>
+    countChains: ({ txCtx, filters }) =>
       read(txCtx, () =>
-        typeNames.map((typeName) => {
-          const counts = chainCounts.get(typeName);
-          return {
-            running: capCount(counts?.running ?? 0, countCap),
-            completed: capCount(counts?.completed ?? 0, countCap),
-          };
+        filters.map((filter) => {
+          if (
+            filter.blocking === undefined &&
+            filter.from === undefined &&
+            filter.to === undefined
+          ) {
+            const counts = chainCounts.get(filter.typeName);
+            return capCount(
+              filter.status === undefined
+                ? (counts?.running ?? 0) + (counts?.completed ?? 0)
+                : (counts?.[filter.status] ?? 0),
+              countCap,
+            );
+          }
+          const chainPage = selectChains(filter, "asc", { limit: countCap });
+          return { count: chainPage.items.length, hasMore: chainPage.nextCursor !== null };
         }),
       ),
 
-    countJobsByTypeName: ({ txCtx, typeNames }) =>
+    countJobs: ({ txCtx, filters }) =>
       read(txCtx, () =>
-        typeNames.map((typeName) => {
-          const counts = jobCounts.get(typeName);
-          return {
-            blocked: capCount(counts?.blocked ?? 0, countCap),
-            pending: capCount(counts?.pending ?? 0, countCap),
-            running: capCount(counts?.running ?? 0, countCap),
-            completed: capCount(counts?.completed ?? 0, countCap),
-          };
+        filters.map((filter) => {
+          if (
+            filter.minConsecutiveFailures === undefined &&
+            filter.from === undefined &&
+            filter.to === undefined
+          ) {
+            const counts = jobCounts.get(filter.typeName);
+            return capCount(
+              filter.status === undefined
+                ? (counts?.blocked ?? 0) +
+                    (counts?.pending ?? 0) +
+                    (counts?.running ?? 0) +
+                    (counts?.completed ?? 0)
+                : (counts?.[filter.status] ?? 0),
+              countCap,
+            );
+          }
+          const jobPage = selectJobs(filter, "asc", { limit: countCap });
+          return { count: jobPage.items.length, hasMore: jobPage.nextCursor !== null };
         }),
       ),
 
-    countWorkers: ({ txCtx }) =>
+    countWorkers: ({ txCtx, filters }) =>
       read(txCtx, () => {
         const nowMs = clock();
-        let live = 0;
-        for (const worker of workers.values()) if (isLive(worker, nowMs)) live++;
-        return { live, expired: workers.size - live };
-      }),
-
-    countWorkersByTypeName: ({ txCtx, typeNames }) =>
-      read(txCtx, () => {
-        const nowMs = clock();
-        const counts = new Map<string, { live: number; expired: number }>();
+        const total = { live: 0, expired: 0 };
+        const byTypeName = new Map<string, { live: number; expired: number }>();
         for (const worker of workers.values()) {
-          const liveWorker = isLive(worker, nowMs);
+          const key = isLive(worker, nowMs) ? "live" : "expired";
+          total[key]++;
           for (const typeName of new Set(worker.typeNames)) {
-            const count = counts.get(typeName) ?? { live: 0, expired: 0 };
-            if (liveWorker) count.live++;
-            else count.expired++;
-            counts.set(typeName, count);
+            const count = byTypeName.get(typeName) ?? { live: 0, expired: 0 };
+            count[key]++;
+            byTypeName.set(typeName, count);
           }
         }
-        return typeNames.map((typeName) => ({
-          ...(counts.get(typeName) ?? { live: 0, expired: 0 }),
-        }));
+        return filters.map(({ typeName, expired }) => {
+          const count =
+            typeName === undefined ? total : (byTypeName.get(typeName) ?? { live: 0, expired: 0 });
+          return capCount(
+            expired === undefined
+              ? count.live + count.expired
+              : expired
+                ? count.expired
+                : count.live,
+            countCap,
+          );
+        });
       }),
 
-    countRunningJobsByWorkerId: ({ txCtx, workerIds }) =>
+    countWorkerJobs: ({ txCtx, filters }) =>
       read(txCtx, () =>
-        workerIds.map((workerId) => workerJobIndex.buckets.get(workerId)?.size ?? 0),
+        filters.map(({ workerId }) =>
+          capCount(workerJobIndex.buckets.get(workerId)?.size ?? 0, countCap),
+        ),
       ),
 
-    listChains: ({ txCtx, typeName, blocking, from, to, status, orderBy, orderDirection, page }) =>
+    listChains: ({ txCtx, orderDirection, page, ...filter }) =>
       read(txCtx, () => {
-        const keyOf = chainKeys[orderBy];
-        const chainPage = paginateByTimestamp(
-          chainListIndex(status, orderBy, blocking).buckets.get(typeName),
-          (chain) => keyOf(chain.state!),
-          { sortKey: orderBy, from, to, orderDirection, page },
-        );
+        const chainPage = selectChains(filter, orderDirection, page);
         return { items: chainPage.items.map(chainView), nextCursor: chainPage.nextCursor };
       }),
 
-    listJobs: ({ txCtx, typeName, from, to, status, orderBy, orderDirection, page }) =>
+    listJobs: ({ txCtx, orderDirection, page, ...filter }) =>
       read(txCtx, () => {
-        const keyOf = jobKeys[orderBy];
-        const jobPage = paginateByTimestamp(
-          jobListIndex(status, orderBy).buckets.get(typeName),
-          (slot) => keyOf(slot.state!),
-          { sortKey: orderBy, from, to, orderDirection, page },
-        );
+        const jobPage = selectJobs(filter, orderDirection, page);
         return { items: jobPage.items.map(jobView), nextCursor: jobPage.nextCursor };
       }),
 
@@ -1229,7 +1293,7 @@ export const createInProcessState = (
         return { items: jobPage.items.map(jobView), nextCursor: jobPage.nextCursor };
       }),
 
-    listWorkers: ({ txCtx, typeName, status, orderDirection, page }) =>
+    listWorkers: ({ txCtx, typeName, expired, orderDirection, page }) =>
       read(txCtx, () => {
         const nowMs = clock();
         const keyOf = (worker: WorkerRow) => worker.startedAt.getTime();
@@ -1237,7 +1301,7 @@ export const createInProcessState = (
         const matched = [...workers.values()].filter(
           (worker) =>
             (typeName === undefined || worker.typeNames.includes(typeName)) &&
-            (status === undefined || isLive(worker, nowMs) === (status === "live")),
+            (expired === undefined || isLive(worker, nowMs) !== expired),
         );
         const workerPage = paginateByTimestamp(
           createSortedList(compare, matched.sort(compare)),

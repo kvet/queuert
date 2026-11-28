@@ -1,146 +1,146 @@
 # Processing capacity
 
-Last run 2026-11-26 · commit 28448c56 · load average 5.40 · all adapters
+Last run 2026-11-28 · commit 15cc7d33 · load average 2.63 · all adapters
 
 ## Creation (chains/s): State adapter (noop notify)
 
 | Adapter                  | Single | Batched (100) |
 | ------------------------ | -----: | ------------: |
-| In-process               | 368212 |        680365 |
-| In-process (async)       | 324693 |        661811 |
-| SQLite (better-sqlite3)  |  57289 |        156808 |
-| SQLite (node:sqlite)     |  55431 |        124123 |
-| PostgreSQL (postgres-js) |   1906 |         61436 |
-| PostgreSQL (pg)          |   2009 |         53975 |
-| MySQL (mysql2)           |    867 |         21944 |
-| MariaDB (mysql2)         |    870 |         28939 |
-| Redis (redis)            |   6707 |         35697 |
-| Redis (ioredis)          |   6717 |         36443 |
+| In-process               | 411156 |        698629 |
+| In-process (async)       | 339243 |        686501 |
+| SQLite (better-sqlite3)  |  59496 |        160617 |
+| SQLite (node:sqlite)     |  60272 |        136168 |
+| PostgreSQL (postgres-js) |   1898 |         65168 |
+| PostgreSQL (pg)          |   1862 |         53813 |
+| MySQL (mysql2)           |    862 |         21565 |
+| MariaDB (mysql2)         |    882 |         25664 |
+| Redis (redis)            |   6636 |         36663 |
+| Redis (ioredis)          |   6670 |         38363 |
 
 ## Creation (chains/s): Notify adapter (in-process state)
 
 | Adapter                  | Single | Batched (100) |
 | ------------------------ | -----: | ------------: |
-| In-process               | 398406 |        659098 |
-| In-process (async)       | 288423 |        663984 |
-| Redis (redis)            |   8182 |        355337 |
-| Redis (ioredis)          |   8344 |        333968 |
-| PostgreSQL (pg)          |   7635 |        314557 |
-| PostgreSQL (postgres-js) |   8363 |        342556 |
-| NATS                     |   8329 |        345318 |
-| IPC                      | 361682 |        632082 |
+| In-process               | 406430 |        644655 |
+| In-process (async)       | 265619 |        647558 |
+| Redis (redis)            |   8063 |        340413 |
+| Redis (ioredis)          |   8209 |        347589 |
+| PostgreSQL (pg)          |   7490 |        308816 |
+| PostgreSQL (postgres-js) |   8513 |        346386 |
+| NATS                     |   8074 |        346010 |
+| IPC                      | 367986 |        651207 |
 
 ## Completion, no-op handler (jobs/s): State adapter (noop notify)
 
 | Adapter                  | 1 slot | 4 slots | 16 slots |
 | ------------------------ | -----: | ------: | -------: |
-| In-process               | 159709 |  183575 |   164575 |
-| In-process (async)       | 144602 |  141352 |   158671 |
-| SQLite (better-sqlite3)  |  17679 |   21820 |    23521 |
-| SQLite (node:sqlite)     |  15553 |   19205 |    21256 |
-| PostgreSQL (postgres-js) |    924 |    2916 |     5435 |
-| PostgreSQL (pg)          |    959 |    2885 |     5514 |
-| MySQL (mysql2)           |    366 |    1045 |     2783 |
-| MariaDB (mysql2)         |    353 |     971 |     2464 |
-| Redis (redis)            |   2218 |    6339 |    10223 |
-| Redis (ioredis)          |   2271 |    5617 |    13065 |
+| In-process               | 167742 |  167685 |   172695 |
+| In-process (async)       | 133975 |  129002 |   142602 |
+| SQLite (better-sqlite3)  |  18303 |   22752 |    24753 |
+| SQLite (node:sqlite)     |  16743 |   20349 |    21883 |
+| PostgreSQL (postgres-js) |    892 |    2874 |     5357 |
+| PostgreSQL (pg)          |    915 |    2958 |     5371 |
+| MySQL (mysql2)           |    371 |    1031 |     2614 |
+| MariaDB (mysql2)         |    368 |     974 |     2445 |
+| Redis (redis)            |   1968 |    6091 |    10303 |
+| Redis (ioredis)          |   2245 |    5444 |    13067 |
 
 ## Completion, no-op handler (jobs/s): Notify adapter (in-process state)
 
 | Adapter                  | 1 slot | 4 slots | 16 slots |
 | ------------------------ | -----: | ------: | -------: |
-| In-process               | 154765 |  173738 |   175939 |
-| In-process (async)       | 126940 |  124460 |   140209 |
-| Redis (redis)            |   2925 |   10151 |    27879 |
-| Redis (ioredis)          |   2796 |   14613 |    50265 |
-| PostgreSQL (pg)          |   2661 |   17792 |    22408 |
-| PostgreSQL (postgres-js) |   2824 |   18202 |    21830 |
-| NATS                     |   6697 |   18954 |    47012 |
-| IPC                      | 123602 |  147611 |   146839 |
+| In-process               | 139815 |  153845 |   174877 |
+| In-process (async)       | 129229 |  104924 |   115404 |
+| Redis (redis)            |   2767 |    9709 |    27810 |
+| Redis (ioredis)          |   2849 |   15105 |    51961 |
+| PostgreSQL (pg)          |   2578 |   17721 |    21825 |
+| PostgreSQL (postgres-js) |   2753 |   18309 |    21291 |
+| NATS                     |   6723 |   19320 |    46366 |
+| IPC                      | 127974 |  147637 |   149440 |
 
 ## Completion, batched no-op handler (100 per batch, jobs/s): State adapter (noop notify)
 
 | Adapter                  | 1 slot | 4 slots | 16 slots |
 | ------------------------ | -----: | ------: | -------: |
-| In-process               | 383078 |  347865 |   344071 |
-| In-process (async)       | 374386 |  354714 |   333451 |
-| SQLite (better-sqlite3)  |  58858 |   59053 |    57883 |
-| SQLite (node:sqlite)     |  46221 |   46558 |    46700 |
-| PostgreSQL (postgres-js) |  14255 |   45865 |    59645 |
-| PostgreSQL (pg)          |  13417 |   45874 |    56037 |
-| MySQL (mysql2)           |  10203 |   23802 |    30630 |
-| MariaDB (mysql2)         |   9546 |   18752 |    30966 |
-| Redis (redis)            |  17594 |   29963 |    29983 |
-| Redis (ioredis)          |  17585 |   37039 |    34873 |
+| In-process               | 374344 |  334391 |   317022 |
+| In-process (async)       | 320410 |  317901 |   302405 |
+| SQLite (better-sqlite3)  |  61848 |   61149 |    62990 |
+| SQLite (node:sqlite)     |  48754 |   48465 |    48514 |
+| PostgreSQL (postgres-js) |  14233 |   47446 |    59634 |
+| PostgreSQL (pg)          |  13473 |   46248 |    52902 |
+| MySQL (mysql2)           |   9653 |   24192 |    30457 |
+| MariaDB (mysql2)         |   9531 |   19766 |    30847 |
+| Redis (redis)            |  18242 |   31047 |    29218 |
+| Redis (ioredis)          |  17801 |   37108 |    35648 |
 
 ## Completion, batched no-op handler (100 per batch, jobs/s): Notify adapter (in-process state)
 
 | Adapter                  | 1 slot | 4 slots | 16 slots |
 | ------------------------ | -----: | ------: | -------: |
-| In-process               | 355173 |  331909 |   325063 |
-| In-process (async)       | 341864 |  332664 |   303083 |
-| Redis (redis)            | 120832 |  189870 |   265690 |
-| Redis (ioredis)          | 131800 |  291825 |   281199 |
-| PostgreSQL (pg)          | 117446 |  267154 |   225950 |
-| PostgreSQL (postgres-js) | 116038 |  237867 |   220360 |
-| NATS                     | 196026 |  279477 |   257892 |
-| IPC                      | 281299 |  256479 |   261946 |
+| In-process               | 313935 |  310796 |   286559 |
+| In-process (async)       | 293484 |  285943 |   269997 |
+| Redis (redis)            | 118448 |  185024 |   270123 |
+| Redis (ioredis)          | 133311 |  266637 |   272976 |
+| PostgreSQL (pg)          | 112247 |  239088 |   223466 |
+| PostgreSQL (postgres-js) | 118315 |  235646 |   260915 |
+| NATS                     | 188978 |  268149 |   261470 |
+| IPC                      | 273770 |  272271 |   262043 |
 
 ## Chains with continuations and blockers (4 slots, jobs/s): State adapter (noop notify)
 
 | Adapter                  | 4-job chains | Fan-in of 4 |
 | ------------------------ | -----------: | ----------: |
-| In-process               |       142269 |      132054 |
-| In-process (async)       |       116412 |      109159 |
-| SQLite (better-sqlite3)  |        20764 |       11633 |
-| SQLite (node:sqlite)     |        17804 |       14344 |
-| PostgreSQL (postgres-js) |         2807 |        1637 |
-| PostgreSQL (pg)          |         2893 |        1678 |
-| MySQL (mysql2)           |          922 |         762 |
-| MariaDB (mysql2)         |          871 |         743 |
-| Redis (redis)            |         5512 |        2097 |
-| Redis (ioredis)          |         5566 |        2261 |
+| In-process               |       142417 |      133597 |
+| In-process (async)       |       112021 |      110079 |
+| SQLite (better-sqlite3)  |        21864 |       12305 |
+| SQLite (node:sqlite)     |        18468 |       11235 |
+| PostgreSQL (postgres-js) |         2773 |        1630 |
+| PostgreSQL (pg)          |         2854 |        1603 |
+| MySQL (mysql2)           |          898 |         766 |
+| MariaDB (mysql2)         |          815 |         751 |
+| Redis (redis)            |         5526 |        2125 |
+| Redis (ioredis)          |         5480 |        2203 |
 
 ## Chains with continuations and blockers (4 slots, jobs/s): Notify adapter (in-process state)
 
 | Adapter                  | 4-job chains | Fan-in of 4 |
 | ------------------------ | -----------: | ----------: |
-| In-process               |       145164 |      153390 |
-| In-process (async)       |        91674 |      105059 |
-| Redis (redis)            |         9475 |        9514 |
-| Redis (ioredis)          |        15922 |       15646 |
-| PostgreSQL (pg)          |        17291 |       15309 |
-| PostgreSQL (postgres-js) |        18030 |       16201 |
-| NATS                     |        19311 |       19225 |
-| IPC                      |       121150 |      129445 |
+| In-process               |       137971 |      143999 |
+| In-process (async)       |        95579 |       87853 |
+| Redis (redis)            |         9220 |        9380 |
+| Redis (ioredis)          |        15794 |       15781 |
+| PostgreSQL (pg)          |        17076 |       14715 |
+| PostgreSQL (postgres-js) |        17992 |       15754 |
+| NATS                     |        18493 |       18977 |
+| IPC                      |       121173 |      142000 |
 
 ## Deletion of completed chains (chains/s): State adapter (noop notify)
 
 | Adapter                  | Single | Batched (100) |
 | ------------------------ | -----: | ------------: |
-| In-process               | 422704 |       1009853 |
-| In-process (async)       | 286333 |        916898 |
-| SQLite (better-sqlite3)  |  36833 |        133890 |
-| SQLite (node:sqlite)     |  29947 |         86592 |
-| PostgreSQL (postgres-js) |    481 |         14262 |
-| PostgreSQL (pg)          |    482 |         14328 |
-| MySQL (mysql2)           |    590 |         14741 |
-| MariaDB (mysql2)         |    601 |         19521 |
-| Redis (redis)            |   1591 |         22415 |
-| Redis (ioredis)          |   1585 |         19811 |
+| In-process               | 444428 |        942088 |
+| In-process (async)       | 363139 |        960162 |
+| SQLite (better-sqlite3)  |  38232 |        141237 |
+| SQLite (node:sqlite)     |  29580 |         85240 |
+| PostgreSQL (postgres-js) |    395 |          8515 |
+| PostgreSQL (pg)          |    414 |          8491 |
+| MySQL (mysql2)           |    449 |         11188 |
+| MariaDB (mysql2)         |    470 |         13380 |
+| Redis (redis)            |   1572 |         22707 |
+| Redis (ioredis)          |   1573 |         20651 |
 
 ## Deletion of completed chains (chains/s): Notify adapter (in-process state)
 
 | Adapter                  | Single | Batched (100) |
 | ------------------------ | -----: | ------------: |
-| In-process               | 548113 |       1311395 |
-| In-process (async)       | 395314 |       1401624 |
-| Redis (redis)            | 363557 |       1452925 |
-| Redis (ioredis)          | 390805 |       1430600 |
-| PostgreSQL (pg)          | 406699 |       1472478 |
-| PostgreSQL (postgres-js) | 383209 |       1317572 |
-| NATS                     | 384441 |       1287656 |
-| IPC                      | 470497 |       1188963 |
+| In-process               | 409853 |        884745 |
+| In-process (async)       | 397985 |       1250272 |
+| Redis (redis)            | 385479 |       1197166 |
+| Redis (ioredis)          | 395707 |       1326916 |
+| PostgreSQL (pg)          | 398140 |       1406614 |
+| PostgreSQL (postgres-js) | 385006 |       1224804 |
+| NATS                     | 403692 |       1493794 |
+| IPC                      | 504655 |       1087028 |
 
 ## Environment
 
@@ -149,5 +149,5 @@ Last run 2026-11-26 · commit 28448c56 · load average 5.40 · all adapters
 | Machine    |          Apple M5 Pro, 15 cores, 48 GB |
 | Power mode |                                 Normal |
 | OS         |                           macOS 26.7.3 |
-| Runtime    |                       Node.js v24.22.1 |
+| Runtime    |                       Node.js v24.22.3 |
 | Containers | Docker Desktop 4.100.1 (247138) 29.9.3 |

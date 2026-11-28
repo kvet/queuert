@@ -2,7 +2,7 @@
 title: Job, chain and worker queries
 description: Inspect jobs, chains and workers with read-only queries.
 sidebar:
-  order: 13
+  order: 14
 ---
 
 import { Arrow, Diagram, Flow, Node, Rows } from "../../../components/diagram";
@@ -27,7 +27,7 @@ Look up a single chain or job by ID, or a batch of them in one round trip. Batch
 
 <ExampleCode example="guides" file="src/queries.ts" region="lookups" />
 
-`getChain`, `getChains`, `getJob`, `getJobs`, `getJobBlockers`, and `listBlockedJobs` accept an optional `typeName` for type narrowing (`listChainJobs`, `getChainTailJob` and `getChainTailJobs` take `chainTypeName`) — the return type narrows to the specified type, so a completed `process-order` chain exposes its typed `output`. If the entity exists but has a different type, `ChainTypeMismatchError` or `JobTypeMismatchError` is thrown; `getChains` and `getChainTailJobs` throw `ChainsTypeMismatchError` and `getJobs` throws `JobsTypeMismatchError` instead, listing every mismatched id.
+`getChain`, `getChains`, `getJob`, `getJobs` and `getJobBlockers` accept an optional `typeName` for type narrowing (`listChainJobs`, `listBlockedJobs`, `getChainTailJob` and `getChainTailJobs` take `chainTypeName`) — the return type narrows to the specified type, so a completed `process-order` chain exposes its typed `output`. If the entity exists but has a different type, `ChainTypeMismatchError` or `JobTypeMismatchError` is thrown; `getChains` and `getChainTailJobs` throw `ChainsTypeMismatchError` and `getJobs` throws `JobsTypeMismatchError` instead, listing every mismatched id.
 
 Query methods called without `lock` accept an optional transaction context in which every field is optional, so a read needs only the transaction handle, not the `txHooks` some providers carry in their context:
 
@@ -35,7 +35,7 @@ Query methods called without `lock` accept an optional transaction context in wh
 
 ## Types and counts
 
-Discover which chain and job types exist in the data, and get per-status counts for specific types:
+Discover which chain and job types exist in the data, and count chains and jobs. `countChains` and `countJobs` take a batch of `filters`, each with the same options as `listChains` or `listJobs` without the pagination ones, and return a count per filter in input order. A count stops at the state adapter's `countCap` and then reports `hasMore`:
 
 <ExampleCode example="guides" file="src/queries.ts" region="type-counts" />
 
@@ -46,6 +46,14 @@ Discover which chain and job types exist in the data, and get per-status counts 
 <ExampleCode example="guides" file="src/queries.ts" region="lists" />
 
 `listChains` and `listJobs` route queries to status-specific indexes based on the `status` and `orderBy` combination. Each status has a natural default sort order — for example, completed chains default to `completedAt` descending, pending and blocked jobs to `scheduledAt` descending. Pass `orderBy: "createdAt"` to override.
+
+## Failing and overdue
+
+`listJobs` and `countJobs` take `minConsecutiveFailures`, matching jobs whose [`consecutiveFailures`](../error-handling/#failing) are at or above it, ordered by `createdAt`. A chain that runs past its expected duration is a running chain created before a cutoff, so it takes `status: "running"` and `to`:
+
+<ExampleCode example="guides" file="src/queries.ts" region="failing-and-overdue" />
+
+`minConsecutiveFailures` must be a positive integer. The thresholds are not stored: both filters are worked out from `consecutiveFailures` and `createdAt` at query time.
 
 ## Chain jobs
 
@@ -78,10 +86,10 @@ Inspect blocker relationships from both directions: `getJobBlockers` returns the
 
 ## Workers
 
-Look up workers by ID (`undefined` for a worker with no row), count live and expired workers overall and per job type, and list the jobs running under a worker:
+Look up workers by ID (`undefined` for a worker with no row), count workers and their running jobs, and list a worker's running jobs. `countWorkers` takes a batch of `filters`, each with the same options as `listWorkers` without the pagination ones, and `countWorkerJobs` takes one `workerId` per filter. Like the other counts, each returns a count per filter in input order that stops at the state adapter's `countCap` and then reports `hasMore`:
 
 <ExampleCode example="guides" file="src/queries.ts" region="workers" />
 
-`listWorkers` orders workers by `startedAt` and optionally keeps only those processing a `typeName`; `listWorkerJobs` orders jobs by `attemptAt`. Both sort by that column, then id, ascending unless `orderDirection` says otherwise, and take no `orderBy`.
+`listWorkers` orders workers by `startedAt`, newest first unless `orderDirection` says otherwise, and optionally keeps only those processing a `typeName`, or with `expired`, those whose lease had or had not ended. `listWorkerJobs` orders jobs by `attemptAt`, oldest first unless `orderDirection` says otherwise. Both sort by that column, then id, and take no `orderBy`.
 
 The runnable code is in [examples/guides/src/queries.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/queries.ts). Related: the [client API](/queuert/api/core/type-aliases/client/) reference and the [dashboard](/queuert/integrations/dashboard/).

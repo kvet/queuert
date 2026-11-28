@@ -7,6 +7,7 @@ import { dynamicSyncAsync, syncAsync, resource, step, wait } from "@queuert/sync
 import { createClient } from "../../client/client.ts";
 import type { StateAdapterConformanceContext } from "../../conformance.state-adapter/types.ts";
 import { runInModeOf } from "../../conformance/adapters.ts";
+import { retryUntilPasses } from "../../conformance/retry-until-passes.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
 import {
   ChainTypeMismatchError,
@@ -966,7 +967,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "countChainsByTypeName > returns empty array for empty input",
+      name: "countChains > returns empty array for empty input",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -978,13 +979,13 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           jobTypes,
         });
 
-        const counts = yield* step(client.countChainsByTypeName({ typeNames: [] }));
+        const counts = yield* step(client.countChains({ filters: [] }));
         assert.deepEqual(counts, []);
       }),
     },
 
     {
-      name: "countChainsByTypeName > counts running chains",
+      name: "countChains > counts running chains",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1012,21 +1013,27 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         );
 
         const counts = yield* step(
-          client.countChainsByTypeName({
-            typeNames: ["order", "notification", "report"],
+          client.countChains({
+            filters: [
+              { typeName: "order", status: "running" },
+              { typeName: "notification", status: "running" },
+              { typeName: "report", status: "running" },
+              { typeName: "order", status: "completed" },
+            ],
           }),
         );
 
         assert.deepEqual(counts, [
-          { running: { count: 1, hasMore: false }, completed: { count: 0, hasMore: false } },
-          { running: { count: 1, hasMore: false }, completed: { count: 0, hasMore: false } },
-          { running: { count: 0, hasMore: false }, completed: { count: 0, hasMore: false } },
+          { count: 1, hasMore: false },
+          { count: 1, hasMore: false },
+          { count: 0, hasMore: false },
+          { count: 0, hasMore: false },
         ]);
       }),
     },
 
     {
-      name: "countChainsByTypeName > counts completed chains",
+      name: "countChains > counts completed chains",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1089,18 +1096,24 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         yield* wait(client.awaitChain({ chain: chainA, ...completionOptions }));
         yield* wait(workerRunner.close());
 
-        const counts = yield* step(
-          client.countChainsByTypeName({ typeNames: ["task_a", "task_b"] }),
+        const [aCompleted, aAll, bAll] = yield* step(
+          client.countChains({
+            filters: [
+              { typeName: "task_a", status: "completed" },
+              { typeName: "task_a" },
+              { typeName: "task_b" },
+            ],
+          }),
         );
 
-        assert.ok(counts[0].completed.count >= 1);
-        assert.equal(counts[0].running.count + counts[0].completed.count, 2);
-        assert.ok(counts[1].running.count + counts[1].completed.count >= 1);
+        assert.ok(aCompleted.count >= 1);
+        assert.equal(aAll.count, 2);
+        assert.ok(bAll.count >= 1);
       }),
     },
 
     {
-      name: "countJobsByTypeName > returns empty array for empty input",
+      name: "countJobs > returns empty array for empty input",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1112,13 +1125,13 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           jobTypes,
         });
 
-        const counts = yield* step(client.countJobsByTypeName({ typeNames: [] }));
+        const counts = yield* step(client.countJobs({ filters: [] }));
         assert.deepEqual(counts, []);
       }),
     },
 
     {
-      name: "countJobsByTypeName > counts pending jobs",
+      name: "countJobs > counts pending jobs",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1151,36 +1164,29 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         );
 
         const counts = yield* step(
-          client.countJobsByTypeName({
-            typeNames: ["order", "notification", "report"],
+          client.countJobs({
+            filters: [
+              { typeName: "order", status: "pending" },
+              { typeName: "notification", status: "pending" },
+              { typeName: "report", status: "pending" },
+              { typeName: "order", status: "running" },
+              { typeName: "order" },
+            ],
           }),
         );
 
         assert.deepEqual(counts, [
-          {
-            blocked: { count: 0, hasMore: false },
-            pending: { count: 2, hasMore: false },
-            running: { count: 0, hasMore: false },
-            completed: { count: 0, hasMore: false },
-          },
-          {
-            blocked: { count: 0, hasMore: false },
-            pending: { count: 1, hasMore: false },
-            running: { count: 0, hasMore: false },
-            completed: { count: 0, hasMore: false },
-          },
-          {
-            blocked: { count: 0, hasMore: false },
-            pending: { count: 0, hasMore: false },
-            running: { count: 0, hasMore: false },
-            completed: { count: 0, hasMore: false },
-          },
+          { count: 2, hasMore: false },
+          { count: 1, hasMore: false },
+          { count: 0, hasMore: false },
+          { count: 0, hasMore: false },
+          { count: 2, hasMore: false },
         ]);
       }),
     },
 
     {
-      name: "countJobsByTypeName > counts running and completed jobs",
+      name: "countJobs > counts running and completed jobs",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1243,16 +1249,19 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         yield* wait(client.awaitChain({ chain: toComplete, ...completionOptions }));
         yield* wait(workerRunner.close());
 
-        const counts = yield* step(client.countJobsByTypeName({ typeNames: ["task_a", "task_b"] }));
+        const [aCompleted, aAll, bAll] = yield* step(
+          client.countJobs({
+            filters: [
+              { typeName: "task_a", status: "completed" },
+              { typeName: "task_a" },
+              { typeName: "task_b" },
+            ],
+          }),
+        );
 
-        assert.ok(counts[0].completed.count >= 1);
-        assert.equal(
-          counts[0].pending.count + counts[0].running.count + counts[0].completed.count,
-          2,
-        );
-        assert.ok(
-          counts[1].pending.count + counts[1].running.count + counts[1].completed.count >= 1,
-        );
+        assert.ok(aCompleted.count >= 1);
+        assert.equal(aAll.count, 2);
+        assert.ok(bAll.count >= 1);
       }),
     },
 
@@ -1401,6 +1410,118 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const running = yield* step(client.listChains({ typeName: "order", status: "running" }));
 
         assert.equal(running.items.length, 1);
+      }),
+    },
+
+    {
+      name: "listJobs and countJobs reject a minConsecutiveFailures that is not a positive integer",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+
+        for (const minimum of [0, 1.5, -1]) {
+          yield* step(
+            assertRejects(
+              () => client.listJobs({ typeName: "order", minConsecutiveFailures: minimum }),
+              Error,
+            ),
+          );
+          yield* step(
+            assertRejects(
+              () =>
+                client.countJobs({
+                  filters: [{ typeName: "order", minConsecutiveFailures: minimum }],
+                }),
+              Error,
+            ),
+          );
+        }
+      }),
+    },
+
+    {
+      name: "listJobs and countJobs match by consecutive failures until the job completes",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const flakyJobTypes = defineJobTypes<{
+          flaky: { entry: true; input: null; output: null };
+        }>();
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes: flakyJobTypes });
+        const release = new AbortController();
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            concurrency: 1,
+            processors: createProcessors({
+              client,
+              jobTypes: flakyJobTypes,
+              processors: {
+                flaky: {
+                  backoffConfig: { initialDelayMs: 1, multiplier: 1, maxDelayMs: 1 },
+                  attemptHandler: async ({ applyJobOutcome }) => {
+                    if (!release.signal.aborted) {
+                      throw new Error("not released");
+                    }
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        const chain = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChain({ ...txCtx, typeName: "flaky", input: null }),
+          ),
+        );
+        yield* wait(workerRunner.start());
+        yield* wait(
+          retryUntilPasses(
+            async () => {
+              const job = await client.getJob({ id: chain.id });
+              assert.ok(job !== undefined && job.consecutiveFailures >= 2);
+            },
+            { timeoutMs: 5000, intervalMs: 5 },
+          ),
+        );
+
+        const failingJobs = yield* step(
+          client.listJobs({ typeName: "flaky", minConsecutiveFailures: 2 }),
+        );
+        assert.deepEqual(
+          failingJobs.items.map((job) => job.id),
+          [chain.id],
+        );
+        assert.deepEqual(
+          yield* step(
+            client.countJobs({ filters: [{ typeName: "flaky", minConsecutiveFailures: 2 }] }),
+          ),
+          [{ count: 1, hasMore: false }],
+        );
+
+        release.abort();
+        yield* wait(client.awaitChain({ chain, ...completionOptions }));
+
+        assert.equal((yield* step(client.getJob({ id: chain.id })))?.consecutiveFailures, 0);
+        assert.deepEqual(
+          (yield* step(client.listJobs({ typeName: "flaky", minConsecutiveFailures: 1 }))).items,
+          [],
+        );
+        assert.deepEqual(
+          yield* step(
+            client.countJobs({ filters: [{ typeName: "flaky", minConsecutiveFailures: 1 }] }),
+          ),
+          [{ count: 0, hasMore: false }],
+        );
       }),
     },
 
@@ -3138,7 +3259,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "listBlockedJobs > listBlockedJobs narrows return type when typeName is provided",
+      name: "listBlockedJobs > listBlockedJobs narrows return type when chainTypeName is provided",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -3173,7 +3294,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const page = yield* step(
           client.listBlockedJobs({
             chainId: order.id,
-            typeName: "order",
+            chainTypeName: "order",
           }),
         );
 
@@ -3184,7 +3305,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "listBlockedJobs > listBlockedJobs throws on typeName mismatch",
+      name: "listBlockedJobs > listBlockedJobs throws on chainTypeName mismatch",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -3218,7 +3339,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
 
         yield* step(
           assertRejects(
-            () => client.listBlockedJobs({ chainId: order.id, typeName: "notification" }),
+            () => client.listBlockedJobs({ chainId: order.id, chainTypeName: "notification" }),
             ChainTypeMismatchError,
           ),
         );
@@ -3570,7 +3691,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "listWorkers > narrows by typeName",
+      name: "listWorkers > narrows by typeName and status",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -3579,6 +3700,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const jobTypes = defineJobTypes<{
           send_email: { entry: true; input: null; output: null };
           sync_crm: { entry: true; input: null; output: null };
+          ship_order: { entry: true; input: null; output: null };
         }>();
         const client = createClient({
           stateAdapter,
@@ -3634,7 +3756,17 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           ),
           [job.attemptBy],
         );
-        assert.deepEqual(yield* step(client.listWorkers({ typeName: "order" })), {
+        assert.deepEqual(yield* step(client.listWorkers({ typeName: "ship_order" })), {
+          items: [],
+          nextCursor: null,
+        });
+        assert.deepEqual(
+          (yield* step(client.listWorkers({ typeName: "sync_crm", expired: false }))).items.map(
+            (listed) => listed.id,
+          ),
+          [job.attemptBy],
+        );
+        assert.deepEqual(yield* step(client.listWorkers({ expired: true })), {
           items: [],
           nextCursor: null,
         });
@@ -3717,7 +3849,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         );
         assert.equal(secondPage.nextCursor, null);
         assert.deepEqual(
-          (yield* step(client.listWorkers({ orderDirection: "desc" }))).items.map(
+          (yield* step(client.listWorkers({ orderDirection: "asc" }))).items.map(
             (listed) => listed.id,
           ),
           allWorkerIds.toReversed(),
@@ -3729,7 +3861,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "worker counts > counts workers, workers per type name and running jobs per worker",
+      name: "worker counts > counts the workers and the jobs running under a worker each filter matches",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -3738,6 +3870,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const jobTypes = defineJobTypes<{
           send_email: { entry: true; input: null; output: null };
           sync_crm: { entry: true; input: null; output: null };
+          ship_order: { entry: true; input: null; output: null };
         }>();
         const client = createClient({
           stateAdapter,
@@ -3787,24 +3920,41 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           throw new Error("job is not running");
         }
 
-        assert.deepEqual(yield* step(client.countWorkers()), { live: 1, expired: 0 });
+        assert.deepEqual(yield* step(client.countWorkers({ filters: [] })), []);
         assert.deepEqual(
           yield* step(
-            client.countWorkersByTypeName({ typeNames: ["sync_crm", "order", "send_email"] }),
-          ),
-          [
-            { live: 1, expired: 0 },
-            { live: 0, expired: 0 },
-            { live: 1, expired: 0 },
-          ],
-        );
-        assert.deepEqual(
-          yield* step(
-            client.countRunningJobsByWorkerId({
-              workerIds: [job.attemptBy, stateAdapter.config.generateWorkerId()],
+            client.countWorkers({
+              filters: [
+                { expired: false },
+                { expired: true },
+                { typeName: "sync_crm" },
+                { typeName: "ship_order" },
+                { typeName: "send_email", expired: false },
+              ],
             }),
           ),
-          [1, 0],
+          [
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+            { count: 1, hasMore: false },
+          ],
+        );
+        assert.deepEqual(yield* step(client.countWorkerJobs({ filters: [] })), []);
+        assert.deepEqual(
+          yield* step(
+            client.countWorkerJobs({
+              filters: [
+                { workerId: job.attemptBy },
+                { workerId: stateAdapter.config.generateWorkerId() },
+              ],
+            }),
+          ),
+          [
+            { count: 1, hasMore: false },
+            { count: 0, hasMore: false },
+          ],
         );
 
         releaseAttempt.resolve();

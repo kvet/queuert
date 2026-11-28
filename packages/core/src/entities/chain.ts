@@ -1,6 +1,10 @@
 import { ChainsTypeMismatchError } from "../errors.ts";
 import type { JobTypes } from "../job-types/job-types.ts";
-import type { StateChain, StateChainInfo } from "../state-adapter/state-adapter.ts";
+import type {
+  StateChain,
+  StateChainFilter,
+  StateChainInfo,
+} from "../state-adapter/state-adapter.ts";
 import type { AnyChain } from "./chain.types.ts";
 
 export type * from "./chain.types.ts";
@@ -53,3 +57,20 @@ export const assertChainsTypeName = (
     },
   );
 };
+
+export const toStateChainFilter = (filter: {
+  typeName: string;
+  blocking?: boolean;
+  from?: Date;
+  to?: Date;
+  status?: string;
+  orderBy?: string;
+}): StateChainFilter =>
+  ({
+    typeName: filter.typeName,
+    blocking: filter.blocking,
+    from: filter.from,
+    to: filter.to,
+    status: filter.status,
+    orderBy: filter.orderBy ?? (filter.status === "completed" ? "completedAt" : "createdAt"),
+  }) as StateChainFilter;

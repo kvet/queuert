@@ -1,3 +1,6 @@
+import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
+import type { JobTypeNames } from "../job-types/job-types.resolvers.ts";
+
 /** Possible statuses of a job. A `blocked` job is waiting on incomplete blocker chains. */
 export type JobStatus = "blocked" | "pending" | "running" | "completed";
 
@@ -114,3 +117,39 @@ export type JobRef<TJobId, TJobTypeName extends string> = {
   typeName?: TJobTypeName;
   status?: JobStatus;
 };
+
+/**
+ * The jobs `listJobs` and `countJobs` match. `from` and `to` bound the `orderBy` timestamp, which
+ * follows `status`: `scheduledAt` for blocked/pending, `attemptAt` for running, `completedAt` for
+ * completed, `createdAt` when unfiltered or with `minConsecutiveFailures`.
+ */
+export type JobFilter<
+  TJobTypeDefinitions extends BaseJobTypeDefinitions,
+  TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+> = {
+  typeName: TJobTypeName;
+  from?: Date;
+  to?: Date;
+} & (
+  | { status?: undefined; orderBy?: "createdAt"; minConsecutiveFailures?: undefined }
+  | {
+      status: "blocked" | "pending";
+      orderBy?: "createdAt" | "scheduledAt";
+      minConsecutiveFailures?: undefined;
+    }
+  | { status: "running"; orderBy?: "createdAt" | "attemptAt"; minConsecutiveFailures?: undefined }
+  | {
+      status: "completed";
+      orderBy?: "createdAt" | "completedAt";
+      minConsecutiveFailures?: undefined;
+    }
+  | {
+      status?: JobStatus;
+      orderBy?: "createdAt";
+      /**
+       * Matches jobs whose `consecutiveFailures` are at or above it, a positive integer; the jobs
+       * are ordered by `createdAt`.
+       */
+      minConsecutiveFailures: number;
+    }
+);

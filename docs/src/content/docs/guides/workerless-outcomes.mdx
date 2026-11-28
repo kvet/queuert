@@ -2,7 +2,7 @@
 title: Workerless outcomes
 description: Decide a job's outcome outside a worker, from an API endpoint, webhook or approval step.
 sidebar:
-  order: 12
+  order: 13
 ---
 
 A job's outcome can be decided outside a worker with `client.applyJobOutcome`: an API endpoint, a webhook or an approval step completes the job, continues its chain or reschedules it, instead of a worker running it. This covers approval workflows, third-party callbacks and jobs that wait for an external event. Deferred start pairs well with this: schedule a job to reject itself after a timeout, and let a user's decision settle it earlier.

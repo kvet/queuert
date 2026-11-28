@@ -8,3 +8,8 @@ export {
   type IdCursor,
   type TimestampWithIdCursor,
 } from "./state-adapter/cursor.ts";
+export {
+  type ExtraHealthDefinitionsTypeNames,
+  resolveHealthDefinition,
+  type ValidatedHealthDefinitionsInput,
+} from "./health-definitions/health-definitions.ts";

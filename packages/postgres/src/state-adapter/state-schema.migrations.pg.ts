@@ -304,6 +304,10 @@ CREATE INDEX IF NOT EXISTS {{table_prefix}}chain_blocking_idx
 ON {{schema}}.{{table_prefix}}job_v2 (type_name, created_at)
 WHERE chain_index = 0 AND blocking`),
                   sql(/* sql */ `
+CREATE INDEX IF NOT EXISTS {{table_prefix}}job_failing_idx
+ON {{schema}}.{{table_prefix}}job_v2 (type_name, created_at)
+WHERE consecutive_failures > 0`),
+                  sql(/* sql */ `
 CREATE TABLE IF NOT EXISTS {{schema}}.{{table_prefix}}job_v2_dirty (
   chain_id                      {{job_id_type}} PRIMARY KEY
 )`),
