@@ -19,7 +19,7 @@
     "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite": "0.6.0",
     "@queuert/postgres": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
     "queuert": "workspace:*"

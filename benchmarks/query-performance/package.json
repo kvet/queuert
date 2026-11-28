@@ -23,17 +23,17 @@
     "example-mysql-state-mysql2": "workspace:*",
     "example-postgresql-state-pg": "workspace:*",
     "example-sqlite-state-better-sqlite3": "workspace:*",
-    "ioredis": "6.0.0",
+    "ioredis": "6.1.0",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
     "queuert": "workspace:*"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
-    "@testcontainers/postgresql": "12.2.1",
-    "@testcontainers/redis": "12.2.1",
+    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/redis": "12.2.2",
     "@types/better-sqlite3": "9.6.0",
     "@types/pg": "8.23.1",
-    "testcontainers": "12.2.1"
+    "testcontainers": "12.2.2"
   }
 }

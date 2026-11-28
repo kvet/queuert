@@ -189,7 +189,9 @@ describe("createPgMigrator", () => {
         migrations: [
           {
             name: "create_invoices",
-            up: async (txCtx) => void (await txCtx.poolClient.query("SELECT 1")),
+            up: async (txCtx) => {
+              await txCtx.poolClient.query("SELECT 1");
+            },
             down: async () => {},
           },
         ],
@@ -250,7 +252,9 @@ describe("createPgMigrator", () => {
         migrations: [
           {
             name: "create_invoices",
-            up: async (txCtx) => void (await txCtx.poolClient.query("SELECT * FROM missing_table")),
+            up: async (txCtx) => {
+              await txCtx.poolClient.query("SELECT * FROM missing_table");
+            },
             down: async () => {},
           },
         ],

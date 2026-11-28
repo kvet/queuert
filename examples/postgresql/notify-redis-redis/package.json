@@ -27,6 +27,6 @@
     "example-postgresql-state-pg": "workspace:*",
     "pg": "8.23.1",
     "queuert": "workspace:*",
-    "redis": "6.3.1"
+    "redis": "6.4.0"
   }
 }

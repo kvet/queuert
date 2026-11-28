@@ -8,7 +8,7 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite": "0.6.0",
     "@queuert/postgres": "workspace:*",
     "@queuert/sqlite": "workspace:*",
     "example-postgresql-state-pglite": "workspace:*",
@@ -18,6 +18,6 @@
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
-    "@types/sql.js": "1.16.0"
+    "@types/sql.js": "1.16.1"
   }
 }

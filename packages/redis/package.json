@@ -55,9 +55,9 @@
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
     "@queuert/typed-sql": "workspace:*",
-    "ioredis": "6.0.0",
+    "ioredis": "6.1.0",
     "queuert": "workspace:*",
-    "redis": "6.3.1"
+    "redis": "6.4.0"
   },
   "peerDependencies": {
     "queuert": "workspace:*"

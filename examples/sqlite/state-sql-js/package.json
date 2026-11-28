@@ -21,7 +21,7 @@
   "devDependencies": {
     "@queuert/sqlite": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "@types/sql.js": "1.16.0",
+    "@types/sql.js": "1.16.1",
     "queuert": "workspace:*",
     "sql.js": "1.17.0"
   }

@@ -25,7 +25,7 @@
     "@queuert/tsconfig": "workspace:*",
     "@types/pg": "8.23.1",
     "example-postgresql-state-pg": "workspace:*",
-    "ioredis": "6.0.0",
+    "ioredis": "6.1.0",
     "pg": "8.23.1",
     "queuert": "workspace:*"
   }

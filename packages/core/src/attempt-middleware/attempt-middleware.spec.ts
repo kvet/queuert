@@ -264,9 +264,7 @@ describe("handler ctx compile-time negatives", () => {
       processors: {
         foo: {
           // @ts-expect-error — 'otherKey' not provided by any middleware
-          attemptHandler: async ({ traceId, otherKey, applyJobOutcome }) => {
-            void traceId;
-            void otherKey;
+          attemptHandler: async ({ traceId: _traceId, otherKey: _otherKey, applyJobOutcome }) => {
             await stateAdapter.withTransaction(async (txCtx) =>
               applyJobOutcome({ ...txCtx, output: { ok: true as const } }),
             );

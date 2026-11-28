@@ -23,7 +23,7 @@
     "@queuert/redis": "workspace:*",
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "example-postgresql-state-bun-sql": "workspace:*",
     "queuert": "workspace:*"
   }

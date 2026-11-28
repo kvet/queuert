@@ -19,8 +19,8 @@
     "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.10",
-    "@mikro-orm/mysql": "7.2.10",
+    "@mikro-orm/core": "7.2.12",
+    "@mikro-orm/mysql": "7.2.12",
     "@queuert/mysql": "workspace:*",
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",

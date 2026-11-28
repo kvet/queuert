@@ -39,9 +39,8 @@ const createShapeCheckJobTypes = <
     | readonly JobTypes<BaseJobTypeDefinitions>[] = readonly [],
 >(
   config: ShapeCheckConfig,
-  externalDefinitions?: TExternalArg,
+  _externalDefinitions?: TExternalArg,
 ): JobTypes<TJobTypeDefinitions, JobTypesDefinitions<TExternalArg>> => {
-  void externalDefinitions;
   type TExternalJobTypeDefinitions = JobTypesDefinitions<TExternalArg>;
   const knownTypes = new Set(config.typeNames);
   const checkKnown = (typeName: string): void => {

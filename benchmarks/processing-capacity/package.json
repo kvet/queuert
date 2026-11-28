@@ -45,21 +45,21 @@
     "example-redis-state-redis": "workspace:*",
     "example-sqlite-state-better-sqlite3": "workspace:*",
     "example-sqlite-state-node-sqlite": "workspace:*",
-    "ioredis": "6.0.0",
+    "ioredis": "6.1.0",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
     "postgres": "4.1.1",
     "queuert": "workspace:*",
-    "redis": "6.3.1"
+    "redis": "6.4.0"
   },
   "devDependencies": {
     "@queuert/ipc": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "@testcontainers/nats": "12.2.1",
-    "@testcontainers/postgresql": "12.2.1",
-    "@testcontainers/redis": "12.2.1",
+    "@testcontainers/nats": "12.2.2",
+    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/redis": "12.2.2",
     "@types/better-sqlite3": "9.6.0",
     "@types/pg": "8.23.1",
-    "testcontainers": "12.2.1"
+    "testcontainers": "12.2.2"
   }
 }
