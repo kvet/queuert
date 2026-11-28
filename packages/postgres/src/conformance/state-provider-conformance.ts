@@ -257,15 +257,18 @@ export const classifyErrorTwoConnectionGroup: ConformanceGroup<PgStateProviderCo
               await released.promise;
             });
             await locked.promise;
-            const error = await captureError(async () =>
-              stateProvider.withTransaction(async (txCtx) => {
-                await write("SET LOCAL lock_timeout = '50ms'", txCtx);
-                await write(`UPDATE ${CONFLICT_TABLE} SET value = value + 1 WHERE id = 1`, txCtx);
-              }),
-            ).finally(async () => {
+            let error: unknown;
+            try {
+              error = await captureError(async () =>
+                stateProvider.withTransaction(async (txCtx) => {
+                  await write("SET LOCAL lock_timeout = '50ms'", txCtx);
+                  await write(`UPDATE ${CONFLICT_TABLE} SET value = value + 1 WHERE id = 1`, txCtx);
+                }),
+              );
+            } finally {
               released.resolve();
               await holder;
-            });
+            }
             assert.deepEqual(stateProvider.classifyError({ error }), {
               kind: "lock_not_available",
             });

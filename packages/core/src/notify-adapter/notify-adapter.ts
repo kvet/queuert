@@ -46,7 +46,7 @@ export type NotifyAdapter<TMode extends Mode> = {
   ) => ModeResult<TMode, () => ModeResult<TMode, void>>;
   /**
    * Notify that the given jobs lost their attempts: reclaimed from a worker whose lease expired or
-   * that stopped, completed by the client, or their chain was deleted.
+   * that stopped, completed or rescheduled by the client, or their chain was deleted.
    */
   notifyJobAttemptsLost: (jobIds: string[]) => ModeResult<TMode, void>;
   /**

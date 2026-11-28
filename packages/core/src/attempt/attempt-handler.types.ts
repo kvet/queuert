@@ -172,7 +172,7 @@ export type JobOutcomeResult<
  * attempt, or a call after the handler ended.
  *
  * @throws {@link JobTakenByAnotherWorkerError} if the attempt was reclaimed and the job
- * acquired by another attempt.
+ * acquired by another attempt, or the client rescheduled the job.
  * @throws {@link JobAlreadyCompletedError} if the job was completed elsewhere, for example by
  * `client.applyJobOutcome`.
  * @throws {@link JobNotFoundError} if the job was deleted.
@@ -229,8 +229,8 @@ export type AttemptApplyJobOutcome<
  * When named jobs are lost in different ways, the error reports the deleted jobs if there are any,
  * else the completed ones, else the reclaimed ones, and the `job.signal` of every lost job aborts.
  *
- * @throws {@link JobsTakenByAnotherWorkerError} if named jobs' attempts were reclaimed, listing
- * each job, and aborts their `job.signal`.
+ * @throws {@link JobsTakenByAnotherWorkerError} if named jobs' attempts were reclaimed or the
+ * client rescheduled them, listing each job, and aborts their `job.signal`.
  * @throws {@link JobsAlreadyCompletedError} if named jobs were completed elsewhere, for example by
  * `client.applyJobOutcomes`, and aborts their `job.signal`.
  * @throws {@link JobsNotFoundError} if named jobs were deleted, and aborts their `job.signal`.
@@ -289,8 +289,8 @@ export type AttemptApplyJobOutcomes<
  * Misuse throws a plain `Error`: a transaction context outside an open transaction, or a call
  * after the handler ended.
  *
- * @throws {@link JobTakenByAnotherWorkerError} if the attempt was reclaimed, and aborts
- * `job.signal`.
+ * @throws {@link JobTakenByAnotherWorkerError} if the attempt was reclaimed or the client
+ * rescheduled the job, and aborts `job.signal`.
  * @throws {@link JobAlreadyCompletedError} if the job was completed elsewhere, for example by
  * `client.applyJobOutcome`, and aborts `job.signal`.
  * @throws {@link JobNotFoundError} if the job was deleted, and aborts `job.signal`.
@@ -322,8 +322,8 @@ export type AttemptFenceJob<TStateAdapter extends StateAdapter<any, any, any, Mo
  * When named jobs are lost in different ways, the error reports the deleted jobs if there are any,
  * else the completed ones, else the reclaimed ones, and the `job.signal` of every lost job aborts.
  *
- * @throws {@link JobsTakenByAnotherWorkerError} if named jobs' attempts were reclaimed, listing
- * each job, and aborts their `job.signal`.
+ * @throws {@link JobsTakenByAnotherWorkerError} if named jobs' attempts were reclaimed or the
+ * client rescheduled them, listing each job, and aborts their `job.signal`.
  * @throws {@link JobsAlreadyCompletedError} if named jobs were completed elsewhere, for example by
  * `client.applyJobOutcomes`, listing each, and aborts their `job.signal`.
  * @throws {@link JobsNotFoundError} if named jobs were deleted, listing each, and aborts their
@@ -348,8 +348,8 @@ type AttemptRunningJob<
   TChainTypeName
 > & {
   /**
-   * Aborts when this job's attempt is lost (reclaimed, completed elsewhere or deleted), or when
-   * the worker is stopping or lost its lease.
+   * Aborts when this job's attempt is lost (reclaimed, completed or rescheduled elsewhere, or
+   * deleted), or when the worker is stopping or lost its lease.
    */
   signal: AbortSignal;
 };
@@ -402,8 +402,8 @@ export type AttemptHandler<
  * caller's transaction) and `fenceJobs` (holds the attempts of named jobs inside another of the
  * caller's transactions until it ends). The batch is one handler call holding one attempt per job.
  *
- * Each job of the batch keeps its own attempt: losing one (reclaimed, completed elsewhere, deleted)
- * aborts only its `job.signal`, and the handler keeps settling the others. A job settles once the
+ * Each job of the batch keeps its own attempt: losing one (reclaimed, completed or rescheduled
+ * elsewhere, deleted) aborts only its `job.signal`, and the handler keeps settling the others. A job settles once the
  * state provider runs the commit callbacks of the `applyJobOutcomes` call that named it. Jobs
  * without a counted outcome when the handler ends — returned or thrown — fail, and are rescheduled
  * with backoff; settled jobs keep their outcome. To hand a job back for another attempt without a

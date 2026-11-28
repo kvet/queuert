@@ -18,7 +18,7 @@ const Page = () => (
     <blockquote>
       <p>
         Compared versions: Queuert <code>{comparedQueuertVersion}</code> and BullMQ{" "}
-        <code>6.7.0</code>.
+        <code>6.7.10</code>.
       </p>
     </blockquote>
     <CompareMatrix tools={["queuert", "bullmq"]} />
@@ -30,8 +30,8 @@ const Page = () => (
       the same <code>Queue</code> / <code>Worker</code> / <code>FlowProducer</code> API also runs on
       a PostgreSQL backend, built on SQL functions and woken by <code>LISTEN/NOTIFY</code>. Comes
       with priority, rate limiting, parent/child flows (<code>FlowProducer</code>), job schedulers
-      for cron, sandbox isolation, and cross-language SDKs (Python, Elixir, Rust, .NET, and a PHP
-      producer) that share the same scripts.
+      for cron, sandbox isolation, and cross-language SDKs (Python, Elixir, Rust, .NET, Go, and a
+      PHP producer) that share the same scripts.
     </p>
     <p>
       You install it, point it at Redis or PostgreSQL, create queues, and <code>add</code> jobs.
@@ -67,7 +67,7 @@ const Page = () => (
         crash containment.
       </li>
       <li>
-        <strong>Cross-language SDKs.</strong> Python, Elixir, Rust, and .NET workers, plus a PHP
+        <strong>Cross-language SDKs.</strong> Python, Elixir, Rust, .NET, and Go workers, plus a PHP
         producer, share the same scripts. The stored state is the contract.
       </li>
       <li>
@@ -131,7 +131,7 @@ const Page = () => (
       <li>
         You want sandboxed processors for crash containment, untrusted handlers, or memory limits.
       </li>
-      <li>You need cross-language workers (Python / Elixir / Rust / .NET).</li>
+      <li>You need cross-language workers (Python / Elixir / Rust / .NET / Go).</li>
       <li>Your problem is naturally queue-shaped: messages, lanes, routing, rate limits.</li>
     </ul>
     <p>

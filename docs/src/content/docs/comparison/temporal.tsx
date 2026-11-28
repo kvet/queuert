@@ -19,7 +19,7 @@ const Page = () => (
     <blockquote>
       <p>
         Compared versions: Queuert <code>{comparedQueuertVersion}</code> and the Temporal TypeScript
-        SDK <code>1.25.0</code>.
+        SDK <code>1.27.0</code>.
       </p>
     </blockquote>
     <CompareMatrix tools={["queuert", "temporal"]} />

@@ -244,7 +244,7 @@ export const mergeHealthDefinitions = <
   for (const slice of slices as unknown as readonly HealthDefinitions[]) {
     for (const [typeName, definition] of Object.entries(slice)) {
       if (Object.hasOwn(merged, typeName)) duplicates.push(typeName);
-      merged[typeName] = definition as HealthDefinition;
+      merged[typeName] = definition!;
     }
     const healthDefault = slice[healthDefaultSymbol];
     if (healthDefault === undefined) continue;

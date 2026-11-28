@@ -75,7 +75,9 @@ const Page = () => (
       </li>
       <li>
         <strong>Batch jobs.</strong> An array payload lets a task settle each item separately; only
-        the failed items are retried.
+        the failed items are retried. Queuert's experimental <code>batchAttemptHandler</code> hands
+        a processor up to <code>batchLimit</code> jobs of its type at once, each with its own
+        attempt and outcome.
       </li>
       <li>
         <strong>Small footprint.</strong> Node.js and PostgreSQL, nothing else; the worker can run
@@ -89,7 +91,7 @@ const Page = () => (
         worker stay locked for at least 4 hours before another worker retries them; configurable
         timeouts and heartbeat recovery are Worker Pro features. Queuert workers hold a lease (60 s
         by default) renewed by a heartbeat, and an idle worker reclaims the jobs of a worker whose
-        lease expired.
+        lease expired; they run again after the processor's backoff.
       </li>
       <li>
         <strong>Types.</strong> Graphile Worker task payloads are <code>unknown</code> unless you
@@ -162,7 +164,8 @@ const Page = () => (
       </li>
       <li>You want typed inputs and outputs without declaring a global task map by hand.</li>
       <li>
-        You want a crashed worker's jobs retried once its lease expires, without a paid add-on.
+        You want a crashed worker's jobs reclaimed once its lease expires and retried with backoff,
+        without a paid add-on.
       </li>
     </ul>
   </>

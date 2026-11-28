@@ -149,7 +149,6 @@ const members = (): FieldItem[] => [
       "getChains",
       "getChainTails",
       "getJobs",
-      "getChainTails",
       "getWorkers",
       "getChainTypeNames",
       "getJobTypeNames",

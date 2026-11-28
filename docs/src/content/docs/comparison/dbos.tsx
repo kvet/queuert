@@ -19,7 +19,7 @@ const Page = () => (
     <blockquote>
       <p>
         Compared versions: Queuert <code>{comparedQueuertVersion}</code> and the DBOS TypeScript SDK{" "}
-        <code>5.4.0</code>.
+        <code>5.7.0</code>.
       </p>
     </blockquote>
     <CompareMatrix tools={["queuert", "dbos"]} />
@@ -134,9 +134,10 @@ const Page = () => (
       </li>
       <li>
         <strong>Recovery across processes.</strong> Without Conductor, each DBOS process recovers
-        the workflows tagged with its own executor ID when it restarts; Conductor detects an
-        unhealthy executor and has another one recover its workflows. Queuert's idle workers reclaim
-        an expired worker's jobs on their own.
+        the workflows tagged with its own executor ID when it restarts, and{" "}
+        <code>DBOS.recoverWorkflows</code> lets a running process take over the workflows of
+        executors you name; Conductor detects an unhealthy executor and has another one recover its
+        workflows. Queuert's idle workers reclaim an expired worker's jobs on their own.
       </li>
       <li>
         <strong>Transactional enqueue.</strong> <code>DBOS.startWorkflow</code> records the workflow

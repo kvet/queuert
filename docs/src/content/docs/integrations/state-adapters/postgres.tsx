@@ -70,8 +70,9 @@ const moreOptions = (): FieldItem[] => [
     description: (
       <>
         Retries of the transactions and statements the adapter runs itself after a serialization
-        failure: each retry waits a random delay up to the backoff of the failed try, and the
-        failure of the last try is thrown; see <a href="#isolation-level">Isolation levels</a>.
+        failure or a deadlock: each retry waits a random delay up to the backoff of the failed try,
+        and the failure of the last try is thrown; see{" "}
+        <a href="#isolation-level">Isolation levels</a>.
       </>
     ),
   },

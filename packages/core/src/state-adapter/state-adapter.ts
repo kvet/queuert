@@ -207,9 +207,10 @@ type TransactionTxContextParam<TTxContext extends BaseTxContext> = { txCtx: TTxC
  * error the user sees. Adapters still throw for driver errors and connection loss.
  *
  * A chain's head row is its lock. An adapter whose methods wait on row locks takes them in one
- * order: chain heads before any other job row, and each set in ascending id order within one
- * statement, so that two calls that lock the same chains wait on each other instead of
- * deadlocking. `getChainTails` with `lockBlockers` is the exception: it locks the heads of its
+ * order: chain heads before any other job row, so that two calls that lock the same chains wait on
+ * each other instead of deadlocking. The locked reads (`getChains`, `getJobs` and `getChainTails`
+ * with `lock`) take each set in ascending id order within one statement; the batched writes may
+ * lock their rows in any order. `getChainTails` with `lockBlockers` is the exception: it locks the heads of its
  * chains and of the chains they wait on blocker first, so a call that locks a blocker and a chain
  * that waits on it in one statement can deadlock with it; the database aborts one of the two
  * transactions.

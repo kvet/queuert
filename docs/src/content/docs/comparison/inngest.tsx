@@ -17,7 +17,7 @@ const Page = () => (
     <blockquote>
       <p>
         Compared versions: Queuert <code>{comparedQueuertVersion}</code> and the Inngest SDK{" "}
-        <code>inngest@4.26.2</code>.
+        <code>inngest@4.27.0</code>.
       </p>
     </blockquote>
     <CompareMatrix tools={["queuert", "inngest"]} />

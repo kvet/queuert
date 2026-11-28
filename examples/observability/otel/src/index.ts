@@ -9,7 +9,7 @@
  * 3. Blockers: Fan-out/fan-in pattern → chain span shows parallel blocker jobs with links
  * 4. Batched Work: Work in the handler's own transactions → still a single attempt span
  * 5. Retries: Job fails then succeeds → job span contains multiple attempt spans
- * 6. Client Completion: Job completed externally → CONSUMER job span without attempt spans
+ * 6. Client Completion: Job completed externally → one attempt span without queuert.worker.id, ending right away
  */
 
 import { createSqliteStateAdapter } from "@queuert/sqlite";
@@ -126,7 +126,7 @@ const jobTypes = defineJobTypes<{
    * Trace structure:
    *   chain-span PRODUCER
    *     └─ job-span PRODUCER (awaiting-approval)
-   *          └─ job-span CONSUMER (awaiting-approval)
+   *          └─ attempt-span CONSUMER (no queuert.worker.id)
    *               └─ chain-span CONSUMER
    */
   "awaiting-approval": {
@@ -381,7 +381,9 @@ console.log("Result:", retryResult.output);
 
 // Scenario 6: Client Completion
 console.log("\n--- Scenario 6: Client Completion ---");
-console.log("Job completed externally without a worker. CONSUMER job span, no attempt spans.\n");
+console.log(
+  "Job completed externally without a worker. One attempt span without queuert.worker.id, ending right away.\n",
+);
 const approvalChain = stateAdapter.withTransaction((ctx) =>
   client.createChain({
     ...ctx,

@@ -18,7 +18,7 @@ const Page = () => (
     <blockquote>
       <p>
         Compared versions: Queuert <code>{comparedQueuertVersion}</code> and pg-boss{" "}
-        <code>12.38.0</code>.
+        <code>12.40.0</code>.
       </p>
     </blockquote>
     <CompareMatrix tools={["queuert", "pg-boss"]} />

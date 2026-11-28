@@ -1,6 +1,6 @@
 export type CompareMark = "yes" | "partial" | "no";
 
-export const comparedQueuertVersion = "0.18.0";
+export const comparedQueuertVersion = "0.19.0";
 
 type CompareCell = { mark?: CompareMark; text: string; footnote?: number };
 
@@ -127,7 +127,7 @@ export const compareTools: CompareTool[] = [
     category: "job queue",
     href: "/comparison/pg-boss/",
     summary: "A PostgreSQL job queue with dependency flows and opt-in transactional workers.",
-    version: "v12.38.0",
+    version: "v12.40.0",
     cells: {
       storage: { text: "PostgreSQL, CockroachDB, Citus or PGlite" },
       operate: { text: "None — your PostgreSQL" },
@@ -175,7 +175,7 @@ export const compareTools: CompareTool[] = [
     category: "job queue",
     href: "/comparison/bullmq/",
     summary: "A Redis or PostgreSQL job queue. Enqueue runs outside your transaction.",
-    version: "v6.7.0",
+    version: "v6.7.10",
     cells: {
       storage: { text: "Redis, or PostgreSQL since v6" },
       operate: { text: "Redis with persistence, or none on PostgreSQL" },
@@ -190,7 +190,7 @@ export const compareTools: CompareTool[] = [
       rateLimit: { mark: "partial", text: "Per queue; per group in BullMQ Pro" },
       wakeup: { text: "BZPOPMIN on Redis, LISTEN/NOTIFY on PostgreSQL" },
       durableWaits: { mark: "no", text: "Not provided" },
-      languages: { text: "Node.js, Bun, Python, Elixir, Rust, .NET; PHP producer" },
+      languages: { text: "Node.js, Bun, Python, Elixir, Rust, .NET, Go; PHP producer" },
     },
   },
   {
@@ -199,7 +199,7 @@ export const compareTools: CompareTool[] = [
     category: "durable workflow library",
     href: "/comparison/dbos/",
     summary: "A PostgreSQL durable-workflow library. Replayed functions instead of typed chains.",
-    version: "TS SDK v5.4.0",
+    version: "TS SDK v5.7.0",
     cells: {
       storage: { text: "PostgreSQL, a system database by default" },
       operate: { text: "None — paid Conductor for fleet recovery" },
@@ -227,7 +227,7 @@ export const compareTools: CompareTool[] = [
     category: "workflow platform",
     href: "/comparison/temporal/",
     summary: "A distributed workflow platform. Both model multi-step durable work.",
-    version: "TS SDK v1.25.0",
+    version: "TS SDK v1.27.0",
     cells: {
       storage: { text: "Temporal cluster (Cassandra, MySQL or PostgreSQL) or Temporal Cloud" },
       operate: { text: "Multi-service cluster, or Temporal Cloud" },
@@ -251,7 +251,7 @@ export const compareTools: CompareTool[] = [
     category: "workflow platform",
     href: "/comparison/inngest/",
     summary: "An event-driven workflow platform. Different trigger model.",
-    version: "SDK v4.26.2",
+    version: "SDK v4.27.0",
     cells: {
       storage: { text: "Inngest server — Inngest Cloud or self-hosted" },
       operate: { text: "Inngest Cloud, or the OSS server" },
