@@ -1,5 +1,48 @@
 # @queuert/nats
 
+## 0.19.0
+
+### Minor Changes
+
+- 1277d21: `NotifyAdapter` listens for chain completions and lost attempts on many ids with one call, so `awaitChains` holds one subscription for all its chains instead of one per chain. Custom notify adapters need to implement the new method signatures.
+
+  - `listenChainCompleted(chainId, onNotification)` becomes `listenChainsCompleted(chainIds, onNotification)`, and `onNotification` receives the completed chain's id.
+  - `listenJobAttemptLost(jobId, onNotification)` becomes `listenJobAttemptsLost(jobIds, onNotification)`, and `onNotification` receives the job's id.
+  - `listenJobScheduled` is renamed `listenJobsScheduled`, matching `notifyJobsScheduled`.
+  - The PostgreSQL, Redis, NATS and IPC notify adapters register a listener for every id in one step.
+  - `notify_adapter_error` log entries name the operations `listenJobsScheduled`, `listenChainsCompleted` and `listenJobAttemptsLost`.
+
+- Queuert 0.19 lets you lock reads and apply job outcomes from your own transactions, adds experimental batched processors and health signals for failing jobs and overdue chains, and supports REPEATABLE READ and SERIALIZABLE on PostgreSQL and MySQL. It ships the breaking `002_schema_v2` migration and reworks the adapter contracts, so stop 0.18 processes once 0.19 is deployed, and custom adapters need updating.
+
+### Patch Changes
+
+- Updated dependencies [c7a8f71]
+- Updated dependencies [2e56c7e]
+- Updated dependencies [530a0de]
+- Updated dependencies [bae523c]
+- Updated dependencies [bae523c]
+- Updated dependencies [be357b9]
+- Updated dependencies [0b14f20]
+- Updated dependencies [1277d21]
+- Updated dependencies [b5a1dcb]
+- Updated dependencies [c8e8113]
+- Updated dependencies [f6fdbf9]
+- Updated dependencies [76a99fd]
+- Updated dependencies [c60f1ce]
+- Updated dependencies [e63bd8d]
+- Updated dependencies [d664cf5]
+- Updated dependencies [9939bcf]
+- Updated dependencies [c7a8f71]
+- Updated dependencies
+- Updated dependencies [b7ec784]
+- Updated dependencies [cce3e79]
+- Updated dependencies [28448c5]
+- Updated dependencies [940d9ab]
+- Updated dependencies [530a0de]
+- Updated dependencies [9b83147]
+- Updated dependencies [bae523c]
+  - queuert@0.19.0
+
 ## 0.18.0
 
 ### Major Changes

@@ -1,5 +1,77 @@
 # @queuert/otel
 
+## 0.19.0
+
+### Major Changes
+
+- bae523c: Every outcome `applyJobOutcome` or `applyJobOutcomes` applies is traced with the same `start job-attempt.{type}` CONSUMER span as a worker attempt, ending right away and without `queuert.worker.id`: a completion or continuation in place of a `complete job.{type}` span, and a reschedule, which emitted no span, with `queuert.reschedule.reason`.
+
+  - Removed `completeJobSpan` and `CompleteJobSpanInputData` from `ObservabilityAdapter`; a custom adapter drops the method.
+  - `JobAttemptSpanInputData.workerId` is `null` for an outcome the client applies.
+
+### Minor Changes
+
+- b5a1dcb: Processors can opt into batches with the experimental `batchAttemptHandler` and `batchLimit`, whose API may change in a minor release: the handler receives up to `batchLimit` due jobs of its type in one call, never waiting for more, each with its own attempt and its own `job.signal`. The handler settles them with `applyJobOutcomes`, together in one transaction or each in its own: a call that names a lost job throws, and letting its transaction roll back undoes the call for every job it names, while jobs settled in different transactions do not share a fate, and jobs left unsettled when the handler ends fail. A batch takes one worker runner concurrency slot until its handler returns.
+
+  - Added `batchAttemptHandler`, with a required `batchLimit`, to processors as the alternative to `attemptHandler`; it receives `jobs`, `applyJobOutcomes({ ...txCtx, items })` with items naming their job like `client.applyJobOutcomes`, and `fenceJobs({ ...txCtx, jobs })`.
+  - Added the `{ fail: error }` outcome to a batched handler's `applyJobOutcomes`, which fails a single job with backoff.
+  - Added the `jobAttemptBatchSize` hook to `ObservabilityAdapter`, which custom adapters must implement: it is called once per attempt handler call with the number of jobs received, and the OpenTelemetry adapter records it as the `queuert.job.attempt.batch_size` histogram.
+  - Added `JobsTakenByAnotherWorkerError`, thrown by a batched handler's `applyJobOutcomes` and `fenceJobs`, which also throw `JobsAlreadyCompletedError` and `JobsNotFoundError`, listing the lost jobs: the deleted ones if any, else the completed ones, else the reclaimed ones.
+  - Attempt middleware's `wrapHandler` receives `jobs`, one job or the whole batch, instead of `job`.
+  - `StateAdapter.startJobAttempts` takes a `batchLimits` map from job type name to the most jobs per batch in place of `typeNames`, and claims whole batches of a type's oldest due jobs, up to `limit` batches; the PostgreSQL, SQLite, MySQL and Redis state adapters claim every batch in one statement or script.
+  - An attempt's `jobAttemptDuration` and span end when its outcome commits rather than when the handler returns.
+  - Each client write, and each `applyJobOutcome` or `applyJobOutcomes` call an attempt handler makes, registers one `onTransactionCommit` and one `onTransactionRollback` callback on the state provider however many jobs it writes, rather than a pair per job and event.
+  - `createProcessors` throws a `TypeError` listing every invalid registry or processor `backoffConfig`, which `createWorkerRunner` checked before, every invalid processor `batchLimit`, and every processor without exactly one of `attemptHandler` and `batchAttemptHandler`.
+
+- Queuert 0.19 lets you lock reads and apply job outcomes from your own transactions, adds experimental batched processors and health signals for failing jobs and overdue chains, and supports REPEATABLE READ and SERIALIZABLE on PostgreSQL and MySQL. It ships the breaking `002_schema_v2` migration and reworks the adapter contracts, so stop 0.18 processes once 0.19 is deployed, and custom adapters need updating.
+- b7ec784: Jobs count the attempts in a row that failed and keep the reason they were last rescheduled next to the last attempt's error, and backoff follows that count instead of the attempt number. A job that rescheduled itself twenty times and then failed backs off as from its first failure, and an attempt reclaimed from a worker that lost its lease or stopped backs off too instead of running again at once. The new columns ship in the same breaking `002_schema_v2` migration as the chain `blocking` flag; upgrade every process before or right after migrating.
+
+  - `Job` gains `consecutiveFailures`; any outcome other than a failure resets it to 0, including an attempt handler's `applyJobOutcome({ reschedule })` and a client `applyJobOutcome` / `applyJobOutcomes` with `reschedule`.
+  - `Job` gains `lastRescheduleReason`, the reason a handler or client gave for the last reschedule, or `null`.
+  - `Job.lastAttemptError` is `null` after an attempt that ended without failing, and a client reschedule leaves it in place.
+  - An attempt handler's `applyJobOutcome({ reschedule, reason })` and a client `applyJobOutcome` / `applyJobOutcomes` with `reschedule` accept an optional reason, truncated to 10,000 characters; `reason` without `reschedule` is a type error.
+  - Backoff uses `consecutiveFailures` instead of `attempt`; reclaimed attempts back off with the processor's `backoffConfig`, or the reclaiming worker's default when it does not run that job type.
+  - State adapters: `StateJobInfo` gains `consecutiveFailures` and `lastRescheduleReason`, and `rescheduleJobs` entries accept `reason`, resetting the count on every reschedule that is not a failure.
+  - PostgreSQL, SQLite and MySQL store `last_attempt_error` as plain text and add `last_reschedule_reason` and `consecutive_failures`, set to 1 for jobs that hold an error; Redis adds the count to stored jobs the same way.
+  - `jobRescheduled` and the `job_rescheduled` log entry carry `consecutiveFailures` and the `reason`.
+  - `@queuert/otel` adds `queuert.reschedule.reason` to the attempt span.
+  - The dashboard shows how many times in a row a job failed and the reason it was rescheduled.
+
+- 9b83147: Attempt logs, traces and attempt middleware name the worker runner slot that ran the attempt, so concurrent attempts of one worker can be told apart.
+
+  - The `job_attempt_started`, `job_attempt_completed`, `job_attempt_failed` and `job_attempt_lost` log entries and the matching `ObservabilityAdapter` hooks carry `workerSlot`, from `0` to `concurrency - 1`.
+  - `startAttemptSpan` receives `workerSlot`, `null` when the client applies the outcome, and the OpenTelemetry adapter sets it as the `queuert.worker.slot` attribute of the `start job-attempt` span.
+  - `wrapHandler` of an attempt middleware receives `workerSlot` alongside `workerId`, so middleware can bind it to an application logger.
+
+### Patch Changes
+
+- Updated dependencies [c7a8f71]
+- Updated dependencies [2e56c7e]
+- Updated dependencies [530a0de]
+- Updated dependencies [bae523c]
+- Updated dependencies [bae523c]
+- Updated dependencies [be357b9]
+- Updated dependencies [0b14f20]
+- Updated dependencies [1277d21]
+- Updated dependencies [b5a1dcb]
+- Updated dependencies [c8e8113]
+- Updated dependencies [f6fdbf9]
+- Updated dependencies [76a99fd]
+- Updated dependencies [c60f1ce]
+- Updated dependencies [e63bd8d]
+- Updated dependencies [d664cf5]
+- Updated dependencies [9939bcf]
+- Updated dependencies [c7a8f71]
+- Updated dependencies
+- Updated dependencies [b7ec784]
+- Updated dependencies [cce3e79]
+- Updated dependencies [28448c5]
+- Updated dependencies [940d9ab]
+- Updated dependencies [530a0de]
+- Updated dependencies [9b83147]
+- Updated dependencies [bae523c]
+  - queuert@0.19.0
+
 ## 0.18.0
 
 ### Major Changes

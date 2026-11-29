@@ -1,5 +1,97 @@
 # @queuert/dashboard
 
+## 0.19.0
+
+### Minor Changes
+
+- c8e8113: Every state adapter now records on each chain whether a job waits on it, as a `blocking` flag that is true while at least one blocker references the chain and false once the last one is gone. Completing a chain nothing waits on skips the unblock step. The PostgreSQL and MySQL/MariaDB adapters also keep on each blocked job a count of its incomplete blockers, so completing a blocker counts its dependents down instead of re-checking all their blockers. The `listChains` filter `independent` becomes `blocking` with the opposite meaning, so `independent: true` is now `blocking: false`. The flag ships in the breaking `002_schema_v2` migration on PostgreSQL, SQLite, MySQL/MariaDB and Redis, which replaces write fence version 1 with version 2: 0.18 processes fail their writes with `SchemaFencedError` from the swap on, so stop them once the new version is deployed. Databases still on 0.17 must be migrated with 0.18 first.
+
+  - `StateChainInfo` gains `blocking`; custom state adapters set it when `addJobsBlockers` references a chain, clear it when `deleteChains` removes the last blocker row that references it, and report it on every chain they return.
+  - `client.listChains` and the state adapter `listChains` take `blocking` instead of `independent`.
+  - Migration `002_schema_v2` adds `blocking` to chain heads, sets it on every chain a blocker references, and adds the `chain_blocking_idx` index (the `blocking-chains:*` sorted sets on Redis).
+  - On PostgreSQL, `002_schema_v2` copies the job table into a new one in batches while 0.18 keeps running, then swaps them in one short locked step; the new table keeps the old one's privileges, but policies, publications, triggers or indexes you added to it must be re-created; on SQLite, MySQL/MariaDB and Redis it adds `blocking` to the existing tables or records and backfills it, with 0.18 fenced before the backfill.
+  - On PostgreSQL and MySQL/MariaDB, `002_schema_v2` also adds `blockers_remaining` to every job, counts it on every blocked job, moves blocked jobs whose blockers have all completed to `pending`, and moves `running` jobs whose worker no longer exists to `pending`.
+  - `migrateToLatest` no longer upgrades a database left by 0.17.
+  - The MySQL/MariaDB adapter completes jobs and deletes chains with fewer statements.
+  - The dashboard chain list's role filter offers Blocking and Not blocking, with a `blocking` URL parameter in place of `independent`.
+
+- The dashboard home page shows what needs attention as status chips instead of warning banners, and `createDashboard` checks its health definitions against the client's job types.
+
+  - Home chips show due jobs with the oldest one's wait, job types with due jobs and no live worker, workers that lost their lease, and live worker utilization.
+  - Job types needing attention are listed first, the job types page has a "No live workers" filter, and Health filters offer only what some type is measured for.
+  - `createDashboard` is generic over the client's job types, so `healthDefinitions` slices covering job types unknown to the client are a type error; overlapping slices throw `DuplicateJobTypeError`, and slices setting different `healthDefault`s throw `TypeError`.
+
+- 83960e1: The dashboard frontend runs on Solid 2 with Solid Router 2, and loads its data through TanStack Query, so pages share what they loaded: going back to a list or opening a chain, job or worker seen a moment ago shows the cached data at once and refreshes it in the background instead of flashing a loading state.
+
+  - Chain, job and worker lists are virtualized against the page scroll and load the next page as you near the end.
+  - Every view's data is cached across pages and refetched when it is a few seconds old, when the window regains focus, and after a reschedule or delete.
+  - The find dialog's type suggestions and matches are a listbox: arrow keys move through them, Arrow Up from the first returns to the input, and Enter opens the highlighted one; the JSON view's tree and raw switch moves with arrow keys too.
+
+- 76a99fd: Jobs that keep failing and chains that run too long can be listed, counted and shown in the dashboard. `listJobs` and `countJobs` take `minConsecutiveFailures`, and an overdue chain is a running chain created before a cutoff (`status: "running"` and `to`). The count methods take a batch of filters with the same options as the list methods and return a capped `{ count, hasMore }` per filter in input order. The indexes that serve the new filters ship in the same `002_schema_v2` migration as the chain `blocking` flag.
+
+  - `client.countChains({ filters })` and `client.countJobs({ filters })` replace `countChainsByTypeName` and `countJobsByTypeName`; `client.countWorkers({ filters })` replaces `countWorkers()` and `countWorkersByTypeName`, and `client.countWorkerJobs({ filters: [{ workerId }] })` replaces `countRunningJobsByWorkerId`.
+  - `client.listJobs` and `client.countJobs` take `minConsecutiveFailures: n`, a positive integer; jobs filtered by it are ordered by `createdAt`.
+  - `client.listWorkers` and `client.countWorkers` take `expired: boolean` and a `typeName` typed to the client's job type names, and `listWorkers` lists newest workers first by default.
+  - `Worker` takes the job type names as a second type parameter; `ChainFilter`, `JobFilter`, `WorkerFilter`, `StateChainFilter` and `StateJobFilter` are exported.
+  - `client.listBlockedJobs` takes `chainTypeName` instead of `typeName`.
+  - PostgreSQL and MySQL: `listJobs` and `listChains` with `to` include rows created in the same millisecond as `to`.
+  - `createHealthDefinitions` and `mergeHealthDefinitions` (experimental) define failing thresholds per job type and overdue thresholds per chain type, and `createDashboard` takes them as `healthDefinitions` to show failing and overdue chips, labels and Health filters; `HealthDefinition` and `HealthDefinitions` are exported.
+  - Reading `healthDefinitions[typeName]` returns that job type's thresholds with the `healthDefault` filling the ones its definition leaves out, so a type without its own definition gets the default ones.
+  - State adapters: `countChains`, `countJobs`, `countWorkers` and `countWorkerJobs` replace `countChainsByTypeName`, `countJobsByTypeName`, `countWorkersByTypeName` and `countRunningJobsByWorkerId`; `listWorkers` and `countWorkers` take a `StateWorkerFilter` with `expired` instead of `status`, and `StateWorkerCounts` is removed.
+
+- Queuert 0.19 lets you lock reads and apply job outcomes from your own transactions, adds experimental batched processors and health signals for failing jobs and overdue chains, and supports REPEATABLE READ and SERIALIZABLE on PostgreSQL and MySQL. It ships the breaking `002_schema_v2` migration and reworks the adapter contracts, so stop 0.18 processes once 0.19 is deployed, and custom adapters need updating.
+- b7ec784: Jobs count the attempts in a row that failed and keep the reason they were last rescheduled next to the last attempt's error, and backoff follows that count instead of the attempt number. A job that rescheduled itself twenty times and then failed backs off as from its first failure, and an attempt reclaimed from a worker that lost its lease or stopped backs off too instead of running again at once. The new columns ship in the same breaking `002_schema_v2` migration as the chain `blocking` flag; upgrade every process before or right after migrating.
+
+  - `Job` gains `consecutiveFailures`; any outcome other than a failure resets it to 0, including an attempt handler's `applyJobOutcome({ reschedule })` and a client `applyJobOutcome` / `applyJobOutcomes` with `reschedule`.
+  - `Job` gains `lastRescheduleReason`, the reason a handler or client gave for the last reschedule, or `null`.
+  - `Job.lastAttemptError` is `null` after an attempt that ended without failing, and a client reschedule leaves it in place.
+  - An attempt handler's `applyJobOutcome({ reschedule, reason })` and a client `applyJobOutcome` / `applyJobOutcomes` with `reschedule` accept an optional reason, truncated to 10,000 characters; `reason` without `reschedule` is a type error.
+  - Backoff uses `consecutiveFailures` instead of `attempt`; reclaimed attempts back off with the processor's `backoffConfig`, or the reclaiming worker's default when it does not run that job type.
+  - State adapters: `StateJobInfo` gains `consecutiveFailures` and `lastRescheduleReason`, and `rescheduleJobs` entries accept `reason`, resetting the count on every reschedule that is not a failure.
+  - PostgreSQL, SQLite and MySQL store `last_attempt_error` as plain text and add `last_reschedule_reason` and `consecutive_failures`, set to 1 for jobs that hold an error; Redis adds the count to stored jobs the same way.
+  - `jobRescheduled` and the `job_rescheduled` log entry carry `consecutiveFailures` and the `reason`.
+  - `@queuert/otel` adds `queuert.reschedule.reason` to the attempt span.
+  - The dashboard shows how many times in a row a job failed and the reason it was rescheduled.
+
+### Patch Changes
+
+- c7a8f71: The client's `applyJobOutcome` and `applyJobOutcomes`, which replace `completeChain` and `rescheduleJob(s)`, apply the same outcomes an attempt handler passes to its own `applyJobOutcome`. Read the job first with a locked read, such as `getChainTailJob({ lock: "exclusive" })`, check its type and status, then apply the outcome.
+
+  - `client.applyJobOutcome({ job, output | continueWith | reschedule })` and `client.applyJobOutcomes({ items })` apply any outcome to a blocked, pending or running job, all or nothing, and a running job's attempt is lost; `job` is `{ id, typeName? }` or a job read earlier, and `output` / `continueWith` need its `typeName` narrowed to one job type.
+  - A job read earlier whose `status` changed since throws the new `JobStatusMismatchError`, or `JobsStatusMismatchError` listing every such job in a batch, instead of being overwritten.
+  - `completeChain({ id, typeName, handler })` becomes a locked `getChainTailJob` plus `applyJobOutcome` with `output` or `continueWith`; `rescheduleJob({ id })` becomes `applyJobOutcome({ job: { id }, reschedule: { afterMs: 0 } })`, since `reschedule` has no default; `rescheduleJobs({ ids, schedule })` becomes `applyJobOutcomes` with one `{ job: { id }, reschedule }` item per id.
+  - Removed `JobNotReschedulableError` and `JobsNotReschedulableError`: a `reschedule` of a running job returns it to pending, so a wake that arrives mid-attempt is no longer lost, and a completed job throws `JobAlreadyCompletedError`; to leave running jobs alone, check `status` after a locked read ([#10](https://github.com/kvet/queuert/issues/10)).
+  - Added `JobsAlreadyCompletedError`. `applyJobOutcomes` throws `JobsTypeMismatchError` listing every job whose `typeName` differs, and `applyJobOutcome` `JobTypeMismatchError`.
+  - Passing more than one of `output`, `continueWith` and `reschedule` to `applyJobOutcome` or an `applyJobOutcomes` item is a type error.
+  - The dashboard's reschedule action reads the job with a lock and reschedules it in the same transaction, and answers 409 for a running or completed job.
+
+- Updated dependencies [c7a8f71]
+- Updated dependencies [2e56c7e]
+- Updated dependencies [530a0de]
+- Updated dependencies [bae523c]
+- Updated dependencies [bae523c]
+- Updated dependencies [be357b9]
+- Updated dependencies [0b14f20]
+- Updated dependencies [1277d21]
+- Updated dependencies [b5a1dcb]
+- Updated dependencies [c8e8113]
+- Updated dependencies [f6fdbf9]
+- Updated dependencies [76a99fd]
+- Updated dependencies [c60f1ce]
+- Updated dependencies [e63bd8d]
+- Updated dependencies [d664cf5]
+- Updated dependencies [9939bcf]
+- Updated dependencies [c7a8f71]
+- Updated dependencies
+- Updated dependencies [b7ec784]
+- Updated dependencies [cce3e79]
+- Updated dependencies [28448c5]
+- Updated dependencies [940d9ab]
+- Updated dependencies [530a0de]
+- Updated dependencies [9b83147]
+- Updated dependencies [bae523c]
+  - queuert@0.19.0
+
 ## 0.18.0
 
 ### Major Changes
