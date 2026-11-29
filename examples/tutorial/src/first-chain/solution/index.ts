@@ -3,15 +3,11 @@ import { createClient, createProcessors, createWorkerRunner, defineJobTypes } fr
 import { openDatabase } from "./db.ts";
 
 const jobTypes = defineJobTypes<{
-  "send-welcome-email": {
-    entry: true;
-    input: { userId: string };
-    output: { sentAt: string };
-  };
+  "send-welcome-email": { entry: true; input: { userId: string }; output: { sentAt: string } };
 }>();
 
 await using db = await openDatabase();
-const { stateAdapter } = db;
+const { stateAdapter, transaction } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 const processors = createProcessors({
@@ -20,10 +16,9 @@ const processors = createProcessors({
   processors: {
     "send-welcome-email": {
       attemptHandler: async ({ job, applyJobOutcome }) => {
-        await stateAdapter.withTransaction(async (txCtx) => {
-          console.log(`Sending a welcome email to ${job.input.userId}`);
-          return applyJobOutcome({ ...txCtx, output: { sentAt: new Date().toISOString() } });
-        });
+        console.log(`Sending a welcome email to ${job.input.userId}`);
+        const sentAt = new Date().toISOString();
+        await transaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: { sentAt } }));
       },
     },
   },
@@ -32,7 +27,7 @@ const processors = createProcessors({
 await using workerRunner = createWorkerRunner({ client, processors });
 await workerRunner.start();
 
-const chain = await stateAdapter.withTransaction(async (txCtx) =>
+const chain = await transaction(async (txCtx) =>
   client.createChain({ ...txCtx, typeName: "send-welcome-email", input: { userId: "ada" } }),
 );
 const completed = await client.awaitChain({ chain, timeoutMs: 5000 });

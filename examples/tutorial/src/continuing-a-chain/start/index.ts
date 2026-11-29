@@ -1,10 +1,14 @@
-import { createClient, createProcessors, createWorkerRunner } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
 
 import { openDatabase } from "./db.ts";
-import { jobTypes } from "./job-types.ts";
+
+const jobTypes = defineJobTypes<{
+  "provision-account": { entry: true; input: { userId: string }; output: { accountId: string } };
+  "send-welcome-email": { entry: true; input: { accountId: string }; output: { sentAt: string } };
+}>();
 
 await using db = await openDatabase();
-const { stateAdapter } = db;
+const { stateAdapter, transaction } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 const processors = createProcessors({
@@ -13,19 +17,16 @@ const processors = createProcessors({
   processors: {
     "provision-account": {
       attemptHandler: async ({ job, applyJobOutcome }) => {
-        await stateAdapter.withTransaction(async (txCtx) => {
-          const accountId = `acc-${job.input.userId}`;
-          console.log(`Provisioned ${accountId}`);
-          return applyJobOutcome({ ...txCtx, output: { accountId } });
-        });
+        const accountId = `acc-${job.input.userId}`;
+        console.log(`Provisioned ${accountId}`);
+        await transaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: { accountId } }));
       },
     },
     "send-welcome-email": {
       attemptHandler: async ({ job, applyJobOutcome }) => {
-        await stateAdapter.withTransaction(async (txCtx) => {
-          console.log(`Sending a welcome email to ${job.input.accountId}`);
-          return applyJobOutcome({ ...txCtx, output: { sentAt: new Date().toISOString() } });
-        });
+        console.log(`Sending a welcome email to ${job.input.accountId}`);
+        const sentAt = new Date().toISOString();
+        await transaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: { sentAt } }));
       },
     },
   },
@@ -34,7 +35,7 @@ const processors = createProcessors({
 await using workerRunner = createWorkerRunner({ client, processors });
 await workerRunner.start();
 
-const chain = await stateAdapter.withTransaction(async (txCtx) =>
+const chain = await transaction(async (txCtx) =>
   client.createChain({ ...txCtx, typeName: "provision-account", input: { userId: "ada" } }),
 );
 const completed = await client.awaitChain({ chain, timeoutMs: 5000 });

@@ -11,7 +11,7 @@ const jobTypes = defineJobTypes<{
 }>();
 
 await using db = await openDatabase();
-const { stateAdapter, sql } = db;
+const { stateAdapter, transaction, sql } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 await sql()`CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE)`;
@@ -22,10 +22,9 @@ const processors = createProcessors({
   processors: {
     "send-welcome-email": {
       attemptHandler: async ({ job, applyJobOutcome }) => {
-        await stateAdapter.withTransaction(async (txCtx) => {
-          console.log(`Sending a welcome email to ${job.input.userId}`);
-          return applyJobOutcome({ ...txCtx, output: { sentAt: new Date().toISOString() } });
-        });
+        console.log(`Sending a welcome email to ${job.input.userId}`);
+        const sentAt = new Date().toISOString();
+        await transaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: { sentAt } }));
       },
     },
   },
@@ -35,22 +34,18 @@ await using workerRunner = createWorkerRunner({ client, processors });
 await workerRunner.start();
 
 const signUp = async (userId: string, email: string) => {
-  await stateAdapter.withTransaction(async (txCtx) =>
+  await transaction(async (txCtx) =>
     client.createChain({ ...txCtx, typeName: "send-welcome-email", input: { userId, email } }),
   );
-  await stateAdapter.withTransaction(async (txCtx) => {
+  await transaction(async (txCtx) => {
     await sql(txCtx)`INSERT INTO users (id, email) VALUES (${userId}, ${email})`;
   });
 };
 
-for (const userId of ["ada", "ada-again"]) {
-  try {
-    await signUp(userId, "ada@example.com");
-    console.log(`Signed up ${userId}`);
-  } catch {
-    console.log(`Sign-up of ${userId} failed: ada@example.com is taken`);
-  }
-}
+await signUp("ada", "ada@example.com");
+await signUp("ada-again", "ada@example.com").catch(() => {
+  console.log("ada@example.com is taken");
+});
 
 const { items: chains } = await client.listChains({ typeName: "send-welcome-email" });
 await client.awaitChains({ chains, timeoutMs: 5000 });

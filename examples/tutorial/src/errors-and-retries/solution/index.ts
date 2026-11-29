@@ -1,10 +1,13 @@
-import { createClient, createProcessors, createWorkerRunner } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
 
 import { openDatabase } from "./db.ts";
-import { jobTypes } from "./job-types.ts";
+
+const jobTypes = defineJobTypes<{
+  "sync-to-crm": { entry: true; input: { contactId: string }; output: { crmId: string } };
+}>();
 
 await using db = await openDatabase();
-const { stateAdapter } = db;
+const { stateAdapter, transaction } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 const processors = createProcessors({
@@ -15,10 +18,8 @@ const processors = createProcessors({
       backoffConfig: { initialDelayMs: 20, maxDelayMs: 200 },
       attemptHandler: async ({ job, applyJobOutcome }) => {
         console.log(`Syncing ${job.input.contactId} to the CRM, attempt ${job.attempt}`);
-        if (job.attempt < 3) {
-          throw new Error("The CRM is unavailable");
-        }
-        await stateAdapter.withTransaction(async (txCtx) =>
+        if (job.attempt < 3) throw new Error("The CRM is unavailable");
+        await transaction(async (txCtx) =>
           applyJobOutcome({ ...txCtx, output: { crmId: `crm-${job.input.contactId}` } }),
         );
       },
@@ -29,7 +30,7 @@ const processors = createProcessors({
 await using workerRunner = createWorkerRunner({ client, processors });
 await workerRunner.start();
 
-const chain = await stateAdapter.withTransaction(async (txCtx) =>
+const chain = await transaction(async (txCtx) =>
   client.createChain({ ...txCtx, typeName: "sync-to-crm", input: { contactId: "ada" } }),
 );
 try {

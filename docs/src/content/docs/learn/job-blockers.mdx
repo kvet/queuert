@@ -30,7 +30,7 @@ When the blocked job runs, `job.blockers` holds the blocker chains in the same o
 
 Below, a worker runs three jobs at once. `ship-order` has no blockers, so it ships the order straight away, before the payment is captured and the stock is reserved.
 
-<TryIt lesson="job-blockers">in `job-types.ts`, give `ship-order` the `blockers` `capture-payment` and `reserve-stock`; then pass the payment and stock chains as `blockers` when `index.ts` creates the `ship-order` chain.</TryIt>
+<TryIt lesson="job-blockers">in `jobTypes`, give `ship-order` the `blockers` `capture-payment` and `reserve-stock`; then pass the payment and stock chains as `blockers` when you create the `ship-order` chain.</TryIt>
 
 ## Related guides
 

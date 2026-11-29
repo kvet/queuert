@@ -24,9 +24,7 @@ Types spell this out in `defineJobTypes`. A job type lists the types it may cont
 
 A job can also choose its next job at runtime. List every type it may continue with as a union, `continueWith: { typeName: "page-on-call" | "queue-for-support" }`, and pass the one you picked to `continueWith`; TypeScript checks the input against the type you chose, and only that job is created.
 
-This lesson's definitions live in `job-types.ts` and its processors in `index.ts`. Switch between them with the file buttons above the editor.
-
-<TryIt lesson="continuing-a-chain">in `job-types.ts`, give `provision-account` a `continueWith` of `send-welcome-email` instead of an output, and remove `entry` from `send-welcome-email`; then pass `continueWith` to `applyJobOutcome` in the `provision-account` handler in `index.ts`.</TryIt>
+<TryIt lesson="continuing-a-chain">in `jobTypes`, give `provision-account` a `continueWith` of `send-welcome-email` instead of an output, and remove `entry` from `send-welcome-email`; then pass `continueWith` to `applyJobOutcome` in the `provision-account` handler.</TryIt>
 
 ## Related guides
 

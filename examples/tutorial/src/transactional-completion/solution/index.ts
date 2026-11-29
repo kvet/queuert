@@ -11,7 +11,7 @@ const jobTypes = defineJobTypes<{
 }>();
 
 await using db = await openDatabase();
-const { stateAdapter, sql } = db;
+const { stateAdapter, transaction, sql } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 await sql()`CREATE TABLE products (sku TEXT PRIMARY KEY, stock INTEGER NOT NULL)`;
@@ -26,7 +26,7 @@ const processors = createProcessors({
       attemptHandler: async ({ job, applyJobOutcome }) => {
         const { sku, quantity } = job.input;
         console.log(`Reserving ${quantity} × ${sku}, attempt ${job.attempt}`);
-        await stateAdapter.withTransaction(async (txCtx) => {
+        await transaction(async (txCtx) => {
           await sql(txCtx)`UPDATE products SET stock = stock - ${quantity} WHERE sku = ${sku}`;
           if (job.attempt === 1) throw new Error("The worker crashed before completing the job");
           return applyJobOutcome({ ...txCtx, output: { reservedAt: new Date().toISOString() } });
@@ -39,7 +39,7 @@ const processors = createProcessors({
 await using workerRunner = createWorkerRunner({ client, processors });
 await workerRunner.start();
 
-const chain = await stateAdapter.withTransaction(async (txCtx) =>
+const chain = await transaction(async (txCtx) =>
   client.createChain({
     ...txCtx,
     typeName: "reserve-stock",

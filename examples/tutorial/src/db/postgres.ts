@@ -23,6 +23,7 @@ export const openDatabase = async () => {
 
   return {
     stateAdapter,
+    transaction: stateProvider.withTransaction,
     sql,
     [Symbol.asyncDispose]: async () => {
       await stateAdapter[Symbol.asyncDispose]();

@@ -36,7 +36,7 @@ Passing the same `txCtx` to your own SQL and to `client.createChain` puts both w
 
 Below, `signUp` creates the chain in one transaction and saves the user in a second. The second sign-up reuses ada's email, so its `INSERT` fails on the `UNIQUE` constraint, but its chain has already committed and the worker emails a user who was never saved.
 
-<TryIt lesson="transactional-outbox">make `signUp` insert the user and create the chain in one `withTransaction`, so a sign-up that fails queues no email.</TryIt>
+<TryIt lesson="transactional-outbox">make `signUp` insert the user and create the chain in one `transaction`, so a sign-up that fails queues no email.</TryIt>
 
 ## Related guides
 

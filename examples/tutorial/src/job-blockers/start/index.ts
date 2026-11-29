@@ -1,10 +1,15 @@
-import { createClient, createProcessors, createWorkerRunner } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
 
 import { openDatabase } from "./db.ts";
-import { jobTypes } from "./job-types.ts";
+
+const jobTypes = defineJobTypes<{
+  "capture-payment": { entry: true; input: { orderId: string }; output: { paymentId: string } };
+  "reserve-stock": { entry: true; input: { orderId: string }; output: { reservationId: string } };
+  "ship-order": { entry: true; input: { orderId: string }; output: { trackingNumber: string } };
+}>();
 
 await using db = await openDatabase();
-const { stateAdapter } = db;
+const { stateAdapter, transaction } = db;
 const client = createClient({ stateAdapter, jobTypes });
 
 const callProvider = async (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,7 +22,7 @@ const processors = createProcessors({
       attemptHandler: async ({ job, applyJobOutcome }) => {
         await callProvider(150);
         console.log(`Captured the payment for ${job.input.orderId}`);
-        await stateAdapter.withTransaction(async (txCtx) =>
+        await transaction(async (txCtx) =>
           applyJobOutcome({ ...txCtx, output: { paymentId: `pay-${job.input.orderId}` } }),
         );
       },
@@ -26,7 +31,7 @@ const processors = createProcessors({
       attemptHandler: async ({ job, applyJobOutcome }) => {
         await callProvider(50);
         console.log(`Reserved the stock for ${job.input.orderId}`);
-        await stateAdapter.withTransaction(async (txCtx) =>
+        await transaction(async (txCtx) =>
           applyJobOutcome({ ...txCtx, output: { reservationId: `res-${job.input.orderId}` } }),
         );
       },
@@ -34,7 +39,7 @@ const processors = createProcessors({
     "ship-order": {
       attemptHandler: async ({ job, applyJobOutcome }) => {
         console.log(`Shipping ${job.input.orderId}`);
-        await stateAdapter.withTransaction(async (txCtx) =>
+        await transaction(async (txCtx) =>
           applyJobOutcome({ ...txCtx, output: { trackingNumber: `track-${job.input.orderId}` } }),
         );
       },
@@ -45,7 +50,7 @@ const processors = createProcessors({
 await using workerRunner = createWorkerRunner({ client, processors, concurrency: 3 });
 await workerRunner.start();
 
-const shipping = await stateAdapter.withTransaction(async (txCtx) => {
+const shipping = await transaction(async (txCtx) => {
   const input = { orderId: "order-1" };
   await client.createChain({ ...txCtx, typeName: "capture-payment", input });
   await client.createChain({ ...txCtx, typeName: "reserve-stock", input });
