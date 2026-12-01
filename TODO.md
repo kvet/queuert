@@ -6,7 +6,6 @@
   - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
 - [TASK] Built-in cleanup. See `design/builtin-cleanup.md`.
 - [TASK] Built-in state metrics. See `design/builtin-state-metrics.md`.
-  - [EPIC] Align `@queuert/otel` with OpenTelemetry messaging semantic conventions
 - [TASK] Fix flaky Redis "notify > handles distributed blocker jobs" — 80–88 ms against a 100 ms budget. See "Notify latency" in `design/redis-state-adapter-performance.md`.
 
 # Medium term

@@ -1,5 +1,6 @@
 // oxlint-disable no-empty-pattern -- vitest fixtures must destructure their context
-import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode, context, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import {
   AggregationTemporality,
   DataPointType,
@@ -63,6 +64,7 @@ const methodToMetricName: Record<string, string> = {
 const spanKindMap: Record<string, SpanKind> = {
   PRODUCER: SpanKind.PRODUCER,
   CONSUMER: SpanKind.CONSUMER,
+  CLIENT: SpanKind.CLIENT,
   INTERNAL: SpanKind.INTERNAL,
 };
 
@@ -138,6 +140,14 @@ const it = baseIt
     });
     onCleanup(async () => provider.shutdown());
     return provider;
+  })
+  .extend("_otelContextManager", async ({}, { onCleanup }) => {
+    const contextManager = new AsyncLocalStorageContextManager().enable();
+    context.setGlobalContextManager(contextManager);
+    onCleanup(() => {
+      context.disable();
+    });
+    return contextManager;
   })
   .extend("observabilityAdapter", async ({ _otelProvider, _otelTracerProvider }) =>
     createOtelObservabilityAdapter({
@@ -255,7 +265,7 @@ const it = baseIt
       async (
         expected: {
           name: string;
-          kind?: "PRODUCER" | "CONSUMER" | "INTERNAL";
+          kind?: "PRODUCER" | "CONSUMER" | "CLIENT" | "INTERNAL";
           attributes?: Record<string, unknown>;
           status?: "UNSET" | "OK" | "ERROR";
           parentName?: string;
@@ -1048,6 +1058,7 @@ describe("Metrics", () => {
     observabilityAdapter,
     log,
     expectMetrics,
+    _otelTraceExporter,
   }) => {
     const jobTypes = defineJobTypes<{
       test: { entry: true; input: null; output: { by: string } };
@@ -1114,6 +1125,20 @@ describe("Metrics", () => {
       { method: "jobAttemptLost" },
       { method: "workerStopped" },
     ]);
+    const attempts = _otelTraceExporter
+      .getFinishedSpans()
+      .filter((span) => span.name === "start job-attempt.test");
+    expect(
+      attempts.map((span) => [
+        span.attributes["messaging.operation.type"],
+        span.attributes["error.type"],
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["settle", undefined],
+        ["process", "JobAlreadyCompletedError"],
+      ]),
+    );
   });
 
   it("tracks a lost attempt when the job is deleted during the attempt", async ({
@@ -1472,11 +1497,11 @@ describe("Spans", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       {
         name: "complete chain.test",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.test",
         links: 1,
       },
@@ -1549,7 +1574,7 @@ describe("Spans", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       // Attempt 1: handler throws
       {
@@ -1561,7 +1586,7 @@ describe("Spans", () => {
       // Attempt 2: completes
       {
         name: "complete chain.test",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.test",
         links: 1,
       },
@@ -1632,7 +1657,7 @@ describe("Spans", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       // Attempt 1: reschedule — span ends OK
       {
@@ -1645,7 +1670,7 @@ describe("Spans", () => {
       // Attempt 2: completes normally
       {
         name: "complete chain.test",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.test",
         links: 1,
       },
@@ -1749,9 +1774,8 @@ describe("Spans", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.linear", kind: "PRODUCER" },
+      { name: "create chain.linear", kind: "INTERNAL" },
       { name: "create job.linear", kind: "PRODUCER", parentName: "create chain.linear" },
-      // Attempt 1: all spans flushed after commit — PRODUCER before CONSUMER (buffered last)
       {
         name: "create job.linear_next",
         kind: "PRODUCER",
@@ -1774,7 +1798,7 @@ describe("Spans", () => {
       // Attempt 3: no continuation, chain completes
       {
         name: "complete chain.linear",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.linear_next_next",
         links: 1,
       },
@@ -1973,13 +1997,11 @@ describe("Spans", () => {
 
     await expectSpans([
       // Blocker chain created independently (no links yet)
-      { name: "create chain.blocker", kind: "PRODUCER" },
+      { name: "create chain.blocker", kind: "INTERNAL" },
       { name: "create job.blocker", kind: "PRODUCER", parentName: "create chain.blocker" },
-      // Main chain creation: blocker and chain PRODUCER spans deferred to flush together
-      { name: "await chain.blocker", kind: "PRODUCER", parentName: "create job.main", links: 1 },
-      { name: "create chain.main", kind: "PRODUCER" },
+      { name: "await chain.blocker", kind: "INTERNAL", parentName: "create job.main", links: 1 },
+      { name: "create chain.main", kind: "INTERNAL" },
       { name: "create job.main", kind: "PRODUCER", parentName: "create chain.main" },
-      // Processing blocker job 1: all spans flushed after commit — PRODUCER before CONSUMER
       {
         name: "create job.blocker",
         kind: "PRODUCER",
@@ -1988,10 +2010,10 @@ describe("Spans", () => {
       },
       { name: "start job-attempt.blocker", kind: "CONSUMER", parentName: "create job.blocker" },
       // Processing blocker job 2: chain completes, all flushed after commit
-      { name: "complete chain.blocker", kind: "CONSUMER", parentName: "await chain.blocker" },
+      { name: "complete chain.blocker", kind: "INTERNAL", parentName: "await chain.blocker" },
       {
         name: "complete chain.blocker",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.blocker",
         links: 1,
       },
@@ -1999,7 +2021,7 @@ describe("Spans", () => {
       // Processing main job: unblocked, completes
       {
         name: "complete chain.main",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.main",
         links: 1,
       },
@@ -2099,24 +2121,23 @@ describe("Spans", () => {
 
     await expectSpans([
       // Phase 1: blocker chain created and processed
-      { name: "create chain.blocker", kind: "PRODUCER" },
+      { name: "create chain.blocker", kind: "INTERNAL" },
       { name: "create job.blocker", kind: "PRODUCER", parentName: "create chain.blocker" },
       {
         name: "complete chain.blocker",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.blocker",
         links: 1,
       },
       { name: "start job-attempt.blocker", kind: "CONSUMER", parentName: "create job.blocker" },
-      // Phase 2: main chain with already-completed blocker — both PRODUCER and CONSUMER end immediately
-      { name: "await chain.blocker", kind: "PRODUCER", parentName: "create job.main", links: 1 },
-      { name: "complete chain.blocker", kind: "CONSUMER", parentName: "await chain.blocker" },
-      { name: "create chain.main", kind: "PRODUCER" },
+      { name: "await chain.blocker", kind: "INTERNAL", parentName: "create job.main", links: 1 },
+      { name: "complete chain.blocker", kind: "INTERNAL", parentName: "await chain.blocker" },
+      { name: "create chain.main", kind: "INTERNAL" },
       { name: "create job.main", kind: "PRODUCER", parentName: "create chain.main" },
       // Phase 3: main job processes immediately (no blocking wait)
       {
         name: "complete chain.main",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.main",
         links: 1,
       },
@@ -2185,34 +2206,34 @@ describe("Spans", () => {
     );
 
     await expectSpans([
-      { name: "create chain.completed", kind: "PRODUCER" },
+      { name: "create chain.completed", kind: "INTERNAL" },
       { name: "create job.completed", kind: "PRODUCER", parentName: "create chain.completed" },
-      { name: "create chain.running", kind: "PRODUCER" },
+      { name: "create chain.running", kind: "INTERNAL" },
       { name: "create job.running", kind: "PRODUCER", parentName: "create chain.running" },
       { name: "complete chain.completed", parentName: "start job-attempt.completed" },
-      { name: "start job-attempt.completed", kind: "CONSUMER", parentName: "create job.completed" },
+      { name: "start job-attempt.completed", kind: "CLIENT", links: 1 },
       {
         name: "await chain.completed",
-        kind: "PRODUCER",
+        kind: "INTERNAL",
         parentName: "create job.alpha",
         attributes: { "queuert.blocker.index": 0 },
       },
-      { name: "complete chain.completed", kind: "CONSUMER", parentName: "await chain.completed" },
+      { name: "complete chain.completed", kind: "INTERNAL", parentName: "await chain.completed" },
       {
         name: "await chain.running",
-        kind: "PRODUCER",
+        kind: "INTERNAL",
         parentName: "create job.alpha",
         attributes: { "queuert.blocker.index": 1 },
       },
       {
         name: "await chain.running",
-        kind: "PRODUCER",
+        kind: "INTERNAL",
         parentName: "create job.beta",
         attributes: { "queuert.blocker.index": 0 },
       },
-      { name: "create chain.alpha", kind: "PRODUCER" },
+      { name: "create chain.alpha", kind: "INTERNAL" },
       { name: "create job.alpha", kind: "PRODUCER", parentName: "create chain.alpha" },
-      { name: "create chain.beta", kind: "PRODUCER" },
+      { name: "create chain.beta", kind: "INTERNAL" },
       { name: "create job.beta", kind: "PRODUCER", parentName: "create chain.beta" },
     ]);
   });
@@ -2263,11 +2284,11 @@ describe("Spans", () => {
     expect(deduplicatedChain.deduplicated).toBe(true);
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       {
         name: "create chain.test",
-        kind: "PRODUCER",
+        kind: "INTERNAL",
         attributes: { "queuert.chain.deduplicated": true },
       },
       {
@@ -2275,7 +2296,7 @@ describe("Spans", () => {
         kind: "PRODUCER",
         attributes: { "queuert.chain.deduplicated": true },
       },
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
     ]);
   });
@@ -2329,7 +2350,7 @@ describe("Spans", () => {
       // Chain 2: deduplicated (same key) — span ends are immediate (not buffered)
       {
         name: "create chain.test",
-        kind: "PRODUCER",
+        kind: "INTERNAL",
         attributes: { "queuert.chain.deduplicated": true },
       },
       {
@@ -2338,10 +2359,10 @@ describe("Spans", () => {
         attributes: { "queuert.chain.deduplicated": true },
       },
       // Chain 1: created normally — span ends deferred to flush
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       // Chain 3: created normally (different key) — span ends deferred to flush
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
     ]);
   });
@@ -2387,18 +2408,18 @@ describe("Spans", () => {
     );
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       {
         name: "complete chain.test",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.test",
         links: 1,
       },
       {
         name: "start job-attempt.test",
-        kind: "CONSUMER",
-        parentName: "create job.test",
+        kind: "CLIENT",
+        links: 1,
         attributes: {
           "queuert.job.id": chain.id,
           "queuert.job.attempt": 0,
@@ -2441,12 +2462,12 @@ describe("Spans", () => {
     );
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       {
         name: "start job-attempt.test",
-        kind: "CONSUMER",
-        parentName: "create job.test",
+        kind: "CLIENT",
+        links: 1,
         attributes: {
           "queuert.job.id": chain.id,
           "queuert.reschedule.reason": "waiting for approval",
@@ -2508,7 +2529,7 @@ describe("Spans", () => {
     expect(completedJob.output).toEqual({ done: true });
 
     await expectSpans([
-      { name: "create chain.awaiting-approval", kind: "PRODUCER" },
+      { name: "create chain.awaiting-approval", kind: "INTERNAL" },
       {
         name: "create job.awaiting-approval",
         kind: "PRODUCER",
@@ -2522,21 +2543,440 @@ describe("Spans", () => {
       },
       {
         name: "start job-attempt.awaiting-approval",
-        kind: "CONSUMER",
-        parentName: "create job.awaiting-approval",
+        kind: "CLIENT",
+        links: 1,
       },
       {
         name: "complete chain.awaiting-approval",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.process-approved",
         links: 1,
       },
       {
         name: "start job-attempt.process-approved",
-        kind: "CONSUMER",
-        parentName: "create job.process-approved",
+        kind: "CLIENT",
+        links: 1,
       },
     ]);
+  });
+});
+
+describe("Messaging conventions", () => {
+  it("tracks send and process attributes and links across a continuation", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+  }) => {
+    const jobTypes = defineJobTypes<{
+      first: { entry: true; input: null; output: null; continueWith: { typeName: "second" } };
+      second: { input: null; output: null };
+    }>();
+
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+    await using workerRunner = createWorkerRunner({
+      client,
+      workerId: "worker-a",
+      concurrency: 1,
+      processors: createProcessors({
+        client,
+        jobTypes,
+        processors: {
+          first: {
+            attemptHandler: async ({ applyJobOutcome }) => {
+              await withTransaction(async (txCtx) =>
+                applyJobOutcome({ ...txCtx, continueWith: { typeName: "second", input: null } }),
+              );
+            },
+          },
+          second: {
+            attemptHandler: async ({ applyJobOutcome }) => {
+              await withTransaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: null }));
+            },
+          },
+        },
+      }),
+    });
+
+    const chain = await withTransaction(async (txCtx) =>
+      client.createChain({ ...txCtx, typeName: "first", input: null }),
+    );
+    await workerRunner.start();
+    await client.awaitChain({ chain, ...completionOptions });
+    await workerRunner.close();
+
+    const spans = _otelTraceExporter.getFinishedSpans();
+
+    for (const typeName of ["first", "second"]) {
+      const send = spans.find((span) => span.name === `create job.${typeName}`)!;
+      const process = spans.find((span) => span.name === `start job-attempt.${typeName}`)!;
+      const jobId = send.attributes["queuert.job.id"];
+
+      expect(send.kind).toBe(SpanKind.PRODUCER);
+      expect(send.attributes).toMatchObject({
+        "messaging.system.name": "queuert",
+        "messaging.operation.type": "send",
+        "messaging.operation.name": "send",
+        "messaging.destination.name": typeName,
+        "messaging.message.id": jobId,
+        "messaging.message.conversation_id": chain.id,
+      });
+
+      expect(process.kind).toBe(SpanKind.CONSUMER);
+      expect(process.parentSpanContext?.spanId).toBe(send.spanContext().spanId);
+      expect(process.attributes).toMatchObject({
+        "messaging.system.name": "queuert",
+        "messaging.operation.type": "process",
+        "messaging.operation.name": "process",
+        "messaging.destination.name": typeName,
+        "messaging.message.id": jobId,
+        "messaging.message.conversation_id": chain.id,
+        "messaging.client.id": "worker-a",
+      });
+      expect(process.attributes).not.toHaveProperty("error.type");
+      expect(process.links.map((link) => link.context.spanId)).toEqual([send.spanContext().spanId]);
+    }
+
+    const chainSpans = spans.filter((span) => /^(create|complete) chain\./.test(span.name));
+    expect(chainSpans.map((span) => [span.name, span.kind])).toEqual(
+      expect.arrayContaining([
+        ["create chain.first", SpanKind.INTERNAL],
+        ["complete chain.first", SpanKind.INTERNAL],
+      ]),
+    );
+    expect(
+      chainSpans
+        .flatMap((span) => Object.keys(span.attributes))
+        .filter((key) => key.startsWith("messaging.")),
+    ).toEqual([]);
+  });
+
+  it("tracks one process span per job of a batch attempt", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+  }) => {
+    const jobTypes = defineJobTypes<{ item: { entry: true; input: null; output: null } }>();
+
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+    await using workerRunner = createWorkerRunner({
+      client,
+      concurrency: 1,
+      processors: createProcessors({
+        client,
+        jobTypes,
+        processors: {
+          item: {
+            batchLimit: 2,
+            batchAttemptHandler: async ({ jobs, applyJobOutcomes }) => {
+              await withTransaction(async (txCtx) =>
+                applyJobOutcomes({ ...txCtx, items: jobs.map((job) => ({ job, output: null })) }),
+              );
+            },
+          },
+        },
+      }),
+    });
+
+    const chains = await withTransaction(async (txCtx) =>
+      client.createChains({
+        ...txCtx,
+        items: [
+          { typeName: "item", input: null },
+          { typeName: "item", input: null },
+        ],
+      }),
+    );
+    await workerRunner.start();
+    for (const chain of chains) await client.awaitChain({ chain, ...completionOptions });
+    await workerRunner.close();
+
+    const processSpans = _otelTraceExporter
+      .getFinishedSpans()
+      .filter((span) => span.name === "start job-attempt.item");
+    expect(
+      processSpans.map((span) => [
+        span.attributes["messaging.operation.type"],
+        span.attributes["messaging.message.id"],
+        span.attributes["messaging.batch.message_count"],
+      ]),
+    ).toEqual(expect.arrayContaining(chains.map((chain) => ["process", chain.id, undefined])));
+    expect(processSpans).toHaveLength(2);
+  });
+
+  it("parents settle spans on the span active at commit and links them to the creation context", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+    _otelTracerProvider,
+    _otelContextManager,
+  }) => {
+    const jobTypes = defineJobTypes<{ approval: { entry: true; input: null; output: null } }>();
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+
+    const [single, detached, batchA, batchB] = await withTransaction(async (txCtx) =>
+      client.createChains({
+        ...txCtx,
+        items: [
+          { typeName: "approval", input: null },
+          { typeName: "approval", input: null },
+          { typeName: "approval", input: null },
+          { typeName: "approval", input: null },
+        ],
+      }),
+    );
+
+    const tracer = _otelTracerProvider.getTracer("app");
+    const singleRequest = tracer.startSpan("POST /approve");
+    await context.with(trace.setSpan(context.active(), singleRequest), async () =>
+      withTransaction(async (txCtx) =>
+        client.applyJobOutcome({
+          ...txCtx,
+          job: { id: single.id, typeName: "approval" },
+          output: null,
+        }),
+      ),
+    );
+    singleRequest.end();
+    const batchRequest = tracer.startSpan("POST /approve-all");
+    await context.with(trace.setSpan(context.active(), batchRequest), async () =>
+      withTransaction(async (txCtx) =>
+        client.applyJobOutcomes({
+          ...txCtx,
+          items: [batchA, batchB].map((chain) => ({
+            job: { id: chain.id, typeName: "approval" as const },
+            output: null,
+          })),
+        }),
+      ),
+    );
+    batchRequest.end();
+    await withTransaction(async (txCtx) =>
+      client.applyJobOutcome({
+        ...txCtx,
+        job: { id: detached.id, typeName: "approval" },
+        output: null,
+      }),
+    );
+
+    const spans = _otelTraceExporter.getFinishedSpans();
+    for (const [chain, request] of [
+      [single, singleRequest],
+      [batchA, batchRequest],
+      [batchB, batchRequest],
+      [detached, undefined],
+    ] as const) {
+      const send = spans.find(
+        (span) =>
+          span.name === "create job.approval" && span.attributes["queuert.job.id"] === chain.id,
+      )!;
+      const settle = spans.find(
+        (span) =>
+          span.name === "start job-attempt.approval" &&
+          span.attributes["queuert.job.id"] === chain.id,
+      )!;
+
+      expect(settle.kind).toBe(SpanKind.CLIENT);
+      expect(settle.parentSpanContext?.spanId).toBe(request?.spanContext().spanId);
+      expect(settle.attributes).toMatchObject({
+        "messaging.system.name": "queuert",
+        "messaging.operation.type": "settle",
+        "messaging.operation.name": "settle",
+        "messaging.destination.name": "approval",
+        "messaging.message.id": chain.id,
+        "messaging.message.conversation_id": chain.id,
+      });
+      expect(settle.attributes).not.toHaveProperty("messaging.client.id");
+      expect(settle.links.map((link) => link.context.spanId)).toEqual([send.spanContext().spanId]);
+    }
+  });
+
+  it("sets error.type on failed attempts", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+  }) => {
+    const jobTypes = defineJobTypes<{ flaky: { entry: true; input: null; output: null } }>();
+    const thrown: unknown[] = [new TypeError("bad input"), "plain string"];
+
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+    await using workerRunner = createWorkerRunner({
+      client,
+      concurrency: 1,
+      processors: createProcessors({
+        client,
+        jobTypes,
+        processors: {
+          flaky: {
+            attemptHandler: async ({ job, applyJobOutcome }) => {
+              if (job.attempt <= thrown.length) throw thrown[job.attempt - 1];
+              await withTransaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: null }));
+            },
+            backoffConfig: { initialDelayMs: 1, maxDelayMs: 1 },
+          },
+        },
+      }),
+    });
+
+    const chain = await withTransaction(async (txCtx) =>
+      client.createChain({ ...txCtx, typeName: "flaky", input: null }),
+    );
+    await workerRunner.start();
+    await client.awaitChain({ chain, ...completionOptions });
+    await workerRunner.close();
+
+    const attempts = _otelTraceExporter
+      .getFinishedSpans()
+      .filter((span) => span.name === "start job-attempt.flaky")
+      .sort(
+        (a, b) =>
+          Number(a.attributes["queuert.job.attempt"]) - Number(b.attributes["queuert.job.attempt"]),
+      );
+    expect(attempts.map((span) => span.attributes["error.type"])).toEqual([
+      "TypeError",
+      "_OTHER",
+      undefined,
+    ]);
+  });
+
+  it("sets error.type on rolled-back creates and leaves message ID off deduplicated sends", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+  }) => {
+    const jobTypes = defineJobTypes<{ test: { entry: true; input: null; output: null } }>();
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+
+    await withTransaction(async (txCtx) => {
+      await client.createChain({ ...txCtx, typeName: "test", input: null });
+      throw new Error("simulated rollback");
+    }).catch(() => {});
+
+    expect(
+      _otelTraceExporter
+        .getFinishedSpans()
+        .map((span) => [span.name, span.kind, span.attributes["error.type"]]),
+    ).toEqual([
+      ["create chain.test", SpanKind.INTERNAL, "Error"],
+      ["create job.test", SpanKind.PRODUCER, "Error"],
+    ]);
+    _otelTraceExporter.reset();
+
+    const deduplication = { key: "same-key", scope: "running" } as const;
+    const [first, second] = await withTransaction(async (txCtx) => [
+      await client.createChain({ ...txCtx, typeName: "test", input: null, deduplication }),
+      await client.createChain({ ...txCtx, typeName: "test", input: null, deduplication }),
+    ]);
+    expect(second.id).toBe(first.id);
+
+    const sends = _otelTraceExporter
+      .getFinishedSpans()
+      .filter((span) => span.name === "create job.test");
+    const deduplicated = sends.find((span) => span.attributes["queuert.chain.deduplicated"])!;
+    const created = sends.find((span) => !span.attributes["queuert.chain.deduplicated"])!;
+    expect(deduplicated.attributes).toMatchObject({
+      "messaging.operation.type": "send",
+      "messaging.message.conversation_id": first.id,
+    });
+    expect(deduplicated.attributes).not.toHaveProperty("messaging.message.id");
+    expect(deduplicated.attributes).not.toHaveProperty("error.type");
+    expect(created.attributes).toMatchObject({
+      "messaging.message.id": first.id,
+      "messaging.message.conversation_id": first.id,
+    });
+  });
+
+  it("keeps blocker spans internal and free of messaging attributes", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+    _otelTraceExporter,
+  }) => {
+    const jobTypes = defineJobTypes<{
+      blocker: { entry: true; input: null; output: null };
+      main: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
+    }>();
+    const client = createClient({
+      stateAdapter,
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+
+    const blocker = await withTransaction(async (txCtx) => {
+      const created = await client.createChain({ ...txCtx, typeName: "blocker", input: null });
+      await client.createChain({ ...txCtx, typeName: "main", input: null, blockers: [created] });
+      return created;
+    });
+    await withTransaction(async (txCtx) =>
+      client.applyJobOutcome({
+        ...txCtx,
+        job: { id: blocker.id, typeName: "blocker" },
+        output: null,
+      }),
+    );
+
+    const blockerSpans = _otelTraceExporter
+      .getFinishedSpans()
+      .filter((span) => ["await chain.blocker", "complete chain.blocker"].includes(span.name));
+    expect(blockerSpans.map((span) => [span.name, span.kind])).toEqual(
+      expect.arrayContaining([
+        ["await chain.blocker", SpanKind.INTERNAL],
+        ["complete chain.blocker", SpanKind.INTERNAL],
+      ]),
+    );
+    expect(
+      blockerSpans
+        .flatMap((span) => Object.keys(span.attributes))
+        .filter((key) => key.startsWith("messaging.")),
+    ).toEqual([]);
   });
 });
 
@@ -2754,7 +3194,7 @@ describe("Rollback", () => {
     const metricNames = await getMetricNames();
     expect(metricNames.size).toBe(0);
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER", status: "ERROR" },
+      { name: "create chain.test", kind: "INTERNAL", status: "ERROR" },
       {
         name: "create job.test",
         kind: "PRODUCER",
@@ -2809,14 +3249,14 @@ describe("Rollback", () => {
     const metricNames = await getMetricNames();
     expect(metricNames.size).toBe(0);
     await expectSpans([
-      { name: "create chain.main", kind: "PRODUCER", status: "ERROR" },
+      { name: "create chain.main", kind: "INTERNAL", status: "ERROR" },
       {
         name: "create job.main",
         kind: "PRODUCER",
         parentName: "create chain.main",
         status: "ERROR",
       },
-      { name: "create chain.blocker", kind: "PRODUCER", status: "ERROR" },
+      { name: "create chain.blocker", kind: "INTERNAL", status: "ERROR" },
       {
         name: "create job.blocker",
         kind: "PRODUCER",
@@ -2863,7 +3303,7 @@ describe("Rollback", () => {
     await expectMetrics([{ method: "chainCreated" }, { method: "jobCreated" }]);
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
     ]);
   });
@@ -3442,7 +3882,7 @@ describe("Rollback", () => {
     }).catch(() => {});
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER", status: "ERROR" },
+      { name: "create chain.test", kind: "INTERNAL", status: "ERROR" },
       {
         name: "create job.test",
         kind: "PRODUCER",
@@ -3522,7 +3962,7 @@ describe("Rollback", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.linear", kind: "PRODUCER" },
+      { name: "create chain.linear", kind: "INTERNAL" },
       { name: "create job.linear", kind: "PRODUCER", parentName: "create chain.linear" },
       // First attempt: rolled-back continuation span must be properly ended
       {
@@ -3554,7 +3994,7 @@ describe("Rollback", () => {
       // linear_next processing
       {
         name: "complete chain.linear",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.linear_next",
         links: 1,
       },
@@ -3626,10 +4066,10 @@ describe("Rollback", () => {
     await workerRunner.close();
 
     await expectSpans([
-      { name: "create chain.test", kind: "PRODUCER" },
+      { name: "create chain.test", kind: "INTERNAL" },
       { name: "create job.test", kind: "PRODUCER", parentName: "create chain.test" },
       // First attempt: rolled-back createChain spans are ended with ERROR
-      { name: "create chain.other", kind: "PRODUCER", status: "ERROR" },
+      { name: "create chain.other", kind: "INTERNAL", status: "ERROR" },
       {
         name: "create job.other",
         kind: "PRODUCER",
@@ -3643,12 +4083,12 @@ describe("Rollback", () => {
         status: "ERROR",
       },
       // Second attempt: succeeds
-      { name: "create chain.other", kind: "PRODUCER" },
+      { name: "create chain.other", kind: "INTERNAL" },
       { name: "create job.other", kind: "PRODUCER", parentName: "create chain.other" },
       // test chain completion
       {
         name: "complete chain.test",
-        kind: "CONSUMER",
+        kind: "INTERNAL",
         parentName: "start job-attempt.test",
         links: 1,
       },

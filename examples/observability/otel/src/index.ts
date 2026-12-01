@@ -9,7 +9,7 @@
  * 3. Blockers: Fan-out/fan-in pattern → chain span shows parallel blocker jobs with links
  * 4. Batched Work: Work in the handler's own transactions → still a single attempt span
  * 5. Retries: Job fails then succeeds → job span contains multiple attempt spans
- * 6. Client Completion: Job completed externally → one attempt span without queuert.worker.id, ending right away
+ * 6. Client Completion: Job completed externally → one settle span without queuert.worker.id, ending right away
  */
 
 import { createSqliteStateAdapter } from "@queuert/sqlite";
@@ -26,8 +26,8 @@ const jobTypes = defineJobTypes<{
    *
    * Trace structure:
    *   chain-span
-   *     └─ job-span (greet)
-   *          └─ attempt-span #1
+   *     └─ job-span (greet)                     send greet
+   *          └─ attempt-span #1                 process greet
    */
   greet: { entry: true; input: { name: string }; output: { greeting: string } };
 
@@ -37,12 +37,14 @@ const jobTypes = defineJobTypes<{
    *
    * Trace structure:
    *   chain-span
-   *     ├─ job-span (order:validate)
-   *     │    └─ attempt-span #1
-   *     ├─ job-span (order:process)
-   *     │    └─ attempt-span #1
-   *     └─ job-span (order:complete)
-   *          └─ attempt-span #1
+   *     ├─ job-span (order:validate)            send order:validate
+   *     │    └─ attempt-span #1                 process order:validate
+   *     ├─ job-span (order:process)             send order:process
+   *     │    └─ attempt-span #1                 process order:process
+   *     └─ job-span (order:complete)            send order:complete
+   *          └─ attempt-span #1                 process order:complete
+   *
+   *   All three share messaging.message.conversation_id (the chain ID).
    */
   "order:validate": {
     entry: true;
@@ -69,10 +71,10 @@ const jobTypes = defineJobTypes<{
    * Trace structure:
    *   chain-span (process-with-blockers)
    *     └─ job-span
-   *          ├─ PRODUCER: await chain.fetch-user ──link──→ chain fetch-user
-   *          │    └─ CONSUMER: complete chain.fetch-user
-   *          ├─ PRODUCER: await chain.fetch-permissions ──link──→ chain fetch-permissions
-   *          │    └─ CONSUMER: complete chain.fetch-permissions
+   *          ├─ await chain.fetch-user ──link──→ chain fetch-user
+   *          │    └─ complete chain.fetch-user
+   *          ├─ await chain.fetch-permissions ──link──→ chain fetch-permissions
+   *          │    └─ complete chain.fetch-permissions
    *          └─ attempt-span
    */
   "fetch-user": {
@@ -114,8 +116,8 @@ const jobTypes = defineJobTypes<{
    * Trace structure:
    *   chain-span
    *     └─ job-span (might-fail)
-   *          ├─ attempt-span #1 [ERROR]
-   *          └─ attempt-span #2 [OK]
+   *          ├─ attempt-span #1 [ERROR]          process might-fail, error.type Error
+   *          └─ attempt-span #2 [OK]             process might-fail
    */
   "might-fail": { entry: true; input: { shouldFail: boolean }; output: { success: true } };
 
@@ -124,10 +126,11 @@ const jobTypes = defineJobTypes<{
    *   awaiting-approval → completed externally via applyJobOutcome
    *
    * Trace structure:
-   *   chain-span PRODUCER
-   *     └─ job-span PRODUCER (awaiting-approval)
-   *          └─ attempt-span CONSUMER (no queuert.worker.id)
-   *               └─ chain-span CONSUMER
+   *   chain-span
+   *     └─ job-span PRODUCER (awaiting-approval)        send awaiting-approval
+   *
+   *   attempt-span CLIENT (no queuert.worker.id)        settle awaiting-approval, link → job-span
+   *     └─ chain-span
    */
   "awaiting-approval": {
     entry: true;
@@ -382,7 +385,7 @@ console.log("Result:", retryResult.output);
 // Scenario 6: Client Completion
 console.log("\n--- Scenario 6: Client Completion ---");
 console.log(
-  "Job completed externally without a worker. One attempt span without queuert.worker.id, ending right away.\n",
+  "Job completed externally without a worker. One settle span (CLIENT) without queuert.worker.id, ending right away.\n",
 );
 const approvalChain = stateAdapter.withTransaction((ctx) =>
   client.createChain({

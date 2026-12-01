@@ -1195,6 +1195,49 @@ importers:
         specifier: workspace:*
         version: link:../../../packages-internal/tsconfig
 
+  examples/observability/otel-collector:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: 0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: 3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: 3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions':
+        specifier: 1.45.0
+        version: 1.45.0
+      '@queuert/otel':
+        specifier: workspace:*
+        version: link:../../../packages/otel
+      '@queuert/sqlite':
+        specifier: workspace:*
+        version: link:../../../packages/sqlite
+      '@types/better-sqlite3':
+        specifier: 9.6.0
+        version: 9.6.0
+      better-sqlite3:
+        specifier: 13.2.0
+        version: 13.2.0
+      example-sqlite-state-better-sqlite3:
+        specifier: workspace:*
+        version: link:../../sqlite/state-better-sqlite3
+      queuert:
+        specifier: workspace:*
+        version: link:../../../packages/core
+    devDependencies:
+      '@queuert/tsconfig':
+        specifier: workspace:*
+        version: link:../../../packages-internal/tsconfig
+
   examples/postgresql/multi-worker:
     devDependencies:
       '@queuert/postgres':
@@ -2271,6 +2314,9 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-metrics':
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)

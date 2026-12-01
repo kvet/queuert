@@ -1,0 +1,52 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  filter/messaging-only:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["messaging.system.name"] == nil
+
+connectors:
+  spanmetrics:
+    metrics_flush_interval: 1s
+    histogram:
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s]
+    dimensions:
+      - name: messaging.system.name
+      - name: messaging.operation.type
+      - name: messaging.destination.name
+      - name: error.type
+  servicegraph:
+    metrics_flush_interval: 1s
+    virtual_node_peer_attributes: [messaging.system.name]
+    store:
+      ttl: 5s
+      max_items: 1000
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+extensions:
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [zpages]
+  pipelines:
+    traces/messaging:
+      receivers: [otlp]
+      processors: [filter/messaging-only]
+      exporters: [spanmetrics]
+    traces/graph:
+      receivers: [otlp]
+      exporters: [servicegraph]
+    metrics:
+      receivers: [spanmetrics, servicegraph]
+      exporters: [prometheus]

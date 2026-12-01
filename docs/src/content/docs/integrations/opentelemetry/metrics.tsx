@@ -250,7 +250,14 @@ const Page = () => (
       <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/">
         OTEL Messaging Semantic Conventions
       </a>
-      .
+      . The metrics keep their <code>queuert.*</code> names: the conventions' messaging metrics are
+      in <code>Development</code> status and would duplicate these series. The{" "}
+      <a href={siteHref("/integrations/opentelemetry/tracing/#messaging-conventions")}>
+        job and attempt spans
+      </a>{" "}
+      carry the messaging attributes, so the Collector's <code>spanmetrics</code> connector can
+      derive per-destination messaging metrics from them, as the{" "}
+      <code>observability/otel-collector</code> example does.
     </p>
 
     <h2>Counters</h2>

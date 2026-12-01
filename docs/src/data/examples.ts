@@ -522,6 +522,20 @@ export const examples: Example[] = [
     guide: { title: "OpenTelemetry", href: "/integrations/opentelemetry/" },
   },
   {
+    name: "observability/otel-collector",
+    label: "OpenTelemetry Collector",
+    description:
+      "Per-job-type metrics and a service graph derived by a Collector that only knows the messaging conventions.",
+    runtime: "Node.js",
+    services: [],
+    files: ["docker/collector.yaml", "src/collector.ts", "src/telemetry.ts", "src/index.ts"],
+    commands: [
+      { label: "Terminal 1: Collector, Prometheus and Grafana", script: "ui" },
+      { label: "Terminal 2: example", script: "start" },
+    ],
+    guide: { title: "OpenTelemetry", href: "/integrations/opentelemetry/" },
+  },
+  {
     name: "observability/dashboard",
     label: "@queuert/dashboard",
     description:

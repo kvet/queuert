@@ -14,20 +14,30 @@ import { siteHref } from "../../../../docs/href.ts";
 
 export const meta = {
   title: "OpenTelemetry tracing",
-  description: "OpenTelemetry span hierarchy, span kinds and attributes.",
+  description: "OpenTelemetry span hierarchy, span kinds, messaging conventions and attributes.",
 };
 
 const producer = { label: "PRODUCER", mono: true } as const;
 const consumer = { label: "CONSUMER", tone: "accent", mono: true } as const;
+const client = { label: "CLIENT", tone: "accent", mono: true } as const;
+const internal = { label: "INTERNAL", mono: true } as const;
 
 const chainIds = ["queuert.chain.id", "queuert.chain.type"];
 const jobIds = ["queuert.job.id", "queuert.job.type"];
 const continuedWith = ["queuert.continued_with.job_id", "queuert.continued_with.job_type"];
+const messaging = [
+  "messaging.system.name",
+  "messaging.operation.type",
+  "messaging.operation.name",
+  "messaging.destination.name",
+  "messaging.message.id",
+  "messaging.message.conversation_id",
+];
 
 const span = (options: {
   name: string;
   id: string;
-  kind: typeof producer | typeof consumer;
+  kinds: (typeof producer | typeof consumer | typeof client | typeof internal)[];
   created: JSX.Element;
   ended: string;
   duration: string;
@@ -36,7 +46,7 @@ const span = (options: {
 }): FieldItem => ({
   name: options.name,
   id: `span-${options.id}`,
-  chips: [options.kind],
+  chips: options.kinds,
   description: (
     <>
       Created: {options.created}. Ended: {options.ended}. Duration: {options.duration}.
@@ -50,16 +60,16 @@ const spans = (): FieldItem[] => [
   span({
     name: "create chain.{type}",
     id: "create-chain",
-    kind: producer,
+    kinds: [internal],
     created: <code>createChain()</code>,
     ended: "on commit",
     duration: "until the transaction commits",
-    attributes: [...chainIds, "queuert.chain.deduplicated"],
+    attributes: [...chainIds, "queuert.chain.deduplicated", "error.type"],
   }),
   span({
     name: "create job.{type}",
     id: "create-job",
-    kind: producer,
+    kinds: [producer],
     created: (
       <>
         <code>createChain()</code>, <code>{"applyJobOutcome({ continueWith: ... })"}</code>
@@ -67,12 +77,13 @@ const spans = (): FieldItem[] => [
     ),
     ended: "on commit",
     duration: "until the transaction commits",
-    attributes: [...chainIds, ...jobIds, "queuert.chain.deduplicated"],
+    attributes: [...messaging, ...chainIds, ...jobIds, "queuert.chain.deduplicated", "error.type"],
+    note: "The messaging send span of the job.",
   }),
   span({
     name: "await chain.{type}",
     id: "await-chain",
-    kind: producer,
+    kinds: [internal],
     created: (
       <>
         <code>createChain()</code> with blockers
@@ -91,7 +102,7 @@ const spans = (): FieldItem[] => [
   span({
     name: "complete chain.{type}",
     id: "complete-blocker-chain",
-    kind: consumer,
+    kinds: [internal],
     created: <>blocker chain completes</>,
     ended: "immediately",
     duration: "~0ms",
@@ -101,11 +112,15 @@ const spans = (): FieldItem[] => [
   span({
     name: "start job-attempt.{type}",
     id: "start-job-attempt",
-    kind: consumer,
+    kinds: [consumer, client],
     created: <>worker claims job, or the client applies an outcome</>,
     ended: "attempt completes/fails",
     duration: "processing time, ~0ms for the client",
+    note: "CONSUMER and the messaging process span for a worker attempt; CLIENT and the messaging settle span for an outcome the client applies.",
     attributes: [
+      ...messaging,
+      "messaging.client.id",
+      "error.type",
       ...chainIds,
       ...jobIds,
       "queuert.job.attempt",
@@ -118,7 +133,7 @@ const spans = (): FieldItem[] => [
   span({
     name: "complete chain.{type}",
     id: "complete-chain",
-    kind: consumer,
+    kinds: [internal],
     created: <>final job completes</>,
     ended: "immediately",
     duration: "~0ms",
@@ -127,6 +142,66 @@ const spans = (): FieldItem[] => [
 ];
 
 const attributes = (): FieldItem[] => [
+  {
+    name: "messaging.system.name",
+    chips: ["string"],
+    description: (
+      <>
+        <code>queuert</code> on job and attempt spans.
+      </>
+    ),
+  },
+  {
+    name: "messaging.operation.type",
+    chips: ["string"],
+    description: (
+      <>
+        <code>send</code> on job spans, <code>process</code> on worker attempt spans,{" "}
+        <code>settle</code> on attempt spans of outcomes the client applies.
+      </>
+    ),
+  },
+  {
+    name: "messaging.operation.name",
+    chips: ["string"],
+    description: (
+      <>
+        Same value as <code>messaging.operation.type</code>.
+      </>
+    ),
+  },
+  {
+    name: "messaging.destination.name",
+    chips: ["string"],
+    description: "Job type name.",
+  },
+  {
+    name: "messaging.message.id",
+    chips: ["string"],
+    description: "Job ID; absent on the job span of a deduplicated create.",
+  },
+  {
+    name: "messaging.message.conversation_id",
+    chips: ["string"],
+    description: "Chain ID, shared by every job of the chain.",
+  },
+  {
+    name: "messaging.client.id",
+    chips: ["string"],
+    description: "Worker ID on worker attempt spans; absent when the client applies the outcome.",
+  },
+  {
+    name: "error.type",
+    chips: ["string"],
+    description: (
+      <>
+        The error's <code>name</code> when a span ends with an error (<code>Error</code> for a
+        rolled-back create and for most thrown errors, a custom class's name such as{" "}
+        <code>TypeError</code> or <code>JobAlreadyCompletedError</code>), or <code>_OTHER</code>{" "}
+        when a non-<code>Error</code> value is thrown; absent when the span succeeds.
+      </>
+    ),
+  },
   { name: "queuert.chain.id", chips: ["string"], description: "Chain ID." },
   { name: "queuert.chain.type", chips: ["string"], description: "Chain type name." },
   {
@@ -205,9 +280,10 @@ const Page = () => (
 
     <h2>Span hierarchy</h2>
     <p>
-      Queuert uses a four-level span hierarchy. Span kinds use OpenTelemetry's PRODUCER/CONSUMER
-      semantics. The chain has both a PRODUCER (creation) and CONSUMER (completion) span for
-      symmetry.
+      Queuert uses a four-level span hierarchy. Job spans are PRODUCER spans and attempt spans are
+      CONSUMER spans (CLIENT when the client applies the outcome), following the{" "}
+      <a href="#messaging-conventions">messaging conventions</a>. Chain and blocker spans describe
+      chain lifecycle and dependencies, not messages, so they are INTERNAL.
     </p>
     <TraceWaterfall
       title="trace"
@@ -223,13 +299,71 @@ const Page = () => (
       <FieldList items={spans()} />
     </Details>
 
+    <h2 id="messaging-conventions">Messaging conventions</h2>
+    <p>
+      Job and attempt spans carry the attributes of the{" "}
+      <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/">
+        OpenTelemetry messaging semantic conventions
+      </a>{" "}
+      next to the <code>queuert.*</code> ones, with <code>messaging.system.name</code> set to{" "}
+      <code>queuert</code> and the job type as <code>messaging.destination.name</code>, so tools
+      that understand messaging spans query and aggregate Queuert work the way they do a broker's.
+      The conventions are in <code>Development</code> status, so their names may still change.
+    </p>
+    <ul>
+      <li>
+        <strong>send</strong> — the <code>create job</code> span, PRODUCER. Its context is the job's
+        creation context.
+      </li>
+      <li>
+        <strong>process</strong> — a worker's <code>start job-attempt</code> span, CONSUMER. It is a
+        child of the job span, which keeps a chain's jobs in one trace, and also links to it.
+      </li>
+      <li>
+        <strong>settle</strong> — the <code>start job-attempt</code> span of an outcome applied
+        through <code>client.applyJobOutcome</code> or <code>client.applyJobOutcomes</code>, CLIENT.
+        It is a child of the span active when the outcome's transaction commits, such as the HTTP
+        request that applied it, or a root span when none is active, and it links to the job span.
+      </li>
+    </ul>
+    <p>Where Queuert's model departs from the conventions:</p>
+    <ul>
+      <li>
+        A batch attempt emits one <code>process</code> span per job, each covering the same handler
+        call, and sets no <code>messaging.batch.message_count</code>: each job keeps its own trace,
+        outcome and retries. Summed processing time per destination counts the shared call once per
+        job.
+      </li>
+      <li>
+        The job span of a deduplicated create keeps <code>messaging.operation.type: send</code> but
+        has no <code>messaging.message.id</code>, since nothing was sent; filter on{" "}
+        <code>queuert.chain.deduplicated</code> to count sends.
+      </li>
+      <li>
+        Span names stay <code>create job.{"{type}"}</code> and{" "}
+        <code>start job-attempt.{"{type}"}</code> rather than the conventions'{" "}
+        <code>{"{operation} {destination}"}</code>.
+      </li>
+      <li>
+        Metrics stay <code>queuert.*</code>; see{" "}
+        <a href={siteHref("/integrations/opentelemetry/metrics/")}>OpenTelemetry metrics</a>.
+      </li>
+    </ul>
+    <p>
+      A settle span has no server span to pair with, so the Collector's <code>servicegraph</code>{" "}
+      connector draws it as an edge to a virtual node, named <code>unknown</code> unless{" "}
+      <code>messaging.system.name</code> is listed in its <code>virtual_node_peer_attributes</code>,
+      which names it <code>queuert</code>. The <code>observability/otel-collector</code> example
+      shows that pipeline.
+    </p>
+
     <h2>Blocker relationships</h2>
     <p>
-      When a job has blockers (dependencies on other chains), each blocker gets a PRODUCER/CONSUMER
-      span pair as a child of the blocked job's PRODUCER span. The PRODUCER (
-      <code>await chain.{"{type}"}</code>) is created at <code>createChain</code> time with a link
-      to the blocker chain. The CONSUMER (<code>complete chain.{"{type}"}</code>) is created when
-      the blocker chain completes, so the time between them represents the blocking duration.
+      When a job has blockers (dependencies on other chains), each blocker gets a pair of INTERNAL
+      spans under the blocked job's span. <code>await chain.{"{type}"}</code> is created at{" "}
+      <code>createChain</code> time with a link to the blocker chain.{" "}
+      <code>complete chain.{"{type}"}</code> is created as its child when the blocker chain
+      completes, so the time between them represents the blocking duration.
     </p>
     <TraceWaterfall
       title="trace"
@@ -240,20 +374,25 @@ const Page = () => (
     <Steps>
       <ol>
         <li>
-          <strong>PRODUCER created</strong> in <code>createChain</code> and ended when the
-          transaction commits, when the job has blockers — one PRODUCER span per blocker, as a child
-          of the job's PRODUCER span, with a link to the blocker chain's trace context.
+          <strong>
+            <code>await chain</code> created
+          </strong>{" "}
+          in <code>createChain</code> and ended when the transaction commits, when the job has
+          blockers — one span per blocker, as a child of the job span, with a link to the blocker
+          chain's trace context.
         </li>
         <li>
-          <strong>Persisted</strong> — the PRODUCER span context is stored in the{" "}
-          <code>job_blocker</code> table (<code>trace_context</code> column) so the CONSUMER can be
-          created by another process.
+          <strong>Persisted</strong> — the <code>await chain</code> span context is stored in the{" "}
+          <code>job_blocker</code> table (<code>trace_context</code> column) so its{" "}
+          <code>complete chain</code> child can be created by another process.
         </li>
         <li>
-          <strong>CONSUMER created</strong> when the blocker chain has completed — the PRODUCER span
-          context is read from <code>job_blocker</code> and a CONSUMER span is created as its child.
-          If the blocker chain is already completed at creation time, <code>createChain</code>{" "}
-          creates the CONSUMER span right away instead.
+          <strong>
+            <code>complete chain</code> created
+          </strong>{" "}
+          when the blocker chain has completed — the <code>await chain</code> span context is read
+          from <code>job_blocker</code> and the span is created as its child. If the blocker chain
+          is already completed at creation time, <code>createChain</code> creates it right away.
         </li>
       </ol>
     </Steps>
@@ -264,19 +403,22 @@ const Page = () => (
       <a href={siteHref("/guides/workerless-outcomes/")}>
         <code>client.applyJobOutcome</code>
       </a>{" "}
-      or <code>client.applyJobOutcomes</code> completes a job, the job-attempt span marks the
-      completion as it does for a worker, without <code>queuert.worker.id</code>, and if the chain
-      is fully completed, a CONSUMER chain span closes the trace:
+      or <code>client.applyJobOutcomes</code> completes a job, a CLIENT job-attempt span, the
+      messaging settle span, marks the completion without <code>queuert.worker.id</code>. It is a
+      child of the span active when the transaction commits, such as the request that applied the
+      outcome, links to the job span, and, if the chain is fully completed, has the{" "}
+      <code>complete chain</code> span as its child:
     </p>
     <TraceWaterfall
       title="trace"
-      subtitle="chain approve-refund"
-      label="approve-refund is created, then completed three minutes later through client.applyJobOutcome: a job-attempt span and its complete chain child"
+      subtitle="two requests"
+      label="POST /refunds creates approve-refund; three minutes later POST /refunds/r-1/approve completes it through client.applyJobOutcome: a CLIENT job-attempt span linked to the job span, with its complete chain child"
       spans={approveRefundTrace}
     />
     <p>
-      The job-attempt span is a child of the PRODUCER job span and ends right away. When the client
-      continues the chain with <code>continueWith</code>, the CONSUMER chain span is omitted. A{" "}
+      The job-attempt span ends right away. Without an active span it starts a trace of its own,
+      joined to the chain by its link. When the client continues the chain with{" "}
+      <code>continueWith</code>, the <code>complete chain</code> span is omitted. A{" "}
       <code>reschedule</code> outcome ends the job-attempt span with{" "}
       <code>queuert.reschedule.reason</code> when a <code>reason</code> is given, like an attempt
       handler's <code>applyJobOutcome({"{ reschedule }"})</code>.
@@ -284,9 +426,9 @@ const Page = () => (
 
     <h2>Chain completion link</h2>
     <p>
-      The final <code>complete chain.{"{type}"}</code> CONSUMER span includes a link to the chain's
-      PRODUCER span context (<code>chainTraceContext</code>), connecting the chain's creation and
-      completion across processes and time.
+      The final <code>complete chain.{"{type}"}</code> span includes a link to the chain's{" "}
+      <code>create chain</code> span context (<code>chainTraceContext</code>), connecting the
+      chain's creation and completion across processes and time.
     </p>
 
     <h2>Deduplication</h2>
@@ -304,6 +446,9 @@ const Page = () => (
       </li>
       <li>reference the existing chain's IDs;</li>
       <li>
+        leave <code>messaging.message.id</code> off the <code>create job</code> span;
+      </li>
+      <li>
         link the <code>create job</code> span to the existing chain's trace context, if available.
       </li>
     </ul>
@@ -315,7 +460,7 @@ const Page = () => (
     />
 
     <h2>Span attributes</h2>
-    <Details summary="Span attributes" hint="14 attributes">
+    <Details summary="Span attributes" hint="22 attributes">
       <FieldList items={attributes()} idPrefix="attribute" />
     </Details>
   </>

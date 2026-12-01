@@ -32,6 +32,35 @@ const isValidTraceparent = (value: unknown): value is string =>
 const toException = (error: unknown): Error | string =>
   error instanceof Error ? error : String(error);
 
+const ATTR_MESSAGING_SYSTEM_NAME = "messaging.system.name";
+const ATTR_MESSAGING_OPERATION_TYPE = "messaging.operation.type";
+const ATTR_MESSAGING_OPERATION_NAME = "messaging.operation.name";
+const ATTR_MESSAGING_DESTINATION_NAME = "messaging.destination.name";
+const ATTR_MESSAGING_MESSAGE_ID = "messaging.message.id";
+const ATTR_MESSAGING_MESSAGE_CONVERSATION_ID = "messaging.message.conversation_id";
+const ATTR_MESSAGING_CLIENT_ID = "messaging.client.id";
+const ATTR_ERROR_TYPE = "error.type";
+const MESSAGING_SYSTEM_NAME = "queuert";
+
+const messagingAttributes = (
+  operation: "send" | "process" | "settle",
+  jobTypeName: string,
+): Record<string, string> => ({
+  [ATTR_MESSAGING_SYSTEM_NAME]: MESSAGING_SYSTEM_NAME,
+  [ATTR_MESSAGING_OPERATION_TYPE]: operation,
+  [ATTR_MESSAGING_OPERATION_NAME]: operation,
+  [ATTR_MESSAGING_DESTINATION_NAME]: jobTypeName,
+});
+
+const errorType = (error: unknown): string =>
+  error instanceof Error && error.name !== "" ? error.name : "_OTHER";
+
+const endWithError = (span: Span, error: unknown): void => {
+  span.recordException(toException(error));
+  span.setAttribute(ATTR_ERROR_TYPE, errorType(error));
+  span.setStatus({ code: SpanStatusCode.ERROR });
+};
+
 /**
  * Creates an OpenTelemetry-based ObservabilityAdapter.
  *
@@ -100,20 +129,20 @@ export const createOtelObservabilityAdapter = ({
     description: "Jobs of this type currently being processed",
   });
 
-  const createChainConsumerSpan = (
+  const createChainCompleteSpan = (
     tracer: Tracer,
     chainTraceContext: string,
     chainTypeName: string,
     chainId: string,
     parentCtx: ReturnType<typeof trace.setSpan>,
   ) => {
-    const chainProducerCtx = deserializeSpanContext(chainTraceContext);
+    const chainCreationCtx = deserializeSpanContext(chainTraceContext);
     tracer
       .startSpan(
         `complete chain.${chainTypeName}`,
         {
-          kind: SpanKind.CONSUMER,
-          links: [{ context: chainProducerCtx }],
+          kind: SpanKind.INTERNAL,
+          links: [{ context: chainCreationCtx }],
           attributes: {
             "queuert.chain.id": chainId,
             "queuert.chain.type": chainTypeName,
@@ -253,9 +282,8 @@ export const createOtelObservabilityAdapter = ({
       let chainTraceContext: string;
 
       if (data.isChainHead) {
-        // Create chain PRODUCER span (kept open until end() to set chain ID)
         chainSpan = tracer.startSpan(`create chain.${data.chainTypeName}`, {
-          kind: SpanKind.PRODUCER,
+          kind: SpanKind.INTERNAL,
           attributes: {
             "queuert.chain.type": data.chainTypeName,
           },
@@ -284,6 +312,7 @@ export const createOtelObservabilityAdapter = ({
           kind: SpanKind.PRODUCER,
           links: jobLinks,
           attributes: {
+            ...messagingAttributes("send", data.jobTypeName),
             "queuert.chain.type": data.chainTypeName,
             "queuert.job.type": data.jobTypeName,
           },
@@ -303,6 +332,8 @@ export const createOtelObservabilityAdapter = ({
             }
             jobSpan.setAttribute("queuert.chain.id", result.chainId);
             jobSpan.setAttribute("queuert.job.id", result.jobId);
+            jobSpan.setAttribute(ATTR_MESSAGING_MESSAGE_ID, result.jobId);
+            jobSpan.setAttribute(ATTR_MESSAGING_MESSAGE_CONVERSATION_ID, result.chainId);
           } else if (result.status === "deduplicated") {
             // Deduplication: span status stays UNSET (not an error), add attribute
             if (chainSpan) {
@@ -312,6 +343,7 @@ export const createOtelObservabilityAdapter = ({
             jobSpan.setAttribute("queuert.chain.id", result.chainId);
             jobSpan.setAttribute("queuert.job.id", result.jobId);
             jobSpan.setAttribute("queuert.chain.deduplicated", true);
+            jobSpan.setAttribute(ATTR_MESSAGING_MESSAGE_CONVERSATION_ID, result.chainId);
             // Link to existing chain's trace if available
             if (isValidTraceparent(result.existingChainTraceContext)) {
               jobSpan.addLink({
@@ -320,11 +352,9 @@ export const createOtelObservabilityAdapter = ({
             }
           } else {
             if (chainSpan) {
-              chainSpan.recordException(toException(result.error));
-              chainSpan.setStatus({ code: SpanStatusCode.ERROR });
+              endWithError(chainSpan, result.error);
             }
-            jobSpan.recordException(toException(result.error));
-            jobSpan.setStatus({ code: SpanStatusCode.ERROR });
+            endWithError(jobSpan, result.error);
           }
           chainSpan?.end();
           jobSpan.end();
@@ -342,24 +372,31 @@ export const createOtelObservabilityAdapter = ({
       const traceContext = data.traceContext;
       const chainTraceContext = data.chainTraceContext;
 
-      const parentCtx = deserializeSpanContext(traceContext);
-      const ctx = trace.setSpanContext(context.active(), parentCtx);
+      const creationCtx = deserializeSpanContext(traceContext);
+      const isSettle = data.workerId === null;
 
       const attemptSpan = tracer.startSpan(
         `start job-attempt.${data.jobTypeName}`,
         {
-          kind: SpanKind.CONSUMER,
+          kind: isSettle ? SpanKind.CLIENT : SpanKind.CONSUMER,
+          links: [{ context: creationCtx }],
           attributes: {
+            ...messagingAttributes(isSettle ? "settle" : "process", data.jobTypeName),
+            [ATTR_MESSAGING_MESSAGE_ID]: data.jobId,
+            [ATTR_MESSAGING_MESSAGE_CONVERSATION_ID]: data.chainId,
             "queuert.chain.id": data.chainId,
             "queuert.chain.type": data.chainTypeName,
             "queuert.job.id": data.jobId,
             "queuert.job.type": data.jobTypeName,
             "queuert.job.attempt": data.attempt,
-            ...(data.workerId !== null && { "queuert.worker.id": data.workerId }),
+            ...(data.workerId !== null && {
+              [ATTR_MESSAGING_CLIENT_ID]: data.workerId,
+              "queuert.worker.id": data.workerId,
+            }),
             ...(data.workerSlot !== null && { "queuert.worker.slot": data.workerSlot }),
           },
         },
-        ctx,
+        isSettle ? context.active() : trace.setSpanContext(context.active(), creationCtx),
       );
 
       const attemptCtx = trace.setSpan(context.active(), attemptSpan);
@@ -367,8 +404,7 @@ export const createOtelObservabilityAdapter = ({
       return {
         end(result) {
           if (result.status === "failed") {
-            attemptSpan.recordException(toException(result.error));
-            attemptSpan.setStatus({ code: SpanStatusCode.ERROR });
+            endWithError(attemptSpan, result.error);
           } else {
             attemptSpan.setStatus({ code: SpanStatusCode.OK });
 
@@ -385,7 +421,7 @@ export const createOtelObservabilityAdapter = ({
             }
 
             if (result.chainCompleted) {
-              createChainConsumerSpan(
+              createChainCompleteSpan(
                 tracer,
                 chainTraceContext,
                 data.chainTypeName,
@@ -418,25 +454,25 @@ export const createOtelObservabilityAdapter = ({
         "queuert.blocker.index": data.blockerIndex,
       };
 
-      const producerSpan = tracer.startSpan(
+      const awaitSpan = tracer.startSpan(
         `await chain.${data.blockerChainTypeName}`,
         {
-          kind: SpanKind.PRODUCER,
+          kind: SpanKind.INTERNAL,
           attributes: blockerAttributes,
         },
         jobParentCtx,
       );
-      const producerTraceparent = serializeSpanContext(producerSpan.spanContext());
+      const awaitTraceparent = serializeSpanContext(awaitSpan.spanContext());
 
       return {
-        traceContext: producerTraceparent,
+        traceContext: awaitTraceparent,
         end: (endData: { blockerChainTraceContext: string | null }) => {
           if (isValidTraceparent(endData.blockerChainTraceContext)) {
-            producerSpan.addLink({
+            awaitSpan.addLink({
               context: deserializeSpanContext(endData.blockerChainTraceContext),
             });
           }
-          producerSpan.end();
+          awaitSpan.end();
         },
       };
     },
@@ -445,19 +481,19 @@ export const createOtelObservabilityAdapter = ({
       if (!tracer) return;
       if (!isValidTraceparent(data.traceContext)) return;
 
-      const producerCtx = trace.setSpanContext(
+      const awaitCtx = trace.setSpanContext(
         context.active(),
         deserializeSpanContext(data.traceContext),
       );
 
-      const consumerSpan = tracer.startSpan(
+      const completeSpan = tracer.startSpan(
         `complete chain.${data.blockerChainTypeName}`,
         {
-          kind: SpanKind.CONSUMER,
+          kind: SpanKind.INTERNAL,
         },
-        producerCtx,
+        awaitCtx,
       );
-      consumerSpan.end();
+      completeSpan.end();
     },
   };
 };

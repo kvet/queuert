@@ -26,10 +26,21 @@ Authoritative sources (consult via WebFetch as needed; do not invent rules):
   https://opentelemetry.io/docs/specs/semconv/attributes-registry/code/
 
 Queuert is a job queue / task-processing system. The messaging conventions are
-the closest match — treat a queue as a `messaging.destination.name`, a job as a
-message, and a worker as a consumer. Where Queuert concepts don't map cleanly,
-prefer namespacing under `queuert.*` per the general attribute-naming rules
-rather than overloading an unrelated standard attribute.
+the closest match — a job type is a `messaging.destination.name`, a job is a
+message, a worker attempt is `process` and an outcome the client applies is
+`settle`. Where Queuert concepts don't map cleanly (chains, continuations,
+blockers, deduplication), they stay under `queuert.*` per the general
+attribute-naming rules rather than overloading an unrelated standard attribute.
+
+The accepted mapping and its deliberate deviations are recorded in
+`design/otel-messaging-semconv.md` and on the tracing page's "Messaging
+conventions" section. Do not report those deviations as findings: span names
+stay `create job.{type}` / `start job-attempt.{type}`, metrics stay
+`queuert.*` with no `messaging.*` metrics, batch attempts emit one `process`
+span per job, and a deduplicated `send` span has no `messaging.message.id`.
+Report a deviation only when the code disagrees with that record, or when the
+spec has changed since (for example the messaging conventions leaving
+`Development` status, which reopens the span-name and metric decisions).
 
 ## Files to Check
 
@@ -37,9 +48,12 @@ rather than overloading an unrelated standard attribute.
   primary OTEL adapter; all instrument names, span names, and attribute keys
   originate here
 - `packages/otel/src/index.ts` — public OTEL exports
-- `packages/otel/README.md` — documented metric/attribute names
 - `docs/src/content/docs/integrations/opentelemetry/metrics.tsx` — reference doc for emitted
   metrics
+- `docs/src/content/docs/integrations/opentelemetry/tracing.tsx` — reference doc for emitted
+  spans, span kinds and attributes, including the messaging mapping
+- `docs/src/data/traces.ts` — the trace waterfalls the tracing page draws
+- `design/otel-messaging-semconv.md` — the accepted mapping and deviations
 - `packages/core/src/observability-adapter/observability-adapter.ts` (and the
   hook/event payloads it consumes) — the source of attribute _values_ the OTEL
   adapter forwards
@@ -66,33 +80,35 @@ For every metric created in the OTEL adapter:
 Queuert's domain maps onto messaging semantics. For each emitted metric and
 span, check whether a standardized messaging equivalent exists:
 
-- `messaging.client.consumed.messages` vs Queuert's job-processed counter
-- `messaging.process.duration` vs job processing duration
-- `messaging.publish.duration` / `messaging.client.published.messages` vs job
-  enqueue
-- Span names of the form `<destination> <operation>` (e.g. `myqueue process`)
-  rather than ad-hoc function names
+- `messaging.client.consumed.messages` vs Queuert's attempt counters
+- `messaging.process.duration` vs `queuert.job.attempt.duration`
+- `messaging.client.operation.duration` / `messaging.client.sent.messages` vs
+  job creation
+- Job and attempt spans carry `messaging.operation.type` (`send`, `process`,
+  `settle`) matching their span kind
 
-Where Queuert uses a non-standard name for a concept that has a standard one,
-flag it and recommend either adopting the standard name or, if intentionally
-diverging, documenting why.
+Where Queuert uses a non-standard name for a concept that has a standard one
+and the design record does not cover it, flag it and recommend either adopting
+the standard name or documenting the deviation.
 
 ### 3. Attribute Keys
 
 For every attribute set on a metric or span:
 
-- Standard keys must use their canonical spelling: `messaging.system`,
+- Standard keys must use their canonical spelling: `messaging.system.name`,
   `messaging.destination.name`, `messaging.operation.type`,
-  `messaging.message.id`, `messaging.consumer.group.name`, `error.type`,
-  `code.function`, `code.namespace`, `server.address`, etc.
+  `messaging.operation.name`, `messaging.message.id`,
+  `messaging.message.conversation_id`, `messaging.client.id`, `error.type`,
+  `server.address`, etc. Check them against the current registry; the
+  messaging names are in `Development` status and have been renamed before.
 - Custom attributes must be namespaced (`queuert.*`) — never bare keys like
   `jobId`, `queueName`, `attempt`.
 - Snake_case-with-dots, not camelCase: `queuert.job.id`, not `queuert.jobId`.
 - Attribute _values_ should be low-cardinality where the attribute is on a
   Counter/Histogram (no raw job IDs, payloads, or stack traces on counters).
   High-cardinality data belongs on spans/logs.
-- `messaging.system` should be set to a stable identifier for Queuert (e.g.
-  `"queuert"`) on every messaging metric/span.
+- `messaging.system.name` should be `"queuert"` on every job and attempt span,
+  and absent from chain and blocker spans.
 
 ### 4. Error Recording
 
@@ -100,24 +116,27 @@ For every attribute set on a metric or span:
   `span.setStatus({ code: ERROR })`?
 - Is `error.type` set to a stable, low-cardinality value (error class name or
   code), not the message?
-- Counter metrics for failures should carry `error.type` rather than the full
-  error message.
+- `error.type` must be set on every span that ends with status `ERROR` and
+  absent otherwise.
 
 ### 5. Span Structure
 
-- Spans for job processing should use `SpanKind.CONSUMER`; spans for enqueue
-  should use `SpanKind.PRODUCER`.
-- Span names should follow `<destination> <operation>` per messaging spec, not
-  free-form sentences.
-- Context propagation: are producer-side trace contexts captured and restored
-  on the consumer side (via `messaging.message.id` or explicit propagation
-  headers on the job record)? If not, call it out.
+- Job spans are `SpanKind.PRODUCER` (`send`); worker attempt spans are
+  `SpanKind.CONSUMER` (`process`); attempt spans of outcomes the client
+  applies are `SpanKind.CLIENT` (`settle`); chain and blocker spans are
+  `SpanKind.INTERNAL`.
+- Context propagation: process spans are children of the job span and link to
+  it; settle spans are children of the span active at commit and link to the
+  job span. The job's trace context must be persisted on the job record and
+  restored for the attempt; call out any path that drops it.
 
 ### 6. Documentation Parity
 
-- Every metric/attribute documented in `docs/src/content/docs/integrations/opentelemetry/metrics.tsx`
-  and `packages/otel/README.md` must match what the adapter actually emits
-  (name, unit, instrument kind, attribute set).
+- Every metric documented in `docs/src/content/docs/integrations/opentelemetry/metrics.tsx`
+  and every span, kind and attribute documented in
+  `docs/src/content/docs/integrations/opentelemetry/tracing.tsx` and
+  `docs/src/data/traces.ts` must match what the adapter actually emits (name,
+  unit, instrument kind, span kind, attribute set).
 - Metrics emitted but not documented are a WARNING.
 - Metrics documented but not emitted are CRITICAL.
 

@@ -76,13 +76,16 @@ const Page = () => (
         {
           name: "Spans",
           description:
-            "PRODUCER spans for job creation and CONSUMER spans for processing, with span kinds modeled on OpenTelemetry messaging conventions.",
+            "Job spans (send) and attempt spans (process, or settle for outcomes the client applies) carrying the OpenTelemetry messaging attributes; INTERNAL spans for chain lifecycle and blockers.",
         },
       ]}
     />
 
     <h2>Examples</h2>
-    <ExampleRows title="OpenTelemetry" names={["observability/otel"]} />
+    <ExampleRows
+      title="OpenTelemetry"
+      names={["observability/otel", "observability/otel-collector"]}
+    />
   </>
 );
 
