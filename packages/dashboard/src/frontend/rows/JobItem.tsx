@@ -80,7 +80,7 @@ export const ErrorText = (props: { text: string; lines: 3 | 12 }) => {
     <div>
       <pre
         class={[
-          "font-mono text-xs leading-5 break-words whitespace-pre-wrap text-error-fg",
+          "font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-error-fg",
           full() ? undefined : clamp(),
         ]}
       >
@@ -127,7 +127,7 @@ export const JobItem = (props: {
         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
           <a
             href={appHref(`/jobs/${props.job.id}`)}
-            class="font-mono min-w-0 truncate font-medium hover:underline"
+            class="min-w-0 truncate font-mono font-medium hover:underline"
             title={props.job.typeName}
           >
             {props.job.typeName}
@@ -148,7 +148,7 @@ export const JobItem = (props: {
         >
           <ChevronRightIcon
             size={12}
-            class={props.expanded ? "transition-transform rotate-90" : "transition-transform"}
+            class={props.expanded ? "rotate-90 transition-transform" : "transition-transform"}
           />
           details
         </button>
@@ -248,7 +248,7 @@ export const FoldItem = (props: {
     >
       <div class="flex min-h-6 items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          <span class="font-mono min-w-0 truncate font-medium" title={props.typeName}>
+          <span class="min-w-0 truncate font-mono font-medium" title={props.typeName}>
             {props.typeName}
           </span>
           <span class="shrink-0 rounded-xs bg-surface-2 px-2 py-0.5 text-xs whitespace-nowrap text-fg-muted">

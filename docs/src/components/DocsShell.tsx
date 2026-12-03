@@ -13,7 +13,7 @@ export const DocsShell = (props: {
     class={`mx-auto flex max-w-360 px-4 sm:px-6 ${props.sidebar === false ? "flex-col" : "gap-8 xl:gap-12"}`}
   >
     <Show when={props.sidebar !== false}>
-      <aside class="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto overscroll-contain py-8 pr-2 scrollbar-thin lg:block">
+      <aside class="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 scrollbar-thin overflow-y-auto overscroll-contain py-8 pr-2 lg:block">
         <SectionNav section={props.section} />
       </aside>
     </Show>

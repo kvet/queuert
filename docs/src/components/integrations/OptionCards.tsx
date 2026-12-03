@@ -34,7 +34,7 @@ export const OptionCards = (props: { items: OptionCard[] }) => (
           }`}
           bodyClass="flex flex-1 flex-col"
         >
-          <p class="m-0 px-4 pt-3 pb-3 text-[13px] leading-5 text-fg-muted">{option.pick}</p>
+          <p class="m-0 px-4 py-3 text-[13px] leading-5 text-fg-muted">{option.pick}</p>
           <ul class="row-list m-0 flex-1 border-t border-dashed border-border px-4 py-2">
             <For each={option.facts}>
               {(fact) => (

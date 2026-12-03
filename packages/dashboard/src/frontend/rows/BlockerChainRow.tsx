@@ -11,7 +11,7 @@ export const BlockerChainRow = (props: { chain: UnknownChain }) => (
       <StatusPill status={props.chain.status} />
       <a
         href={appHref(`/chains/${props.chain.id}`)}
-        class="font-mono min-w-0 truncate text-sm font-medium hover:underline"
+        class="min-w-0 truncate font-mono text-sm font-medium hover:underline"
         title={props.chain.typeName}
       >
         {props.chain.typeName}

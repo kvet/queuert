@@ -87,7 +87,7 @@ const FieldRow = (props: { item: FieldItem; idPrefix?: string; proseNames?: bool
       <Show when={extraCode()}>
         {(code) => (
           <SubLine class="pt-0.5">
-            <code class="wrap-break-word text-xs">{code()}</code>
+            <code class="text-xs wrap-break-word">{code()}</code>
           </SubLine>
         )}
       </Show>

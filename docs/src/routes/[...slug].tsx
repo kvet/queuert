@@ -46,7 +46,7 @@ const PagerLink = (props: { page: DocPage; direction: "previous" | "next" }) => 
       props.direction === "next" ? "items-end text-right" : ""
     }`}
   >
-    <span class="text-[11px] font-mono tracking-wider text-fg-subtle uppercase">
+    <span class="font-mono text-[11px] tracking-wider text-fg-subtle uppercase">
       {props.direction === "next" ? "Next" : "Previous"}
     </span>
     <span class="inline-flex items-center gap-1.5 text-sm font-medium group-hover:text-accent-fg">
@@ -61,7 +61,7 @@ const PagerLink = (props: { page: DocPage; direction: "previous" | "next" }) => 
 const UsedIn = (props: { page: DocPage }) => (
   <Show when={(props.page.api?.usedIn.length ?? 0) > 0}>
     <section class="mt-12 border-t border-border pt-6">
-      <h2 class="text-[11px] font-semibold font-mono tracking-wider text-fg-subtle uppercase">
+      <h2 class="font-mono text-[11px] font-semibold tracking-wider text-fg-subtle uppercase">
         Used in guides
       </h2>
       <ul class="mt-3 flex flex-wrap gap-2">

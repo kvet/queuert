@@ -4,12 +4,11 @@ import { Show } from "solid-js";
 export const iconButtonClass =
   "inline-flex size-8 items-center justify-center rounded-xs text-fg-muted hover:bg-surface-2 hover:text-fg";
 
-export const TopBarFrame = (props: { below?: JSX.Element; children: JSX.Element }) => (
+export const TopBarFrame = (props: { children: JSX.Element }) => (
   <header class="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
     <div class="mx-auto flex h-14 max-w-360 items-center gap-1 px-4 sm:gap-2 sm:px-6">
       {props.children}
     </div>
-    {props.below}
   </header>
 );
 

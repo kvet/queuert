@@ -1,3 +1,4 @@
+import { Dialog } from "@kobalte/core/dialog";
 import { Tabs } from "@kobalte/core/tabs";
 import {
   CloseIcon,
@@ -10,9 +11,8 @@ import {
   TopBarNavLink,
 } from "@queuert/ui/components";
 import { useLocation } from "@solidjs/router";
-import { Portal } from "@solidjs/web";
 import corePackage from "queuert/package.json";
-import { For, Show, createEffect, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal, onSettled } from "solid-js";
 
 import { siteHref } from "../docs/href.ts";
 import { blogSection, drawerSections, sectionForPath, topBarSections } from "../docs/sections.ts";
@@ -28,6 +28,17 @@ export const TopBar = () => {
     sectionForPath(location.pathname.slice(import.meta.env.BASE_URL.length - 1));
   const [drawerSection, setDrawerSection] = createSignal(() => activeSection()?.id ?? "learn");
 
+  onSettled(() => {
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const closeWhenWide = () => {
+      if (wide.matches) setMenuOpen(false);
+    };
+    wide.addEventListener("change", closeWhenWide);
+    return () => {
+      wide.removeEventListener("change", closeWhenWide);
+    };
+  });
+
   createEffect(
     () => location.pathname,
     () => {
@@ -37,58 +48,62 @@ export const TopBar = () => {
   );
 
   return (
-    <TopBarFrame
-      below={
-        <Show when={menuOpen()}>
-          <Portal>
-            <div class="fixed inset-x-0 top-14 bottom-0 z-40 overflow-y-auto border-t border-border bg-bg px-4 pt-3 pb-10 lg:hidden">
-              <Tabs value={drawerSection()} onChange={setDrawerSection}>
-                <Tabs.List
-                  class="mb-5 flex flex-wrap gap-1 border-b border-border pb-3"
-                  aria-label="Sections"
-                >
-                  <For each={drawerSections}>
-                    {(section) => (
-                      <Tabs.Trigger
-                        value={section.id}
-                        class="rounded-xs px-2.5 py-1 text-sm text-fg-muted data-selected:bg-surface-2 data-selected:font-medium data-selected:text-fg"
-                      >
-                        {section.label}
-                      </Tabs.Trigger>
-                    )}
-                  </For>
-                </Tabs.List>
+    <TopBarFrame>
+      <Dialog open={menuOpen()} onOpenChange={setMenuOpen}>
+        <Dialog.Trigger class={`${iconButton} -ml-1 lg:hidden`} aria-label="Menu">
+          <Show when={menuOpen()} fallback={<MenuIcon />}>
+            <CloseIcon />
+          </Show>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Content
+            class="fixed inset-x-0 top-14 bottom-0 z-40 overflow-y-auto border-t border-border bg-bg px-4 pt-3 pb-10 outline-none lg:hidden"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement)
+                .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+                ?.focus();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setMenuOpen(false);
+            }}
+          >
+            <Dialog.Title class="sr-only">Menu</Dialog.Title>
+            <Tabs value={drawerSection()} onChange={setDrawerSection}>
+              <Tabs.List
+                class="mb-5 flex flex-wrap gap-1 border-b border-border pb-3"
+                aria-label="Sections"
+              >
                 <For each={drawerSections}>
                   {(section) => (
-                    <Tabs.Content value={section.id}>
-                      <SectionNav section={section.id} />
-                    </Tabs.Content>
+                    <Tabs.Trigger
+                      value={section.id}
+                      class="rounded-xs px-2.5 py-1 text-sm text-fg-muted data-selected:bg-surface-2 data-selected:font-medium data-selected:text-fg"
+                    >
+                      {section.label}
+                    </Tabs.Trigger>
                   )}
                 </For>
-              </Tabs>
-            </div>
-          </Portal>
-        </Show>
-      }
-    >
-      <button
-        type="button"
-        class={`${iconButton} -ml-1 lg:hidden`}
-        aria-label="Menu"
-        aria-expanded={menuOpen() ? "true" : "false"}
-        onClick={() => setMenuOpen((open) => !open)}
-      >
-        <Show when={menuOpen()} fallback={<MenuIcon />}>
-          <CloseIcon />
-        </Show>
-      </button>
+              </Tabs.List>
+              <For each={drawerSections}>
+                {(section) => (
+                  <Tabs.Content value={section.id}>
+                    <SectionNav section={section.id} />
+                  </Tabs.Content>
+                )}
+              </For>
+            </Tabs>
+            <Dialog.CloseButton class="sr-only">Close menu</Dialog.CloseButton>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog>
       <a href={siteHref("/")} class="flex items-center gap-2 pr-1 font-mono font-semibold">
         <LogoIcon size={20} class="text-brand" />
         <span>Queuert</span>
       </a>
       <a
         href={siteHref("/changelog/")}
-        class="font-mono inline-block rounded-xs border border-border px-1.5 py-px text-[11px] text-fg-muted hover:border-border-strong hover:text-fg"
+        class="inline-block rounded-xs border border-border px-1.5 py-px font-mono text-[11px] text-fg-muted hover:border-border-strong hover:text-fg"
         title="Latest release notes"
       >
         v{corePackage.version}

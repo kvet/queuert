@@ -121,7 +121,7 @@ export const ExampleRows = (props: {
               <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 leading-6">
                 <a
                   href={`#${exampleSlug(example.name)}`}
-                  class="font-mono unstyled font-medium break-all text-fg no-underline hover:text-accent-fg"
+                  class="unstyled font-mono font-medium break-all text-fg no-underline hover:text-accent-fg"
                 >
                   {example.name}
                 </a>{" "}

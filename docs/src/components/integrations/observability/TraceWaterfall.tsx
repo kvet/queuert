@@ -167,7 +167,7 @@ export const TraceWaterfall = (props: {
                         {(extra) => (
                           <>
                             {" "}
-                            <Chip mono tone={extra.tone} class="py-0! [overflow-wrap:anywhere]">
+                            <Chip mono tone={extra.tone} class="py-0! wrap-anywhere">
                               {extra.text}
                             </Chip>
                           </>

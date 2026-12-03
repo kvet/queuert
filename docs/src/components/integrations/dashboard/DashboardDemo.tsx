@@ -84,7 +84,7 @@ export const DashboardDemo = (props: { view: DashboardDemoView; title: string })
             src={`${path()}__view/${props.view}`}
             title={props.title}
             loading="lazy"
-            class={`block h-full w-full transition-opacity duration-200 ${frameLoaded() ? "opacity-100" : "opacity-0"}`}
+            class={`block size-full transition-opacity duration-200 ${frameLoaded() ? "opacity-100" : "opacity-0"}`}
             onLoad={() => setFrameLoaded(true)}
           />
         )}

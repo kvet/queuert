@@ -23,7 +23,7 @@
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
     "example-postgresql-state-postgres-js": "workspace:*",
-    "postgres": "4.1.1",
+    "postgres": "4.2.0",
     "queuert": "workspace:*"
   }
 }

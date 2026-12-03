@@ -1,3 +1,4 @@
+import { DropdownMenu } from "@kobalte/core/dropdown-menu";
 import {
   Box,
   Chip,
@@ -56,55 +57,33 @@ const sameEntry = (a: JobEntry, b: JobEntry): boolean =>
       a.jobs.every((job, index) => job === b.jobs[index]);
 
 const ActionsMenu = (props: { onDelete: () => void }) => {
-  const [open, setOpen] = createSignal(false);
-  let root!: HTMLDivElement;
-
-  onSettled(() => {
-    const onPointer = (event: PointerEvent) => {
-      if (!root.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  });
+  let deleteSelected = false;
 
   return (
-    <div
-      class="relative"
-      ref={(element) => {
-        root = element;
-      }}
-    >
-      <button
-        type="button"
-        class={[buttonClass.secondary, "px-2"]}
-        aria-label="More actions"
-        aria-expanded={open() ? "true" : "false"}
-        onClick={() => setOpen((value) => !value)}
-      >
+    <DropdownMenu placement="bottom-end" gutter={4}>
+      <DropdownMenu.Trigger class={[buttonClass.secondary, "px-2"]} aria-label="More actions">
         <MoreIcon />
-      </button>
-      <Show when={open()}>
-        <div class="absolute right-0 z-20 mt-1 w-44 rounded-xs border border-border bg-surface p-1 shadow-lg">
-          <button
-            type="button"
-            class="w-full rounded-xs px-3 py-1.5 text-left text-sm text-error-fg hover:bg-error-bg"
-            onClick={() => {
-              setOpen(false);
-              props.onDelete();
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          class="z-40 w-44 rounded-xs border border-border bg-surface p-1 shadow-lg outline-none"
+          onCloseAutoFocus={() => {
+            if (!deleteSelected) return;
+            deleteSelected = false;
+            props.onDelete();
+          }}
+        >
+          <DropdownMenu.Item
+            class="w-full cursor-pointer rounded-xs px-3 py-1.5 text-left text-sm text-error-fg outline-none data-highlighted:bg-error-bg"
+            onSelect={() => {
+              deleteSelected = true;
             }}
           >
             Delete chain…
-          </button>
-        </div>
-      </Show>
-    </div>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu>
   );
 };
 

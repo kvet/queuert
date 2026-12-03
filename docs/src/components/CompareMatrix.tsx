@@ -65,7 +65,7 @@ export const CompareMatrix = (props: { tools: CompareToolId[] }) => {
           )}
         </For>
       </p>
-      <div class="relative w-0 min-w-full overflow-x-auto rounded-xs border border-border scrollbar-thin">
+      <div class="relative w-0 min-w-full scrollbar-thin overflow-x-auto rounded-xs border border-border">
         <div
           role="table"
           aria-label="Feature comparison"
@@ -106,7 +106,7 @@ export const CompareMatrix = (props: { tools: CompareToolId[] }) => {
                     return (
                       <div
                         role="cell"
-                        class={`${toolTint(tool.id)} border-l border-border px-2.5 py-1.5 break-words text-fg ${
+                        class={`${toolTint(tool.id)} border-l border-border px-2.5 py-1.5 wrap-break-word text-fg ${
                           rowIndex() > 0 ? "border-t" : ""
                         }`}
                       >
@@ -146,7 +146,7 @@ export const CompareMatrix = (props: { tools: CompareToolId[] }) => {
         <ol class="row-list mt-4 flex list-none flex-col gap-1 p-0 text-xs text-fg-muted">
           <For each={footnotes()}>
             {(footnote, index) => (
-              <li id={`compare-note-${index() + 1}`} class="m-0 flex gap-2 scroll-mt-20">
+              <li id={`compare-note-${index() + 1}`} class="m-0 flex scroll-mt-20 gap-2">
                 <span class="w-4 shrink-0 text-right text-fg-subtle">{index() + 1}</span>{" "}
                 <span>
                   {footnote.text}{" "}

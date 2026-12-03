@@ -13,7 +13,7 @@ const columns = "sm:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]";
 
 /** Each state adapter's creation and completion throughput from the processing-capacity results. */
 export const BenchmarkHighlights = () => (
-  <div class="not-prose">
+  <div>
     <div class="rounded-xs border border-border bg-bg text-[13px]">
       <div
         class={`hidden gap-x-3 border-b border-border px-3 py-2 text-fg-muted sm:grid ${columns}`}

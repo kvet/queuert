@@ -226,7 +226,7 @@ export const SearchDialog = () => {
                   <For each={grouped()}>
                     {(group) => (
                       <li class="px-2 pb-2">
-                        <p class="px-2 pt-2 pb-1 text-[11px] font-mono tracking-wider text-fg-subtle uppercase">
+                        <p class="px-2 pt-2 pb-1 font-mono text-[11px] tracking-wider text-fg-subtle uppercase">
                           {group.section}
                         </p>
                         <ul>
@@ -237,7 +237,7 @@ export const SearchDialog = () => {
                                 role="option"
                                 data-position={hit.position}
                                 aria-selected={selected() === hit.position ? "true" : "false"}
-                                class="cursor-pointer rounded-xs px-2 py-2 aria-selected:bg-surface-2"
+                                class="cursor-pointer rounded-xs p-2 aria-selected:bg-surface-2"
                                 onMouseMove={() => setSelected(hit.position)}
                                 onClick={() => {
                                   go(hit);

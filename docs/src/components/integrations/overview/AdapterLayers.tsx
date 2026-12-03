@@ -117,7 +117,7 @@ export const AdapterLayers = () => (
                 <div class="flex min-h-[5.25rem] min-w-0 flex-col px-3 pt-3 pb-2.5">
                   <For each={column.options}>
                     {(option) => (
-                      <span class="font-mono text-[13px] leading-5 font-semibold [overflow-wrap:anywhere] text-fg group-hover:text-accent-fg">
+                      <span class="font-mono text-[13px] leading-5 font-semibold wrap-anywhere text-fg group-hover:text-accent-fg">
                         {option}
                       </span>
                     )}

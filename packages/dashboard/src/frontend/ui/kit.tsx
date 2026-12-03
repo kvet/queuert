@@ -1,3 +1,4 @@
+import { Tooltip } from "@kobalte/core/tooltip";
 import { CloseIcon } from "@queuert/ui/components";
 import type { JSX } from "@solidjs/web";
 import { Errored, Loading, Repeat, Show, createEffect } from "solid-js";
@@ -40,7 +41,7 @@ export const ErrorState = (props: { thing: string; error: unknown; onRetry: () =
       class="flex flex-wrap items-center gap-3 rounded-xs border border-error-border bg-error-bg px-4 py-3 text-sm text-error-fg"
       role="alert"
     >
-      <span class="min-w-0 flex-1 break-words">
+      <span class="min-w-0 flex-1 wrap-break-word">
         Couldn't load {props.thing}: {errorMessage(props.error)}
       </span>
       <button
@@ -80,15 +81,27 @@ export const Fact = (props: {
   children: JSX.Element;
 }) => (
   <div class={["min-w-0", { "col-span-2": props.wide === true }]}>
-    <dt class="text-xs text-fg-muted" title={props.hint}>
+    <dt class="text-xs text-fg-muted">
       {props.label}
       <Show when={props.hint}>
-        <span class="ml-1 cursor-help text-fg-subtle" aria-label={props.hint}>
-          ⓘ
-        </span>
+        {(hint) => (
+          <Tooltip openDelay={300} placement="top">
+            <Tooltip.Trigger
+              class="ml-1 cursor-help rounded-xs text-fg-subtle hover:text-fg"
+              aria-label={`About ${props.label}`}
+            >
+              ⓘ
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Content class="z-40 max-w-64 rounded-xs border border-border bg-surface px-2 py-1 text-xs text-fg shadow-lg">
+                {hint()}
+              </Tooltip.Content>
+            </Tooltip.Portal>
+          </Tooltip>
+        )}
       </Show>
     </dt>
-    <dd class="mt-0.5 text-sm break-words">{props.children}</dd>
+    <dd class="mt-0.5 text-sm wrap-break-word">{props.children}</dd>
   </div>
 );
 

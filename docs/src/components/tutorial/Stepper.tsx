@@ -22,7 +22,7 @@ export const Stepper = (props: { current: string }) => {
           <span aria-hidden="true">←</span> Learn
         </a>
         <ChevronRightIcon size={12} />
-        <ol class="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <ol class="flex flex-wrap items-center gap-2">
           <For each={items()}>
             {(item) => (
               <li class="flex items-center gap-2">
@@ -32,7 +32,7 @@ export const Stepper = (props: { current: string }) => {
                   class="group inline-flex items-center gap-2 rounded-xs text-sm text-fg-muted hover:text-fg aria-[current=step]:font-semibold aria-[current=step]:text-fg"
                 >
                   <span
-                    class="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs data-done:border-accent-fg data-done:bg-accent-fg data-done:text-bg group-aria-[current=step]:border-accent-fg group-aria-[current=step]:text-accent-fg group-aria-[current=step]:data-done:text-bg"
+                    class="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs group-aria-[current=step]:border-accent-fg group-aria-[current=step]:text-accent-fg data-done:border-accent-fg data-done:bg-accent-fg data-done:text-bg group-aria-[current=step]:data-done:text-bg"
                     data-done={item.done ? "" : undefined}
                   >
                     {item.done ? <CheckIcon size={12} /> : item.number}

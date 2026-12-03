@@ -37,7 +37,7 @@ export const JobRow = (props: {
       <div class="flex min-w-0 items-center gap-2">
         <StatusPill status={props.job.status} />
         <Show when={props.showType}>
-          <span class="font-mono truncate font-medium" title={props.job.typeName}>
+          <span class="truncate font-mono font-medium" title={props.job.typeName}>
             {props.job.typeName}
           </span>
         </Show>

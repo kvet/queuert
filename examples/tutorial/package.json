@@ -8,7 +8,7 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.6.0",
+    "@electric-sql/pglite": "0.6.1",
     "@queuert/postgres": "workspace:*",
     "@queuert/sqlite": "workspace:*",
     "example-postgresql-state-pglite": "workspace:*",

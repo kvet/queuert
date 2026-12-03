@@ -48,7 +48,7 @@
     "ioredis": "6.1.0",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
-    "postgres": "4.1.1",
+    "postgres": "4.2.0",
     "queuert": "workspace:*",
     "redis": "6.4.0"
   },

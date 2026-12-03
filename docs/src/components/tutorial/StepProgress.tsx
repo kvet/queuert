@@ -23,13 +23,13 @@ export const StepProgress = (props: { steps: LearnStep[]; first?: number }) => {
   const isDone = createStepDone();
 
   return (
-    <ol class="not-prose my-6 flex list-none flex-col gap-2 p-0">
+    <ol class="my-6 flex list-none flex-col gap-2 p-0">
       <For each={props.steps}>
         {(step, index) => (
           <li>
             <a
               href={siteHref(`/${learnStepSlug(step)}/`)}
-              class="unstyled group flex items-start gap-3 rounded-xs border no-underline border-border px-4 py-3 hover:border-border-strong hover:bg-surface"
+              class="unstyled group flex items-start gap-3 rounded-xs border border-border px-4 py-3 no-underline hover:border-border-strong hover:bg-surface"
             >
               <Tick done={isDone(step.id)} />
               <span class="flex min-w-0 flex-1 flex-col gap-1">

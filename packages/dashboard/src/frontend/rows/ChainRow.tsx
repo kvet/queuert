@@ -48,7 +48,7 @@ export const ChainRow = (props: {
       <div class="flex min-w-0 items-center gap-2">
         <StatusPill status={props.chain.status} />
         <Show when={props.showType}>
-          <span class="font-mono truncate font-medium" title={props.chain.typeName}>
+          <span class="truncate font-mono font-medium" title={props.chain.typeName}>
             {props.chain.typeName}
           </span>
         </Show>

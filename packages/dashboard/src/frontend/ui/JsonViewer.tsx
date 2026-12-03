@@ -160,7 +160,7 @@ export const JsonViewer = (props: { data: unknown; title: string; label: string 
         <div>
           <Show
             when={mode() === "tree"}
-            fallback={<pre class="whitespace-pre-wrap break-all">{pretty(props.data)}</pre>}
+            fallback={<pre class="break-all whitespace-pre-wrap">{pretty(props.data)}</pre>}
           >
             <JsonNode value={props.data} depth={0} last />
           </Show>

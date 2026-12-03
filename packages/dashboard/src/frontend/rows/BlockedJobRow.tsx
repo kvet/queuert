@@ -12,7 +12,7 @@ export const BlockedJobRow = (props: { job: UnknownJob }) => (
       <StatusPill status={props.job.status} />
       <a
         href={appHref(`/jobs/${props.job.id}`)}
-        class="font-mono min-w-0 truncate text-sm font-medium hover:underline"
+        class="min-w-0 truncate font-mono text-sm font-medium hover:underline"
         title={props.job.typeName}
       >
         {props.job.typeName}

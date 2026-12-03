@@ -246,7 +246,7 @@ export const Exercise = (props: {
   return (
     <div
       class={[
-        "not-prose flex flex-col gap-5",
+        "flex flex-col gap-5",
         props.panel ? "h-full min-h-0 pt-2" : "my-6 max-h-[calc(100dvh-8rem)] min-h-64",
       ]}
       data-exercise={props.lesson}
@@ -328,11 +328,11 @@ export const Exercise = (props: {
         </div>
         <Show when={!editorReady()}>
           <div
-            class="code-html [&_pre]:[overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap"
+            class="code-html [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap"
             innerHTML={html[file()] ?? ""}
           />
         </Show>
-        <div ref={editorHost} class="exercise-editor" />
+        <div ref={editorHost} />
       </Box>
       <Box
         title="Output"
@@ -386,7 +386,7 @@ export const Exercise = (props: {
             {(log) => (
               <div
                 class={[
-                  "whitespace-pre-wrap break-words",
+                  "wrap-break-word whitespace-pre-wrap",
                   log.level === "error" || log.level === "warn" ? "text-error-fg" : "text-fg",
                 ]}
               >

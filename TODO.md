@@ -14,10 +14,6 @@
 - [EPIC] Unbounded blockers. See `design/unbounded-blockers.md`.
   - [TASK] Fix slow list blockers and blocking query
 
-# Blocked
-
-- [TASK] Move the hand-rolled overlays (the dashboard's chain actions menu and mobile menu, the docs mobile drawer, the dashboard's `Fact` hint) onto Kobalte's `DropdownMenu`, `Popover`, `Dialog` and `Tooltip` once they work on Solid 2: on `@kobalte/core@2.0.0-alpha.5` the dialog ignores Escape and the popover never renders its content
-
 # Long term
 
 - [IDEA] Singletons/concurrency limit

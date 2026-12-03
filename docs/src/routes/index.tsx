@@ -93,7 +93,7 @@ const integrations: {
 
 const Section = (props: { id: string; eyebrow: string; title: string; children: JSX.Element }) => (
   <section id={props.id} class="mx-auto max-w-300 px-4 py-8 sm:px-6 lg:py-10">
-    <p class="text-xs font-semibold font-mono tracking-wider text-brand-fg uppercase">
+    <p class="font-mono text-xs font-semibold tracking-wider text-brand-fg uppercase">
       {props.eyebrow}
     </p>
     <h2 class="mt-2 max-w-2xl text-lg font-semibold sm:text-xl">{props.title}</h2>
@@ -113,7 +113,7 @@ const Home = () => (
       <HeroSquares />
       <div class="relative mx-auto grid max-w-300 grid-cols-1 items-start gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12 lg:py-6">
         <div class="lg:pt-8">
-          <p class="font-mono inline-flex items-center gap-2 rounded-xs border border-border bg-surface px-2 py-1 text-xs text-fg-muted">
+          <p class="inline-flex items-center gap-2 rounded-xs border border-border bg-surface px-2 py-1 font-mono text-xs text-fg-muted">
             <span class="inline-block size-2 rounded-xs bg-brand" />
             PostgreSQL · SQLite · MySQL · Redis
           </p>
@@ -147,7 +147,7 @@ const Home = () => (
               <GitHubIcon size={15} />
               GitHub
             </a>
-            <div class="font-mono inline-flex h-10 items-center gap-2 rounded-xs border border-dashed border-border-strong pr-2 pl-3 text-fg-muted">
+            <div class="inline-flex h-10 items-center gap-2 rounded-xs border border-dashed border-border-strong pr-2 pl-3 font-mono text-fg-muted">
               <span class="text-fg-subtle">$</span>
               <span class="text-fg">npm i queuert</span>
               <CopyButton text="npm i queuert" label="Copy install command" />
@@ -236,13 +236,13 @@ const Home = () => (
               <For each={group.items}>
                 {(item) =>
                   typeof item === "string" ? (
-                    <span class="font-mono rounded-xs bg-surface-2 px-2 py-0.5 text-xs text-fg-muted">
+                    <span class="rounded-xs bg-surface-2 px-2 py-0.5 font-mono text-xs text-fg-muted">
                       {item}
                     </span>
                   ) : (
                     <a
                       href={siteHref(item.href)}
-                      class="font-mono rounded-xs bg-surface-2 px-2 py-0.5 text-xs text-fg-muted hover:text-fg"
+                      class="rounded-xs bg-surface-2 px-2 py-0.5 font-mono text-xs text-fg-muted hover:text-fg"
                     >
                       {item.label}
                     </a>
@@ -250,7 +250,7 @@ const Home = () => (
                 }
               </For>
               <Show when={group.custom}>
-                <span class="font-mono rounded-xs border border-dashed border-border-strong px-2 py-0.5 text-xs text-fg-subtle">
+                <span class="rounded-xs border border-dashed border-border-strong px-2 py-0.5 font-mono text-xs text-fg-subtle">
                   + custom {group.custom}
                 </span>
               </Show>

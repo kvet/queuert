@@ -86,7 +86,7 @@ const ApiEntryNav = (props: { entry: ApiEntry }) => {
       <For each={props.entry.kinds}>
         {(kind) => (
           <div class="mt-2">
-            <h3 class="px-2.5 py-0.5 text-[11px] font-mono tracking-wider text-fg-subtle uppercase">
+            <h3 class="px-2.5 py-0.5 font-mono text-[11px] tracking-wider text-fg-subtle uppercase">
               {kindLabels[kind.kind] ?? kind.kind}
             </h3>
             <ul>

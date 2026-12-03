@@ -106,7 +106,7 @@ export const Tabs = (props: {
             data-tab-label={item.label}
             hidden={selected() !== item.label}
             class={[
-              "min-w-0 pt-3 [&>*:first-child]:mt-0 [&>*+*]:mt-3",
+              "min-w-0 pt-3 [&>*+*]:mt-3 [&>*:first-child]:mt-0",
               { "animate-fade-in": switched() && selected() === item.label },
             ]}
           >

@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "tsrs": "7.1.0-beta.tsrs6",
     "typescript-6": "npm:typescript@6.0.2",
     "typescript-7": "npm:typescript@7.0.2"
   }

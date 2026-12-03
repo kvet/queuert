@@ -112,7 +112,7 @@ export const BenchChart = (props: {
       bodyClass=""
     >
       <Show when={props.series.length > 1}>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 pt-2 pb-2 text-xs text-fg-muted">
+        <div class="flex flex-wrap gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-xs text-fg-muted">
           <For each={props.series}>
             {(series, index) => (
               <span class="inline-flex items-center gap-1.5" data-backend={seriesBackend(series)}>
@@ -133,7 +133,7 @@ export const BenchChart = (props: {
           {(group) => (
             <>
               <Show when={group.label}>
-                <li class="px-4 pt-2 pb-0.5 text-[11px] font-semibold font-mono tracking-wider text-fg-subtle uppercase not-first:mt-1.5 not-first:border-t not-first:border-border">
+                <li class="px-4 pt-2 pb-0.5 font-mono text-[11px] font-semibold tracking-wider text-fg-subtle uppercase not-first:mt-1.5 not-first:border-t not-first:border-border">
                   {group.label}
                 </li>
               </Show>

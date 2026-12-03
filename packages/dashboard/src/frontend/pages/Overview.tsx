@@ -44,7 +44,7 @@ const StatusBreakdown = (props: {
   return (
     <div class="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center">
       <a href={appHref(props.href)} class="flex items-baseline gap-2 hover:underline">
-        <span class="text-xs font-semibold font-mono tracking-wider text-fg-muted uppercase">
+        <span class="font-mono text-xs font-semibold tracking-wider text-fg-muted uppercase">
           {props.label}
         </span>
         <span class="font-semibold tabular-nums">{formatSum(total())}</span>
@@ -213,7 +213,7 @@ const WorkerBreakdown = (props: {
 }) => (
   <div class="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center">
     <a href={appHref("/workers")} class="flex items-baseline gap-2 hover:underline">
-      <span class="text-xs font-semibold font-mono tracking-wider text-fg-muted uppercase">
+      <span class="font-mono text-xs font-semibold tracking-wider text-fg-muted uppercase">
         Workers
       </span>
       <span class="font-semibold tabular-nums">

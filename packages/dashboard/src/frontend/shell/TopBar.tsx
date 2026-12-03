@@ -1,3 +1,4 @@
+import { Popover } from "@kobalte/core/popover";
 import {
   CloseIcon,
   DocsIcon,
@@ -10,7 +11,7 @@ import {
   iconButtonClass as iconButton,
 } from "@queuert/ui/components";
 import { useLocation } from "@solidjs/router";
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, onSettled } from "solid-js";
 
 import { appHref, toLocalPath } from "../base.ts";
 import { theme } from "../state/theme.ts";
@@ -29,55 +30,68 @@ const navItems = [
 export const TopBar = () => {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = createSignal(false);
+
+  onSettled(() => {
+    const wide = window.matchMedia("(min-width: 40rem)");
+    const closeWhenWide = () => {
+      if (wide.matches) setMenuOpen(false);
+    };
+    wide.addEventListener("change", closeWhenWide);
+    return () => {
+      wide.removeEventListener("change", closeWhenWide);
+    };
+  });
   const localPath = () => toLocalPath(location.pathname);
   const shortcut = () => (isMac() ? "⌘K" : "Ctrl K");
 
   return (
-    <TopBarFrame
-      below={
-        <Show when={menuOpen()}>
-          <nav
-            class="flex flex-col gap-1 border-t border-border px-4 py-2 sm:hidden"
-            aria-label="Main"
-          >
-            <For each={navItems}>
-              {(item) => (
-                <a
-                  href={appHref(item.href)}
-                  class={[
-                    "rounded-xs px-2.5 py-1.5 text-sm hover:bg-surface-2",
-                    item.match(localPath()) ? "bg-surface-2 font-medium text-fg" : "text-fg-muted",
-                  ]}
-                  aria-current={item.match(localPath()) ? "page" : undefined}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {item.label}
-                </a>
-              )}
-            </For>
-            <a
-              href={DOCS_URL}
-              target="_blank"
-              rel="noopener"
-              class="rounded-xs px-2.5 py-1.5 text-sm text-fg-muted hover:bg-surface-2"
-            >
-              Documentation
-            </a>
-          </nav>
-        </Show>
-      }
-    >
-      <button
-        type="button"
-        class={[iconButton, "-ml-1 sm:hidden"]}
-        aria-label="Menu"
-        aria-expanded={menuOpen() ? "true" : "false"}
-        onClick={() => setMenuOpen((open) => !open)}
+    <TopBarFrame>
+      <Popover
+        open={menuOpen()}
+        onOpenChange={setMenuOpen}
+        placement="bottom-start"
+        gutter={0}
+        overflowPadding={0}
+        sameWidth
+        getAnchorRect={(anchor) => anchor?.closest("header")?.getBoundingClientRect()}
       >
-        <Show when={menuOpen()} fallback={<MenuIcon />}>
-          <CloseIcon />
-        </Show>
-      </button>
+        <Popover.Trigger class={[iconButton, "-ml-1 sm:hidden"]} aria-label="Menu">
+          <Show when={menuOpen()} fallback={<MenuIcon />}>
+            <CloseIcon />
+          </Show>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content class="z-40 border-b border-border bg-bg px-4 py-2 outline-none sm:hidden">
+            <nav class="flex flex-col gap-1" aria-label="Main">
+              <For each={navItems}>
+                {(item) => (
+                  <a
+                    href={appHref(item.href)}
+                    class={[
+                      "rounded-xs px-2.5 py-1.5 text-sm hover:bg-surface-2",
+                      item.match(localPath())
+                        ? "bg-surface-2 font-medium text-fg"
+                        : "text-fg-muted",
+                    ]}
+                    aria-current={item.match(localPath()) ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </a>
+                )}
+              </For>
+              <a
+                href={DOCS_URL}
+                target="_blank"
+                rel="noopener"
+                class="rounded-xs px-2.5 py-1.5 text-sm text-fg-muted hover:bg-surface-2"
+              >
+                Documentation
+              </a>
+            </nav>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover>
       <a href={appHref("/")} class="flex items-center gap-2 pr-1 font-mono font-semibold">
         <LogoIcon size={20} class="text-brand" />
         <span>Queuert</span>

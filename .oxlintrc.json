@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["unicorn", "typescript", "oxc", "import"],
+  "jsPlugins": ["oxlint-tailwindcss"],
   "categories": {},
   "rules": {
     "for-direction": "warn",
@@ -152,6 +153,19 @@
     "unicorn/prefer-node-protocol": "warn"
   },
   "settings": {
+    "tailwindcss": {
+      "entryPoint": [
+        {
+          "files": "packages/dashboard/**",
+          "use": "packages/dashboard/src/frontend/styles/index.css"
+        },
+        {
+          "files": "packages-internal/ui/**",
+          "use": "packages/dashboard/src/frontend/styles/index.css"
+        },
+        { "files": "docs/**", "use": "docs/src/styles/app.css" }
+      ]
+    },
     "jsx-a11y": {
       "components": {},
       "attributes": {}
@@ -179,6 +193,31 @@
   },
   "globals": {},
   "overrides": [
+    {
+      "files": ["packages/dashboard/**", "packages-internal/ui/**", "docs/**"],
+      "rules": {
+        "tailwindcss/no-conflicting-classes": "error",
+        "tailwindcss/no-contradicting-variants": "warn",
+        "tailwindcss/no-dark-without-light": "warn",
+        "tailwindcss/no-duplicate-classes": "warn",
+        "tailwindcss/no-dynamic-classes": "error",
+        "tailwindcss/no-unknown-classes": [
+          "error",
+          { "ignorePrefixes": ["q-d", "loading-logo", "api-field"] }
+        ],
+        "tailwindcss/enforce-canonical": "warn",
+        "tailwindcss/enforce-negative-arbitrary-values": "warn",
+        "tailwindcss/no-deprecated-classes": "error",
+        "tailwindcss/no-unnecessary-arbitrary-value": "warn",
+        "tailwindcss/consistent-variant-order": "warn",
+        "tailwindcss/enforce-consistent-important-position": "warn",
+        "tailwindcss/enforce-consistent-variable-syntax": "warn",
+        "tailwindcss/enforce-shorthand": "warn",
+        "tailwindcss/enforce-sort-order": "warn",
+        "tailwindcss/no-unnecessary-whitespace": "warn",
+        "tailwindcss/no-hardcoded-colors": "warn"
+      }
+    },
     {
       "files": [
         "packages/core/**",

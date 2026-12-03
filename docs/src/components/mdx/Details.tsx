@@ -47,7 +47,7 @@ export const Details = (props: {
           <span class="shrink-0 font-mono text-xs text-fg-muted">{props.hint}</span>
         </Show>
       </summary>
-      <div class="px-4 pt-3 pb-3 [&>*+*]:mt-3">{props.children}</div>
+      <div class="px-4 py-3 [&>*+*]:mt-3">{props.children}</div>
     </details>
   );
 };

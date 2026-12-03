@@ -23,14 +23,14 @@
     "test": "vitest --run"
   },
   "devDependencies": {
-    "@kobalte/core": "2.0.0-alpha.5",
+    "@kobalte/core": "2.0.0",
     "@queuert/tsconfig": "workspace:*",
     "@solidjs/web": "2.0.4",
     "queuert": "workspace:*",
     "solid-js": "2.0.4"
   },
   "peerDependencies": {
-    "@kobalte/core": "2.0.0-alpha.5",
+    "@kobalte/core": "2.0.0",
     "@solidjs/web": "2.0.4",
     "solid-js": "2.0.4"
   }

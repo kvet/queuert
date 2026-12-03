@@ -56,7 +56,7 @@ export const TypeRow = (props: {
     <RowLink href={appHref(props.href())} label={`Open ${props.typeName}`} />
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <div class="flex min-w-0 flex-1 basis-48 items-center gap-2">
-        <span class="font-mono min-w-0 truncate font-medium" title={props.typeName}>
+        <span class="min-w-0 truncate font-mono font-medium" title={props.typeName}>
           {props.typeName}
         </span>
         <Show when={props.workers}>
