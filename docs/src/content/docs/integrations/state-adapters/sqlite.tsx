@@ -463,14 +463,17 @@ const Page = () => (
           <code>withSavepoint</code> runs a callback in a savepoint of a transaction, opened the way
           your application opens one, and passes it the savepoint's context; when you give it, the
           cases check that <code>onTransactionCommit</code> and <code>onTransactionRollback</code>{" "}
-          follow savepoints. Each case then builds its own adapter over a new provider from your
-          factory, with the tables cleared, and closes both when it ends. The suite drives no test
-          runner: your test file owns the database in its own hooks and registers one test per case.
-          With <code>mode: "async"</code> the cases also include those that hold a transaction open
-          across an <code>await</code>. The node:sqlite example runs under <code>node:test</code>,
-          the Bun examples under <code>bun:test</code> and the others under vitest. With{" "}
-          <code>mode: "sync"</code>, a <code>createStateProvider</code> that returns the provider
-          directly, a synchronous <code>withNonTransactionContext</code> and an optional synchronous{" "}
+          follow savepoints. A database that shares the process's clock, <code>Date.now</code>, such
+          as sql.js, passes <code>sharesProcessClock: true</code>, which skips the checks that a
+          worker's lease follows the database clock while the process clock is off. Each case then
+          builds its own adapter over a new provider from your factory, with the tables cleared, and
+          closes both when it ends. The suite drives no test runner: your test file owns the
+          database in its own hooks and registers one test per case. With <code>mode: "async"</code>{" "}
+          the cases also include those that hold a transaction open across an <code>await</code>.
+          The node:sqlite example runs under <code>node:test</code>, the Bun examples under{" "}
+          <code>bun:test</code> and the others under vitest. With <code>mode: "sync"</code>, a{" "}
+          <code>createStateProvider</code> that returns the provider directly, a synchronous{" "}
+          <code>withNonTransactionContext</code> and an optional synchronous{" "}
           <code>withSavepoint</code>, the cases run synchronously through the adapter over it and
           add cases for the synchronous contract, including the autocommit guard:
         </p>

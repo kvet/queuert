@@ -119,6 +119,38 @@ export const countWorkersGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
+      name: "counts a lease as live by the database clock while the process clock runs ahead",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["sync-to-crm"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+
+        const processNow = Date.now;
+        Date.now = () => processNow() + 600_000;
+        try {
+          assert.deepEqual(
+            yield* step(
+              stateAdapter.countWorkers({ filters: [{ expired: false }, { expired: true }] }),
+            ),
+            [
+              { count: 1, hasMore: false },
+              { count: 0, hasMore: false },
+            ],
+          );
+        } finally {
+          Date.now = processNow;
+        }
+      }),
+    },
+    {
       name: "does not count a stopped worker",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());

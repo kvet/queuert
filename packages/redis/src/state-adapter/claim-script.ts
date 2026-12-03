@@ -40,7 +40,9 @@ if not workerData then
   return {}
 end
 local worker = cjson.decode(workerData)
-if worker.token ~= args.workerToken or worker.leaseUntil <= args.now then
+local serverTime = redis.call('TIME')
+local serverNowMs = tonumber(serverTime[1]) * 1000 + math.floor(tonumber(serverTime[2]) / 1000)
+if worker.token ~= args.workerToken or worker.leaseUntil <= serverNowMs then
   return {}
 end
 

@@ -353,6 +353,14 @@ type SqliteStateProviderConformanceOptions<TMode extends Mode = "async"> = {
    * tables they name.
    */
   stateAdapterOptions?: Omit<Parameters<typeof createSqliteStateAdapter>[0], "stateProvider">;
+  /**
+   * Whether the database shares this process's clock (`Date.now`), such as sql.js running in
+   * the process. The cases that check a worker's lease follows the database clock while the
+   * process clock is off then pass without checking anything.
+   *
+   * @defaultValue false
+   */
+  sharesProcessClock?: boolean;
 };
 
 export const createSqliteStateProviderConformanceContext = ({
@@ -361,6 +369,7 @@ export const createSqliteStateProviderConformanceContext = ({
   withNonTransactionContext,
   withSavepoint,
   stateAdapterOptions,
+  sharesProcessClock,
 }:
   | SqliteStateProviderConformanceOptions<"sync">
   | SqliteStateProviderConformanceOptions): SqliteStateProviderConformanceContext => {
@@ -446,6 +455,7 @@ export const createSqliteStateProviderConformanceContext = ({
       : createDisposableStateProvider.async,
     withNonTransactionContext,
     withSavepoint,
+    sharesProcessClock,
     createStateAdapter: sync ? createCaseStateAdapter.sync : createCaseStateAdapter.async,
     withWritesFenced: <T>(fn: () => MaybePromise<T>) =>
       (sync ? withWritesFenced.sync(fn) : withWritesFenced.async(fn)) as MaybePromise<T>,

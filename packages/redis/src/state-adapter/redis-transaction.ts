@@ -16,7 +16,7 @@ ${TAKE_LUA}
 local allowed = {
   HGET = true, HMGET = true, HGETALL = true, ZRANGEBYSCORE = true, ZREVRANGEBYSCORE = true,
   ZCARD = true, ZCOUNT = true, ZSCORE = true, SMEMBERS = true, SCARD = true, SISMEMBER = true,
-  GET = true
+  GET = true, TIME = true
 }
 local out = {}
 local index = 0
@@ -280,6 +280,7 @@ export type RedisStoreTransaction = RedisTransaction & {
   smembersMany: (keys: string[], options?: { validate?: boolean }) => Promise<string[][]>;
   scard: (key: string) => Promise<number>;
   counterEntries: (key: string) => Promise<Map<string, number>>;
+  serverTimeMs: () => Promise<number>;
   snapshot: () => () => void;
   commit: () => Promise<boolean>;
   rollback: () => Promise<{ stale: boolean }>;
@@ -847,6 +848,11 @@ export const createRedisTransaction = (
         sets = savedSets;
         counters = savedCounters;
       };
+    },
+
+    serverTimeMs: async () => {
+      const [[seconds, microseconds]] = (await read([["TIME"]])) as [[string, string]];
+      return Number(seconds) * 1000 + Math.floor(Number(microseconds) / 1000);
     },
 
     commit: async () => {

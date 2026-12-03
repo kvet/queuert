@@ -23,6 +23,14 @@ export type StateAdapterConformanceContext = {
   withNonTransactionContext<T>(fn: (txCtx: any) => MaybePromise<T>): MaybePromise<T>;
   /** Creates the notify adapter an end-to-end case shares; in-process when omitted. */
   createNotifyAdapter?: () => MaybePromise<NotifyAdapter<Mode>>;
+  /**
+   * Whether the database shares this process's clock (`Date.now`), such as PGlite or sql.js
+   * running in the process. The cases that check a worker's lease follows the database clock while
+   * the process clock is off then pass without checking anything.
+   *
+   * @defaultValue false
+   */
+  sharesProcessClock?: boolean;
 };
 
 export type SchemaFenceConformanceContext = StateAdapterConformanceContext & {

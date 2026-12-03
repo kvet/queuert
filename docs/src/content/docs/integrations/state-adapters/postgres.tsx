@@ -395,8 +395,11 @@ const Page = () => (
           once per level, over providers whose connections default to it. A provider that runs every
           transaction on one connection, such as PGlite, passes <code>singleConnection: true</code>,
           which leaves out the cases that need a second transaction to run while the first is still
-          open. The factory, <code>withNonTransactionContext</code>, the optional{" "}
-          <code>withSavepoint</code> and the per-case adapter work as described in{" "}
+          open. A database that shares the process's clock, <code>Date.now</code>, such as PGlite,
+          also passes <code>sharesProcessClock: true</code>, which skips the checks that a worker's
+          lease follows the database clock while the process clock is off. The factory,{" "}
+          <code>withNonTransactionContext</code>, the optional <code>withSavepoint</code> and the
+          per-case adapter work as described in{" "}
           <a href={siteHref("/integrations/state-adapters/#testing-your-provider")}>
             Testing your provider
           </a>

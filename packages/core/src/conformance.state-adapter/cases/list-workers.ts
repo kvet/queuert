@@ -379,6 +379,45 @@ export const listWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
+      name: "filters by the database clock while the process clock runs ahead",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const workerId = stateAdapter.config.generateWorkerId();
+        yield* step(
+          stateAdapter.startWorker({
+            workerId,
+            typeNames: [],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+
+        const processNow = Date.now;
+        Date.now = () => processNow() + 600_000;
+        try {
+          const live = yield* step(
+            stateAdapter.listWorkers({
+              expired: false,
+              orderDirection: "asc",
+              page: { limit: 10 },
+            }),
+          );
+          const expired = yield* step(
+            stateAdapter.listWorkers({ expired: true, orderDirection: "asc", page: { limit: 10 } }),
+          );
+          assert.deepEqual(
+            live.items.map((worker) => worker.id),
+            [workerId],
+          );
+          assert.deepEqual(expired.items, []);
+        } finally {
+          Date.now = processNow;
+        }
+      }),
+    },
+    {
       name: "filters by whether the lease expired",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());

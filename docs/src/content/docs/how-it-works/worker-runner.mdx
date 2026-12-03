@@ -112,7 +112,7 @@ A running job is live exactly while the worker named by its `attemptBy` holds a 
 
 Both fields are required when `leaseConfig` is passed. Leaving `leaseConfig` out uses `{ durationMs: 60_000, heartbeatMs: 15_000 }`.
 
-One heartbeat per worker renews the lease every `heartbeatMs`, however many attempts it runs. Each renewal, `extendWorkerLease`, is one atomic write that sets the lease to `durationMs` from the database's current time (`statement_timestamp()` on PostgreSQL), and matches only while the lease is still live and the row is the one this registration created: an expired lease cannot be renewed. A renewal that finds the row gone, expired or created by another registration loses the lease. A renewal that throws is retried on the next tick.
+One heartbeat per worker renews the lease every `heartbeatMs`, however many attempts it runs. Each renewal, `extendWorkerLease`, is one atomic write that sets the lease to `durationMs` from the database's current time (`statement_timestamp()` on PostgreSQL, `TIME` on Redis), and matches only while the lease is still live and the row is the one this registration created: an expired lease cannot be renewed. A renewal that finds the row gone, expired or created by another registration loses the lease. A renewal that throws is retried on the next tick.
 
 **Claims are gated on the lease.** `startJobAttempts` claims nothing unless the row this registration created exists with a live lease in database time, so a worker whose lease expired cannot start new attempts even before it notices.
 

@@ -355,6 +355,7 @@ export const createPgStateProviderConformanceContext = ({
   withNonTransactionContext,
   withSavepoint,
   stateAdapterOptions,
+  sharesProcessClock,
 }: Parameters<
   typeof createPgStateProviderConformanceCases
 >[0]): PgStateProviderConformanceContext => {
@@ -384,6 +385,7 @@ export const createPgStateProviderConformanceContext = ({
     createStateProvider,
     withNonTransactionContext,
     withSavepoint,
+    sharesProcessClock,
     createStateAdapter: async () => {
       await migrate();
       const stateProvider = await createStateProvider();
@@ -489,6 +491,14 @@ export const createPgStateProviderConformanceCases = (options: {
    * @defaultValue false
    */
   singleConnection?: boolean;
+  /**
+   * Whether the database shares this process's clock (`Date.now`), such as PGlite running in
+   * the process. The cases that check a worker's lease follows the database clock while the
+   * process clock is off then pass without checking anything.
+   *
+   * @defaultValue false
+   */
+  sharesProcessClock?: boolean;
 }): ConformanceTestCase[] =>
   toConformanceTestCases(
     options.singleConnection === true

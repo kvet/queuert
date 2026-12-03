@@ -892,8 +892,8 @@ export const createRedisStateAdapter = ({
 
     getWorkers: async ({ txCtx, workerIds }) =>
       withRead(txCtx, async (tx) => {
-        const nowMs = Date.now();
         const values = await tx.getRecords(workerIds.map(keys.worker));
+        const nowMs = await tx.serverTimeMs();
         return values.map((value) =>
           value === undefined
             ? undefined
@@ -1273,7 +1273,8 @@ export const createRedisStateAdapter = ({
         const nowMs = now.getTime();
         const acquired: (StateJob & { hasBlockers: boolean })[] = [];
         const worker = await loadWorker(tx, workerId);
-        if (!worker || worker.token !== workerToken || !isLive(worker, nowMs)) return acquired;
+        if (!worker || worker.token !== workerToken || !isLive(worker, await tx.serverTimeMs()))
+          return acquired;
 
         let acquiredBatches = 0;
         while (acquiredBatches < limit) {
@@ -1475,12 +1476,12 @@ export const createRedisStateAdapter = ({
 
     startWorker: async ({ txCtx, workerId, typeNames, concurrency, leaseMs }) =>
       withFencedWrite(txCtx, async (tx) => {
-        const nowMs = Date.now();
         assertWellFormed("Worker id", workerId);
         for (const typeName of typeNames) assertWellFormed("Job type name", typeName);
         if ((await loadWorker(tx, workerId)) !== undefined) {
           throw new Error(`Worker id "${workerId}" already exists`);
         }
+        const nowMs = await tx.serverTimeMs();
         const worker: DbWorker = {
           id: workerId,
           typeNames: [...typeNames],
@@ -1495,8 +1496,8 @@ export const createRedisStateAdapter = ({
 
     extendWorkerLease: async ({ txCtx, workerId, workerToken, leaseMs }) =>
       withFencedWrite(txCtx, async (tx) => {
-        const nowMs = Date.now();
         const worker = await loadWorker(tx, workerId);
+        const nowMs = await tx.serverTimeMs();
         if (!worker || worker.token !== workerToken || !isLive(worker, nowMs)) return undefined;
         const renewed: DbWorker = { ...worker, leaseUntil: new Date(nowMs + leaseMs) };
         writeWorker(tx, worker, renewed);
@@ -1508,7 +1509,7 @@ export const createRedisStateAdapter = ({
         const worker = await loadWorker(tx, workerId);
         if (!worker || worker.token !== workerToken) return undefined;
         writeWorker(tx, worker, undefined);
-        return workerInfo(worker, Date.now());
+        return workerInfo(worker, await tx.serverTimeMs());
       }),
 
     getChainTypeNames: async ({ txCtx }) =>
@@ -1570,7 +1571,7 @@ export const createRedisStateAdapter = ({
 
     countWorkers: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) => {
-        const nowMs = Date.now();
+        const nowMs = await tx.serverTimeMs();
         const counts = await tx.zcountMany(
           filters.map(({ typeName, expired }) => ({
             key: typeName === undefined ? keys.workerLeases : keys.workerLeasesOfType(typeName),
@@ -1675,7 +1676,7 @@ export const createRedisStateAdapter = ({
 
     listWorkers: async ({ txCtx, typeName, expired, orderDirection, page }) =>
       withRead(txCtx, async (tx) => {
-        const nowMs = Date.now();
+        const nowMs = await tx.serverTimeMs();
         const workers: DbWorker[] = [];
         const members: ZsetMember[] = [];
         const batchSize = scanBatchSize(page.limit);

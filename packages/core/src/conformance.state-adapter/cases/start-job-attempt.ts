@@ -961,6 +961,55 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
       }),
     },
     {
+      name: "claims for a live worker while the process clock runs ahead of the database",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["gate-clock-ahead"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [createdChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "gate-clock-ahead",
+                  input: null,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const processNow = Date.now;
+        Date.now = () => processNow() + 600_000;
+        try {
+          const claimed = yield* step(
+            stateAdapter.startJobAttempts({
+              workerId: worker.id,
+              workerToken: worker.token,
+              batchLimits: { "gate-clock-ahead": 1 },
+              limit: 1,
+            }),
+          );
+          assert.deepEqual(
+            claimed.map((job) => job.id),
+            [createdChain.head.id],
+          );
+        } finally {
+          Date.now = processNow;
+        }
+      }),
+    },
+    {
       name: "claims nothing after the worker stopped",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());

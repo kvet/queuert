@@ -52,6 +52,34 @@ export const startWorkerGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
+      name: "sets the lease from the database clock while the process clock runs behind it",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const workerId = stateAdapter.config.generateWorkerId();
+        const before = Date.now();
+        const processNow = Date.now;
+        Date.now = () => processNow() - 600_000;
+        try {
+          yield* step(
+            stateAdapter.startWorker({
+              workerId,
+              typeNames: ["send-welcome-email"],
+              concurrency: 1,
+              leaseMs: 60_000,
+            }),
+          );
+        } finally {
+          Date.now = processNow;
+        }
+
+        const [worker] = yield* step(stateAdapter.getWorkers({ workerIds: [workerId] }));
+        assert.equal(worker!.expired, false);
+        assert.ok(worker!.leaseUntil.getTime() >= before + 60_000 - 1_000);
+      }),
+    },
+    {
       name: "rejects a worker id that already has a row, even one whose lease expired",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());

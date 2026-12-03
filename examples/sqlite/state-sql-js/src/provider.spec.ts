@@ -18,6 +18,7 @@ describe("sqlite/state-sql-js provider conformance", () => {
     mode: "async",
     createStateProvider: async () => createSqlJsStateProvider({ db, lock }),
     withNonTransactionContext: async (fn) => fn({ db }),
+    sharesProcessClock: true,
   });
 
   afterAll(() => {

@@ -14,6 +14,7 @@ describe("postgresql/state-pglite provider conformance", () => {
     createStateProvider: async () => createPgliteStateProvider({ pglite }),
     withNonTransactionContext: async (fn) => fn({ pglite }),
     singleConnection: true,
+    sharesProcessClock: true,
   });
 
   beforeAll(async () => {

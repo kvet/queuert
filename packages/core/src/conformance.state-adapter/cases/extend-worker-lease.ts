@@ -42,6 +42,41 @@ export const extendWorkerLeaseGroup: ConformanceGroup<StateAdapterConformanceCon
       }),
     },
     {
+      name: "renews the lease from the database clock while the process clock runs behind it",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const started = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: [],
+            concurrency: 1,
+            leaseMs: 10_000,
+          }),
+        );
+
+        const before = Date.now();
+        const processNow = Date.now;
+        Date.now = () => processNow() - 600_000;
+        try {
+          yield* step(
+            stateAdapter.extendWorkerLease({
+              workerId: started.id,
+              workerToken: started.token,
+              leaseMs: 120_000,
+            }),
+          );
+        } finally {
+          Date.now = processNow;
+        }
+
+        const [worker] = yield* step(stateAdapter.getWorkers({ workerIds: [started.id] }));
+        assert.equal(worker!.expired, false);
+        assert.ok(worker!.leaseUntil.getTime() >= before + 120_000 - 1_000);
+      }),
+    },
+    {
       name: "renews inside a transaction",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());

@@ -33,6 +33,32 @@ export const getWorkersGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
+      name: "tells whether a lease expired by the database clock while the process clock runs ahead",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, sharesProcessClock }) {
+        if (sharesProcessClock === true) return;
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const workerId = stateAdapter.config.generateWorkerId();
+        yield* step(
+          stateAdapter.startWorker({
+            workerId,
+            typeNames: ["send-welcome-email"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+
+        const processNow = Date.now;
+        Date.now = () => processNow() + 600_000;
+        try {
+          const [worker] = yield* step(stateAdapter.getWorkers({ workerIds: [workerId] }));
+          assert.equal(worker!.expired, false);
+        } finally {
+          Date.now = processNow;
+        }
+      }),
+    },
+    {
       name: "returns workers in input order with their type names and concurrency",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
