@@ -22,16 +22,25 @@ export const jobTypeNamesQuery = () =>
     queryFn: async ({ signal }) => serverFns.getJobTypeNames({ signal }),
   });
 
+export const registryQuery = () =>
+  queryOptions({
+    queryKey: ["registry"],
+    queryFn: async ({ signal }) => serverFns.getRegistry({ signal }),
+    staleTime: 600_000,
+  });
+
 export const chainTypesQuery = () =>
   queryOptions({
     queryKey: ["chains", "types"],
-    queryFn: async ({ signal }) => loadChainTypes(signal),
+    queryFn: async ({ signal }) =>
+      loadChainTypes(signal, await queryClient.query(registryQuery()).catch(() => undefined)),
   });
 
 export const jobTypesQuery = () =>
   queryOptions({
     queryKey: ["jobs", "types"],
-    queryFn: async ({ signal }) => loadJobTypes(signal),
+    queryFn: async ({ signal }) =>
+      loadJobTypes(signal, await queryClient.query(registryQuery()).catch(() => undefined)),
   });
 
 export const workerCountsQuery = () =>

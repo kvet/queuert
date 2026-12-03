@@ -60,6 +60,25 @@ describe("valibot adapter conformance", () => {
             output: v.object({ handled: v.boolean() }),
           },
         }),
+      buildUnion: () =>
+        createValibotJobTypes({
+          route: {
+            entry: true,
+            input: v.object({ id: v.string() }),
+            continueWith: v.union([
+              v.object({ typeName: v.literal("ship") }),
+              v.object({ typeName: v.literal("refund") }),
+            ]),
+          },
+          ship: {
+            input: v.object({ id: v.string() }),
+            output: v.object({ done: v.boolean() }),
+          },
+          refund: {
+            input: v.object({ id: v.string() }),
+            output: v.object({ done: v.boolean() }),
+          },
+        }),
     },
     blockers: {
       buildNominal: () =>
@@ -85,6 +104,31 @@ describe("valibot adapter conformance", () => {
             blockers: v.array(v.object({ input: v.object({ token: v.string() }) })),
           },
           auth: {
+            entry: true,
+            input: v.object({ token: v.string() }),
+            output: v.object({ userId: v.string() }),
+          },
+        }),
+      buildPrefixedRest: () =>
+        createValibotJobTypes({
+          main: {
+            entry: true,
+            input: v.object({ id: v.string() }),
+            output: v.object({ done: v.boolean() }),
+            blockers: v.tupleWithRest(
+              [
+                v.object({ typeName: v.literal("audit") }),
+                v.object({ typeName: v.literal("auth") }),
+              ],
+              v.object({ typeName: v.literal("auth") }),
+            ),
+          },
+          auth: {
+            entry: true,
+            input: v.object({ token: v.string() }),
+            output: v.object({ userId: v.string() }),
+          },
+          audit: {
             entry: true,
             input: v.object({ token: v.string() }),
             output: v.object({ userId: v.string() }),

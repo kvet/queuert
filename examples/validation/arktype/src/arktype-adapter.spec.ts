@@ -60,6 +60,22 @@ describe("arktype adapter conformance", () => {
             output: type({ handled: "boolean" }),
           },
         }),
+      buildUnion: () =>
+        createArkTypeJobTypes({
+          route: {
+            entry: true,
+            input: type({ id: "string" }),
+            continueWith: type({ typeName: "'ship'" }).or({ typeName: "'refund'" }),
+          },
+          ship: {
+            input: type({ id: "string" }),
+            output: type({ done: "boolean" }),
+          },
+          refund: {
+            input: type({ id: "string" }),
+            output: type({ done: "boolean" }),
+          },
+        }),
     },
     blockers: {
       buildNominal: () =>
@@ -85,6 +101,30 @@ describe("arktype adapter conformance", () => {
             blockers: type({ input: { token: "string" } }).array(),
           },
           auth: {
+            entry: true,
+            input: type({ token: "string" }),
+            output: type({ userId: "string" }),
+          },
+        }),
+      buildPrefixedRest: () =>
+        createArkTypeJobTypes({
+          main: {
+            entry: true,
+            input: type({ id: "string" }),
+            output: type({ done: "boolean" }),
+            blockers: type([
+              { typeName: "'audit'" },
+              { typeName: "'auth'" },
+              "...",
+              type({ typeName: "'auth'" }).array(),
+            ]),
+          },
+          auth: {
+            entry: true,
+            input: type({ token: "string" }),
+            output: type({ userId: "string" }),
+          },
+          audit: {
             entry: true,
             input: type({ token: "string" }),
             output: type({ userId: "string" }),

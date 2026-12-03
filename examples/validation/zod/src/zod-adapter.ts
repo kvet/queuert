@@ -14,13 +14,22 @@
  * Each schema is compiled once with `z.compile`, so the parse that runs on every
  * job read and write takes Zod's generated fast path. A schema Zod cannot compile
  * keeps its regular parser.
+ *
+ * `describeJobType` reads each job type's entry flag and its input, output,
+ * `continueWith` and `blockers` schemas, giving its input and output schemas and
+ * the input shapes it references as JSON Schema, so tools such as the dashboard
+ * can draw the registry. It
+ * throws for a reference schema that is not an object with `typeName` or `input`
+ * (or a union of them), or a blockers schema that is not a tuple or an array.
  */
 
 import {
   type BaseJobTypeDefinitions,
+  type DescribedJobType,
   type JobTypesDefinitions,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
+  type JobTypeReferenceDescription,
   type JobTypes,
   type ValidatedJobTypeDefinitions,
   createJobTypes,
@@ -96,6 +105,58 @@ type InferZodJobTypes<T extends Record<string, ZodJobTypeSchema>> = {
   };
 };
 
+const typeNameValues = (schema: z.ZodType): string[] => {
+  if (schema instanceof z.ZodLiteral) return [...schema.values].map(String);
+  if (schema instanceof z.ZodEnum) return schema.options.map(String);
+  if (schema instanceof z.ZodUnion) {
+    return schema.options.flatMap((option) => typeNameValues(option as z.ZodType));
+  }
+  throw new Error(
+    "describeJobType: a typeName schema must be a literal, an enum or a union of them",
+  );
+};
+
+const describeReferences = (schema: z.ZodType): JobTypeReferenceDescription[] => {
+  if (schema instanceof z.ZodReadonly) return describeReferences(schema.def.innerType as z.ZodType);
+  if (schema instanceof z.ZodUnion) {
+    return schema.options.flatMap((option) => describeReferences(option as z.ZodType));
+  }
+  if (schema instanceof z.ZodObject) {
+    const typeName = schema.shape.typeName as z.ZodType | undefined;
+    if (typeName !== undefined)
+      return typeNameValues(typeName).map((value) => ({ typeName: value }));
+    if (schema.shape.input !== undefined) {
+      return [
+        { input: z.toJSONSchema(schema.shape.input as z.ZodType, { unrepresentable: "any" }) },
+      ];
+    }
+  }
+  throw new Error(
+    "describeJobType: a reference schema must be an object with typeName or input, or a union of them",
+  );
+};
+
+const describePositions = (
+  schema: z.ZodType | undefined,
+): { references: JobTypeReferenceDescription[]; rest: boolean }[] => {
+  if (schema === undefined) return [];
+  if (schema instanceof z.ZodReadonly) return describePositions(schema.def.innerType as z.ZodType);
+  if (schema instanceof z.ZodTuple) {
+    const rest = schema.def.rest as z.ZodType | null;
+    return [
+      ...schema.def.items.map((item) => ({
+        references: describeReferences(item as z.ZodType),
+        rest: false,
+      })),
+      ...(rest ? [{ references: describeReferences(rest), rest: true }] : []),
+    ];
+  }
+  if (schema instanceof z.ZodArray) {
+    return [{ references: describeReferences(schema.element as z.ZodType), rest: true }];
+  }
+  throw new Error("describeJobType: a blockers schema must be a tuple or an array");
+};
+
 /**
  * Create a Zod-based job type registry.
  *
@@ -103,6 +164,7 @@ type InferZodJobTypes<T extends Record<string, ZodJobTypeSchema>> = {
  * 1. Accepts Zod schemas for each job type
  * 2. Infers TypeScript types from the schemas
  * 3. Validates at runtime using Zod's .parse() method
+ * 4. Describes each job type from its schemas for tools that draw the registry
  *
  * Errors thrown by Zod are caught by the core registry and wrapped
  * in JobTypeValidationError with the appropriate error code.
@@ -193,6 +255,17 @@ export const createZodJobTypes = <
       } else if (blockers.length > 0) {
         throw new Error(`Job type "${typeName}" does not support blockers`);
       }
+    },
+
+    describeJobType: (typeName) => {
+      const schema = (schemas as Record<string, ZodJobTypeSchema>)[typeName];
+      return {
+        entry: schema.entry === true,
+        input: z.toJSONSchema(schema.input, { unrepresentable: "any" }),
+        output: schema.output ? z.toJSONSchema(schema.output, { unrepresentable: "any" }) : null,
+        continueWith: schema.continueWith ? describeReferences(schema.continueWith) : [],
+        blockers: describePositions(schema.blockers),
+      } as DescribedJobType<InferZodJobTypes<T>, JobTypesDefinitions<TExternal>>;
     },
   });
 };

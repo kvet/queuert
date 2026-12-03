@@ -51,6 +51,7 @@ export const TypeRow = (props: {
   due?: { count: CappedCount; oldestAgeMs: number | null };
   href: (filter?: { status?: AnyStatus; health?: TypeHealth }) => string;
   workers?: TypeWorkers;
+  notInRegistry?: boolean;
 }) => (
   <li class="relative px-4 py-3 hover:bg-surface-2/50">
     <RowLink href={appHref(props.href())} label={`Open ${props.typeName}`} />
@@ -59,6 +60,14 @@ export const TypeRow = (props: {
         <span class="min-w-0 truncate font-mono font-medium" title={props.typeName}>
           {props.typeName}
         </span>
+        <Show when={props.notInRegistry}>
+          <Chip
+            class="shrink-0"
+            title="The client's job types do not declare this name; its rows remain from a renamed or removed type"
+          >
+            not in registry
+          </Chip>
+        </Show>
         <Show when={props.workers}>
           {(workers) => <WorkersChip typeName={props.typeName} workers={workers()} />}
         </Show>

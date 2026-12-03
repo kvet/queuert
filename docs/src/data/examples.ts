@@ -457,7 +457,8 @@ export const examples: Example[] = [
   {
     name: "validation/zod",
     label: "Zod",
-    description: "Nominal and structural reference validation with Zod.",
+    description:
+      "Nominal and structural reference validation with Zod, with job types described for the dashboard.",
     runtime: "Node.js",
     services: [],
     files: ["src/zod-adapter.ts", "src/index.ts"],
@@ -466,7 +467,8 @@ export const examples: Example[] = [
   {
     name: "validation/valibot",
     label: "Valibot",
-    description: "Nominal and structural reference validation with Valibot.",
+    description:
+      "Nominal and structural reference validation with Valibot, with job types described for the dashboard.",
     runtime: "Node.js",
     services: [],
     files: ["src/valibot-adapter.ts", "src/index.ts"],
@@ -475,7 +477,8 @@ export const examples: Example[] = [
   {
     name: "validation/typebox",
     label: "TypeBox",
-    description: "Nominal and structural reference validation with TypeBox.",
+    description:
+      "Nominal and structural reference validation with TypeBox, with job types described for the dashboard.",
     runtime: "Node.js",
     services: [],
     files: ["src/typebox-adapter.ts", "src/index.ts"],
@@ -484,7 +487,8 @@ export const examples: Example[] = [
   {
     name: "validation/arktype",
     label: "ArkType",
-    description: "Nominal and structural reference validation with ArkType.",
+    description:
+      "Nominal and structural reference validation with ArkType, with job types described for the dashboard.",
     runtime: "Node.js",
     services: [],
     files: ["src/arktype-adapter.ts", "src/index.ts"],
@@ -493,7 +497,8 @@ export const examples: Example[] = [
   {
     name: "validation/codec-zod",
     label: "Zod codecs",
-    description: "A Zod 4 codec that carries a Date as an ISO string.",
+    description:
+      "A Zod 4 codec that carries a Date as an ISO string and describes its job types for the dashboard.",
     runtime: "Node.js",
     services: [],
     files: ["src/zod-codec-adapter.ts", "src/index.ts"],

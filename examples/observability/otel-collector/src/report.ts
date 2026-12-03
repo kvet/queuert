@@ -14,7 +14,7 @@ const parsePrometheus = (text: string): Sample[] =>
   });
 
 const seriesKey = (sample: Sample): string =>
-  `${sample.name}${JSON.stringify(Object.entries(sample.labels).toSorted())}`;
+  `${sample.name}${JSON.stringify(Object.entries(sample.labels).toSorted(([a], [b]) => a.localeCompare(b)))}`;
 
 export const readMetrics = async (metricsUrl: string): Promise<Sample[]> =>
   parsePrometheus(await fetch(metricsUrl).then(async (response) => response.text()));

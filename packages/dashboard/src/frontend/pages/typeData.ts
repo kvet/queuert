@@ -1,7 +1,9 @@
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
+import type { JobTypeDescription, JobTypesDescription } from "queuert";
 
 import { serverFns } from "../api.ts";
 import type { CappedCount } from "../domain/counts.ts";
+import { isNotInRegistry } from "../domain/registryGraph.ts";
 import { type TypeWorkers, isStrandedType } from "../domain/workers.ts";
 
 const COUNT_CHUNK = 50;
@@ -10,6 +12,7 @@ export type TypeHealth = "failing" | "overdue";
 
 export type TypeEntry<TStatus extends string> = {
   typeName: string;
+  notInRegistry?: boolean;
   counts: { status: TStatus; count: CappedCount }[];
   health: { health: TypeHealth; count: CappedCount }[];
   due?: { count: CappedCount; oldestAgeMs: number | null };
@@ -33,25 +36,75 @@ export const toStatusCounts = <TStatus extends string>(
 ): { status: TStatus; count: CappedCount }[] =>
   statuses.map((status) => ({ status, count: entry[status] }));
 
-export const loadChainTypes = async (signal: AbortSignal): Promise<TypeEntry<AnyStatus>[]> => {
+const ZERO: CappedCount = { count: 0, hasMore: false };
+
+export const registryNames = (
+  registry: JobTypesDescription | undefined,
+  stored: readonly string[],
+  only: (description: JobTypeDescription) => boolean,
+  includeUndescribed: boolean,
+) => {
+  if (registry === undefined) return { idle: [], notInRegistry: () => false };
+  const registered = new Set([
+    ...registry.jobTypes.map((description) => description.typeName),
+    ...registry.undescribedTypeNames,
+  ]);
+  const storedSet = new Set(stored);
+  return {
+    idle: [
+      ...registry.jobTypes.filter(only).map((description) => description.typeName),
+      ...(includeUndescribed ? registry.undescribedTypeNames : []),
+    ].filter((typeName) => !storedSet.has(typeName)),
+    notInRegistry: (typeName: string) =>
+      isNotInRegistry(
+        { registered, hasTypeScriptOnlySlices: registry.hasTypeScriptOnlySlices },
+        typeName,
+      ),
+  };
+};
+
+export const loadChainTypes = async (
+  signal: AbortSignal,
+  registry: JobTypesDescription | undefined,
+): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getChainTypeNames({ signal });
   const counts = await chunked(names, async (chunk) =>
     serverFns.countChains({ data: { typeNames: chunk }, signal }),
   );
-  return counts.map((entry) => ({
-    typeName: entry.typeName,
-    counts: toStatusCounts(CHAIN_STATUSES, entry),
-    health: entry.overdue === null ? [] : [{ health: "overdue" as const, count: entry.overdue }],
-  }));
+  const { idle, notInRegistry } = registryNames(
+    registry,
+    names,
+    (description) => description.entry,
+    false,
+  );
+  return [
+    ...counts.map((entry) => ({
+      typeName: entry.typeName,
+      notInRegistry: notInRegistry(entry.typeName),
+      counts: toStatusCounts(CHAIN_STATUSES, entry),
+      health: entry.overdue === null ? [] : [{ health: "overdue" as const, count: entry.overdue }],
+    })),
+    ...idle.map((typeName) => ({
+      typeName,
+      notInRegistry: false,
+      counts: CHAIN_STATUSES.map((status) => ({ status, count: ZERO })),
+      health: [],
+    })),
+  ];
 };
 
-export const loadJobTypes = async (signal: AbortSignal): Promise<TypeEntry<AnyStatus>[]> => {
+export const loadJobTypes = async (
+  signal: AbortSignal,
+  registry: JobTypesDescription | undefined,
+): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getJobTypeNames({ signal });
-  const counts = await chunked(names, async (chunk) =>
+  const { idle, notInRegistry } = registryNames(registry, names, () => true, true);
+  const counts = await chunked([...names, ...idle], async (chunk) =>
     serverFns.countJobs({ data: { typeNames: chunk }, signal }),
   );
   return counts.map((entry) => ({
     typeName: entry.typeName,
+    notInRegistry: notInRegistry(entry.typeName),
     counts: toStatusCounts(JOB_STATUSES, entry),
     health: entry.failing === null ? [] : [{ health: "failing" as const, count: entry.failing }],
     due: { count: entry.due, oldestAgeMs: entry.oldestDueAgeMs },

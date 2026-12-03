@@ -9,6 +9,7 @@ import { EmptyState, buttonClass } from "../ui/kit.tsx";
 import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
 import { toStatusCounts } from "./typeData.ts";
+import { JobTypeHeader } from "./TypeHeaders.tsx";
 import { jobKind } from "./Types.tsx";
 
 const orderByOptionsFor = (
@@ -70,6 +71,7 @@ const JobListForType = (props: { typeName: string }) => {
         typeName={props.typeName}
         typeNames={typeNames.isSuccess ? typeNames.data : undefined}
       />
+      <JobTypeHeader typeName={props.typeName} />
       <FilterBar>
         <StatusFilter
           path="/jobs"

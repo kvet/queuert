@@ -23,6 +23,7 @@ export const wrapJobTypesWithLogging = <TJobTypeDefinitions>({
 
   return {
     getTypeNames: () => jobTypes.getTypeNames(),
+    describeJobType: (typeName) => jobTypes.describeJobType(typeName),
     validateEntry: wrap(jobTypes.validateEntry),
     encodeInput: wrap(jobTypes.encodeInput),
     decodeInput: wrap(jobTypes.decodeInput),

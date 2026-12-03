@@ -60,6 +60,25 @@ describe("typebox adapter conformance", () => {
             output: Type.Object({ handled: Type.Boolean() }),
           },
         }),
+      buildUnion: () =>
+        createTypeBoxJobTypes({
+          route: {
+            entry: true,
+            input: Type.Object({ id: Type.String() }),
+            continueWith: Type.Union([
+              Type.Object({ typeName: Type.Literal("ship") }),
+              Type.Object({ typeName: Type.Literal("refund") }),
+            ]),
+          },
+          ship: {
+            input: Type.Object({ id: Type.String() }),
+            output: Type.Object({ done: Type.Boolean() }),
+          },
+          refund: {
+            input: Type.Object({ id: Type.String() }),
+            output: Type.Object({ done: Type.Boolean() }),
+          },
+        }),
     },
     blockers: {
       buildNominal: () =>

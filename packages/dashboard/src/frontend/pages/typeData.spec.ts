@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { narrowToHealth, narrowToStatuses, needsAttention } from "./typeData.ts";
+import { narrowToHealth, narrowToStatuses, needsAttention, registryNames } from "./typeData.ts";
 
 const count = (value: number) => ({ count: value, hasMore: false });
 
@@ -130,5 +130,50 @@ describe("needsAttention", () => {
         workers: { live: 2, expired: 0, stranded: false },
       }),
     ).toBe(false);
+  });
+});
+
+describe("registryNames", () => {
+  const registry = {
+    jobTypes: [
+      {
+        typeName: "orders.process",
+        entry: true,
+        input: {},
+        output: null,
+        continueWith: [],
+        blockers: [],
+      },
+      {
+        typeName: "orders.ship",
+        entry: false,
+        input: {},
+        output: {},
+        continueWith: [],
+        blockers: [],
+      },
+    ],
+    undescribedTypeNames: ["reports.nightly"],
+    hasTypeScriptOnlySlices: false,
+  };
+
+  it("lists the declared types with no rows and tags stored names the registry does not declare", () => {
+    const { idle, notInRegistry } = registryNames(
+      registry,
+      ["orders.process", "legacy.import"],
+      () => true,
+      true,
+    );
+
+    expect(idle).toEqual(["orders.ship", "reports.nightly"]);
+    expect(notInRegistry("legacy.import")).toBe(true);
+    expect(notInRegistry("orders.process")).toBe(false);
+  });
+
+  it("lists only stored names, untagged, when the registry could not be read", () => {
+    const { idle, notInRegistry } = registryNames(undefined, ["legacy.import"], () => true, true);
+
+    expect(idle).toEqual([]);
+    expect(notInRegistry("legacy.import")).toBe(false);
   });
 });

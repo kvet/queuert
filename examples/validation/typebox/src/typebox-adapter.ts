@@ -11,15 +11,24 @@
  * The stored form equals the runtime form, so one check serves as both encoder and
  * decoder and returns the value unchanged; transforms (`Type.Transform`) are not
  * applied. Use a codec adapter such as `examples/validation/codec-zod` when the two forms differ.
+ *
+ * `describeJobType` reads each job type's entry flag and its input, output,
+ * `continueWith` and `blockers` schemas, giving its input and output schemas and
+ * the input shapes it references as JSON Schema, so tools such as the dashboard
+ * can draw the registry. It
+ * throws for a reference schema that is not an object with `typeName` or `input`
+ * (or a union of them), or a blockers schema that is not a tuple or an array.
  */
 
 import type { Static, TSchema } from "@sinclair/typebox";
 import { type TypeCheck, type ValueErrorIterator, TypeCompiler } from "@sinclair/typebox/compiler";
 import {
   type BaseJobTypeDefinitions,
+  type DescribedJobType,
   type JobTypesDefinitions,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
+  type JobTypeReferenceDescription,
   type JobTypes,
   type ValidatedJobTypeDefinitions,
   createJobTypes,
@@ -128,6 +137,53 @@ const parse = (check: TypeCheck<TSchema>, data: unknown): unknown => {
   throw new TypeBoxValidationError(`Validation failed: ${messages}`, check.Errors(data));
 };
 
+type JsonSchemaNode = {
+  const?: unknown;
+  enum?: readonly unknown[];
+  anyOf?: readonly JsonSchemaNode[];
+  properties?: Record<string, JsonSchemaNode>;
+  items?: JsonSchemaNode | readonly JsonSchemaNode[];
+};
+
+const typeNameValues = (schema: JsonSchemaNode): string[] => {
+  if (typeof schema.const === "string") return [schema.const];
+  if (schema.enum) return schema.enum.map(String);
+  if (schema.anyOf) return schema.anyOf.flatMap(typeNameValues);
+  throw new Error(
+    "describeJobType: a typeName schema must be a literal, an enum or a union of them",
+  );
+};
+
+const describeReferences = (schema: JsonSchemaNode): JobTypeReferenceDescription[] => {
+  if (schema.anyOf) return schema.anyOf.flatMap(describeReferences);
+  if (schema.properties) {
+    const typeName = schema.properties.typeName;
+    if (typeName !== undefined)
+      return typeNameValues(typeName).map((value) => ({ typeName: value }));
+    if (schema.properties.input !== undefined) {
+      return [{ input: JSON.parse(JSON.stringify(schema.properties.input)) as object }];
+    }
+  }
+  throw new Error(
+    "describeJobType: a reference schema must be an object with typeName or input, or a union of them",
+  );
+};
+
+const describePositions = (
+  schema: JsonSchemaNode | undefined,
+): { references: JobTypeReferenceDescription[]; rest: boolean }[] => {
+  if (schema === undefined) return [];
+  if (schema.items === undefined) {
+    throw new Error("describeJobType: a blockers schema must be a tuple or an array");
+  }
+  return Array.isArray(schema.items)
+    ? schema.items.map((item: JsonSchemaNode) => ({
+        references: describeReferences(item),
+        rest: false,
+      }))
+    : [{ references: describeReferences(schema.items as JsonSchemaNode), rest: true }];
+};
+
 /**
  * Create a TypeBox-based job type registry.
  *
@@ -135,6 +191,7 @@ const parse = (check: TypeCheck<TSchema>, data: unknown): unknown => {
  * 1. Accepts TypeBox schemas for each job type
  * 2. Infers TypeScript types from the schemas
  * 3. Validates at runtime with schemas compiled by TypeBox's TypeCompiler
+ * 4. Describes each job type from its schemas for tools that draw the registry
  *
  * Errors thrown by TypeBox are caught by the core registry and wrapped
  * in JobTypeValidationError with the appropriate error code.
@@ -227,6 +284,19 @@ export const createTypeBoxJobTypes = <
       } else if (blockers.length > 0) {
         throw new Error(`Job type "${typeName}" does not support blockers`);
       }
+    },
+
+    describeJobType: (typeName) => {
+      const schema = (schemas as Record<string, TypeBoxJobTypeSchema>)[typeName];
+      return {
+        entry: schema.entry === true,
+        input: JSON.parse(JSON.stringify(schema.input)) as object,
+        output: schema.output ? (JSON.parse(JSON.stringify(schema.output)) as object) : null,
+        continueWith: schema.continueWith
+          ? describeReferences(schema.continueWith as JsonSchemaNode)
+          : [],
+        blockers: describePositions(schema.blockers as JsonSchemaNode | undefined),
+      } as DescribedJobType<InferTypeBoxJobTypes<T>, JobTypesDefinitions<TExternal>>;
     },
   });
 };

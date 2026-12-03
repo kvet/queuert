@@ -156,6 +156,7 @@ export const mergeJobTypes = <const TSlices extends readonly [JobTypes<any>, ...
 
   return {
     getTypeNames: () => [...typeNameMap.keys()],
+    describeJobType: (typeName) => typeNameMap.get(typeName)?.describeJobType(typeName),
     validateEntry: (typeName) => {
       route(
         typeName,

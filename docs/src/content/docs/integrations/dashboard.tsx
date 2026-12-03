@@ -100,7 +100,7 @@ const Page = () => (
         {
           name: "Home page",
           description:
-            "Totals across all chain and job types and workers with their health: overdue chains, due jobs and the oldest one's wait, failing jobs, job types with due jobs and no live worker, workers that lost their lease and how busy the live workers are; and the types of each kind that need attention, then the busiest.",
+            "Totals across all chain and job types and workers with their health: overdue chains, due jobs and the oldest one's wait, failing jobs, job types with due jobs and no live worker, workers that lost their lease and how busy the live workers are; and a zoomable map of chain types with their health, steps and dependencies.",
         },
         {
           name: "Chain and job types",
@@ -110,16 +110,17 @@ const Page = () => (
         {
           name: "Chain and job lists",
           description:
-            "One type at a time, with status, health and role filters, sorting, and input and output previews on every row.",
+            "One type at a time, with status, health and role filters, sorting, and input and output previews on every row, and, for described job types, the chain type's steps with health per step.",
         },
         {
           name: "Chain detail",
           description:
-            "The chain's jobs in sequence, the blockers each job waited on, and the jobs in other chains that wait on this chain.",
+            "The chain's run as a timeline, its jobs in sequence, the blockers each job waited on, and the jobs in other chains that wait on this chain.",
         },
         {
           name: "Job detail",
-          description: "Input, output, the last error, attempt info, and the continuation link.",
+          description:
+            "Input, output, the last error, attempt info, the continuation link, and a link to its row in the chain's run.",
         },
         {
           name: "Workers",
@@ -174,17 +175,46 @@ const Page = () => (
       the types or workers it counts.
     </p>
     <p>
-      Two lists show five chain types with running chains and five job types with unfinished
-      (blocked, pending or running) jobs: first the types with failing jobs, overdue chains, or due
-      jobs and no live worker, then the ones with the most of that work. Types with none of that
-      work are left out; each row shows a chip for every status with a non-zero count, completed
-      included, its due, failing and overdue chips, and each job type its workers chip. Counts stop
-      at the state adapter's{" "}
+      Counts stop at the state adapter's{" "}
       <a href={siteHref("/api/core/type-aliases/stateadapterconfig/")}>
         <code>countCap</code>
       </a>{" "}
       (10,000 by default) per type and status, so a total that includes a capped count is shown as a
       lower bound (<code>≥</code>).
+    </p>
+    <p>
+      Below the status panel, a map draws a tile for each chain type the registry describes (its
+      entry types) and each chain type name already stored, grouped into domains by the part of the
+      name before the first <code>.</code>, <code>:</code> or <code>/</code> (<code>orders</code> in{" "}
+      <code>orders.process</code>), with names that have none under <em>other</em>, and laid out in
+      name order, so a type keeps its place between visits. A tile's size is the number of job types
+      only its chain reaches, and its left edge carries its health: red when one of its job types is
+      failing or has due jobs and no live worker, amber when it has overdue chains, and violet when
+      it waits on a chain type that is red. Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at
+      the pointer, dragging pans, the <strong>+</strong>, <strong>−</strong> and{" "}
+      <strong>Fit</strong> buttons zoom from the center, and clicking a domain's name or
+      double-clicking a tile flies to it; <kbd>Esc</kbd> resets. Zooming only magnifies, and details
+      appear as tiles grow: the name, then its running count and health, then its steps as a small
+      graph, red where a job type is failing or has due jobs and no live worker, and violet where it
+      has blocked jobs. Dependencies are dashed violet arcs from the chain type a step waits on to
+      that step. Zoomed out, hovering, focusing or selecting a tile draws its arcs and dims the
+      unrelated tiles, and hovering a domain's name does the same for all its chain types; zoomed
+      in, or with <strong>All dependencies</strong>, every arc in view is drawn, and an arc whose
+      other end is off screen ends in a chip that flies there. A breadcrumb follows the view, a
+      minimap shows it once zoomed, and the zoom and position are kept in the URL. Clicking a tile
+      selects it: under the map it shows its counts, its health and the chain types it waits on and
+      unblocks, each a link that flies to it, and <strong>Open chain type</strong>. The filter box
+      and the <strong>Problems only</strong>, failing, no live workers and overdue chips dim the
+      tiles that don't match and never move one. Sizes, steps and dependencies come from the
+      registry's runtime description (see{" "}
+      <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
+        runtime description
+      </a>
+      ), which the validation adapters provide; a chain type the registry does not describe, such as
+      one declared only in TypeScript, is sized as one job type and shows only its own health.
+      Stored chain types the registry does not declare are listed under the map as{" "}
+      <em>Not in registry</em> chips rather than drawn, unless some job types are declared only in
+      TypeScript.
     </p>
 
     <h3>Chain and job types</h3>
@@ -207,6 +237,13 @@ const Page = () => (
       the page to the types with any, or to the job types with due jobs and no live worker. The
       filter is left out when it has nothing to offer.
     </p>
+    <p>
+      When the registry knows its type names, the job type list also shows the declared job types
+      that have no rows yet, and the chain type list the described entry types, with zero counts; a
+      stored name the job types do not declare is tagged <em>not in registry</em>. When some job
+      types are declared only in TypeScript, the page says those show once they have rows, and no
+      stored name is tagged <em>not in registry</em>.
+    </p>
 
     <h3>Chain list</h3>
     <DashboardDemo view="chains-list" title="Dashboard chain list" />
@@ -220,28 +257,72 @@ const Page = () => (
       overdue for an overdue chain, and one-line input and output previews below. More rows load as
       you scroll.
     </p>
+    <p>
+      When the registry describes its job types, the list opens with the chain type's{" "}
+      <strong>Steps</strong>: one card per job type, left to right from a start dot, with the
+      longest route to a completion on the first row, detours below it, a ringed dot after a job
+      type that can complete the chain, a <em>repeats</em> arc on one that continues to itself and
+      an edge under the cards back to an earlier step that a job type continues to. Each card shows
+      its blocked, pending and running jobs as a bar and a count line, and a health line: failing,
+      due jobs, no live worker, or waiting on a chain type that needs attention, or, for a job type
+      several chain types share, the others it appears in. Its left edge is red, amber or violet to
+      match. The chain types a job type waits on sit in a lane above it as dashed violet cards with
+      their own health, joined to it by dashed edges labelled with how many it waits for. A blocker
+      position that accepts chains by input gets a card for <em>any chain type</em> whose input
+      fits, showing the shape it accepts, and a job type with more than four cards shows the first
+      three and a <em>+N more</em> card that shows the rest. Hovering or focusing a card lights its
+      edges; a job type opens its job list and a chain type its chain list. The panel's corner names
+      the chain types that wait on this one. For job types the registry does not describe, a note in
+      place of the steps links to the runtime description. Below the steps, a line shows the input
+      and output schemas of the hovered or focused step, or else of the job list's own job type, as
+      TypeScript-like shapes, with <em>none, it continues</em> for a job type that declares no
+      output.
+    </p>
 
     <h3>Chain detail</h3>
     <DashboardDemo view="chain-detail" title="Dashboard chain detail" />
     <p>
-      Shows one chain with its jobs as a vertical sequence, oldest first. Each job shows its status,
-      how many attempts in a row failed, the last error and attempt count if it was rescheduled
-      after an error (with a <strong>Run now</strong> button while the next attempt is still
-      scheduled), and the blocker chains it waits on (or waited on) with a "done / total" count. A
-      job rescheduled with a reason shows that reason. The header marks an overdue chain and a
-      failing current job. Expand <strong>Details</strong> to see a job's input and, for the tail
-      job, its output. Runs of three or more repeated completed jobs of the same type are folded
-      into one item that can be expanded.
+      Shows one chain. Its <strong>Run</strong> box draws the chain's jobs over time: one row per
+      job, numbered in run order, with a status square, the job type, notes such as the attempt
+      count, how long it waited on blockers or when it runs next, and its duration. Clicking a row
+      opens the job. Each bar is split into the phases its stored times prove: blocked until its
+      last blocker chain completed, earlier attempts (their timing is not stored), waiting for its
+      schedule, and queued and ran, or running, pending or scheduled while it is unfinished, and a
+      job completed by no worker shows one <em>completed without a worker</em> phase; a red mark
+      shows where an attempt ended with an error. Three or more completed jobs of the same type fold
+      into one row with a tick per job, which also takes in the next job when it has the same type
+      and no blockers and notes <em>next poll in …</em> while that job waits for its schedule. Under
+      a job that waited on blockers, one row per blocker chain shows its chain type, status and
+      duration, marks the one that finished last and connects it to the moment the job was
+      unblocked, and marks one that started before the box begins as{" "}
+      <em>started before this run</em>; expanding a blocker row lists that chain's jobs. A job with
+      more than six blocker chains shows the first five and the one that finished last, with the
+      rest a click away, and a blocker chain whose type none of the job's declared blocker positions
+      names is shown in red. Long quiet stretches are compressed into a labelled break, and a
+      running chain shows a line at the current time. The box covers the first loaded jobs and the
+      current one, with a labelled gap for the jobs in between that loads more on request.{" "}
+      <code>?job=</code> in the URL loads jobs until that job's row is in the box and highlights it.
+    </p>
+    <p>
+      Below it, <strong>Jobs</strong> lists the chain's jobs as a vertical sequence, oldest first.
+      Each job shows its status, how many attempts in a row failed, the last error and attempt count
+      if it was rescheduled after an error (with a <strong>Run now</strong> button while the next
+      attempt is still scheduled), and the blocker chains it waits on (or waited on) with a "done /
+      total" count. A job rescheduled with a reason shows that reason. Expand{" "}
+      <strong>Details</strong> to see a job's input and, for the tail job, its output. Three or more
+      repeated completed jobs of the same type in a row are folded into one item that can be
+      expanded.
     </p>
     <p>
       While the chain runs, its header names the current job and that job's status, since a running
-      chain may be waiting on a blocked or pending job. The page reads top to bottom: the chain's
-      details, its input, its output once it completes, <strong>Blocked jobs</strong>, and the
-      chain's jobs. <strong>Blocked jobs</strong> lists jobs in other chains that declared this
-      chain as a blocker. Those jobs keep that reference even after they finish, and a chain cannot
-      be deleted while any job still references it: the delete dialog says so up front and names the
-      job whose chain must be deleted first. Long job sequences and blocked-job lists load more as
-      you scroll.
+      chain may be waiting on a blocked or pending job, and marks an overdue chain and a failing
+      current job. The page reads top to bottom: the chain's details with a link to its chain type's
+      steps, its <strong>Run</strong>, its input, its output once it completes,{" "}
+      <strong>Blocked jobs</strong>, and the chain's <strong>Jobs</strong>.{" "}
+      <strong>Blocked jobs</strong> lists jobs in other chains that declared this chain as a
+      blocker. Those jobs keep that reference even after they finish, and a chain cannot be deleted
+      while any job still references it: the delete dialog says so up front and names the job whose
+      chain must be deleted first. Long job sequences and blocked-job lists load more as you scroll.
     </p>
 
     <h3>Job list</h3>
@@ -256,6 +337,13 @@ const Page = () => (
       hover it for the error. A failing job is labelled failing. Timing, attempts and the full error
       live on the job's page. More rows load as you scroll.
     </p>
+    <p>
+      When the registry describes its job types, the list opens with where the job type sits: the{" "}
+      <strong>Steps</strong> of each chain type that uses it, with this job type outlined and the
+      job types and chain types it is not linked to dimmed, or, for a job type the registry does not
+      describe, a note linking to the runtime description. When more than two chain types use it,
+      the Steps show one at a time, with a <strong>Show in chain type</strong> select to switch.
+    </p>
 
     <h3>Job detail</h3>
     <DashboardDemo view="job-detail" title="Dashboard job detail" />
@@ -264,9 +352,11 @@ const Page = () => (
       failing, and timing, the reason its handler or a client gave when it last rescheduled it, the
       current attempt's worker, linked to its page, with its start time and its deadline while it
       runs, or the worker that completed it, the error of its last attempt if that attempt failed,
-      input, the job it continued to or its output, and the blocker chains it waited on. A pending
-      job scheduled in the future gets a <strong>Run now</strong> button that makes it due
-      immediately; a failure is reported under the button.
+      input and its output, each with its job type's schema above it as a TypeScript-like shape when
+      the registry describes it, the job it continued to, and the blocker chains it waited on. A
+      pending job scheduled in the future gets a <strong>Run now</strong> button that makes it due
+      immediately; a failure is reported under the button. <strong>Open full run</strong> opens the
+      chain's <strong>Run</strong> with this job's row highlighted.
     </p>
 
     <h3>Worker list</h3>

@@ -9,7 +9,7 @@ import {
   WarningIcon,
 } from "@queuert/ui/components";
 import { shortId } from "@queuert/ui/lib";
-import { useNavigate, useParams } from "@solidjs/router";
+import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/solid-query";
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 
@@ -20,13 +20,19 @@ import { formatCount } from "../domain/counts.ts";
 import { elapsedMs, formatDuration } from "../domain/duration.ts";
 import { type JobEntry, foldJobs } from "../domain/foldJobs.ts";
 import { loadedAnnouncement, loadedItems, shouldLoadNextPage } from "../domain/pages.ts";
+import { shapeOf } from "../domain/registryGraph.ts";
 import { formatRelative } from "../domain/time.ts";
 import { BlockedJobRow } from "../rows/BlockedJobRow.tsx";
 import { FoldItem, JobItem } from "../rows/JobItem.tsx";
 import { PageHeader } from "../shell/PageHeader.tsx";
 import { now } from "../state/clock.ts";
 import { deleteChainMutation } from "../state/mutations.ts";
-import { blockedJobsQuery, chainDetailQuery, chainJobsQuery } from "../state/queries.ts";
+import {
+  blockedJobsQuery,
+  chainDetailQuery,
+  chainJobsQuery,
+  registryQuery,
+} from "../state/queries.ts";
 import { IdChip } from "../ui/IdChip.tsx";
 import { JsonViewer } from "../ui/JsonViewer.tsx";
 import {
@@ -37,9 +43,11 @@ import {
   QueryBoundary,
   SkeletonCard,
   buttonClass,
+  linkClass,
 } from "../ui/kit.tsx";
 import { Time } from "../ui/Time.tsx";
 import { LoadMoreFooter, VirtualList } from "./listParts.tsx";
+import { RunTimeline } from "./RunTimeline.tsx";
 
 const AUTO_LOAD_MARGIN = "300px";
 
@@ -242,6 +250,7 @@ const ChainDetailBody = (props: { id: string }) => {
   const jobs = useInfiniteQuery(() => chainJobsQuery(props.id));
   const blocked = useInfiniteQuery(() => blockedJobsQuery({ chainId: props.id }));
 
+  const [searchParams] = useSearchParams();
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
   const [openFolds, setOpenFolds] = createSignal<ReadonlySet<string>>(new Set());
   const [deleteOpen, setDeleteOpen] = createSignal(false);
@@ -261,8 +270,20 @@ const ChainDetailBody = (props: { id: string }) => {
     return all;
   });
 
-  const blockedJobs = createMemo(() =>
-    blocked.isPending || blocked.isLoadingError ? [] : loadedItems(blocked.data.pages),
+  const focusJobId = () => (typeof searchParams.job === "string" ? searchParams.job : undefined);
+  createEffect(
+    () => {
+      const id = focusJobId();
+      return (
+        id !== undefined &&
+        detail.data.currentJob?.id !== id &&
+        !jobItems().some((job) => job.id === id) &&
+        shouldLoadNextPage(jobs)
+      );
+    },
+    (shouldLoad) => {
+      if (shouldLoad) void jobs.fetchNextPage();
+    },
   );
 
   onSettled(() => {
@@ -315,7 +336,20 @@ const ChainDetailBody = (props: { id: string }) => {
     });
   };
 
-  const jobsLabel = () => formatCount({ count: jobItems().length, hasMore: jobs.hasNextPage });
+  const blockedJobs = createMemo(() =>
+    blocked.isPending || blocked.isLoadingError ? [] : loadedItems(blocked.data.pages),
+  );
+
+  const registry = useQuery(() => registryQuery());
+  const jobsLabel = () =>
+    detail.data.currentJob
+      ? (detail.data.currentJob.chainIndex + 1).toLocaleString()
+      : formatCount({ count: jobItems().length, hasMore: jobs.hasNextPage });
+  const blockerChainCount = createMemo(
+    () =>
+      new Set(Object.values(jobBlockers()).flatMap((chains) => chains.map((blocker) => blocker.id)))
+        .size,
+  );
   const blockedJobsLabel = () =>
     formatCount({ count: blockedJobs().length, hasMore: blocked.hasNextPage });
 
@@ -386,18 +420,61 @@ const ChainDetailBody = (props: { id: string }) => {
             <span>
               Jobs <strong class="font-semibold text-fg tabular-nums">{jobsLabel()}</strong>
             </span>
+            <Show when={blockerChainCount() > 0}>
+              <span>
+                Waited on{" "}
+                <strong class="font-semibold text-fg tabular-nums">
+                  {blockerChainCount().toLocaleString()}{" "}
+                  {blockerChainCount() === 1 ? "chain" : "chains"}
+                </strong>
+              </span>
+            </Show>
             <Show when={blockedJobs().length > 0}>
               <span>
                 Blocked jobs{" "}
                 <strong class="font-semibold text-fg tabular-nums">{blockedJobsLabel()}</strong>
               </span>
             </Show>
+            <a href={appHref(chainListHref(chain().typeName))} class={linkClass}>
+              {chain().typeName} steps ›
+            </a>
           </div>
         </div>
         <ActionsMenu onDelete={() => setDeleteOpen(true)} />
       </div>
 
       <div class="flex flex-col gap-6">
+        <RunTimeline
+          chainTypeName={chain().typeName}
+          jobs={jobItems()}
+          jobBlockers={jobBlockers()}
+          tail={detail.data.currentJob}
+          moreAfter={
+            completedChain() && jobs.hasNextPage
+              ? { end: completedChain()!.completedAt.getTime() }
+              : null
+          }
+          focusJobId={focusJobId()}
+          declaredBlockers={(jobTypeName) => {
+            const description = registry.isSuccess
+              ? registry.data.jobTypes.find((jobType) => jobType.typeName === jobTypeName)
+              : undefined;
+            if (description === undefined) return undefined;
+            const shape = shapeOf(description);
+            return shape.blockers.some((position) => position.inputs.length > 0)
+              ? undefined
+              : new Set(shape.blockers.flatMap((position) => position.chainTypeNames));
+          }}
+          loadMore={
+            jobs.hasNextPage
+              ? {
+                  pending: jobs.isFetchingNextPage,
+                  failed: jobs.isFetchNextPageError,
+                  load: () => void jobs.fetchNextPage(),
+                }
+              : undefined
+          }
+        />
         <JsonViewer data={chain().input} title="Input" label="chain input" />
         <Show
           when={completedChain()}

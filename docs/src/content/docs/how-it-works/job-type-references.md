@@ -61,15 +61,15 @@ const jobTypes = defineJobTypes<{
 
 ### Blockers
 
-`blockers` lists the job types that must complete before the job runs. It is an ordered array with two kinds of slot.
+`blockers` lists the job types that must complete before the job runs. It is an ordered array with two kinds of position.
 
-A fixed slot takes exactly one blocker matching the reference:
+A fixed position takes exactly one blocker matching the reference:
 
 ```typescript
 blockers: [{ typeName: "auth" }, { typeName: "validate" }];
 ```
 
-A rest slot takes zero or more blockers matching the reference:
+A rest position takes zero or more blockers matching the reference:
 
 ```typescript
 blockers: [
@@ -78,7 +78,7 @@ blockers: [
 ]
 ```
 
-With a structural reference, any entry job type with a matching input shape fills the slot. Here `aggregate` accepts any number of blockers whose input has `{ url: string }`, so both `fetch-a` and `fetch-b` qualify:
+With a structural reference, any entry job type with a matching input shape fills the position. Here `aggregate` accepts any number of blockers whose input has `{ url: string }`, so both `fetch-a` and `fetch-b` qualify:
 
 ```ts
 const jobTypes = defineJobTypes<{
@@ -154,5 +154,13 @@ const processors = createProcessors({
 ## Validation
 
 With `defineJobTypes`, references are checked at compile time only; with `createJobTypes` they are also validated at runtime, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
+
+## Runtime description
+
+Besides checking references, a registry built with `createJobTypes` can describe them at runtime, so tools that draw a registry, such as the dashboard's steps, map and timeline, can read them. Its optional `describeJobType(typeName)` callback returns whether the job type is an entry type, its input schema, its output schema or `null` when it declares none, the references it can continue to and its blocker positions in order. Schemas are JSON Schema, and `true` stands for one the adapter cannot express.
+
+A reference keeps the form the type declares: `{ typeName }` for each name, or `{ input }` with the input's JSON Schema for a reference by input shape, which carries no names because only the declared types can tell which job types an input fits. A validation adapter reads all of it from the schemas it already holds, and the [validation conformance cases](/queuert/integrations/validation/custom/#conformance) check that the description agrees with what the adapter validates.
+
+`client.describeJobTypes()` returns what the client's slices describe: the described job types, the job type names of `createJobTypes` slices that do not describe theirs or whose description throws, and whether some job types come from `defineJobTypes` slices, which exist only in TypeScript.
 
 Continuation patterns are in [Chain patterns](/queuert/guides/chain-patterns/) and fan-out and fan-in in [Job blockers](/queuert/guides/job-blockers/); [Chain model](../chain-model/) covers the chain structure.

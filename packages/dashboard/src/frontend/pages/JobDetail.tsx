@@ -7,6 +7,7 @@ import { For, Match, Show, Switch } from "solid-js";
 import { appHref } from "../base.ts";
 import { elapsedMs, formatDuration } from "../domain/duration.ts";
 import { jobPhase } from "../domain/jobPhase.ts";
+import { schemaShape } from "../domain/jsonSchema.ts";
 import { formatRelative } from "../domain/time.ts";
 import { jobLease } from "../domain/workers.ts";
 import { BlockerChainRow } from "../rows/BlockerChainRow.tsx";
@@ -14,7 +15,7 @@ import { blockerProgress } from "../rows/BlockerChips.tsx";
 import { ErrorText, RescheduleButton } from "../rows/JobItem.tsx";
 import { PageHeader } from "../shell/PageHeader.tsx";
 import { now } from "../state/clock.ts";
-import { jobDetailQuery, optionalWorkerQuery } from "../state/queries.ts";
+import { jobDetailQuery, optionalWorkerQuery, registryQuery } from "../state/queries.ts";
 import { CopyButton, IdChip } from "../ui/IdChip.tsx";
 import { JsonViewer } from "../ui/JsonViewer.tsx";
 import { Fact, NotFoundState, QueryBoundary, SkeletonCard, linkClass } from "../ui/kit.tsx";
@@ -23,6 +24,7 @@ import { Time } from "../ui/Time.tsx";
 export const JobDetail = () => {
   const params = useParams<{ id: string }>();
   const detail = useQuery(() => jobDetailQuery(params.id));
+  const registry = useQuery(() => registryQuery());
   const attemptWorkerId = () => {
     if (!detail.isSuccess) return undefined;
     const job = detail.data.job;
@@ -57,8 +59,9 @@ export const JobDetail = () => {
     return value.status === "completed" ? value : undefined;
   };
   const listHref = () => `/jobs?typeName=${encodeURIComponent(job().typeName)}`;
+  const runHref = () => appHref(`/chains/${job().chainId}?job=${encodeURIComponent(job().id)}`);
   const chainLink = () => (
-    <a href={appHref(`/chains/${job().chainId}`)} class={linkClass}>
+    <a href={runHref()} class={linkClass}>
       {job().chainTypeName} · <span class="font-mono">{shortId(job().chainId)}</span>
     </a>
   );
@@ -123,6 +126,9 @@ export const JobDetail = () => {
                 Job <strong class="font-semibold text-fg">#{job().chainIndex + 1}</strong> of chain{" "}
                 {chainLink()}
               </span>
+              <a href={runHref()} class={linkClass}>
+                Open full run ›
+              </a>
             </div>
             <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
               <Fact label="Attempts">
@@ -263,7 +269,17 @@ export const JobDetail = () => {
             )}
           </Show>
 
-          <JsonViewer data={job().input} title="Input" label="input" />
+          <JsonViewer
+            data={job().input}
+            title="Input"
+            label="input"
+            schema={(() => {
+              const described = registry.data?.jobTypes.find(
+                (description) => description.typeName === job().typeName,
+              );
+              return described === undefined ? undefined : schemaShape(described.input);
+            })()}
+          />
 
           <Switch
             fallback={
@@ -294,7 +310,21 @@ export const JobDetail = () => {
               )}
             </Match>
             <Match when={completed()}>
-              {(final) => <JsonViewer data={final().output} title="Output" label="output" />}
+              {(final) => (
+                <JsonViewer
+                  data={final().output}
+                  title="Output"
+                  label="output"
+                  schema={(() => {
+                    const output = registry.data?.jobTypes.find(
+                      (description) => description.typeName === job().typeName,
+                    )?.output;
+                    return output === undefined || output === null
+                      ? undefined
+                      : schemaShape(output);
+                  })()}
+                />
+              )}
             </Match>
           </Switch>
 

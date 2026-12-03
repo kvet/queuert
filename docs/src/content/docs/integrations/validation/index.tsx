@@ -44,6 +44,21 @@ const boundaries = (): FieldItem[] => [
     chips: [{ label: "blockers?: Reference[]", mono: true }],
     description: "Validates blocker references.",
   },
+  {
+    name: "describeJobType",
+    chips: [{ label: "entry, input, output, continueWith, blockers", mono: true }],
+    description: (
+      <>
+        Describes a job type from its schemas for tools that draw the registry, such as the
+        dashboard, or returns <code>undefined</code> for one the registry does not describe, as when
+        the adapter leaves out <code>createJobTypes</code>'s <code>describeJobType</code> (see{" "}
+        <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
+          runtime description
+        </a>
+        ).
+      </>
+    ),
+  },
 ];
 
 const Page = () => (
@@ -63,6 +78,15 @@ const Page = () => (
       </li>
       <li>
         Calls <code>createJobTypes</code> with functions that delegate to the schema library.
+      </li>
+      <li>
+        Can describe its job types from the same schemas, which the dashboard uses to draw steps and
+        dependencies (see{" "}
+        <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
+          runtime description
+        </a>
+        ). Job types from <code>defineJobTypes</code> exist only in TypeScript, so the dashboard
+        draws no steps for them.
       </li>
     </ol>
     <h2>When to use it</h2>
@@ -186,7 +210,7 @@ const jobTypes = createZodCodecJobTypes({
     </Tabs>
     <h2>The JobTypes interface</h2>
     <p>
-      The <code>JobTypes</code> object validates at each boundary:
+      The <code>JobTypes</code> object validates at each boundary and describes its job types:
     </p>
     <FieldList title="JobTypes" idPrefix="method" items={boundaries()} />
 

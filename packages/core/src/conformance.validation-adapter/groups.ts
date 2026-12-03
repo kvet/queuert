@@ -2,7 +2,21 @@ import assert from "node:assert/strict";
 
 import type { ConformanceGroup } from "../conformance/runner.ts";
 import { JobTypeValidationError } from "../errors.ts";
+import type { JobTypes, JsonSchema } from "../job-types/job-types.ts";
 import type { ValidationAdapterConformanceContext } from "./types.ts";
+
+const assertObjectSchema = (
+  schema: JsonSchema | null | undefined,
+  propertyTypes: Record<string, string>,
+  label: string,
+): void => {
+  assert.ok(typeof schema === "object" && schema !== null, `${label} is an object schema`);
+  assert.deepEqual(JSON.parse(JSON.stringify(schema)), schema, `${label} is plain JSON`);
+  const properties = (schema as { properties?: Record<string, { type?: unknown }> }).properties;
+  for (const [key, type] of Object.entries(propertyTypes)) {
+    assert.equal(properties?.[key]?.type, type, `${label} declares ${key} as ${type}`);
+  }
+};
 
 const assertJobTypeValidationError = (
   thrown: unknown,
@@ -323,6 +337,162 @@ export const validationAdapterConformanceGroups: ConformanceGroup<ValidationAdap
               },
               "invalid_blockers",
               "main",
+            );
+          },
+        },
+      ],
+    },
+    {
+      name: "describeJobType",
+      cases: [
+        {
+          name: "describes every job type of every registry or none, entry agreeing with validateEntry",
+          run: async ({ basic, continuations, blockers, external }) => {
+            const registries: JobTypes<any, any>[] = [
+              basic.buildEntry(),
+              basic.buildNonEntry(),
+              basic.buildContinuationOnly(),
+              continuations.buildNominal(),
+              continuations.buildStructural(),
+              continuations.buildUnion(),
+              blockers.buildNominal(),
+              blockers.buildStructural(),
+              external.buildWithExternalSlice(),
+              external.buildWithExternalSlices(),
+            ];
+            if (
+              registries.every((jobTypes) =>
+                jobTypes
+                  .getTypeNames()
+                  .every((typeName) => jobTypes.describeJobType(typeName) === undefined),
+              )
+            ) {
+              return;
+            }
+            for (const jobTypes of registries) {
+              for (const typeName of jobTypes.getTypeNames()) {
+                const description = jobTypes.describeJobType(typeName);
+                assert.equal(description?.typeName, typeName, `description of ${typeName}`);
+                let isEntry = true;
+                try {
+                  jobTypes.validateEntry(typeName);
+                } catch {
+                  isEntry = false;
+                }
+                assert.equal(description.entry, isEntry, `entry of ${typeName}`);
+              }
+              assert.equal(jobTypes.describeJobType("unknown"), undefined);
+            }
+          },
+        },
+        {
+          name: "describes input and output schemas and a continuation by name",
+          run: async ({ basic }) => {
+            const jobTypes = basic.buildContinuationOnly();
+            const main = jobTypes.describeJobType("main");
+            if (main === undefined) return;
+            assert.equal(main.entry, true);
+            assertObjectSchema(main.input, { id: "string" }, "main input");
+            assert.equal(main.output, null);
+            assert.deepEqual(main.continueWith, [{ typeName: "next" }]);
+            assert.deepEqual(main.blockers, []);
+            const next = jobTypes.describeJobType("next");
+            assert.equal(next?.entry, false);
+            assertObjectSchema(next?.input, { data: "string" }, "next input");
+            assertObjectSchema(next?.output, { done: "boolean" }, "next output");
+            assert.deepEqual(next?.continueWith, []);
+            assert.deepEqual(next?.blockers, []);
+          },
+        },
+        {
+          name: "describes continuation names that validateContinueWith accepts",
+          run: async ({ continuations }) => {
+            const jobTypes = continuations.buildNominal();
+            const step1 = jobTypes.describeJobType("step1");
+            if (step1 === undefined) return;
+            assert.deepEqual(step1.continueWith, [{ typeName: "step2" }]);
+            for (const reference of step1.continueWith) {
+              assert.ok("typeName" in reference);
+              jobTypes.validateContinueWith("step1", {
+                typeName: reference.typeName,
+                input: { data: "x" },
+              });
+            }
+          },
+        },
+        {
+          name: "describes a continuation to a union of names as one reference per name, in any order",
+          run: async ({ continuations }) => {
+            const jobTypes = continuations.buildUnion();
+            jobTypes.validateContinueWith("route", { typeName: "ship", input: { id: "x" } });
+            jobTypes.validateContinueWith("route", { typeName: "refund", input: { id: "x" } });
+            const route = jobTypes.describeJobType("route");
+            if (route === undefined) return;
+            assert.deepEqual(
+              route.continueWith
+                .map((reference) => ("typeName" in reference ? reference.typeName : "input"))
+                .sort(),
+              ["refund", "ship"],
+            );
+          },
+        },
+        {
+          name: "describes a continuation by input shape",
+          run: async ({ continuations }) => {
+            const router = continuations.buildStructural().describeJobType("router");
+            if (router === undefined) return;
+            assert.equal(router.continueWith.length, 1);
+            const [reference] = router.continueWith;
+            assert.ok("input" in reference, "a reference by input shape");
+            assertObjectSchema(reference.input, { payload: "string" }, "router continueWith input");
+          },
+        },
+        {
+          name: "describes a rest blocker position by name and by input shape",
+          run: async ({ blockers }) => {
+            const nominal = blockers.buildNominal().describeJobType("main");
+            if (nominal === undefined) return;
+            assert.deepEqual(nominal.blockers, [
+              { references: [{ typeName: "auth" }], rest: true },
+            ]);
+            const structural = blockers.buildStructural().describeJobType("main");
+            assert.ok(structural !== undefined, "main is described");
+            assert.equal(structural.blockers.length, 1);
+            assert.equal(structural.blockers[0].rest, true);
+            assert.equal(structural.blockers[0].references.length, 1);
+            const [reference] = structural.blockers[0].references;
+            assert.ok("input" in reference, "a reference by input shape");
+            assertObjectSchema(reference.input, { token: "string" }, "main blockers input");
+          },
+        },
+        {
+          name: "describes fixed blocker positions followed by a rest position",
+          run: async ({ blockers }) => {
+            const main = blockers.buildPrefixedRest?.().describeJobType("main");
+            if (main === undefined) return;
+            assert.deepEqual(main.blockers, [
+              { references: [{ typeName: "audit" }], rest: false },
+              { references: [{ typeName: "auth" }], rest: false },
+              { references: [{ typeName: "auth" }], rest: true },
+            ]);
+          },
+        },
+        {
+          name: "describes fixed blocker positions that name job types of external slices",
+          run: async ({ external }) => {
+            const confirmOrder = external
+              .buildWithExternalSlice()
+              .describeJobType("orders.confirm-order");
+            if (confirmOrder === undefined) return;
+            assert.deepEqual(confirmOrder.blockers, [
+              { references: [{ typeName: "notifications.send-notification" }], rest: false },
+            ]);
+            assert.deepEqual(
+              external.buildWithExternalSlices().describeJobType("orders.confirm-order")?.blockers,
+              [
+                { references: [{ typeName: "notifications.send-notification" }], rest: false },
+                { references: [{ typeName: "payments.charge" }], rest: false },
+              ],
             );
           },
         },

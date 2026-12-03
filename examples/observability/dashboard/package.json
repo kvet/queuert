@@ -27,6 +27,8 @@
     "@types/better-sqlite3": "9.6.0",
     "better-sqlite3": "13.2.0",
     "example-sqlite-state-better-sqlite3": "workspace:*",
-    "queuert": "workspace:*"
+    "example-validation-zod": "workspace:*",
+    "queuert": "workspace:*",
+    "zod": "4.6.7"
   }
 }

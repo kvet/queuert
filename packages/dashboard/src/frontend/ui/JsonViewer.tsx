@@ -111,7 +111,12 @@ const JsonNode = (props: { name?: string; value: unknown; depth: number; last: b
   );
 };
 
-export const JsonViewer = (props: { data: unknown; title: string; label: string }) => {
+export const JsonViewer = (props: {
+  data: unknown;
+  title: string;
+  label: string;
+  schema?: string;
+}) => {
   const [mode, setMode] = createSignal<"tree" | "raw">("tree");
   const [expanded, setExpanded] = createSignal(false);
   const [overflowing, setOverflowing] = createSignal(false);
@@ -148,6 +153,17 @@ export const JsonViewer = (props: { data: unknown; title: string; label: string 
         </>
       }
     >
+      <Show when={props.schema}>
+        {(schema) => (
+          <p
+            class="truncate border-b border-border px-4 py-1.5 font-mono text-xs text-fg-muted"
+            title={schema()}
+          >
+            <span class="font-sans text-fg-subtle">schema </span>
+            {schema()}
+          </p>
+        )}
+      </Show>
       <div
         ref={(element) => {
           scroller = element;

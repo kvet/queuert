@@ -353,7 +353,8 @@ describe("mergeJobTypes", () => {
     });
 
     it("delegates validateContinueWith and validateBlockers", () => {
-      const configA: Parameters<typeof createJobTypes>[0] = {
+      type TypesA = { "job-a": { entry: true; input: string; output: string } };
+      const configA: Parameters<typeof createJobTypes<TypesA>>[0] = {
         getTypeNames: () => ["job-a"],
         validateEntry: vi.fn(),
         encodeInput: vi.fn((_typeName: string, input: unknown) => input),
@@ -367,7 +368,6 @@ describe("mergeJobTypes", () => {
           if (typeName !== "job-a") throw new Error("unknown");
         }),
       };
-      type TypesA = { "job-a": { entry: true; input: string; output: string } };
       type TypesB = { "job-b": { entry: true; input: number; output: number } };
 
       const a = createJobTypes<TypesA>(configA);

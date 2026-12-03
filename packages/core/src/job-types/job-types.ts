@@ -2,6 +2,7 @@ import { isThenable } from "@queuert/sync-async";
 
 import { JobTypeValidationError } from "../errors.ts";
 import type { BaseJobTypeDefinitions, ResolvedJobTypeReference } from "./job-type.ts";
+import type { JobTypeEntryNames, JobTypeNames } from "./job-types.resolvers.ts";
 import { MAX_JSON_DEPTH, findNonJsonPath } from "./json-serializable.ts";
 
 /** Symbol used to carry phantom job type definitions on a registry. */
@@ -15,6 +16,84 @@ export type JobTypeDefinitions<T extends JobTypes<any>> = T[typeof definitionsSy
 export const noopRegistries: WeakSet<JobTypes<any>> = new WeakSet<JobTypes<any>>();
 
 /**
+ * A JSON Schema, as a validation adapter exports one of its schemas: an object, or `true` for a
+ * schema it cannot express, which JSON Schema reads as "anything".
+ */
+export type JsonSchema = boolean | object;
+
+/**
+ * A reference as a job type declares it: by name, or by input shape. A reference by input shape
+ * matches every job type whose input fits, which only the declared types can tell, so it carries
+ * the shape as a JSON Schema rather than names.
+ */
+export type JobTypeReferenceDescription<TTypeName extends string = string> =
+  | { typeName: TTypeName }
+  | { input: JsonSchema };
+
+/**
+ * A job type as its registry describes it at runtime. `TTypeName` types the registry's job type
+ * names, and `TBlockerTypeName` the entry types a blocker position can name, its own or its external
+ * slices'.
+ */
+export type JobTypeDescription<
+  TTypeName extends string = string,
+  TBlockerTypeName extends string = string,
+> = {
+  /** The job type's name. */
+  typeName: TTypeName;
+  /** Whether the job type can start a chain. */
+  entry: boolean;
+  /** Its input schema. */
+  input: JsonSchema;
+  /** Its output schema, or `null` when it declares no output and so cannot complete its chain. */
+  output: JsonSchema | null;
+  /** The references it can continue to; a union of names is one reference per name. */
+  continueWith: readonly JobTypeReferenceDescription<TTypeName>[];
+  /** Its blocker positions in order: the references each accepts, and whether it takes any number. */
+  blockers: readonly {
+    references: readonly JobTypeReferenceDescription<TBlockerTypeName>[];
+    rest: boolean;
+  }[];
+};
+
+/** What `client.describeJobTypes()` returns. */
+export type JobTypesDescription = {
+  /** Job types of {@link createJobTypes} slices that describe them. */
+  jobTypes: readonly JobTypeDescription[];
+  /** Job type names from {@link createJobTypes} slices that do not describe them, or whose description throws. */
+  undescribedTypeNames: readonly string[];
+  /** Whether some of the job types come from `defineJobTypes` slices, which keep them to TypeScript. */
+  hasTypeScriptOnlySlices: boolean;
+};
+
+type DescribedTypeNames<TJobTypeDefinitions extends BaseJobTypeDefinitions> =
+  string extends JobTypeNames<TJobTypeDefinitions> ? string : JobTypeNames<TJobTypeDefinitions>;
+
+type DescribedEntryNames<
+  TJobTypeDefinitions extends BaseJobTypeDefinitions,
+  TExternalJobTypeDefinitions extends BaseJobTypeDefinitions,
+> =
+  string extends JobTypeNames<TJobTypeDefinitions>
+    ? string
+    : JobTypeEntryNames<TJobTypeDefinitions | TExternalJobTypeDefinitions>;
+
+/**
+ * What `createJobTypes`'s `describeJobType` returns for one job type, with the registry's own type
+ * names: a continuation names one of its job types, and a blocker position one of its entry types or
+ * an external slice's.
+ */
+export type DescribedJobType<
+  TJobTypeDefinitions extends BaseJobTypeDefinitions,
+  TExternalJobTypeDefinitions extends BaseJobTypeDefinitions = Record<never, never>,
+> = Omit<
+  JobTypeDescription<
+    DescribedTypeNames<TJobTypeDefinitions>,
+    DescribedEntryNames<TJobTypeDefinitions, TExternalJobTypeDefinitions>
+  >,
+  "typeName"
+>;
+
+/**
  * Runtime registry for job type validation and codec.
  *
  * Methods split by purpose:
@@ -25,6 +104,8 @@ export const noopRegistries: WeakSet<JobTypes<any>> = new WeakSet<JobTypes<any>>
  * - decodeInput / decodeOutput → run on every read; return the value unchanged
  *   for a type name the registry does not know, so rows of removed job types
  *   stay readable.
+ * - describeJobType → returns a description, or `undefined` for a type name the
+ *   registry does not describe.
  */
 export type JobTypes<
   TJobTypeDefinitions = unknown,
@@ -56,6 +137,13 @@ export type JobTypes<
 
   /** Known type names. Returns the type names registered with this registry. */
   readonly getTypeNames: () => readonly string[];
+
+  /**
+   * Describe a job type for tools that draw the registry: whether it is an entry type, its input
+   * and output schemas, its `continueWith` references and its blocker positions. Returns
+   * `undefined` for a type name the registry does not describe.
+   */
+  readonly describeJobType: (typeName: string) => JobTypeDescription | undefined;
 
   /** Phantom property for TypeScript type inference. */
   readonly [definitionsSymbol]: TJobTypeDefinitions;
@@ -167,6 +255,13 @@ const wrapCodec = (
  *   decodeOutput: (typeName, output) => z.decode(outputSchema(typeName), output),
  *   validateContinueWith: (typeName, target) => schemas[typeName].continueWith.parse(target),
  *   validateBlockers: (typeName, blockers) => schemas[typeName].blockers.parse(blockers),
+ *   describeJobType: (typeName) => ({
+ *     entry: entryTypes.has(typeName),
+ *     input: z.toJSONSchema(schemas[typeName].input),
+ *     output: schemas[typeName].output ? z.toJSONSchema(schemas[typeName].output) : null,
+ *     continueWith: describeReferences(schemas[typeName].continueWith),
+ *     blockers: describePositions(schemas[typeName].blockers),
+ *   }),
  * });
  */
 export const createJobTypes = <
@@ -215,6 +310,16 @@ export const createJobTypes = <
    * Throw on failure.
    */
   validateBlockers: (typeName: string, blockers: readonly ResolvedJobTypeReference[]) => void;
+  /**
+   * Describe a job type for tools that draw the registry, such as the dashboard: whether it is an
+   * entry type, its input and output schemas as JSON Schema, the references it can continue to and
+   * its blocker positions, as its schemas declare them. Called for names `getTypeNames` returns.
+   * Omit it and the registry reports its names only. `client.describeJobTypes()` reports a job type whose
+   * description throws as undescribed.
+   */
+  describeJobType?: (
+    typeName: DescribedTypeNames<TJobTypeDefinitions>,
+  ) => DescribedJobType<TJobTypeDefinitions, TExternalJobTypeDefinitions>;
 }): JobTypes<TJobTypeDefinitions, TExternalJobTypeDefinitions> => {
   const knownTypeNames = new Set(options.getTypeNames());
   const input = wrapCodec("input", options.encodeInput, options.decodeInput, knownTypeNames);
@@ -222,6 +327,13 @@ export const createJobTypes = <
 
   return {
     getTypeNames: () => options.getTypeNames(),
+    describeJobType: (typeName) =>
+      options.describeJobType === undefined || !knownTypeNames.has(typeName)
+        ? undefined
+        : {
+            ...options.describeJobType(typeName as DescribedTypeNames<TJobTypeDefinitions>),
+            typeName,
+          },
     validateEntry: (typeName) => {
       try {
         options.validateEntry(typeName);
@@ -271,6 +383,7 @@ export const createNoopJobTypes = <
   const identity: Codec = (_typeName, value) => value;
   const registry: JobTypes<TJobTypeDefinitions, TExternalJobTypeDefinitions> = {
     getTypeNames: () => [],
+    describeJobType: () => undefined,
     validateEntry: () => {},
     encodeInput: identity,
     decodeInput: identity,

@@ -9,13 +9,22 @@
  * encoder and decoder and returns the value it checked. A schema that transforms
  * would be applied again on every read; use a codec adapter such as
  * `examples/validation/codec-zod` for one.
+ *
+ * `describeJobType` reads each job type's entry flag and its input, output,
+ * `continueWith` and `blockers` schemas, giving its input and output schemas and
+ * the input shapes it references as JSON Schema, so tools such as the dashboard
+ * can draw the registry. It
+ * throws for a reference schema that is not an object with `typeName` or `input`
+ * (or a union of them), or a blockers schema that is not a tuple or an array.
  */
 
-import type { Type } from "arktype";
+import { type Type, type } from "arktype";
 import {
   type BaseJobTypeDefinitions,
+  type DescribedJobType,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
+  type JobTypeReferenceDescription,
   type JobTypes,
   type JobTypesDefinitions,
   type ValidatedJobTypeDefinitions,
@@ -88,6 +97,78 @@ type InferArkTypeJobTypes<T extends Record<string, ArkTypeJobTypeSchema>> = {
   };
 };
 
+type SequenceNode = { prefix?: readonly JsonNode[]; variadic?: JsonNode };
+
+type SequenceHolder = { sequence?: JsonNode | SequenceNode; minLength?: number };
+
+type JsonNode =
+  | readonly JsonNode[]
+  | ({ unit?: unknown; required?: readonly { key: string; value: JsonNode }[] } & SequenceHolder)
+  | string;
+
+const branches = (node: JsonNode): JsonNode[] => (Array.isArray(node) ? [...node] : [node]);
+
+const typeNameValues = (node: JsonNode): string[] =>
+  branches(node).map((branch) => {
+    if (typeof branch === "object" && !Array.isArray(branch) && "unit" in branch) {
+      return String(branch.unit);
+    }
+    throw new Error("describeJobType: a typeName schema must be a literal or a union of them");
+  });
+
+const describeReferences = (node: JsonNode): JobTypeReferenceDescription[] =>
+  branches(node).flatMap((branch): JobTypeReferenceDescription[] => {
+    if (typeof branch === "object" && !Array.isArray(branch) && "required" in branch) {
+      const typeName = branch.required?.find((entry) => entry.key === "typeName");
+      if (typeName !== undefined) {
+        return typeNameValues(typeName.value).map((value) => ({ typeName: value }));
+      }
+      const input = branch.required?.find((entry) => entry.key === "input");
+      if (input !== undefined) {
+        try {
+          return [
+            {
+              input: type
+                .schema(input.value as never)
+                .toJsonSchema({ fallback: (context) => context.base }),
+            },
+          ];
+        } catch {
+          return [{ input: true }];
+        }
+      }
+    }
+    throw new Error(
+      "describeJobType: a reference schema must be an object with typeName or input, or a union of them",
+    );
+  });
+
+const describePositions = (
+  node: JsonNode | undefined,
+): { references: JobTypeReferenceDescription[]; rest: boolean }[] => {
+  if (node === undefined) return [];
+  const holder = typeof node === "object" && !Array.isArray(node) ? (node as SequenceHolder) : {};
+  const sequence = holder.sequence;
+  if (sequence === undefined) {
+    throw new Error("describeJobType: a blockers schema must be a tuple or an array");
+  }
+  const { prefix = [], variadic } =
+    typeof sequence === "object" &&
+    !Array.isArray(sequence) &&
+    ("prefix" in sequence || "variadic" in sequence)
+      ? sequence
+      : { variadic: sequence as JsonNode };
+  const repeated =
+    variadic === undefined ? 0 : Math.max(0, (holder.minLength ?? 0) - prefix.length);
+  return [
+    ...[...prefix, ...Array.from({ length: repeated }, () => variadic!)].map((item) => ({
+      references: describeReferences(item),
+      rest: false,
+    })),
+    ...(variadic === undefined ? [] : [{ references: describeReferences(variadic), rest: true }]),
+  ];
+};
+
 /**
  * Create an ArkType-based job type registry.
  *
@@ -95,6 +176,7 @@ type InferArkTypeJobTypes<T extends Record<string, ArkTypeJobTypeSchema>> = {
  * 1. Accepts ArkType schemas for each job type
  * 2. Infers TypeScript types from the schemas
  * 3. Validates at runtime using ArkType's .assert() method
+ * 4. Describes each job type from its schemas for tools that draw the registry
  *
  * Errors thrown by ArkType are caught by the core registry and wrapped
  * in JobTypeValidationError with the appropriate error code.
@@ -174,6 +256,21 @@ export const createArkTypeJobTypes = <
       } else if (blockers.length > 0) {
         throw new Error(`Job type "${typeName}" does not support blockers`);
       }
+    },
+
+    describeJobType: (typeName) => {
+      const schema = getSchema(typeName);
+      return {
+        entry: schema.entry === true,
+        input: schema.input.toJsonSchema({ fallback: (context) => context.base }),
+        output: schema.output
+          ? schema.output.toJsonSchema({ fallback: (context) => context.base })
+          : null,
+        continueWith: schema.continueWith
+          ? describeReferences(schema.continueWith.json as JsonNode)
+          : [],
+        blockers: describePositions(schema.blockers?.json as JsonNode | undefined),
+      } as DescribedJobType<InferArkTypeJobTypes<T>, JobTypesDefinitions<TExternal>>;
     },
   });
 };

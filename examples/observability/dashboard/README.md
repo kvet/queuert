@@ -1,6 +1,6 @@
 # Dashboard example
 
-`@queuert/dashboard` embedded as a `fetch` handler with Node's built-in HTTP server. Run the populator to generate chains, jobs and workers, browse them through the web UI.
+`@queuert/dashboard` embedded as a `fetch` handler with Node's built-in HTTP server. Run the populator to generate chains, jobs and workers, browse them through the web UI. The scenarios declare their job types with the Zod example adapter, so the registry map, steps and run timeline have a description to draw.
 
 ## Running
 
@@ -10,7 +10,7 @@ pnpm install
 # Terminal 1 — start the dashboard
 pnpm --filter example-observability-dashboard dashboard
 
-# Terminal 2 — populate jobs (single jobs, continuations, blockers, retries, leftover workers)
+# Terminal 2 — populate jobs (single jobs, continuations, branches, loops, blockers, retries, leftover workers)
 pnpm --filter example-observability-dashboard start
 ```
 

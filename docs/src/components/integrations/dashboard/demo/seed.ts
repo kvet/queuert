@@ -35,7 +35,7 @@ export const seedDashboardDemo = async (): Promise<{
   });
   const client = createClient({ stateAdapter, jobTypes });
 
-  const { orderChain, blockerChain, failingChain, liveWorkerId } = await populateScenarios({
+  const { orderChain, importChain, failingChain, liveWorkerId } = await populateScenarios({
     client,
     stateAdapter,
     withTransaction: (fn) => stateAdapter.withTransaction((ctx) => fn(ctx)),
@@ -48,9 +48,9 @@ export const seedDashboardDemo = async (): Promise<{
       overview: "/",
       "chain-types": "/chains/types",
       "job-types": "/jobs/types",
-      "chains-list": "/chains?typeName=greet",
-      "chain-detail": `/chains/${blockerChain.id}`,
-      "jobs-list": "/jobs?typeName=greet",
+      "chains-list": "/chains?typeName=payment:authorize",
+      "chain-detail": `/chains/${importChain.id}`,
+      "jobs-list": "/jobs?typeName=payment:capture",
       "job-detail": `/jobs/${failingChain.id}`,
       "workers-list": "/workers",
       "worker-detail": `/workers/${liveWorkerId}`,

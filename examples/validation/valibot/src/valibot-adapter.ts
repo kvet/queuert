@@ -9,13 +9,23 @@
  * encoder and decoder and returns the value it checked. A schema that transforms
  * would be applied again on every read; use a codec adapter such as
  * `examples/validation/codec-zod` for one.
+ *
+ * `describeJobType` reads each job type's entry flag and its input, output,
+ * `continueWith` and `blockers` schemas, giving its input and output schemas and
+ * the input shapes it references as JSON Schema, so tools such as the dashboard
+ * can draw the registry. It
+ * throws for a reference schema that is not an object with `typeName` or `input`
+ * (or a union of them), or a blockers schema that is not a tuple or an array.
  */
 
+import { toJsonSchema } from "@valibot/to-json-schema";
 import {
   type BaseJobTypeDefinitions,
+  type DescribedJobType,
   type JobTypesDefinitions,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
+  type JobTypeReferenceDescription,
   type JobTypes,
   type ValidatedJobTypeDefinitions,
   createJobTypes,
@@ -91,6 +101,75 @@ type InferValibotJobTypes<T extends Record<string, ValibotJobTypeSchema>> = {
   };
 };
 
+type SchemaNode = {
+  type: string;
+  entries?: Record<string, SchemaNode>;
+  literal?: unknown;
+  options?: readonly unknown[];
+  items?: readonly SchemaNode[];
+  item?: SchemaNode;
+  rest?: SchemaNode;
+};
+
+const typeNameValues = (schema: SchemaNode): string[] => {
+  if (schema.type === "literal") return [String(schema.literal)];
+  if (schema.type === "picklist" || schema.type === "enum") {
+    return (schema.options ?? []).map(String);
+  }
+  if (schema.type === "union") {
+    return (schema.options ?? []).flatMap((option) => typeNameValues(option as SchemaNode));
+  }
+  throw new Error(
+    "describeJobType: a typeName schema must be a literal, an enum or a union of them",
+  );
+};
+
+const describeReferences = (schema: SchemaNode): JobTypeReferenceDescription[] => {
+  if (schema.type === "union" || schema.type === "variant") {
+    return (schema.options ?? []).flatMap((option) => describeReferences(option as SchemaNode));
+  }
+  if (
+    ["object", "strict_object", "loose_object", "object_with_rest"].includes(schema.type) &&
+    schema.entries
+  ) {
+    const typeName = schema.entries.typeName;
+    if (typeName !== undefined)
+      return typeNameValues(typeName).map((value) => ({ typeName: value }));
+    if (schema.entries.input !== undefined) {
+      return [
+        {
+          input: toJsonSchema(schema.entries.input as v.GenericSchema, {
+            typeMode: "output",
+            errorMode: "ignore",
+          }),
+        },
+      ];
+    }
+  }
+  throw new Error(
+    "describeJobType: a reference schema must be an object with typeName or input, or a union of them",
+  );
+};
+
+const describePositions = (
+  schema: SchemaNode | undefined,
+): { references: JobTypeReferenceDescription[]; rest: boolean }[] => {
+  if (schema === undefined) return [];
+  if (["tuple", "strict_tuple", "loose_tuple", "tuple_with_rest"].includes(schema.type)) {
+    return [
+      ...(schema.items ?? []).map((item) => ({
+        references: describeReferences(item),
+        rest: false,
+      })),
+      ...(schema.rest ? [{ references: describeReferences(schema.rest), rest: true }] : []),
+    ];
+  }
+  if (schema.type === "array" && schema.item) {
+    return [{ references: describeReferences(schema.item), rest: true }];
+  }
+  throw new Error("describeJobType: a blockers schema must be a tuple or an array");
+};
+
 /**
  * Create a Valibot-based job type registry.
  *
@@ -98,6 +177,7 @@ type InferValibotJobTypes<T extends Record<string, ValibotJobTypeSchema>> = {
  * 1. Accepts Valibot schemas for each job type
  * 2. Infers TypeScript types from the schemas
  * 3. Validates at runtime using Valibot's parse() function
+ * 4. Describes each job type from its schemas for tools that draw the registry
  *
  * Errors thrown by Valibot are caught by the core registry and wrapped
  * in JobTypeValidationError with the appropriate error code.
@@ -177,6 +257,19 @@ export const createValibotJobTypes = <
       } else if (blockers.length > 0) {
         throw new Error(`Job type "${typeName}" does not support blockers`);
       }
+    },
+
+    describeJobType: (typeName) => {
+      const schema = getSchema(typeName);
+      return {
+        entry: schema.entry === true,
+        input: toJsonSchema(schema.input, { typeMode: "output", errorMode: "ignore" }),
+        output: schema.output
+          ? toJsonSchema(schema.output, { typeMode: "output", errorMode: "ignore" })
+          : null,
+        continueWith: schema.continueWith ? describeReferences(schema.continueWith) : [],
+        blockers: describePositions(schema.blockers),
+      } as DescribedJobType<InferValibotJobTypes<T>, JobTypesDefinitions<TExternal>>;
     },
   });
 };

@@ -10,6 +10,7 @@ import { Select } from "../ui/Select.tsx";
 import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
 import { toStatusCounts } from "./typeData.ts";
+import { ChainTypeHeader } from "./TypeHeaders.tsx";
 import { chainKind } from "./Types.tsx";
 
 const roles = [
@@ -68,6 +69,7 @@ const ChainListForType = (props: { typeName: string }) => {
         typeName={props.typeName}
         typeNames={typeNames.isSuccess ? typeNames.data : undefined}
       />
+      <ChainTypeHeader typeName={props.typeName} />
       <FilterBar>
         <StatusFilter
           path="/chains"

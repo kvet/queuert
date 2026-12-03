@@ -46,7 +46,12 @@ import type {
   ResolvedChainJobs,
   ResolvedJob,
 } from "../job-types/job-types.resolvers.ts";
-import type { JobTypes } from "../job-types/job-types.ts";
+import {
+  type JobTypeDescription,
+  type JobTypes,
+  type JobTypesDescription,
+  noopRegistries,
+} from "../job-types/job-types.ts";
 import {
   type JobTypesDefinitions,
   type ValidatedSlices,
@@ -190,9 +195,10 @@ type CreateChainsResult<
 /**
  * The public API for managing chains. Created via {@link createClient}.
  *
- * Methods are split into three categories:
+ * Methods are split into four categories:
  * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, MySQL/MariaDB, SQLite, Redis), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
  * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
+ * - **Registry** — `describeJobTypes`. Reads the client's job types, not the state, and takes no transaction context.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
  */
 export type Client<
@@ -559,6 +565,14 @@ export type Client<
   >(
     options?: Partial<GetStateAdapterTxContext<TStateAdapter>>,
   ) => ModeResult<TMode, TJobTypeName[]>;
+
+  /**
+   * Describe the client's job types from its registry, without reading the state, as a
+   * {@link JobTypesDescription}: the job types of `createJobTypes` slices that describe them, the
+   * names of the ones that do not or whose description throws, and whether some come from
+   * `defineJobTypes` slices, which keep them to TypeScript.
+   */
+  describeJobTypes: () => JobTypesDescription;
 
   /**
    * Count the chains each filter matches, in input order. A count stops at the state adapter's
@@ -1512,6 +1526,29 @@ export const createClient = <
           return names.sort() as TJobTypeName[];
         }),
       ),
+
+    describeJobTypes: () => {
+      const described: JobTypeDescription[] = [];
+      const undescribedTypeNames: string[] = [];
+      for (const typeName of helpers.jobTypes.getTypeNames()) {
+        let description: JobTypeDescription | undefined;
+        try {
+          description = helpers.jobTypes.describeJobType(typeName);
+        } catch {
+          description = undefined;
+        }
+        if (description === undefined) undescribedTypeNames.push(typeName);
+        else described.push(description);
+      }
+      return {
+        jobTypes: described,
+        undescribedTypeNames,
+        hasTypeScriptOnlySlices: (Array.isArray(jobTypesOption)
+          ? (jobTypesOption as readonly JobTypes<any>[])
+          : [jobTypesOption as JobTypes<any>]
+        ).some((slice) => noopRegistries.has(slice)),
+      };
+    },
 
     countChains: ({ filters, ...rest }) =>
       runInMode(

@@ -240,10 +240,50 @@ await workerRunner.stop();
 `;
 };
 
+const namesIn = (reference: string): string[] =>
+  [...reference.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+
+const descriptionsOf = (defs: JobTypeDef[]): string =>
+  defs
+    .map((def) => {
+      const continueWith = def.continueWith
+        ? namesIn(def.continueWith).map((name) => `{ typeName: "${name}" }`)
+        : [];
+      const blockers = (def.blockers ?? []).map(
+        (blocker) =>
+          `{ references: [${namesIn(blocker)
+            .map((name) => `{ typeName: "${name}" }`)
+            .join(", ")}], rest: false }`,
+      );
+      return `  "${def.name}": { entry: ${def.entry === true}, input: true, output: ${def.output !== undefined ? "true" : "null"}, continueWith: [${continueWith.join(", ")}], blockers: [${blockers.join(", ")}] },`;
+    })
+    .join("\n");
+
+const createdRegistry = (name: string, defs: JobTypeDef[], describe: boolean): string => {
+  const names = JSON.stringify(defs.map((def) => def.name));
+  const descriptions = describe
+    ? `const ${name}Descriptions: Record<JobTypeNames<${name}Defs>, DescribedJobType<${name}Defs>> = {
+${descriptionsOf(defs)}
+};
+`
+    : "";
+  return `${descriptions}const ${name}Registry = createJobTypes<${name}Defs>({
+  getTypeNames: () => ${names},
+  validateEntry: () => {},
+  encodeInput: (_typeName, value) => value,
+  decodeInput: (_typeName, value) => value,
+  encodeOutput: (_typeName, value) => value,
+  decodeOutput: (_typeName, value) => value,
+  validateContinueWith: () => {},
+  validateBlockers: () => {},${describe ? `\n  describeJobType: (typeName) => ${name}Descriptions[typeName],` : ""}
+});`;
+};
+
 const wrapMergeScenario = (
   slices: { name: string; defs: JobTypeDef[] }[],
   middlewareCount = 1,
   health = false,
+  registry: "define" | "create" | "describe" = "define",
 ): string => {
   const sliceTypeDecls = slices.map((slice) => {
     const typeStrings = slice.defs.map(defToTypeString);
@@ -252,7 +292,11 @@ type ${slice.name}Defs = {
 ${typeStrings.join("\n")}
 };
 
-const ${slice.name}Registry = defineJobTypes<${slice.name}Defs>();`;
+${
+  registry === "define"
+    ? `const ${slice.name}Registry = defineJobTypes<${slice.name}Defs>();`
+    : createdRegistry(slice.name, slice.defs, registry === "describe")
+}`;
   });
 
   const mwList = middlewareList(middlewareCount);
@@ -287,7 +331,7 @@ ${definitions.join("\n")}
   const clientCalls = generateClientCalls(allDefs);
   const middleware = generateMiddleware(middlewareCount);
 
-  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""} } from "queuert"
+  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""}${registry === "define" ? "" : ", createJobTypes"}${registry === "describe" ? ", type DescribedJobType, type JobTypeNames" : ""} } from "queuert"
 ${sliceTypeDecls.join("\n")}
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -453,6 +497,11 @@ const mergeConfigs: [number, number][] = [
   [20, 50],
   [50, 50],
 ];
+const registryConfigs: [number, number][] = [
+  [2, 50],
+  [10, 50],
+  [50, 50],
+];
 const middlewareCounts = [1, 2, 5, 10];
 
 const scenarios: Scenario[] = [
@@ -517,6 +566,25 @@ const scenarios: Scenario[] = [
         true,
       ),
   })),
+
+  // Multi-slice: Merge of createJobTypes slices, without and with a typed describeJobType
+  ...registryConfigs.flatMap(([slices, types]): Scenario[] =>
+    (["create", "describe"] as const).map((registry) => ({
+      name: `${registry}-${slices}x${types}`,
+      description: `${registry === "create" ? "Create" : "Describe"}: ${slices} x ${types}`,
+      group: registry,
+      generate: () =>
+        wrapMergeScenario(
+          Array.from({ length: slices }, (_, i) => ({
+            name: `s${i}`,
+            defs: prefixDefs(generateLinearChain(types), `s${i}`),
+          })),
+          1,
+          false,
+          registry,
+        ),
+    })),
+  ),
 
   // Middleware scaling: hold chain at linear-100, vary middleware count
   ...middlewareCounts.map((count): Scenario => ({

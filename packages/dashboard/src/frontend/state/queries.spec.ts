@@ -1,8 +1,10 @@
 import { QueryClient } from "@tanstack/solid-query";
 import {
   type InProcessStateAdapter,
+  type JobTypes,
   createClient,
   createInProcessStateAdapter,
+  createJobTypes,
   defineJobTypes,
 } from "queuert";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +16,9 @@ import {
   chainJobsQuery,
   chainListQuery,
   chainTypeNamesQuery,
+  jobTypesQuery,
   optionalWorkerQuery,
+  queryClient as sharedQueryClient,
   workerQuery,
 } from "./queries.ts";
 
@@ -30,10 +34,10 @@ const createChains = async (stateAdapter: InProcessStateAdapter<"async">, count:
     }),
   );
 
-const serveDashboard = () => {
+const serveDashboard = (jobTypes: JobTypes<any> = defineJobTypes()) => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
   const dashboard = createDashboard({
-    client: createClient({ stateAdapter, jobTypes: defineJobTypes() }),
+    client: createClient({ stateAdapter, jobTypes }),
   });
   const requests: string[] = [];
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
@@ -117,5 +121,30 @@ describe("dashboard queries", () => {
 
     expect(optional).toBeNull();
     expect(isNotFound(required)).toBe(true);
+  });
+
+  it("lists the stored job types when the registry cannot be described", async () => {
+    const { stateAdapter } = serveDashboard(
+      createJobTypes({
+        getTypeNames: () => ["test-type"],
+        validateEntry: () => {},
+        encodeInput: (_typeName, value) => value,
+        decodeInput: (_typeName, value) => value,
+        encodeOutput: (_typeName, value) => value,
+        decodeOutput: (_typeName, value) => value,
+        validateContinueWith: () => {},
+        validateBlockers: () => {},
+        describeJobType: () => {
+          throw new Error("unreadable schema");
+        },
+      }),
+    );
+    await createChains(stateAdapter, 1);
+
+    const jobTypes = await sharedQueryClient.query(jobTypesQuery());
+
+    expect(jobTypes.map((entry) => [entry.typeName, entry.notInRegistry])).toEqual([
+      ["test-type", false],
+    ]);
   });
 });

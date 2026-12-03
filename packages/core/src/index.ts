@@ -17,7 +17,16 @@ export {
   type JobTypeDefinitionErrors,
   type ValidatedJobTypeDefinitions,
 } from "./job-types/job-type.validation.ts";
-export { createJobTypes, type JobTypeDefinitions, type JobTypes } from "./job-types/job-types.ts";
+export {
+  createJobTypes,
+  type DescribedJobType,
+  type JobTypeDefinitions,
+  type JobTypeDescription,
+  type JobTypeReferenceDescription,
+  type JobTypes,
+  type JobTypesDescription,
+  type JsonSchema,
+} from "./job-types/job-types.ts";
 export { type JobTypeEntryNames, type JobTypeNames } from "./job-types/job-types.resolvers.ts";
 export {
   type CompletedJob,

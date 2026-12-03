@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
-import { type JobTypes, createJobTypes } from "../job-types/job-types.ts";
+import {
+  type DescribedJobType,
+  type JobTypeDescription,
+  type JobTypes,
+  createJobTypes,
+} from "../job-types/job-types.ts";
 import type { JobTypesDefinitions } from "../job-types/merge-job-types.ts";
 import type { ValidationAdapterConformanceContext } from "./types.ts";
 import { createValidationAdapterConformanceCases } from "./validation-adapter-cases.ts";
@@ -30,6 +35,7 @@ type ShapeCheckConfig = {
     string,
     ((blockers: readonly { typeName: string; input: unknown }[]) => void) | null
   >;
+  references?: Record<string, Partial<Pick<JobTypeDescription, "continueWith" | "blockers">>>;
 };
 
 const createShapeCheckJobTypes = <
@@ -83,6 +89,27 @@ const createShapeCheckJobTypes = <
       }
       validator(blockers);
     },
+    describeJobType: (typeName) =>
+      ({
+        entry: config.entryTypes.has(typeName),
+        input: {
+          type: "object",
+          properties: Object.fromEntries(
+            Object.entries(config.inputs[typeName]).map(([key, type]) => [key, { type }]),
+          ),
+        },
+        output:
+          config.outputs[typeName] === null
+            ? null
+            : {
+                type: "object",
+                properties: Object.fromEntries(
+                  Object.entries(config.outputs[typeName]).map(([key, type]) => [key, { type }]),
+                ),
+              },
+        continueWith: config.references?.[typeName]?.continueWith ?? [],
+        blockers: config.references?.[typeName]?.blockers ?? [],
+      }) as DescribedJobType<TJobTypeDefinitions, TExternalJobTypeDefinitions>,
   });
 };
 
@@ -119,6 +146,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
           next: null,
         },
         blockers: { main: null, next: null },
+        references: { main: { continueWith: [{ typeName: "next" }] } },
       }),
   },
   continuations: {
@@ -135,6 +163,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
           step2: null,
         },
         blockers: { step1: null, step2: null },
+        references: { step1: { continueWith: [{ typeName: "step2" }] } },
       }),
     buildStructural: () =>
       createShapeCheckJobTypes({
@@ -149,6 +178,31 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
           handler: null,
         },
         blockers: { router: null, handler: null },
+        references: {
+          router: {
+            continueWith: [
+              { input: { type: "object", properties: { payload: { type: "string" } } } },
+            ],
+          },
+        },
+      }),
+    buildUnion: () =>
+      createShapeCheckJobTypes({
+        typeNames: ["route", "ship", "refund"],
+        entryTypes: new Set(["route"]),
+        inputs: { route: { id: "string" }, ship: { id: "string" }, refund: { id: "string" } },
+        outputs: { route: null, ship: { done: "boolean" }, refund: { done: "boolean" } },
+        continueWith: {
+          route: (target) => {
+            if (target.typeName !== "ship" && target.typeName !== "refund") {
+              throw new Error("must be ship or refund");
+            }
+          },
+          ship: null,
+          refund: null,
+        },
+        blockers: { route: null, ship: null, refund: null },
+        references: { route: { continueWith: [{ typeName: "ship" }, { typeName: "refund" }] } },
       }),
   },
   blockers: {
@@ -167,6 +221,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
           },
           auth: null,
         },
+        references: { main: { blockers: [{ references: [{ typeName: "auth" }], rest: true }] } },
       }),
     buildStructural: () =>
       createShapeCheckJobTypes({
@@ -182,6 +237,49 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
             }
           },
           auth: null,
+        },
+        references: {
+          main: {
+            blockers: [
+              {
+                references: [
+                  { input: { type: "object", properties: { token: { type: "string" } } } },
+                ],
+                rest: true,
+              },
+            ],
+          },
+        },
+      }),
+    buildPrefixedRest: () =>
+      createShapeCheckJobTypes({
+        typeNames: ["main", "auth", "audit"],
+        entryTypes: new Set(["main", "auth", "audit"]),
+        inputs: { main: { id: "string" }, auth: { token: "string" }, audit: { token: "string" } },
+        outputs: {
+          main: { done: "boolean" },
+          auth: { userId: "string" },
+          audit: { userId: "string" },
+        },
+        continueWith: { main: null, auth: null, audit: null },
+        blockers: {
+          main: (list) => {
+            if (list.length < 2 || list[0].typeName !== "audit") throw new Error("bad blockers");
+            for (const blocker of list.slice(1)) {
+              if (blocker.typeName !== "auth") throw new Error(`bad blocker ${blocker.typeName}`);
+            }
+          },
+          auth: null,
+          audit: null,
+        },
+        references: {
+          main: {
+            blockers: [
+              { references: [{ typeName: "audit" }], rest: false },
+              { references: [{ typeName: "auth" }], rest: false },
+              { references: [{ typeName: "auth" }], rest: true },
+            ],
+          },
         },
       }),
   },
@@ -231,6 +329,14 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
                   throw new Error("bad");
                 }
               }
+            },
+          },
+          references: {
+            "orders.place-order": { continueWith: [{ typeName: "orders.confirm-order" }] },
+            "orders.confirm-order": {
+              blockers: [
+                { references: [{ typeName: "notifications.send-notification" }], rest: false },
+              ],
             },
           },
         },
@@ -301,6 +407,15 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
               }
             },
           },
+          references: {
+            "orders.place-order": { continueWith: [{ typeName: "orders.confirm-order" }] },
+            "orders.confirm-order": {
+              blockers: [
+                { references: [{ typeName: "notifications.send-notification" }], rest: false },
+                { references: [{ typeName: "payments.charge" }], rest: false },
+              ],
+            },
+          },
         },
         [notifications, payments] as const,
       );
@@ -327,6 +442,31 @@ const buildBrokenEntryContext = (): ValidationAdapterConformanceContext => {
   };
 };
 
+const withDescribedTypeNames = (
+  context: ValidationAdapterConformanceContext,
+  isDescribed: (typeName: string) => boolean,
+): ValidationAdapterConformanceContext =>
+  Object.fromEntries(
+    Object.entries(context).map(([group, builders]) => [
+      group,
+      Object.fromEntries(
+        Object.entries(builders as Record<string, () => JobTypes<any, any>>).map(
+          ([name, build]) => [
+            name,
+            () => {
+              const jobTypes = build();
+              return {
+                ...jobTypes,
+                describeJobType: (typeName: string) =>
+                  isDescribed(typeName) ? jobTypes.describeJobType(typeName) : undefined,
+              };
+            },
+          ],
+        ),
+      ),
+    ]),
+  ) as ValidationAdapterConformanceContext;
+
 describe("createValidationAdapterConformanceCases", () => {
   for (const conformanceCase of createValidationAdapterConformanceCases(buildPassingContext())) {
     it(`passes ${conformanceCase.title} for a correctly-implemented adapter`, async () => {
@@ -339,6 +479,34 @@ describe("createValidationAdapterConformanceCases", () => {
       createValidationAdapterConformanceCases(buildBrokenEntryContext()).map(
         async (conformanceCase) => conformanceCase.run(),
       ),
+    );
+
+    expect(outcomes.some((outcome) => outcome.status === "rejected")).toBe(true);
+  });
+
+  it("passes every case for an adapter that describes none of its job types", async () => {
+    for (const conformanceCase of createValidationAdapterConformanceCases(
+      withDescribedTypeNames(buildPassingContext(), () => false),
+    )) {
+      await conformanceCase.run();
+    }
+  });
+
+  it("fails a case when an adapter describes only some of its job types", async () => {
+    const outcomes = await Promise.allSettled(
+      createValidationAdapterConformanceCases(
+        withDescribedTypeNames(buildPassingContext(), (typeName) => typeName !== "next"),
+      ).map(async (conformanceCase) => conformanceCase.run()),
+    );
+
+    expect(outcomes.some((outcome) => outcome.status === "rejected")).toBe(true);
+  });
+
+  it("fails a case when an adapter describes the job types of only some registries", async () => {
+    const outcomes = await Promise.allSettled(
+      createValidationAdapterConformanceCases(
+        withDescribedTypeNames(buildPassingContext(), (typeName) => typeName.includes(".")),
+      ).map(async (conformanceCase) => conformanceCase.run()),
     );
 
     expect(outcomes.some((outcome) => outcome.status === "rejected")).toBe(true);

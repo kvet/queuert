@@ -1,0 +1,15 @@
+---
+"queuert": major
+"@queuert/dashboard": minor
+---
+
+Registries built with `createJobTypes` can describe their job types at runtime, and the dashboard draws them: a map of every chain type on the home page, each chain type's steps with health per step, and a timeline of every chain run.
+
+- `createJobTypes` takes an optional `describeJobType(typeName)` that returns whether a job type is an entry type, its input and output schemas as JSON Schema, its `continueWith` references and its blocker positions, each reference by name or by input shape with that shape's JSON Schema. The validation conformance cases check that an adapter's description agrees with what it validates; an adapter that describes none of its job types still passes.
+- Breaking: `JobTypes` has a new required `describeJobType` member, so code that builds a `JobTypes` object by hand must add it; registries from `createJobTypes`, `defineJobTypes` and merged slices have it.
+- Breaking: the validation conformance context requires a `continuations.buildUnion` builder, and takes an optional `blockers.buildPrefixedRest` for schema libraries with a tuple that has a rest element.
+- `client.describeJobTypes()` returns the described job types, the type names of slices that do not describe theirs or whose description throws, and whether some job types are declared only in TypeScript. New exported types: `DescribedJobType`, `JobTypeDescription`, `JobTypeReferenceDescription`, `JobTypesDescription` and `JsonSchema`.
+- Dashboard: the home page's lists of the types that need attention and the busiest give way to a zoomable map of chain types with their health, steps and dependencies.
+- Dashboard: the chain and job lists of a described type open with its steps and their health; the type lists include declared types with no rows yet and tag stored names the job types no longer declare.
+- Dashboard: chain detail gains a **Run** timeline, and job detail links to its row with **Open full run** (`?job=`).
+- Dashboard: the steps show the hovered step's input and output schemas and the shape a by-input blocker accepts, and job detail shows the job type's schemas above its input and output.

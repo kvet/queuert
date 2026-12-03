@@ -77,6 +77,9 @@ Once a concept has a word, that word is the only one for it — everywhere, incl
 - **reschedule reason**: `lastRescheduleReason` / `last_reschedule_reason`, the `reason` a handler or client gave for the last reschedule; never a "note" or "message".
 - **`continueWith`**: a chain `continueWith`s, not "chains to" or "forwards".
 - **`entry`**: an `entry` job type is one that can start a chain; don't reuse "entry" for list items or other inputs.
+- **blocker position**: one position of a job type's `blockers` tuple, either fixed or a `rest` position that takes any number of chains; `describeJobType` lists the references each one accepts. Never a "slot".
+- **domain**: the dashboard's grouping of chain types by the part of the name before the first `.`, `:` or `/`, with names that have none under "other".
+- **run** (of a chain): a chain's jobs over time, as the dashboard's **Run** timeline and **Open full run** show them. It is the only thing called a run: a job has `attempt`s, a transaction callback has `try`s and a worker runner has registrations.
 - **`input`**: a job's payload; don't use it as a suffix for "what a caller passes" when the type also carries an `input` field.
 - **`worker`**: one row in the `worker` table — an id, its job types, its concurrency and a lease. Its id is the `workerId` in `attemptBy`, `completedBy` and worker events. A worker starts and stops.
 - **worker runner**: what `createWorkerRunner` returns. It runs one worker at a time and registers it again under the same `workerId` after a lost lease. Each time it registers the worker is a **registration**, identified by the row's `token`; a registration is never called a "run". It is always "worker runner", never "runner" alone, which keeps its meaning for the `queuert/conformance` runner and test runners.

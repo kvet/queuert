@@ -6,8 +6,9 @@ import type { JobTypes } from "../job-types/job-types.ts";
  * job type definitions, so the adapter's schema-to-shape mapper must thread
  * inference correctly to type-check where the context is declared.
  *
- * Conformance verifies the wrapper layer only — the eight runtime methods and
- * the way they integrate with core's `createJobTypes` error wrapping.
+ * Conformance verifies the wrapper layer only — the eight runtime methods, the
+ * optional `describeJobType`, and the way they integrate with core's
+ * `createJobTypes` error wrapping.
  * Compile-time validation rules (rejecting blockers that reference
  * continuation-only types, etc.) live in core's `ValidatedJobTypeDefinitions`
  * and are tested there; the positive type checks below are sufficient to
@@ -93,6 +94,30 @@ export type ValidationAdapterConformanceContext = {
         blockers: undefined;
       };
     }>;
+    /** route → ship or refund (nominal continueWith by a union of names). */
+    buildUnion: () => JobTypes<{
+      route: {
+        entry: true;
+        input: { id: string };
+        output: undefined;
+        continueWith: { typeName: "ship" } | { typeName: "refund" };
+        blockers: undefined;
+      };
+      ship: {
+        entry: undefined;
+        input: { id: string };
+        output: { done: boolean };
+        continueWith: undefined;
+        blockers: undefined;
+      };
+      refund: {
+        entry: undefined;
+        input: { id: string };
+        output: { done: boolean };
+        continueWith: undefined;
+        blockers: undefined;
+      };
+    }>;
   };
 
   blockers: {
@@ -123,6 +148,33 @@ export type ValidationAdapterConformanceContext = {
         blockers: readonly { input: { token: string } }[];
       };
       auth: {
+        entry: true;
+        input: { token: string };
+        output: { userId: string };
+        continueWith: undefined;
+        blockers: undefined;
+      };
+    }>;
+    /**
+     * main blocked by one 'audit', one 'auth', then any number of 'auth'. Optional: an adapter
+     * whose schema library has no tuple with a rest element leaves it out.
+     */
+    buildPrefixedRest?: () => JobTypes<{
+      main: {
+        entry: true;
+        input: { id: string };
+        output: { done: boolean };
+        continueWith: undefined;
+        blockers: readonly [{ typeName: "audit" }, { typeName: "auth" }, ...{ typeName: "auth" }[]];
+      };
+      auth: {
+        entry: true;
+        input: { token: string };
+        output: { userId: string };
+        continueWith: undefined;
+        blockers: undefined;
+      };
+      audit: {
         entry: true;
         input: { token: string };
         output: { userId: string };

@@ -12,6 +12,8 @@
  * The adapter takes the job type names at runtime, listed as an object so the
  * compiler rejects a missing one. Queuert decodes only values of type names the
  * registry reports, which keeps rows of removed job types readable as stored.
+ * With no schemas to read, it leaves out `describeJobType`, so the registry
+ * reports its type names only.
  */
 
 import {

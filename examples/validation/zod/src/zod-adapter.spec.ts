@@ -60,6 +60,25 @@ describe("zod adapter conformance", () => {
             output: z.object({ handled: z.boolean() }),
           },
         }),
+      buildUnion: () =>
+        createZodJobTypes({
+          route: {
+            entry: true,
+            input: z.object({ id: z.string() }),
+            continueWith: z.union([
+              z.object({ typeName: z.literal("ship") }),
+              z.object({ typeName: z.literal("refund") }),
+            ]),
+          },
+          ship: {
+            input: z.object({ id: z.string() }),
+            output: z.object({ done: z.boolean() }),
+          },
+          refund: {
+            input: z.object({ id: z.string() }),
+            output: z.object({ done: z.boolean() }),
+          },
+        }),
     },
     blockers: {
       buildNominal: () =>
@@ -85,6 +104,31 @@ describe("zod adapter conformance", () => {
             blockers: z.array(z.object({ input: z.object({ token: z.string() }) })),
           },
           auth: {
+            entry: true,
+            input: z.object({ token: z.string() }),
+            output: z.object({ userId: z.string() }),
+          },
+        }),
+      buildPrefixedRest: () =>
+        createZodJobTypes({
+          main: {
+            entry: true,
+            input: z.object({ id: z.string() }),
+            output: z.object({ done: z.boolean() }),
+            blockers: z.tuple(
+              [
+                z.object({ typeName: z.literal("audit") }),
+                z.object({ typeName: z.literal("auth") }),
+              ],
+              z.object({ typeName: z.literal("auth") }),
+            ),
+          },
+          auth: {
+            entry: true,
+            input: z.object({ token: z.string() }),
+            output: z.object({ userId: z.string() }),
+          },
+          audit: {
             entry: true,
             input: z.object({ token: z.string() }),
             output: z.object({ userId: z.string() }),

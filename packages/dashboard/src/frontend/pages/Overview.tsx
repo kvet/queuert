@@ -2,24 +2,15 @@ import { Box, Chip, ClockIcon, StatusDot, WarningIcon } from "@queuert/ui/compon
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES, statusClasses } from "@queuert/ui/lib";
 import type { JSX } from "@solidjs/web";
 import { useQuery } from "@tanstack/solid-query";
-import { For, Show, createMemo } from "solid-js";
+import { For, Show } from "solid-js";
 
 import { appHref } from "../base.ts";
 import { type CappedCount, formatSum, sumCounts } from "../domain/counts.ts";
 import { formatDuration } from "../domain/duration.ts";
-import { TypeRow } from "../rows/TypeRow.tsx";
 import { chainTypesQuery, jobTypesQuery, workerCountsQuery } from "../state/queries.ts";
 import { EmptyState, QueryBoundary, SkeletonCard, linkClass } from "../ui/kit.tsx";
-import {
-  type TypeEntry,
-  type TypeHealth,
-  countOf,
-  needsAttention,
-  typeListHref,
-} from "./typeData.ts";
-import { type TypeKind, chainKind, jobKind } from "./Types.tsx";
-
-const TOP = 5;
+import { RegistryMap } from "./RegistryMap.tsx";
+import type { TypeEntry, TypeHealth } from "./typeData.ts";
 
 const statusSum = (entries: TypeEntry<AnyStatus>[], status: AnyStatus): CappedCount =>
   sumCounts(
@@ -150,64 +141,6 @@ const JobSignals = (props: { entries: TypeEntry<AnyStatus>[] }) => {
   );
 };
 
-const orList = new Intl.ListFormat("en", { type: "disjunction" });
-
-const TopTypes = (props: {
-  kind: TypeKind;
-  statuses: AnyStatus[];
-  entries: TypeEntry<AnyStatus>[];
-}) => {
-  const busiest = createMemo(() => {
-    const statuses = props.statuses;
-    return props.entries
-      .filter((entry) => countOf(entry, statuses) > 0)
-      .sort(
-        (a, b) =>
-          Number(needsAttention(b)) - Number(needsAttention(a)) ||
-          countOf(b, statuses) - countOf(a, statuses) ||
-          a.typeName.localeCompare(b.typeName),
-      );
-  });
-
-  return (
-    <Box
-      title={props.kind.title}
-      bodyClass=""
-      actions={
-        <Show when={props.entries.length > 0}>
-          <a href={appHref(`${props.kind.base}/types`)} class={linkClass}>
-            All {props.entries.length} →
-          </a>
-        </Show>
-      }
-    >
-      <Show
-        when={busiest().length > 0}
-        fallback={
-          <p class="px-4 py-6 text-sm text-fg-muted">
-            No {orList.format(props.statuses)} {props.kind.noun}s
-          </p>
-        }
-      >
-        <ul class="divide-y divide-border">
-          <For each={busiest().slice(0, TOP)}>
-            {(entry) => (
-              <TypeRow
-                typeName={entry.typeName}
-                counts={entry.counts}
-                health={entry.health}
-                due={entry.due}
-                href={(filter) => typeListHref(props.kind.base, entry.typeName, filter)}
-                workers={entry.workers}
-              />
-            )}
-          </For>
-        </ul>
-      </Show>
-    </Box>
-  );
-};
-
 const WorkerBreakdown = (props: {
   counts: { live: number; expired: number; capacity: number; runningJobs: number };
 }) => (
@@ -319,14 +252,7 @@ export const Overview = () => {
             />
             <WorkerBreakdown counts={workerCounts.data} />
           </Box>
-          <div class="grid gap-6 lg:grid-cols-2">
-            <TopTypes kind={chainKind} statuses={["running"]} entries={chains.data} />
-            <TopTypes
-              kind={jobKind}
-              statuses={["blocked", "pending", "running"]}
-              entries={jobs.data}
-            />
-          </div>
+          <RegistryMap />
         </Show>
       </QueryBoundary>
     </div>

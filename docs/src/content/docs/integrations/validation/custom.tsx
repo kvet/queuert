@@ -17,7 +17,7 @@ const Page = () => (
       adapters, and validate it with the conformance suite.
     </p>
 
-    <h2>Conformance</h2>
+    <h2 id="conformance">Conformance</h2>
     <p>
       <code>createValidationAdapterConformanceCases</code> from <code>queuert/conformance</code>{" "}
       returns the cases, ready to run, that check that:
@@ -28,6 +28,15 @@ const Page = () => (
         <code>encodeInput</code>, <code>decodeInput</code>, <code>encodeOutput</code>,{" "}
         <code>decodeOutput</code>, <code>validateContinueWith</code>, <code>validateBlockers</code>)
         behave correctly.
+      </li>
+      <li>
+        <code>describeJobType</code>, when the adapter implements it, describes every registered job
+        type of every fixture, its <code>entry</code> agrees with <code>validateEntry</code>, its
+        input and output schemas and the shapes it references by input are object schemas in plain
+        JSON (not <code>true</code>) that give the fixtures' fields their types, its references and
+        blocker positions, by name or by input shape, match the fixtures, and the continuation names
+        it describes pass <code>validateContinueWith</code>. An adapter that describes none of its
+        job types passes these cases.
       </li>
       <li>
         Schema validation failures are wrapped in <code>JobTypeValidationError</code> with the right{" "}
@@ -51,7 +60,9 @@ const Page = () => (
       <a href="https://github.com/kvet/queuert/blob/main/packages/core/src/conformance.validation-adapter/types.ts">
         <code>ValidationAdapterConformanceContext</code>
       </a>{" "}
-      type. The full API is in the{" "}
+      type. Every builder is required except <code>blockers.buildPrefixedRest</code>, which an
+      adapter whose schema library has no tuple with a rest element (such as TypeBox) leaves out;
+      the case that uses it is then skipped. The full API is in the{" "}
       <a href={siteHref("/api/conformance/readme/")}>conformance reference</a>.
     </p>
   </>

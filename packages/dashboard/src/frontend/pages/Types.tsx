@@ -1,10 +1,10 @@
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
 import { useSearchParams } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
-import { For, Match, Switch, createMemo } from "solid-js";
+import { For, Match, Show, Switch, createMemo } from "solid-js";
 
 import { TypeRow } from "../rows/TypeRow.tsx";
-import { chainTypesQuery, jobTypesQuery } from "../state/queries.ts";
+import { chainTypesQuery, jobTypesQuery, registryQuery } from "../state/queries.ts";
 import { EmptyState, QueryBoundary, SkeletonCard, buttonClass } from "../ui/kit.tsx";
 import { FilterBar, HealthFilter, StatusFilter } from "./filters.tsx";
 import {
@@ -78,6 +78,7 @@ const TypeList = (props: {
                   workers={entry.workers}
                   health={entry.health}
                   due={entry.due}
+                  notInRegistry={entry.notInRegistry}
                   href={(filter) => typeListHref(props.kind.base, entry.typeName, filter)}
                 />
               )}
@@ -100,6 +101,7 @@ const TypesPage = (props: { kind: TypeKind }) => {
   const health = () => props.kind.healths.find((option) => option === searchParams.health);
 
   const types = useQuery(() => props.kind.query());
+  const registry = useQuery(() => registryQuery());
 
   const healthCounts = createMemo(() => {
     if (!types.isSuccess) return props.kind.healths.map((option) => ({ health: option }));
@@ -149,6 +151,11 @@ const TypesPage = (props: { kind: TypeKind }) => {
           </span>
         </h1>
       </div>
+      <Show when={registry.isSuccess && registry.data.hasTypeScriptOnlySlices}>
+        <p class="mb-4 text-sm text-fg-muted">
+          Some job types are declared only in TypeScript, so a type shows here once it has rows.
+        </p>
+      </Show>
       <FilterBar>
         <StatusFilter
           path={`${props.kind.base}/types`}
