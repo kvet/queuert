@@ -1,49 +1,49 @@
 # Type complexity
 
-Last run 2026-12-03 · commit a3aeb473 · load average 4.49 · TS 6, TS 7, tsrs
+Last run 2026-12-03 · commit a873f003 · load average 2.96 · TS 6, TS 7, tsrs
 
 ## Type-check time (ms)
 
 | Scenario                     | TS 6 | TS 7 | tsrs |
 | ---------------------------- | ---: | ---: | ---: |
-| Linear: 1 type               |  498 |  110 |   67 |
-| Linear: 5 types              |  507 |  114 |   66 |
-| Linear: 10 types             |  491 |  116 |   67 |
-| Linear: 20 types             |  545 |  132 |   67 |
-| Linear: 50 types             |  577 |  140 |   70 |
-| Linear: 100 types            |  696 |  156 |   78 |
-| Branched: 2w x 2d            |  486 |  119 |   68 |
-| Branched: 3w x 3d            |  572 |  129 |   71 |
-| Branched: 4w x 3d            |  642 |  154 |   73 |
-| Branched: 2w x 6d            |  744 |  179 |   80 |
-| Blockers: 3 steps            |  498 |  118 |   68 |
-| Blockers: 8 steps            |  570 |  133 |   70 |
-| Blockers: 15 steps           |  671 |  154 |   77 |
-| Blockers: 25 steps           |  799 |  194 |   86 |
-| Loop: 5 steps                |  516 |  113 |   66 |
-| Loop: 10 steps               |  501 |  113 |   68 |
-| Loop: 20 steps               |  529 |  119 |   68 |
-| Loop: 50 steps               |  584 |  134 |   71 |
-| Merge: 2 x 50                |  653 |  149 |   77 |
-| Merge: 5 x 50                |  833 |  200 |   87 |
-| Merge: 10 x 50               | 1126 |  286 |  112 |
-| Merge: 20 x 50               | 1685 |  481 |  156 |
-| Merge: 50 x 50               | 3740 | 1226 |  342 |
-| Health: 2 x 50               |  645 |  152 |   76 |
-| Health: 5 x 50               |  830 |  202 |   88 |
-| Health: 10 x 50              | 1114 |  299 |  115 |
-| Health: 20 x 50              | 1673 |  496 |  161 |
-| Health: 50 x 50              | 3838 | 1275 |  357 |
-| Create: 2 x 50               |  620 |  142 |   76 |
-| Describe: 2 x 50             |  640 |  149 |   78 |
-| Create: 10 x 50              | 1075 |  265 |  106 |
-| Describe: 10 x 50            | 1097 |  283 |  108 |
-| Create: 50 x 50              | 3580 | 1103 |  320 |
-| Describe: 50 x 50            | 3639 | 1183 |  341 |
-| Middleware: 1 on linear-100  |  701 |  159 |   78 |
-| Middleware: 2 on linear-100  |  692 |  156 |   75 |
-| Middleware: 5 on linear-100  |  705 |  158 |   78 |
-| Middleware: 10 on linear-100 |  690 |  159 |   77 |
+| Linear: 1 type               |  339 |   78 |   46 |
+| Linear: 5 types              |  327 |   80 |   47 |
+| Linear: 10 types             |  332 |   81 |   47 |
+| Linear: 20 types             |  347 |   83 |   48 |
+| Linear: 50 types             |  376 |   94 |   49 |
+| Linear: 100 types            |  444 |  109 |   53 |
+| Branched: 2w x 2d            |  325 |   80 |   46 |
+| Branched: 3w x 3d            |  372 |   91 |   50 |
+| Branched: 4w x 3d            |  424 |  104 |   52 |
+| Branched: 2w x 6d            |  490 |  122 |   56 |
+| Blockers: 3 steps            |  338 |   83 |   47 |
+| Blockers: 8 steps            |  374 |   93 |   51 |
+| Blockers: 15 steps           |  425 |  108 |   54 |
+| Blockers: 25 steps           |  497 |  134 |   58 |
+| Loop: 5 steps                |  332 |   80 |   46 |
+| Loop: 10 steps               |  335 |   82 |   47 |
+| Loop: 20 steps               |  345 |   84 |   48 |
+| Loop: 50 steps               |  380 |   94 |   49 |
+| Merge: 2 x 50                |  430 |  106 |   53 |
+| Merge: 5 x 50                |  548 |  139 |   61 |
+| Merge: 10 x 50               |  727 |  201 |   76 |
+| Merge: 20 x 50               | 1103 |  327 |  111 |
+| Merge: 50 x 50               | 2471 |  847 |  237 |
+| Health: 2 x 50               |  431 |  108 |   53 |
+| Health: 5 x 50               |  560 |  143 |   62 |
+| Health: 10 x 50              |  759 |  210 |   78 |
+| Health: 20 x 50              | 1146 |  347 |  112 |
+| Health: 50 x 50              | 2562 |  877 |  240 |
+| Create: 2 x 50               |  420 |  101 |   52 |
+| Describe: 2 x 50             |  436 |  105 |   53 |
+| Create: 10 x 50              |  703 |  185 |   77 |
+| Describe: 10 x 50            |  717 |  194 |   79 |
+| Create: 50 x 50              | 2319 |  757 |  220 |
+| Describe: 50 x 50            | 2457 |  816 |  232 |
+| Middleware: 1 on linear-100  |  445 |  109 |   53 |
+| Middleware: 2 on linear-100  |  449 |  111 |   55 |
+| Middleware: 5 on linear-100  |  449 |  111 |   54 |
+| Middleware: 10 on linear-100 |  464 |  112 |   54 |
 
 ## Instantiations
 
@@ -93,7 +93,7 @@ Last run 2026-12-03 · commit a3aeb473 · load average 4.49 · TS 6, TS 7, tsrs
 | Setting    |                                  Value |
 | ---------- | -------------------------------------: |
 | Machine    |          Apple M5 Pro, 15 cores, 48 GB |
-| Power mode |                              Low power |
+| Power mode |                                 Normal |
 | OS         |                           macOS 26.7.3 |
 | Runtime    |                       Node.js v24.22.3 |
 | Containers | Docker Desktop 4.100.1 (247138) 29.9.3 |
