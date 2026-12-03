@@ -66,7 +66,7 @@ The worker runner runs a single coordinating loop:
 3. **Wait.** Listen for notification, poll timeout, or slot completion.
 4. **Repeat.**
 
-If an iteration throws, the worker runner emits `workerError` and sleeps per `recoveryBackoffConfig` before the next one. Failed registrations and restarts after a lost lease back off per `recoveryBackoffConfig` too. The delay grows with each failure since the worker runner last started a job, and resets once it starts one.
+If an iteration throws, the worker runner emits `workerError` and sleeps per `recoveryBackoffConfig` before the next one. Failed registrations back off per `recoveryBackoffConfig` too. The delay grows with each failed registration in a row, and resets once the worker registers.
 
 The worker runner stops claiming once it is stopping or its worker's lease is lost.
 
@@ -91,7 +91,7 @@ A stopped worker runner can be started again under the same `workerId`. `close()
 
 ### Lost lease
 
-When a worker loses its lease, the worker runner registers it again under the same id. The worker runner emits `workerLeaseLost`, aborts every attempt's `job.signal`, and stops claiming and renewing. Once every attempt ended it emits `workerStopped`, reports `WorkerLeaseLostError` through `workerError`, and registers again after the recovery backoff, keeping its row in the meantime. While that row is still live, the registration fails with `WorkerAlreadyLiveError` and backs off again; once it expired, the registration reclaims it and starts. A lease loss reads `workerLeaseLost` → `workerStopped` → `workerError` → `workerStarted`, all with the same `workerId`.
+When a worker loses its lease, the worker runner registers it again under the same id. The worker runner emits `workerLeaseLost`, aborts every attempt's `job.signal`, and stops claiming and renewing. Once every attempt ended it emits `workerStopped`, reports `WorkerLeaseLostError` through `workerError`, and registers again right away. The worker runner keeps the `token` of the row it last registered, so the registration takes that row over even while its lease is still live in database time: it reschedules the jobs still running under it, as in [Reclaim](#reclaim), deletes it and starts. A row with another `token` under the id still fails the registration with `WorkerAlreadyLiveError` while it is live. A lease loss reads `workerLeaseLost` → `workerStopped` → `workerError` → `workerStarted`, all with the same `workerId`.
 
 A handler that ignores an aborted `job.signal` holds the worker runner until it returns. Its job can be reclaimed in the meantime, and its `applyJobOutcome` then writes nothing and throws.
 

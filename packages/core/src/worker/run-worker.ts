@@ -204,12 +204,14 @@ const registerWorker = async (
   helpers: Helpers,
   {
     workerId,
+    previousWorkerToken,
     typeNames,
     concurrency,
     leaseConfig,
     backoffConfigFor,
   }: {
     workerId: string;
+    previousWorkerToken: string | undefined;
     typeNames: string[];
     concurrency: number;
     leaseConfig: WorkerLeaseConfig;
@@ -221,7 +223,7 @@ const registerWorker = async (
     helpers,
     syncAsync(function* (txCtx: BaseTxContext) {
       const existing = yield* lockWorker.steps(helpers, { txCtx, workerId });
-      if (existing !== undefined && !existing.expired) {
+      if (existing !== undefined && !existing.expired && existing.token !== previousWorkerToken) {
         throw new WorkerAlreadyLiveError(`Worker "${workerId}" is held by a live worker`, {
           workerId,
         });
@@ -320,6 +322,7 @@ const stopOwnWorker = async (
 export const runWorker = async ({
   helpers,
   workerId,
+  previousWorkerToken,
   typeNames,
   processors,
   concurrency,
@@ -331,6 +334,7 @@ export const runWorker = async ({
 }: {
   helpers: Helpers;
   workerId: string;
+  previousWorkerToken: string | undefined;
   typeNames: string[];
   processors: Record<string, StampedProcessor>;
   concurrency: number;
@@ -339,7 +343,7 @@ export const runWorker = async ({
   defaultBackoffConfig: BackoffConfig;
   leaseConfig: WorkerLeaseConfig;
   stopSignal: AbortSignal;
-}): Promise<boolean> => {
+}): Promise<string> => {
   const { stateAdapter, observabilityHelper } = helpers;
   const batchLimits = Object.fromEntries(
     typeNames.map((typeName) => [typeName, processors[typeName]?.batchLimit ?? 1]),
@@ -350,6 +354,7 @@ export const runWorker = async ({
   const registrationSentAt = performance.now();
   const { workerToken, reclaimedJobs } = await registerWorker(helpers, {
     workerId,
+    previousWorkerToken,
     typeNames,
     concurrency,
     leaseConfig,
@@ -510,13 +515,11 @@ export const runWorker = async ({
   };
 
   let failures = 0;
-  let startedJob = false;
   try {
     while (!signal.aborted) {
       try {
         if ((await startJobs()) > 0) {
           failures = 0;
-          startedJob = true;
         }
         await reclaimOrWait();
       } catch (error) {
@@ -551,5 +554,5 @@ export const runWorker = async ({
   } catch (error) {
     observabilityHelper.workerError({ workerId }, error);
   }
-  return startedJob;
+  return workerToken;
 };

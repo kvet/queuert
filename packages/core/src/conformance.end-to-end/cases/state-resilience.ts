@@ -351,6 +351,78 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
         );
       }),
     },
+    {
+      name: "registers an idle worker again right away after each lost lease while its previous row is still live",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes<{
+          test: { entry: true; input: null; output: null };
+        }>();
+
+        const failedRenewalTokens = new Set<string>();
+        const leaseLostTwice = Promise.withResolvers<void>();
+        const workerClient = createClient({
+          stateAdapter: {
+            ...stateAdapter,
+            extendWorkerLease: (params) =>
+              runInModeOf(
+                stateAdapter,
+                syncAsync(function* () {
+                  if (failedRenewalTokens.size === 2) {
+                    return yield* step(stateAdapter.extendWorkerLease(params));
+                  }
+                  failedRenewalTokens.add(params.workerToken);
+                  if (failedRenewalTokens.size === 2) {
+                    leaseLostTwice.resolve();
+                  }
+                  return undefined;
+                }),
+              ),
+          },
+          notifyAdapter,
+          jobTypes,
+        });
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client: workerClient,
+            pollIntervalMs: 50,
+            recoveryBackoffConfig: { initialDelayMs: 10_000, multiplier: 2, maxDelayMs: 300_000 },
+            leaseConfig: { durationMs: 60_000, heartbeatMs: 50 },
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                test: {
+                  attemptHandler: async ({ applyJobOutcome }) => {
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        yield* wait(workerRunner.start());
+        yield* wait(leaseLostTwice.promise);
+
+        const chain = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChain({ ...txCtx, typeName: "test", input: null }),
+          ),
+        );
+        const completedChain = yield* wait(
+          client.awaitChain({ chain, pollIntervalMs: 50, timeoutMs: 3000 }),
+        );
+        assert.equal(completedChain.status, "completed");
+        assert.equal(failedRenewalTokens.size, 2);
+      }),
+    },
   ],
 };
 

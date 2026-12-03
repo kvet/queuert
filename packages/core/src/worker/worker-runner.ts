@@ -184,8 +184,8 @@ export const createWorkerRunner = <
    */
   pollIntervalMs?: number;
   /**
-   * Backoff after a failed worker loop iteration, a failed registration or a lost lease. It
-   * resets once the worker starts a job.
+   * Backoff after a failed worker loop iteration or a failed registration. It resets once the
+   * worker registers; after a lost lease the worker runner registers again right away.
    *
    * @defaultValue `{ initialDelayMs: 10_000, multiplier: 2, maxDelayMs: 300_000 }`
    */
@@ -304,6 +304,7 @@ export const createWorkerRunner = <
   const closed = createLatch("createWorkerRunner: the worker runner is closed");
   const stopping = createResettableLatch();
   let stopController = new AbortController();
+  let workerToken: string | undefined;
   let runWorkersPromise = Promise.resolve();
   const stop = async () => {
     if (!started.tripped) return;
@@ -330,9 +331,10 @@ export const createWorkerRunner = <
       const runWorkers = async () => {
         let failures = 0;
         while (!stopController.signal.aborted) {
-          const startedJob = await runWorker({
+          const registeredWorkerToken = await runWorker({
             helpers,
             workerId,
+            previousWorkerToken: workerToken,
             typeNames,
             processors,
             concurrency,
@@ -343,9 +345,14 @@ export const createWorkerRunner = <
             stopSignal: stopController.signal,
           }).catch((error: unknown) => {
             helpers.observabilityHelper.workerError({ workerId }, error);
-            return false;
+            return undefined;
           });
-          failures = startedJob ? 1 : failures + 1;
+          if (registeredWorkerToken !== undefined) {
+            workerToken = registeredWorkerToken;
+            failures = 0;
+            continue;
+          }
+          failures += 1;
           await sleep(calculateBackoffMs(failures, recoveryBackoffConfig), {
             signal: stopController.signal,
           });
