@@ -3,6 +3,7 @@ import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { appHref } from "../base.ts";
 import { formatCount, formatSum, sumCounts } from "../domain/counts.ts";
+import { isNotInRegistry } from "../domain/registryGraph.ts";
 import { layoutStepGraph } from "../domain/stepGraph.ts";
 import { DESCRIBE_DOCS_URL, useRegistryGraph } from "../state/registryGraph.ts";
 import { linkClass } from "../ui/kit.tsx";
@@ -14,7 +15,27 @@ const SWITCH_ABOVE = 2;
 const chainHref = (chainTypeName: string) =>
   `/chains?typeName=${encodeURIComponent(chainTypeName)}`;
 
-const DescribeNote = (props: { what: string }) => (
+const DescribeNote = (props: { what: string; typeName: string }) => {
+  const { graph } = useRegistryGraph();
+  return (
+    <Show
+      when={(() => {
+        const current = graph();
+        return current === undefined || !isNotInRegistry(current, props.typeName);
+      })()}
+      fallback={
+        <p class="mb-4 text-sm text-fg-muted">
+          The client's job types do not declare <span class="font-mono">{props.typeName}</span>; its
+          rows remain from a renamed or removed type.
+        </p>
+      }
+    >
+      <DescribeHint what={props.what} />
+    </Show>
+  );
+};
+
+const DescribeHint = (props: { what: string }) => (
   <p class="mb-4 text-sm text-fg-muted">
     {props.what} appear when the job types come from a registry that describes them at runtime, such
     as one built with a{" "}
@@ -105,7 +126,10 @@ export const ChainTypeHeader = (props: { typeName: string }) => {
   return (
     <Show when={chain()}>
       {(node) => (
-        <Show when={node().described} fallback={<DescribeNote what="Its steps and dependencies" />}>
+        <Show
+          when={node().described}
+          fallback={<DescribeNote what="Its steps and dependencies" typeName={props.typeName} />}
+        >
           <Box
             title="Steps"
             class="mb-6"
@@ -175,13 +199,17 @@ export const JobTypeHeader = (props: { typeName: string }) => {
       {(node) => (
         <Show
           when={node().description !== null}
-          fallback={<DescribeNote what="Where it sits in its chains" />}
+          fallback={<DescribeNote what="Where it sits in its chains" typeName={props.typeName} />}
         >
           <div class={["flex flex-col gap-6", { "mb-6": shown().length > 0 }]}>
             <For each={shown()}>
               {(chainTypeName) => (
                 <Box
-                  title={`In ${chainTypeName}`}
+                  title={
+                    <>
+                      In <span class="font-mono tracking-normal normal-case">{chainTypeName}</span>
+                    </>
+                  }
                   bodyClass="px-3 pt-4 pb-3"
                   actions={
                     <>

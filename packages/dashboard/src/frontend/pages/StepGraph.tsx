@@ -1,11 +1,18 @@
+import { Tooltip } from "@kobalte/core/tooltip";
 import type { AnyStatus } from "@queuert/ui/lib";
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId, onSettled } from "solid-js";
 
 import { appHref } from "../base.ts";
 import { formatCount } from "../domain/counts.ts";
 import { formatDuration } from "../domain/duration.ts";
 import { schemaShape } from "../domain/jsonSchema.ts";
-import { type StepGraphLayout, type StepNode, linkedTo } from "../domain/stepGraph.ts";
+import {
+  type StepGraphLayout,
+  type StepNode,
+  linkedTo,
+  placeWaitLabels,
+} from "../domain/stepGraph.ts";
+import { TruncatedText } from "../ui/kit.tsx";
 import { type TypeEntry, typeListHref } from "./typeData.ts";
 
 const CARD_WIDTH = 152;
@@ -73,6 +80,26 @@ export const StepGraph = (props: {
 }) => {
   const id = createUniqueId();
   const [hovered, setHovered] = createSignal<string>();
+  const [overflow, setOverflow] = createSignal(
+    { left: false, right: false },
+    { equals: (previous, next) => previous.left === next.left && previous.right === next.right },
+  );
+  let scroller!: HTMLDivElement;
+  const measureOverflow = () => {
+    setOverflow({
+      left: scroller.scrollLeft > 1,
+      right: scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1,
+    });
+  };
+  onSettled(() => {
+    const observer = new ResizeObserver(measureOverflow);
+    observer.observe(scroller);
+    observer.observe(scroller.firstElementChild!);
+    measureOverflow();
+    return () => {
+      observer.disconnect();
+    };
+  });
   const selected = () => props.selected;
   const active = () => hovered() ?? selected();
   const linked = createMemo(() => {
@@ -189,6 +216,31 @@ export const StepGraph = (props: {
     const count = props.layout.blockers.filter((card) => card.step === stepName).length;
     return { count, spread: count > 1 ? Math.min(44, (CARD_WIDTH - 40) / (count - 1)) : 0 };
   };
+
+  const waitLabels = createMemo(() =>
+    placeWaitLabels(
+      [...props.layout.waitLabels].map(([stepName, label]) => {
+        const position = geometry().steps.get(stepName)!;
+        const { count, spread } = waitSpread(stepName);
+        return {
+          key: stepName,
+          left: position.x + CARD_WIDTH / 2 + ((count - 1) / 2) * spread + 8,
+          top: position.y - 22,
+          width: label.length * 6.2 + 8,
+        };
+      }),
+    ),
+  );
+
+  const caption = createMemo(() => {
+    for (const [row, bandTop] of geometry().bandTops.entries()) {
+      const first = Math.min(
+        ...props.layout.blockers.filter((card) => card.row === row).map((card) => card.x),
+      );
+      if (Number.isFinite(first) && first * PITCH >= 170) return { top: bandTop, first };
+    }
+    return undefined;
+  });
 
   const waitPath = (key: string): string => {
     const geo = geometry();
@@ -327,346 +379,383 @@ export const StepGraph = (props: {
 
   return (
     <>
-      <div class="overflow-x-auto">
+      <div class="relative">
         <div
-          role="group"
-          aria-label={`Steps of ${props.chainTypeName}`}
-          class="relative"
-          style={{ width: `${geometry().width}px`, height: `${geometry().height}px` }}
+          class="overflow-x-auto"
+          ref={(element) => {
+            scroller = element;
+          }}
+          onScroll={measureOverflow}
         >
-          <svg
-            class="pointer-events-none absolute inset-0 overflow-visible"
-            width={geometry().width}
-            height={geometry().height}
-            aria-hidden="true"
+          <div
+            role="group"
+            aria-label={`Steps of ${props.chainTypeName}`}
+            class="relative"
+            style={{ width: `${geometry().width}px`, height: `${geometry().height}px` }}
           >
-            <defs>
+            <svg
+              class="pointer-events-none absolute inset-0 overflow-visible"
+              width={geometry().width}
+              height={geometry().height}
+              aria-hidden="true"
+            >
+              <defs>
+                <For
+                  each={[
+                    ["rest", "fill-border-strong"],
+                    ["hot", "fill-fg"],
+                    ["wait", "fill-status-blocked-dot"],
+                  ]}
+                >
+                  {([name, fill]) => (
+                    <marker
+                      id={`${id}-${name}`}
+                      viewBox="0 0 8 8"
+                      refX="7"
+                      refY="4"
+                      markerWidth="7"
+                      markerHeight="7"
+                      orient="auto"
+                    >
+                      <path d="M0,0 L8,4 L0,8 z" class={fill} />
+                    </marker>
+                  )}
+                </For>
+              </defs>
               <For
-                each={[
-                  ["rest", "fill-border-strong"],
-                  ["hot", "fill-fg"],
-                  ["wait", "fill-status-blocked-dot"],
-                ]}
+                each={props.layout.edges}
+                keyed={(edge) => `${edge.from}>${edge.to}>${edge.kind}`}
               >
-                {([name, fill]) => (
-                  <marker
-                    id={`${id}-${name}`}
-                    viewBox="0 0 8 8"
-                    refX="7"
-                    refY="4"
-                    markerWidth="7"
-                    markerHeight="7"
-                    orient="auto"
-                  >
-                    <path d="M0,0 L8,4 L0,8 z" class={fill} />
-                  </marker>
-                )}
+                {(edge) => {
+                  const lit = () =>
+                    active() !== undefined && (edge().from === active() || edge().to === active());
+                  const marker = () => (edge().kind === "wait" ? "wait" : lit() ? "hot" : "rest");
+                  return (
+                    <path
+                      d={
+                        edge().kind === "next"
+                          ? nextPath(edge().from, edge().to)
+                          : edge().kind === "back"
+                            ? backPath(edge().from, edge().to)
+                            : waitPath(edge().from)
+                      }
+                      fill="none"
+                      stroke-width={1.5}
+                      stroke-dasharray={edge().kind === "wait" ? "4 3" : undefined}
+                      class={[
+                        "transition-opacity",
+                        edge().kind === "wait"
+                          ? "stroke-status-blocked-dot"
+                          : lit()
+                            ? "stroke-fg"
+                            : "stroke-border-strong",
+                        { "opacity-25": active() !== undefined && !lit() },
+                      ]}
+                      marker-end={`url(#${id}-${marker()})`}
+                    />
+                  );
+                }}
               </For>
-            </defs>
-            <For each={props.layout.edges} keyed={(edge) => `${edge.from}>${edge.to}>${edge.kind}`}>
-              {(edge) => {
-                const lit = () =>
-                  active() !== undefined && (edge().from === active() || edge().to === active());
-                const marker = () => (edge().kind === "wait" ? "wait" : lit() ? "hot" : "rest");
+              <For each={props.layout.nodes} keyed={(node) => node.name}>
+                {(node) => {
+                  const position = () => geometry().steps.get(node().name)!;
+                  const fade = () => ({ "opacity-25": dimmed(node().name) });
+                  const continues = () =>
+                    props.layout.edges.some(
+                      (edge) => edge.kind === "next" && edge.from === node().name,
+                    );
+                  return (
+                    <>
+                      <Show when={node().entry}>
+                        <circle
+                          cx={LEFT - 22}
+                          cy={position().y + CARD_HEIGHT / 2}
+                          r={5}
+                          class="fill-fg-muted"
+                        />
+                        <path
+                          d={`M ${LEFT - 17} ${position().y + CARD_HEIGHT / 2} H ${position().x - 1}`}
+                          fill="none"
+                          stroke-width={1.5}
+                          class="stroke-border-strong"
+                          marker-end={`url(#${id}-rest)`}
+                        />
+                      </Show>
+                      <Show when={node().completes}>
+                        {(() => {
+                          const cx = () =>
+                            continues()
+                              ? position().x + CARD_WIDTH - 18
+                              : position().x + CARD_WIDTH + 14;
+                          const cy = () =>
+                            continues()
+                              ? position().y + CARD_HEIGHT + 14
+                              : position().y + CARD_HEIGHT / 2;
+                          return (
+                            <g class={["transition-opacity", fade()]}>
+                              <path
+                                d={
+                                  continues()
+                                    ? `M ${cx()} ${position().y + CARD_HEIGHT} V ${cy() - 6}`
+                                    : `M ${position().x + CARD_WIDTH} ${cy()} H ${cx() - 6}`
+                                }
+                                fill="none"
+                                stroke-width={1.5}
+                                class="stroke-border-strong"
+                              />
+                              <circle
+                                cx={cx()}
+                                cy={cy()}
+                                r={5.5}
+                                fill="none"
+                                stroke-width={1.5}
+                                class="stroke-fg-muted"
+                              />
+                              <circle cx={cx()} cy={cy()} r={2.5} class="fill-fg-muted" />
+                            </g>
+                          );
+                        })()}
+                      </Show>
+                      <Show when={node().selfLoop}>
+                        <g class={["transition-opacity", fade()]}>
+                          <path
+                            d={`M ${position().x + CARD_WIDTH - 40} ${position().y} C ${position().x + CARD_WIDTH - 40} ${position().y - 26} ${position().x + CARD_WIDTH - 2} ${position().y - 26} ${position().x + CARD_WIDTH - 20} ${position().y - 1}`}
+                            fill="none"
+                            stroke-width={1.5}
+                            class={active() === node().name ? "stroke-fg" : "stroke-border-strong"}
+                            marker-end={`url(#${id}-${active() === node().name ? "hot" : "rest"})`}
+                          />
+                          <text
+                            x={position().x + CARD_WIDTH - 2}
+                            y={position().y - 12}
+                            font-size="11"
+                            class="fill-fg-subtle font-sans"
+                          >
+                            repeats
+                          </text>
+                        </g>
+                      </Show>
+                    </>
+                  );
+                }}
+              </For>
+            </svg>
+
+            <Show when={caption()}>
+              {(current) => (
+                <div
+                  class="absolute text-xs text-fg-subtle"
+                  style={{
+                    left: `${LEFT}px`,
+                    top: `${current().top + 14}px`,
+                    width: `${current().first * PITCH - 30}px`,
+                  }}
+                >
+                  <span class="mb-0.5 block font-mono text-[11px] font-semibold tracking-wider text-status-blocked-fg uppercase">
+                    Waits on
+                  </span>
+                  chain types a step needs finished before it runs
+                </div>
+              )}
+            </Show>
+
+            <For each={[...props.layout.waitLabels]}>
+              {([stepName, label]) => {
+                const position = () => waitLabels().get(stepName)!;
                 return (
-                  <path
-                    d={
-                      edge().kind === "next"
-                        ? nextPath(edge().from, edge().to)
-                        : edge().kind === "back"
-                          ? backPath(edge().from, edge().to)
-                          : waitPath(edge().from)
-                    }
-                    fill="none"
-                    stroke-width={1.5}
-                    stroke-dasharray={edge().kind === "wait" ? "4 3" : undefined}
+                  <span
                     class={[
-                      "transition-opacity",
-                      edge().kind === "wait"
-                        ? "stroke-status-blocked-dot"
-                        : lit()
-                          ? "stroke-fg"
-                          : "stroke-border-strong",
-                      { "opacity-25": active() !== undefined && !lit() },
+                      "absolute bg-bg px-1 text-[11px] whitespace-nowrap text-status-blocked-fg transition-opacity",
+                      { "opacity-25": dimmed(stepName) },
                     ]}
-                    marker-end={`url(#${id}-${marker()})`}
-                  />
+                    style={{
+                      left: `${position().left}px`,
+                      top: `${position().top}px`,
+                    }}
+                  >
+                    {label}
+                  </span>
                 );
               }}
             </For>
+
             <For each={props.layout.nodes} keyed={(node) => node.name}>
               {(node) => {
                 const position = () => geometry().steps.get(node().name)!;
-                const fade = () => ({ "opacity-25": dimmed(node().name) });
-                const continues = () =>
-                  props.layout.edges.some(
-                    (edge) => edge.kind === "next" && edge.from === node().name,
-                  );
-                return (
-                  <>
-                    <Show when={node().entry}>
-                      <circle
-                        cx={LEFT - 22}
-                        cy={position().y + CARD_HEIGHT / 2}
-                        r={5}
-                        class="fill-fg-muted"
-                      />
-                      <path
-                        d={`M ${LEFT - 17} ${position().y + CARD_HEIGHT / 2} H ${position().x - 1}`}
-                        fill="none"
-                        stroke-width={1.5}
-                        class="stroke-border-strong"
-                        marker-end={`url(#${id}-rest)`}
-                      />
-                    </Show>
-                    <Show when={node().completes}>
-                      {(() => {
-                        const cx = () =>
-                          continues()
-                            ? position().x + CARD_WIDTH - 18
-                            : position().x + CARD_WIDTH + 14;
-                        const cy = () =>
-                          continues()
-                            ? position().y + CARD_HEIGHT + 14
-                            : position().y + CARD_HEIGHT / 2;
-                        return (
-                          <g class={["transition-opacity", fade()]}>
-                            <path
-                              d={
-                                continues()
-                                  ? `M ${cx()} ${position().y + CARD_HEIGHT} V ${cy() - 6}`
-                                  : `M ${position().x + CARD_WIDTH} ${cy()} H ${cx() - 6}`
-                              }
-                              fill="none"
-                              stroke-width={1.5}
-                              class="stroke-border-strong"
-                            />
-                            <circle
-                              cx={cx()}
-                              cy={cy()}
-                              r={5.5}
-                              fill="none"
-                              stroke-width={1.5}
-                              class="stroke-fg-muted"
-                            />
-                            <circle cx={cx()} cy={cy()} r={2.5} class="fill-fg-muted" />
-                          </g>
-                        );
-                      })()}
-                    </Show>
-                    <Show when={node().selfLoop}>
-                      <g class={["transition-opacity", fade()]}>
-                        <path
-                          d={`M ${position().x + CARD_WIDTH - 40} ${position().y} C ${position().x + CARD_WIDTH - 40} ${position().y - 26} ${position().x + CARD_WIDTH - 2} ${position().y - 26} ${position().x + CARD_WIDTH - 20} ${position().y - 1}`}
-                          fill="none"
-                          stroke-width={1.5}
-                          class={active() === node().name ? "stroke-fg" : "stroke-border-strong"}
-                          marker-end={`url(#${id}-${active() === node().name ? "hot" : "rest"})`}
-                        />
-                        <text
-                          x={position().x + CARD_WIDTH - 2}
-                          y={position().y - 12}
-                          font-size="11"
-                          class="fill-fg-subtle font-sans"
-                        >
-                          repeats
-                        </text>
-                      </g>
-                    </Show>
-                  </>
-                );
-              }}
-            </For>
-          </svg>
-
-          <For each={geometry().bandTops}>
-            {(bandTop, row) => {
-              const first = () =>
-                Math.min(
-                  Number.POSITIVE_INFINITY,
-                  ...props.layout.blockers
-                    .filter((card) => card.row === row())
-                    .map((card) => card.x),
-                );
-              return (
-                <Show when={Number.isFinite(first()) && first() * PITCH >= 170}>
-                  <div
-                    class="absolute text-xs text-fg-subtle"
-                    style={{
-                      left: `${LEFT}px`,
-                      top: `${bandTop + 14}px`,
-                      width: `${first() * PITCH - 30}px`,
-                    }}
-                  >
-                    <span class="mb-0.5 block font-mono text-[11px] font-semibold tracking-wider text-status-blocked-fg uppercase">
-                      Waits on
-                    </span>
-                    chain types a step needs finished before it runs
-                  </div>
-                </Show>
-              );
-            }}
-          </For>
-
-          <For each={[...props.layout.waitLabels]}>
-            {([stepName, label]) => {
-              const position = () => geometry().steps.get(stepName)!;
-              return (
-                <span
-                  class={[
-                    "absolute bg-bg px-1 text-[11px] whitespace-nowrap text-status-blocked-fg transition-opacity",
-                    { "opacity-25": dimmed(stepName) },
-                  ]}
-                  style={{
-                    left: `${position().x + CARD_WIDTH / 2 + ((waitSpread(stepName).count - 1) / 2) * waitSpread(stepName).spread + 8}px`,
-                    top: `${position().y - 22}px`,
-                  }}
-                >
-                  {label}
-                </span>
-              );
-            }}
-          </For>
-
-          <For each={props.layout.nodes} keyed={(node) => node.name}>
-            {(node) => {
-              const position = () => geometry().steps.get(node().name)!;
-              const counts = () => liveCounts(props.counts?.get(node().name));
-              const health = () => stepHealth(node());
-              const isSelected = () => selected() === node().name;
-              return (
-                <a
-                  href={appHref(typeListHref("/jobs", node().name))}
-                  class={[
-                    cardClass,
-                    isSelected()
-                      ? "border-fg ring-1 ring-fg"
-                      : linked()?.has(node().name) === true && active() !== undefined
-                        ? "border-fg-muted"
-                        : "border-border hover:border-fg-muted",
-                    { "opacity-45": dimmed(node().name) },
-                  ]}
-                  style={{
-                    left: `${position().x}px`,
-                    top: `${position().y}px`,
-                    width: `${CARD_WIDTH}px`,
-                    height: `${CARD_HEIGHT}px`,
-                  }}
-                  aria-current={isSelected() ? "true" : undefined}
-                  aria-label={describe(
-                    node().name,
-                    counts(),
-                    "no jobs right now",
-                    health(),
-                    "open its jobs",
-                  )}
-                  {...hover(node().name)}
-                >
-                  <CardBody
-                    name={shortName(node().name)}
-                    title={node().name}
-                    counts={counts()}
-                    idle="no jobs right now"
-                    health={health()}
-                  />
-                </a>
-              );
-            }}
-          </For>
-
-          <For each={props.layout.blockers} keyed={(card) => card.key}>
-            {(card) => {
-              const position = () => geometry().blockers.get(card().key)!;
-              const style = () => ({
-                left: `${position().x}px`,
-                top: `${position().y}px`,
-                width: `${CARD_WIDTH}px`,
-                height: `${CARD_HEIGHT}px`,
-              });
-              const classes = () => [
-                cardClass,
-                "border-dashed border-status-blocked-dot",
-                { "opacity-45": dimmed(card().key) },
-              ];
-              const initial = card();
-              if (initial.kind === "chain") {
-                const counts = () => liveCounts(props.chainCounts?.get(initial.chainType));
-                const health = () => props.chainHealth?.(initial.chainType);
+                const counts = () => liveCounts(props.counts?.get(node().name));
+                const health = () => stepHealth(node());
+                const isSelected = () => selected() === node().name;
                 return (
                   <a
-                    href={appHref(typeListHref("/chains", initial.chainType))}
-                    class={classes()}
-                    style={style()}
+                    href={appHref(typeListHref("/jobs", node().name))}
+                    class={[
+                      cardClass,
+                      isSelected()
+                        ? "border-fg ring-1 ring-fg"
+                        : linked()?.has(node().name) === true && active() !== undefined
+                          ? "border-fg-muted"
+                          : "border-border hover:border-fg-muted",
+                      { "opacity-45": dimmed(node().name) },
+                    ]}
+                    style={{
+                      left: `${position().x}px`,
+                      top: `${position().y}px`,
+                      width: `${CARD_WIDTH}px`,
+                      height: `${CARD_HEIGHT}px`,
+                    }}
+                    aria-current={isSelected() ? "true" : undefined}
                     aria-label={describe(
-                      `${initial.chainType}, waited on by ${shortName(initial.step)}`,
+                      node().name,
                       counts(),
-                      "nothing running",
+                      "no jobs right now",
                       health(),
-                      "open the chain type",
+                      "open its jobs",
                     )}
-                    {...hover(card().key)}
+                    {...hover(node().name)}
                   >
                     <CardBody
-                      name={initial.chainType}
-                      title={initial.chainType}
+                      name={shortName(node().name)}
+                      title={node().name}
                       counts={counts()}
-                      idle="nothing running"
+                      idle="no jobs right now"
                       health={health()}
                     />
                   </a>
                 );
-              }
-              if (initial.kind === "input") {
-                const shape = () => (card() as typeof initial).inputs.map(schemaShape).join(" | ");
+              }}
+            </For>
+
+            <For each={props.layout.blockers} keyed={(card) => card.key}>
+              {(card) => {
+                const position = () => geometry().blockers.get(card().key)!;
+                const style = () => ({
+                  left: `${position().x}px`,
+                  top: `${position().y}px`,
+                  width: `${CARD_WIDTH}px`,
+                  height: `${CARD_HEIGHT}px`,
+                });
+                const classes = () => [
+                  cardClass,
+                  "border-dashed border-status-blocked-dot",
+                  { "opacity-45": dimmed(card().key) },
+                ];
+                const initial = card();
+                if (initial.kind === "chain") {
+                  const counts = () => liveCounts(props.chainCounts?.get(initial.chainType));
+                  const health = () => props.chainHealth?.(initial.chainType);
+                  return (
+                    <a
+                      href={appHref(typeListHref("/chains", initial.chainType))}
+                      class={classes()}
+                      style={style()}
+                      aria-label={describe(
+                        `${initial.chainType}, waited on by ${shortName(initial.step)}`,
+                        counts(),
+                        "nothing running",
+                        health(),
+                        "open the chain type",
+                      )}
+                      {...hover(card().key)}
+                    >
+                      <CardBody
+                        name={initial.chainType}
+                        title={initial.chainType}
+                        counts={counts()}
+                        idle="nothing running"
+                        health={health()}
+                      />
+                    </a>
+                  );
+                }
+                if (initial.kind === "input") {
+                  const shape = () =>
+                    (card() as typeof initial).inputs.map(schemaShape).join(" | ");
+                  return (
+                    <Tooltip openDelay={300} placement="top">
+                      <Tooltip.Trigger
+                        as="div"
+                        class={classes()}
+                        style={style()}
+                        tabindex="0"
+                        aria-label={`any chain type whose input fits ${shape()}, by input`}
+                        {...hover(card().key)}
+                      >
+                        <CardBody
+                          name="any chain type"
+                          title="Any chain type whose input fits"
+                          counts={[]}
+                          idle={shape()}
+                          health={{ tone: "note", text: "by input" }}
+                        />
+                      </Tooltip.Trigger>
+                      <Tooltip.Portal>
+                        <Tooltip.Content class="z-40 max-w-md rounded-xs border border-border bg-surface px-2 py-1 font-mono text-xs wrap-break-word text-fg shadow-lg">
+                          {shape()}
+                        </Tooltip.Content>
+                      </Tooltip.Portal>
+                    </Tooltip>
+                  );
+                }
+                const more = () => card() as typeof initial;
+                const attention = () =>
+                  more().chainTypes.filter(
+                    (chainType) => props.chainNeedsAttention?.(chainType) === true,
+                  ).length;
                 return (
-                  <div
-                    class={classes()}
+                  <button
+                    type="button"
+                    class={[...classes(), "cursor-pointer hover:border-solid"]}
                     style={style()}
-                    tabindex="0"
-                    aria-label={`any chain type whose input fits ${shape()}, by input`}
+                    title={more().chainTypes.join("\n")}
+                    aria-label={`Show ${more().chainTypes.length} more chain types ${shortName(more().step)} waits on`}
+                    onClick={() => props.onExpandBlockers?.(more().step)}
                     {...hover(card().key)}
                   >
                     <CardBody
-                      name="any chain type"
-                      title={`Any chain type whose input fits ${shape()}`}
+                      name={`+${more().chainTypes.length} more`}
+                      title={more().chainTypes.join("\n")}
                       counts={[]}
-                      idle={shape()}
-                      health={{ tone: "note", text: "by input" }}
+                      idle="show all chain types"
+                      health={
+                        attention() > 0
+                          ? { tone: "failing", text: `${attention()} need attention` }
+                          : undefined
+                      }
                     />
-                  </div>
+                  </button>
                 );
-              }
-              const more = () => card() as typeof initial;
-              const attention = () =>
-                more().chainTypes.filter(
-                  (chainType) => props.chainNeedsAttention?.(chainType) === true,
-                ).length;
-              return (
-                <button
-                  type="button"
-                  class={[...classes(), "cursor-pointer hover:border-solid"]}
-                  style={style()}
-                  title={more().chainTypes.join("\n")}
-                  aria-label={`Show ${more().chainTypes.length} more chain types ${shortName(more().step)} waits on`}
-                  onClick={() => props.onExpandBlockers?.(more().step)}
-                  {...hover(card().key)}
-                >
-                  <CardBody
-                    name={`+${more().chainTypes.length} more`}
-                    title={more().chainTypes.join("\n")}
-                    counts={[]}
-                    idle="show all chain types"
-                    health={
-                      attention() > 0
-                        ? { tone: "failing", text: `${attention()} need attention` }
-                        : undefined
-                    }
-                  />
-                </button>
-              );
-            }}
-          </For>
+              }}
+            </For>
+          </div>
         </div>
+        <Show when={overflow().left}>
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex w-14 items-center justify-start bg-linear-to-r from-bg to-transparent">
+            <button
+              type="button"
+              aria-label="Scroll steps left"
+              class="pointer-events-auto mx-1 size-7 rounded-full border border-border-strong bg-surface text-base leading-none text-fg-muted shadow-sm hover:text-fg"
+              onClick={() => {
+                scroller.scrollBy({ left: -0.8 * scroller.clientWidth, behavior: "smooth" });
+              }}
+            >
+              ‹
+            </button>
+          </div>
+        </Show>
+        <Show when={overflow().right}>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-linear-to-l from-bg to-transparent">
+            <button
+              type="button"
+              aria-label="Scroll steps right"
+              class="pointer-events-auto mx-1 size-7 rounded-full border border-border-strong bg-surface text-base leading-none text-fg-muted shadow-sm hover:text-fg"
+              onClick={() => {
+                scroller.scrollBy({ left: 0.8 * scroller.clientWidth, behavior: "smooth" });
+              }}
+            >
+              ›
+            </button>
+          </div>
+        </Show>
       </div>
       <div class="mt-2 h-8.5 text-xs leading-4">
         <Show
@@ -676,15 +765,17 @@ export const StepGraph = (props: {
           {(node) => (
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
               <dt class="text-fg-muted">{shortName(node().name)} input</dt>
-              <dd class="truncate font-mono text-fg" title={schemaShape(node().input)}>
-                {schemaShape(node().input)}
+              <dd class="min-w-0">
+                <TruncatedText text={schemaShape(node().input)} class="font-mono text-fg" />
               </dd>
               <dt class="text-fg-muted">output</dt>
-              <dd
-                class="truncate font-mono text-fg"
-                title={node().output === null ? undefined : schemaShape(node().output!)}
-              >
-                {node().output === null ? "none, it continues" : schemaShape(node().output!)}
+              <dd class="min-w-0">
+                <Show
+                  when={node().output !== null}
+                  fallback={<span class="font-mono text-fg">none, it continues</span>}
+                >
+                  <TruncatedText text={schemaShape(node().output!)} class="font-mono text-fg" />
+                </Show>
               </dd>
             </dl>
           )}

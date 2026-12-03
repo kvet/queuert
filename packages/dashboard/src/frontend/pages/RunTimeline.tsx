@@ -96,7 +96,12 @@ const StatusSquare = (props: { status: UnknownJob["status"] | UnknownChain["stat
   />
 );
 
-const SpanBars = (props: { span: TimelineSpan; x: (at: number) => number; barHeight: number }) => {
+const SpanBars = (props: {
+  span: TimelineSpan;
+  x: (at: number) => number;
+  width: number;
+  barHeight: number;
+}) => {
   const left = (at: number) => `${props.x(at)}px`;
   const width = (start: number, end: number) => `${Math.max(2, props.x(end) - props.x(start))}px`;
   const bar = "absolute top-1/2 -translate-y-1/2 rounded-[2px]";
@@ -192,7 +197,11 @@ const SpanBars = (props: { span: TimelineSpan; x: (at: number) => number; barHei
       <Show when={props.x(props.span.end) - props.x(props.span.start) < 40}>
         <span
           class="absolute top-1/2 -translate-y-1/2 font-mono text-[11px] whitespace-nowrap text-fg-muted"
-          style={{ left: `${props.x(props.span.end) + 6}px` }}
+          style={
+            props.x(props.span.end) + 62 > props.width
+              ? { right: `${props.width - props.x(props.span.start) + 6}px` }
+              : { left: `${props.x(props.span.end) + 6}px` }
+          }
         >
           {formatDuration(props.span.end - props.span.start)}
         </span>
@@ -530,7 +539,14 @@ export const RunTimeline = (props: {
                               </span>
                             </>
                           }
-                          track={<SpanBars span={jobRow().span} x={scale().x} barHeight={14} />}
+                          track={
+                            <SpanBars
+                              span={jobRow().span}
+                              x={scale().x}
+                              width={scale().width}
+                              barHeight={14}
+                            />
+                          }
                         />
                       );
                     }}
@@ -572,6 +588,15 @@ export const RunTimeline = (props: {
                       };
                       const flagged = () =>
                         undeclared(blockerRow().group.typeName, chain().typeName);
+                      const single = () => {
+                        const { jobs, moreJobs } = blockerRow().lane;
+                        return (
+                          jobs !== null &&
+                          jobs.length === 1 &&
+                          jobs[0].jobs.length === 1 &&
+                          !moreJobs
+                        );
+                      };
                       return (
                         <TimelineRowShell
                           row={blockerRow()}
@@ -582,11 +607,15 @@ export const RunTimeline = (props: {
                             <>
                               <button
                                 type="button"
-                                class="ml-[30px] w-3.5 shrink-0 text-center text-[11px] text-fg-subtle hover:text-fg"
+                                class={[
+                                  "ml-[30px] w-3.5 shrink-0 text-center text-[11px] text-fg-subtle hover:text-fg",
+                                  { invisible: single() },
+                                ]}
+                                aria-disabled={single() ? "true" : undefined}
                                 aria-expanded={blockerRow().open ? "true" : "false"}
                                 aria-label={`${blockerRow().open ? "Hide" : "Show"} the jobs of ${chain().typeName} ${chain().id}`}
                                 onClick={() => {
-                                  toggle(setOpenBlockers, chain().id);
+                                  if (!single()) toggle(setOpenBlockers, chain().id);
                                 }}
                               >
                                 {blockerRow().open ? "▾" : "▸"}
@@ -605,7 +634,7 @@ export const RunTimeline = (props: {
                                   {chain().id.slice(-4)}
                                   <Show when={lane().jobs}>
                                     {(jobs) =>
-                                      ` · ${jobs().reduce((count, span) => count + span.jobs.length, 0)}${lane().moreJobs ? "+" : ""} jobs`
+                                      ` · ${jobs().reduce((count, span) => count + span.jobs.length, 0)}${lane().moreJobs ? "+" : ""} ${jobs().reduce((count, span) => count + span.jobs.length, 0) === 1 && !lane().moreJobs ? "job" : "jobs"}`
                                     }
                                   </Show>
                                 </small>
@@ -680,7 +709,14 @@ export const RunTimeline = (props: {
                               </span>
                             </>
                           }
-                          track={<SpanBars span={span()} x={scale().x} barHeight={10} />}
+                          track={
+                            <SpanBars
+                              span={span()}
+                              x={scale().x}
+                              width={scale().width}
+                              barHeight={10}
+                            />
+                          }
                         />
                       );
                     }}

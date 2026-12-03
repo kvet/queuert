@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WORLD, layoutRegistryMap, squarify } from "./treemap.ts";
+import { MIN_TILE, WORLD, layoutFocus, layoutRegistryMap, squarify } from "./treemap.ts";
 
 const area = (rect: { width: number; height: number }) => rect.width * rect.height;
 
@@ -48,7 +48,7 @@ describe("layoutRegistryMap", () => {
       const tile = layout.tiles.get(chainType.name)!;
       const domain = layout.domains.find((candidate) => candidate.name === chainType.domain)!;
       expect(tile.x).toBeGreaterThanOrEqual(domain.rect.x);
-      expect(tile.y).toBeGreaterThanOrEqual(domain.rect.y + domain.header.height);
+      expect(tile.y).toBeGreaterThanOrEqual(domain.rect.y + (domain.header?.height ?? 0));
       expect(tile.x + tile.width).toBeLessThanOrEqual(domain.rect.x + domain.rect.width + 1e-9);
       expect(tile.y + tile.height).toBeLessThanOrEqual(WORLD.height + 1e-9);
     }
@@ -68,5 +68,87 @@ describe("layoutRegistryMap", () => {
     expect(grown.domains.map((domain) => domain.name)).toEqual(
       layoutRegistryMap(chainTypes).domains.map((domain) => domain.name),
     );
+  });
+
+  it("gives a domain with one chain type no header, so its tile fills the domain", () => {
+    const layout = layoutRegistryMap(chainTypes);
+    const payments = layout.domains.find((domain) => domain.name === "payments")!;
+
+    expect(payments.header).toBeUndefined();
+    expect(layout.domains.find((domain) => domain.name === "orders")!.header).toBeDefined();
+    expect(layout.tiles.get("payments.capture")!.y).toBeCloseTo(payments.rect.y + 1);
+  });
+
+  it("folds the lightest chain types of a domain into one tile once they would be smaller than a readable tile", () => {
+    const crowded = [
+      { name: "big.main", domain: "big", weight: 40 },
+      { name: "small.only", domain: "small", weight: 1 },
+      ...Array.from({ length: 300 }, (_, index) => ({
+        name: `big.small-${String(index).padStart(3, "0")}`,
+        domain: "big",
+        weight: 1,
+      })),
+    ];
+    const layout = layoutRegistryMap(crowded);
+    const fold = layout.folds.find((candidate) => candidate.domain === "big")!;
+
+    expect(layout.tiles.has("big.main")).toBe(true);
+    expect(fold.names.length + layout.tiles.size).toBe(crowded.length);
+    for (const name of fold.names) expect(layout.tiles.has(name)).toBe(false);
+    for (const tile of [
+      ...[...layout.tiles].filter(([name]) => name.startsWith("big.")).map(([, rect]) => rect),
+      fold.rect,
+    ]) {
+      expect(tile.width).toBeGreaterThanOrEqual(MIN_TILE.width - 2);
+      expect(tile.height).toBeGreaterThanOrEqual(MIN_TILE.height - 2);
+    }
+    expect(layoutRegistryMap(chainTypes).folds).toEqual([]);
+  });
+
+  it("never folds when only one domain is laid out, since the fold could only open that domain again", () => {
+    const layout = layoutRegistryMap(
+      Array.from({ length: 300 }, (_, index) => ({
+        name: `big.small-${String(index).padStart(3, "0")}`,
+        domain: "big",
+        weight: 1,
+      })),
+    );
+
+    expect(layout.folds).toEqual([]);
+    expect(layout.tiles.size).toBe(300);
+  });
+});
+
+describe("layoutFocus", () => {
+  it("puts the chain types it waits on to the left, the focused one in the middle and those it unblocks to the right", () => {
+    const layout = layoutFocus({
+      name: "orders.process",
+      waitsOn: ["payments.capture", "inventory.reserve"],
+      unblocks: ["reports.nightly"],
+    });
+    const centre = layout.tiles.get("orders.process")!;
+    const capture = layout.tiles.get("payments.capture")!;
+    const reserve = layout.tiles.get("inventory.reserve")!;
+    const nightly = layout.tiles.get("reports.nightly")!;
+
+    expect(capture.x + capture.width).toBeLessThan(centre.x);
+    expect(capture.x).toBe(reserve.x);
+    expect(capture.y + capture.height).toBeLessThan(reserve.y);
+    expect(nightly.x).toBeGreaterThan(centre.x + centre.width);
+    expect(nightly.x + nightly.width).toBeLessThan(WORLD.width);
+    expect(capture.x).toBeGreaterThan(0);
+    expect(layout.captions.map((caption) => caption.label)).toEqual(["Waits on", "Unblocks"]);
+  });
+
+  it("gives a chain type with no dependencies the whole map", () => {
+    const layout = layoutFocus({ name: "orders.process", waitsOn: [], unblocks: [] });
+
+    const tile = layout.tiles.get("orders.process")!;
+
+    expect(tile.width).toBeGreaterThan(WORLD.width * 0.95);
+    expect(tile.x).toBeGreaterThan(0);
+    expect(tile.x + tile.width).toBeLessThan(WORLD.width);
+    expect(tile.y + tile.height).toBeLessThan(WORLD.height);
+    expect(layout.captions).toEqual([]);
   });
 });

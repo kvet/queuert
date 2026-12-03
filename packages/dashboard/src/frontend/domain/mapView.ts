@@ -3,10 +3,8 @@ import { type Rect, WORLD } from "./treemap.ts";
 export type MapView = { zoom: number; x: number; y: number };
 
 export const MAX_ZOOM = 60;
-export const DEEP_ZOOM = 2.2;
-export const DOMAIN_MIN_ZOOM = 2.4;
 export const MINIMAP_ZOOM = 1.2;
-const FLY_PADDING = 0.08;
+const BAND_GAP = 18;
 
 export const FIT_VIEW: MapView = { zoom: 1, x: WORLD.width / 2, y: WORLD.height / 2 };
 
@@ -53,9 +51,10 @@ export const zoomAt = (
   view: MapView,
   factor: number,
   anchor: { x: number; y: number },
+  maxZoom = MAX_ZOOM,
 ): MapView => {
   const visible = visibleRect(view);
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom * factor));
+  const zoom = Math.min(maxZoom, Math.max(1, view.zoom * factor));
   const width = WORLD.width / zoom;
   const height = WORLD.height / zoom;
   return clampView({
@@ -70,19 +69,6 @@ export const panBy = (view: MapView, delta: { x: number; y: number }): MapView =
     zoom: view.zoom,
     x: view.x - (delta.x * WORLD.width) / view.zoom,
     y: view.y - (delta.y * WORLD.height) / view.zoom,
-  });
-
-export const flyTarget = (rect: Rect, minZoom = 1): MapView =>
-  clampView({
-    zoom: Math.max(
-      minZoom,
-      Math.min(
-        WORLD.width / (rect.width * (1 + 2 * FLY_PADDING)),
-        WORLD.height / (rect.height * (1 + 2 * FLY_PADDING)),
-      ),
-    ),
-    x: rect.x + rect.width / 2,
-    y: rect.y + rect.height / 2,
   });
 
 export const interpolateView = (from: MapView, to: MapView, progress: number): MapView => {
@@ -196,29 +182,45 @@ export const layerSteps = (
 export const placeSteps = (
   columns: readonly (readonly string[])[],
   tile: Rect,
-): { nodes: Map<string, Rect>; labels: boolean } | undefined => {
+  typesWidth = 220,
+): { nodes: Map<string, Rect>; labels: boolean; types: boolean } | undefined => {
   if (columns.length === 0) return undefined;
   const area = { x: tile.x + 10, y: tile.y + 40, width: tile.width - 20, height: tile.height - 48 };
   const rows = Math.max(...columns.map((column) => column.length));
   const gapX = Math.max(14, Math.min(40, area.width * 0.05));
-  const nodeWidth = Math.min(150, (area.width - (columns.length - 1) * gapX) / columns.length);
-  const nodeHeight = Math.min(26, (area.height - (rows - 1) * 8) / rows);
+  let layout = { perBand: columns.length, bands: 1, widthRoom: 0, heightRoom: 0, scale: -1 };
+  for (let perBand = columns.length; perBand >= 1; perBand--) {
+    const bands = Math.ceil(columns.length / perBand);
+    const widthRoom = (area.width - (perBand - 1) * gapX) / perBand;
+    const heightRoom =
+      (area.height - bands * (rows - 1) * 8 - (bands - 1) * BAND_GAP) / (bands * rows);
+    const scale = Math.min(1, widthRoom / typesWidth, heightRoom / 52);
+    if (scale > layout.scale + 1e-6) layout = { perBand, bands, widthRoom, heightRoom, scale };
+  }
+  const types = layout.widthRoom >= 120 && layout.heightRoom >= 52;
+  const nodeWidth = Math.min(types ? Math.max(220, typesWidth) : 150, layout.widthRoom);
+  const nodeHeight = Math.min(types ? 52 : 26, layout.heightRoom);
   if (nodeWidth < 14 || nodeHeight < 7 || area.height <= 10) return undefined;
-  const totalWidth = columns.length * nodeWidth + (columns.length - 1) * gapX;
+  const perBand = layout.perBand;
+  const totalWidth = perBand * nodeWidth + (perBand - 1) * gapX;
+  const bandHeight = rows * nodeHeight + (rows - 1) * 8;
+  const totalHeight = layout.bands * bandHeight + (layout.bands - 1) * BAND_GAP;
   const originX = area.x + (area.width - totalWidth) / 2;
+  const originY = area.y + (area.height - totalHeight) / 2;
   const nodes = new Map<string, Rect>();
   columns.forEach((column, columnIndex) => {
     const columnHeight = column.length * nodeHeight + (column.length - 1) * 8;
+    const bandY = originY + Math.floor(columnIndex / perBand) * (bandHeight + BAND_GAP);
     column.forEach((name, rowIndex) => {
       nodes.set(name, {
-        x: originX + columnIndex * (nodeWidth + gapX),
-        y: area.y + (area.height - columnHeight) / 2 + rowIndex * (nodeHeight + 8),
+        x: originX + (columnIndex % perBand) * (nodeWidth + gapX),
+        y: bandY + (bandHeight - columnHeight) / 2 + rowIndex * (nodeHeight + 8),
         width: nodeWidth,
         height: nodeHeight,
       });
     });
   });
-  return { nodes, labels: nodeWidth >= 46 && nodeHeight >= 15 };
+  return { nodes, labels: nodeWidth >= 46 && nodeHeight >= 15, types };
 };
 
 export const stepEdgePath = (kind: "forward" | "back" | "self", from: Rect, to: Rect): string => {
@@ -233,6 +235,12 @@ export const stepEdgePath = (kind: "forward" | "back" | "self", from: Rect, to: 
     return `M${fromX},${fromY} C${fromX},${fromY + 14} ${toX},${toY + 14} ${toX},${toY}`;
   }
   const fromX = from.x + from.width;
+  if (to.x < fromX && to.y >= from.y + from.height) {
+    const startX = from.x + from.width / 2;
+    const startY = from.y + from.height;
+    const endX = to.x + to.width / 2;
+    return `M${startX},${startY} C${startX},${startY + BAND_GAP} ${endX},${to.y - BAND_GAP} ${endX},${to.y - 1}`;
+  }
   const fromY = from.y + from.height / 2;
   const toY = to.y + to.height / 2;
   const middle = (fromX + to.x) / 2;
@@ -252,45 +260,74 @@ export const relatedTo = (
 };
 
 export const dependencyArc = (
-  source: { tile: Rect; node: Rect | undefined },
+  source: Rect,
   target: { tile: Rect; node: Rect | undefined },
   size: { width: number; height: number },
+  leave: "top" | "side" = "top",
 ):
   | {
       path: string;
       source: { x: number; y: number; inView: boolean };
-      target: { x: number; y: number; inView: boolean };
+      target: { x: number; y: number; inView: boolean; side: "left" | "right" | "top" | "bottom" };
     }
   | undefined => {
+  const towards = target.node ?? target.tile;
+  const rightward = source.x + source.width <= towards.x + towards.width / 2;
   const from =
-    source.node === undefined
+    leave === "top"
       ? {
-          x: source.tile.x + source.tile.width / 2,
-          y: source.tile.y + source.tile.height / 2,
-          inView: intersects(source.tile, size),
+          x: source.x + Math.min(12, source.width / 2),
+          y: source.y,
+          inView: intersects(source, size),
         }
       : {
-          x: source.node.x + source.node.width,
-          y: source.node.y + source.node.height / 2,
-          inView: intersects(source.node, size),
+          x: rightward ? source.x + source.width : source.x,
+          y: source.y + Math.min(source.height / 2, 24),
+          inView: intersects(source, size),
         };
-  const to =
-    target.node === undefined
-      ? {
-          x: target.tile.x + target.tile.width / 2,
-          y: target.tile.y + Math.min(target.tile.height / 2, 24),
-          inView: intersects(target.tile, size),
-        }
-      : {
-          x: target.node.x + target.node.width / 2,
-          y: target.node.y,
-          inView: intersects(target.node, size),
-        };
+  const node = target.node;
+  const side: "left" | "right" | "top" | "bottom" =
+    node === undefined || leave === "side"
+      ? "top"
+      : from.y >= node.y + node.height
+        ? "bottom"
+        : from.x <= node.x + node.width / 2
+          ? "left"
+          : "right";
+  const landing = node ?? target.tile;
+  const to = {
+    x:
+      side === "top" || side === "bottom"
+        ? landing.x + landing.width / 2
+        : side === "left"
+          ? landing.x
+          : landing.x + landing.width,
+    y:
+      side === "top"
+        ? landing.y
+        : side === "bottom"
+          ? landing.y + landing.height
+          : landing.y + landing.height / 2,
+    inView: intersects(landing, size),
+    side,
+  };
   if (!from.inView && !to.inView) return undefined;
-  const dx = to.x - from.x;
-  const lift = Math.min(120, Math.abs(dx) * 0.35 + 30);
+  const lift = Math.min(80, Math.abs(to.y - from.y) * 0.3 + 30);
+  const reach = Math.min(80, Math.abs(to.x - from.x) * 0.4 + 24);
+  const end =
+    side === "top"
+      ? `${to.x},${to.y - lift} ${to.x},${to.y - 1}`
+      : side === "bottom"
+        ? `${to.x},${to.y + lift} ${to.x},${to.y + 1}`
+        : side === "left"
+          ? `${to.x - reach},${to.y} ${to.x - 1},${to.y}`
+          : `${to.x + reach},${to.y} ${to.x + 1},${to.y}`;
+  const start =
+    leave === "top"
+      ? `${from.x},${from.y - lift}`
+      : `${rightward ? from.x + reach : from.x - reach},${from.y}`;
   return {
-    path: `M${from.x},${from.y} C${from.x + Math.max(30, dx * 0.4)},${from.y} ${to.x},${to.y - lift} ${to.x},${to.y - 1}`,
+    path: `M${from.x},${from.y} C${start} ${end}`,
     source: from,
     target: to,
   };

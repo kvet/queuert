@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DOMAIN_MIN_ZOOM,
   FIT_VIEW,
   MAX_ZOOM,
   breadcrumbAt,
@@ -9,7 +8,6 @@ import {
   clampView,
   dependencyArc,
   fitLabel,
-  flyTarget,
   interpolateView,
   layerSteps,
   panBy,
@@ -104,25 +102,6 @@ describe("panBy", () => {
 
   it("does not pan at fit", () => {
     expect(panBy(FIT_VIEW, { x: 0.5, y: 0.5 })).toEqual(FIT_VIEW);
-  });
-});
-
-describe("flyTarget", () => {
-  it("fits the target with padding and centres on it", () => {
-    const view = flyTarget({ x: 100, y: 100, width: 120, height: 40 });
-
-    expect(view.zoom).toBeCloseTo(WORLD.width / (120 * 1.16));
-    expect([view.x, view.y]).toEqual([160, 120]);
-  });
-
-  it("zooms at least to the minimum, so a tall domain still zooms in", () => {
-    expect(flyTarget({ x: 0, y: 0, width: 300, height: 900 }, DOMAIN_MIN_ZOOM).zoom).toBe(
-      DOMAIN_MIN_ZOOM,
-    );
-  });
-
-  it("never zooms past the maximum on a tiny target", () => {
-    expect(flyTarget({ x: 10, y: 10, width: 1, height: 1 }).zoom).toBe(MAX_ZOOM);
   });
 });
 
@@ -255,6 +234,35 @@ describe("placeSteps", () => {
   it("draws nodes without labels in between", () => {
     expect(placeSteps(columns, { x: 0, y: 0, width: 140, height: 90 })?.labels).toBe(false);
   });
+
+  it("widens nodes to fit their input and output types when the tile has room", () => {
+    const tile = { x: 0, y: 0, width: 1600, height: 300 };
+
+    expect(placeSteps(columns, tile)!.nodes.get("process")!.width).toBe(220);
+    expect(placeSteps(columns, tile, 380)!.nodes.get("process")!.width).toBe(380);
+    expect(
+      placeSteps(columns, { x: 0, y: 0, width: 900, height: 120 }, 380)!.nodes.get("process")!
+        .width,
+    ).toBeLessThan(380);
+  });
+
+  it("wraps a long strip into bands when the tile is too narrow for one row, keeping each band in order", () => {
+    const strip = Array.from({ length: 10 }, (_, index) => [`step-${index}`]);
+    const tile = { x: 0, y: 0, width: 760, height: 760 };
+    const placed = placeSteps(strip, tile)!;
+    const nodes = strip.map(([name]) => placed.nodes.get(name)!);
+    const bands = [...new Set(nodes.map((node) => node.y))];
+
+    expect(bands.length).toBeGreaterThan(1);
+    expect(placed.types).toBe(true);
+    expect(nodes[1].x).toBeGreaterThan(nodes[0].x);
+    for (const node of nodes) {
+      expect(node.x + node.width).toBeLessThanOrEqual(tile.width);
+      expect(node.y + node.height).toBeLessThanOrEqual(tile.height);
+    }
+    const wide = placeSteps(strip, { x: 0, y: 0, width: 2400, height: 120 })!;
+    expect(wide.nodes.get("step-9")!.y).toBe(wide.nodes.get("step-0")!.y);
+  });
 });
 
 describe("stepEdgePath", () => {
@@ -269,49 +277,76 @@ describe("stepEdgePath", () => {
     expect(stepEdgePath("back", to, from)).toBe("M80,50 C80,64 20,44 20,30");
     expect(stepEdgePath("self", from, from)).toBe("M24,20 c0,-9 12,-9 12,0");
   });
+
+  it("drops a continuation that wraps to the next band from the bottom of the step to the top of the next", () => {
+    expect(stepEdgePath("forward", to, { x: 0, y: 80, width: 40, height: 10 })).toBe(
+      "M80,50 C80,68 20,62 20,79",
+    );
+  });
 });
 
 describe("dependencyArc", () => {
   const blocker = { x: 10, y: 10, width: 100, height: 60 };
   const waiting = { x: 400, y: 200, width: 200, height: 120 };
 
-  it("runs from the blocker tile's centre to the top of the waiting tile", () => {
-    const arc = dependencyArc(
-      { tile: blocker, node: undefined },
-      { tile: waiting, node: undefined },
-      size,
-    )!;
+  it("leaves the blocker tile's top edge above its name and lands on the waiting tile's top edge", () => {
+    const arc = dependencyArc(blocker, { tile: waiting, node: undefined }, size)!;
 
-    expect(arc.source).toEqual({ x: 60, y: 40, inView: true });
-    expect(arc.target).toEqual({ x: 500, y: 224, inView: true });
-    expect(arc.path.startsWith("M60,40 C")).toBe(true);
-    expect(arc.path.endsWith("500,223")).toBe(true);
+    expect(arc.source).toEqual({ x: 22, y: 10, inView: true });
+    expect(arc.target).toEqual({ x: 500, y: 200, inView: true, side: "top" });
+    expect(arc.path.startsWith("M22,10 C22,")).toBe(true);
+    expect(arc.path.endsWith("500,199")).toBe(true);
   });
 
-  it("runs from the blocker's end step to the top of the waiting step when steps are drawn", () => {
+  it("enters a waiting step from the side facing the blocker", () => {
+    const step = { x: 420, y: 260, width: 40, height: 12 };
+
+    expect(dependencyArc(blocker, { tile: waiting, node: step }, size)!.target).toMatchObject({
+      x: 420,
+      y: 266,
+      side: "left",
+    });
+    expect(
+      dependencyArc({ x: 700, y: 10, width: 100, height: 60 }, { tile: waiting, node: step }, size)!
+        .target,
+    ).toMatchObject({ x: 460, y: 266, side: "right" });
+  });
+
+  it("enters a waiting step from below when the blocker sits below it", () => {
+    const step = { x: 420, y: 260, width: 40, height: 12 };
     const arc = dependencyArc(
-      { tile: blocker, node: { x: 70, y: 40, width: 30, height: 10 } },
-      { tile: waiting, node: { x: 450, y: 260, width: 40, height: 12 } },
+      { x: 380, y: 400, width: 100, height: 60 },
+      { tile: waiting, node: step },
       size,
     )!;
 
-    expect([arc.source.x, arc.source.y]).toEqual([100, 45]);
-    expect([arc.target.x, arc.target.y]).toEqual([470, 260]);
+    expect(arc.target).toMatchObject({ x: 440, y: 272, side: "bottom" });
+    expect(arc.path.endsWith("440,273")).toBe(true);
+  });
+
+  it("leaves the blocker's side facing the waiting tile when asked to", () => {
+    const arc = dependencyArc(blocker, { tile: waiting, node: undefined }, size, "side")!;
+
+    expect(arc.source).toEqual({ x: 110, y: 34, inView: true });
+    expect(arc.path.startsWith("M110,34 C")).toBe(true);
+    expect(
+      dependencyArc(
+        { x: 700, y: 10, width: 100, height: 60 },
+        { tile: waiting, node: undefined },
+        size,
+        "side",
+      )!.source.x,
+    ).toBe(700);
   });
 
   it("marks the end that is off-screen and skips an arc with both ends off-screen", () => {
     const offscreen = { x: 2000, y: 100, width: 50, height: 50 };
 
+    expect(dependencyArc(offscreen, { tile: waiting, node: undefined }, size)?.source.inView).toBe(
+      false,
+    );
     expect(
-      dependencyArc({ tile: offscreen, node: undefined }, { tile: waiting, node: undefined }, size)
-        ?.source.inView,
-    ).toBe(false);
-    expect(
-      dependencyArc(
-        { tile: offscreen, node: undefined },
-        { tile: { ...offscreen, y: -500 }, node: undefined },
-        size,
-      ),
+      dependencyArc(offscreen, { tile: { ...offscreen, y: -500 }, node: undefined }, size),
     ).toBeUndefined();
   });
 });

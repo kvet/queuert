@@ -186,27 +186,48 @@ const Page = () => (
       Below the status panel, a map draws a tile for each chain type the registry describes (its
       entry types) and each chain type name already stored, grouped into domains by the part of the
       name before the first <code>.</code>, <code>:</code> or <code>/</code> (<code>orders</code> in{" "}
-      <code>orders.process</code>), with names that have none under <em>other</em>, and laid out in
-      name order, so a type keeps its place between visits. A tile's size is the number of job types
-      only its chain reaches, and its left edge carries its health: red when one of its job types is
-      failing or has due jobs and no live worker, amber when it has overdue chains, and violet when
-      it waits on a chain type that is red. Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at
-      the pointer, dragging pans, the <strong>+</strong>, <strong>−</strong> and{" "}
-      <strong>Fit</strong> buttons zoom from the center, and clicking a domain's name or
-      double-clicking a tile flies to it; <kbd>Esc</kbd> resets. Zooming only magnifies, and details
-      appear as tiles grow: the name, then its running count and health, then its steps as a small
-      graph, red where a job type is failing or has due jobs and no live worker, and violet where it
-      has blocked jobs. Dependencies are dashed violet arcs from the chain type a step waits on to
-      that step. Zoomed out, hovering, focusing or selecting a tile draws its arcs and dims the
-      unrelated tiles, and hovering a domain's name does the same for all its chain types; zoomed
-      in, or with <strong>All dependencies</strong>, every arc in view is drawn, and an arc whose
-      other end is off screen ends in a chip that flies there. A breadcrumb follows the view, a
-      minimap shows it once zoomed, and the zoom and position are kept in the URL. Clicking a tile
-      selects it: under the map it shows its counts, its health and the chain types it waits on and
-      unblocks, each a link that flies to it, and <strong>Open chain type</strong>. The filter box
-      and the <strong>Problems only</strong>, failing, no live workers and overdue chips dim the
-      tiles that don't match and never move one. Sizes, steps and dependencies come from the
-      registry's runtime description (see{" "}
+      <code>orders.process</code>), with names that have none under <em>other</em>. Domains are laid
+      out in name order, so a domain keeps its place between visits, and a domain with one chain
+      type, or too little room for a header, shows its tiles under their full names instead. A
+      tile's size grows with the number of job types only its chain reaches, but never drops below a
+      size that fits its name and running count: when a domain has no room for all its chain types
+      at that size, the lightest ones fold into a <strong>+N types</strong> tile that opens the
+      domain. A tile's left edge carries its health: red when one of its job types is failing or has
+      due jobs and no live worker, amber when it has overdue chains, and violet when it waits on a
+      chain type that is red. Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at the pointer,
+      up to where the smallest tile fills the map, dragging pans, and the <strong>+</strong>,{" "}
+      <strong>−</strong> and <strong>Fit</strong> buttons zoom from the center. Zooming only
+      magnifies, and details appear as tiles grow: the name, then its running count and health, then
+      its steps as a small graph that wraps into rows when one row would leave them too small, red
+      where a job type is failing or has due jobs and no live worker and violet where it has blocked
+      jobs, and, larger still, each step's input and output types; a chain type of one step shows it
+      only once there is room for its types, without repeating its name. Dependencies are dashed
+      violet arcs from a dot on the top edge of the chain type a step waits on, above its name, into
+      the side of that step facing it, or its bottom when the chain type sits below it, or onto the
+      waiting tile's top edge while its steps are hidden: the step waits for a whole chain of that
+      type, whichever step ends it. The hovered or focused tile draws its arcs and dims the
+      unrelated tiles, and hovering a domain's name does the same for all its chain types; with{" "}
+      <strong>All dependencies</strong>, every arc in view is drawn, and an arc whose other end is
+      off screen ends in a chip that opens the chain type there; when several such arcs meet at one
+      step or leave one tile, they share a chip that counts them and opens the tile whose panel
+      lists them. Clicking a domain's name, or its <strong>+N types</strong> tile, opens the domain:
+      the map lays out only its chain types. Clicking a tile, or <kbd>Enter</kbd> on a focused one,
+      opens its chain type: the map lays out only that chain type, with its steps and their input
+      and output types, the chain types it waits on to its left and those it unblocks to its right,
+      each with arcs from its side into the top of the step that waits. Clicking one of them opens
+      it in turn, and clicking empty map, the breadcrumb or <kbd>Esc</kbd> goes back a level, to the
+      domain or to all chain types; <kbd>Esc</kbd> on the full map resets the view. Double-clicking
+      a tile opens the chain type's chains. The filter box and the <strong>All</strong>,{" "}
+      <strong>Problems</strong>, failing, no live workers and overdue choice lay out only the chain
+      types that match, the title counts them, an empty result says so, as{" "}
+      <em>Nothing needs attention</em> does under <strong>Problems</strong>, and changing either
+      goes back to all matching chain types. A breadcrumb follows the view, a minimap shows it once
+      zoomed, and the zoom, position, open domain and open chain type are kept in the URL. Under the
+      map, the open chain type, or else the hovered or focused one, shows its counts, its health and
+      the chain types it waits on and unblocks, each a link that opens it, and{" "}
+      <strong>Open chain type</strong>. On a narrow screen the map is a list of chain types grouped
+      by domain, and an open chain type lists what it waits on and unblocks around it. Sizes, steps
+      and dependencies come from the registry's runtime description (see{" "}
       <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
         runtime description
       </a>
@@ -249,13 +270,13 @@ const Page = () => (
     <DashboardDemo view="chains-list" title="Dashboard chain list" />
     <p>
       Lists the chains of one type, newest first by default; the selector next to the title switches
-      to another chain type. A filter bar holds the status filter (All, Running, Completed, each
-      with its count), the Health filter (All, plus Overdue where the health definitions define it),
-      and, on the right, a role select that narrows the list to blocking chains (ones a job
-      references as a blocker) or to non-blocking chains, next to the sort options, which depend on
-      the selected status. Each row shows the status, chain ID and time, how long it has been
-      overdue for an overdue chain, and one-line input and output previews below. More rows load as
-      you scroll.
+      to another chain type, including the registry's entry types that have no chains yet. A filter
+      bar holds the status filter (All, Running, Completed, each with its count), the Health filter
+      (All, plus Overdue where the health definitions define it), and, on the right, a role select
+      that narrows the list to blocking chains (ones a job references as a blocker) or to
+      non-blocking chains, next to the sort options, which depend on the selected status. Each row
+      shows the status, chain ID and time, how long it has been overdue for an overdue chain, and
+      one-line input and output previews below. More rows load as you scroll.
     </p>
     <p>
       When the registry describes its job types, the list opens with the chain type's{" "}
@@ -271,12 +292,13 @@ const Page = () => (
       position that accepts chains by input gets a card for <em>any chain type</em> whose input
       fits, showing the shape it accepts, and a job type with more than four cards shows the first
       three and a <em>+N more</em> card that shows the rest. Hovering or focusing a card lights its
-      edges; a job type opens its job list and a chain type its chain list. The panel's corner names
-      the chain types that wait on this one. For job types the registry does not describe, a note in
-      place of the steps links to the runtime description. Below the steps, a line shows the input
-      and output schemas of the hovered or focused step, or else of the job list's own job type, as
-      TypeScript-like shapes, with <em>none, it continues</em> for a job type that declares no
-      output.
+      edges; a job type opens its job list and a chain type its chain list. Steps wider than the
+      panel scroll sideways, with an arrow button on each edge that has more. The panel's corner
+      names the chain types that wait on this one. For job types the registry does not describe, a
+      note in place of the steps links to the runtime description. Below the steps, a line shows the
+      input and output schemas of the hovered or focused step, or else of the job list's own job
+      type, as TypeScript-like shapes, with <em>none, it continues</em> for a job type that declares
+      no output.
     </p>
 
     <h3>Chain detail</h3>

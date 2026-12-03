@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ordersRegistry } from "./fixtures.spec-helper.ts";
 import { type JobTypeShape, buildRegistryGraph, shapeOf } from "./registryGraph.ts";
-import { layoutStepGraph, linkedTo } from "./stepGraph.ts";
+import { layoutStepGraph, linkedTo, placeWaitLabels } from "./stepGraph.ts";
 
 const descriptions = new Map(
   ordersRegistry.jobTypes.map((description) => [description.typeName, shapeOf(description)]),
@@ -257,5 +257,33 @@ describe("linkedTo", () => {
       "orders.process.prepare-shipment#0:payments.capture",
       "orders.process.prepare-shipment",
     ]);
+  });
+});
+
+describe("placeWaitLabels", () => {
+  it("keeps labels that fit in place and lifts one that would overlap its neighbour", () => {
+    const placed = placeWaitLabels([
+      { key: "await-sunday", left: 1000, top: 300, width: 120 },
+      { key: "await-nodes", left: 1060, top: 300, width: 120 },
+      { key: "await-review", left: 1400, top: 300, width: 80 },
+      { key: "await-copy", left: 1000, top: 600, width: 120 },
+    ]);
+
+    expect(Object.fromEntries(placed)).toEqual({
+      "await-sunday": { left: 1000, top: 300 },
+      "await-nodes": { left: 1060, top: 284 },
+      "await-review": { left: 1400, top: 300 },
+      "await-copy": { left: 1000, top: 600 },
+    });
+  });
+
+  it("moves a label right of its neighbours when both levels are taken", () => {
+    const placed = placeWaitLabels([
+      { key: "first", left: 0, top: 100, width: 120 },
+      { key: "second", left: 20, top: 100, width: 120 },
+      { key: "third", left: 40, top: 100, width: 120 },
+    ]);
+
+    expect(placed.get("third")).toEqual({ left: 126, top: 100 });
   });
 });

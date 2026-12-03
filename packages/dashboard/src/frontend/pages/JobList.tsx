@@ -4,11 +4,16 @@ import { useInfiniteQuery, useQuery } from "@tanstack/solid-query";
 import { Show, createMemo } from "solid-js";
 
 import { JobRow, type JobSortKey } from "../rows/JobRow.tsx";
-import { jobCountsQuery, jobListQuery, jobTypeNamesQuery } from "../state/queries.ts";
+import {
+  jobCountsQuery,
+  jobListQuery,
+  jobTypeNamesQuery,
+  registryQuery,
+} from "../state/queries.ts";
 import { EmptyState, buttonClass } from "../ui/kit.tsx";
 import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
-import { toStatusCounts } from "./typeData.ts";
+import { registryNames, toStatusCounts } from "./typeData.ts";
 import { JobTypeHeader } from "./TypeHeaders.tsx";
 import { jobKind } from "./Types.tsx";
 
@@ -51,6 +56,7 @@ const JobListForType = (props: { typeName: string }) => {
   });
 
   const typeNames = useQuery(() => jobTypeNamesQuery());
+  const registry = useQuery(() => registryQuery());
   const counts = useQuery(() => jobCountsQuery(props.typeName));
   const statusCounts = () =>
     counts.isSuccess ? toStatusCounts(JOB_STATUSES, counts.data) : undefined;
@@ -69,7 +75,19 @@ const JobListForType = (props: { typeName: string }) => {
     <div>
       <ListHeader
         typeName={props.typeName}
-        typeNames={typeNames.isSuccess ? typeNames.data : undefined}
+        typeNames={
+          typeNames.isSuccess
+            ? [
+                ...typeNames.data,
+                ...registryNames(
+                  registry.isSuccess ? registry.data : undefined,
+                  typeNames.data,
+                  () => true,
+                  true,
+                ).idle,
+              ].sort()
+            : undefined
+        }
       />
       <JobTypeHeader typeName={props.typeName} />
       <FilterBar>

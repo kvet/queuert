@@ -382,7 +382,14 @@ export const timelineRows = (
           ? group.lanes
           : group.lanes.filter((lane, index) => index < SHOWN_LANES || lane.last);
       for (const lane of lanes) {
-        const open = options.openBlockers.has(lane.chain.id);
+        const open =
+          options.openBlockers.has(lane.chain.id) &&
+          !(
+            lane.jobs !== null &&
+            lane.jobs.length === 1 &&
+            lane.jobs[0].jobs.length === 1 &&
+            !lane.moreJobs
+          );
         const key = `blocker:${group.jobId}:${lane.chain.id}`;
         rows.push({ kind: "blocker", key, group, lane, open });
         if (!open) continue;

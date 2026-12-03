@@ -4,12 +4,17 @@ import { useInfiniteQuery, useQuery } from "@tanstack/solid-query";
 import { Match, Switch, createMemo } from "solid-js";
 
 import { ChainRow } from "../rows/ChainRow.tsx";
-import { chainCountsQuery, chainListQuery, chainTypeNamesQuery } from "../state/queries.ts";
+import {
+  chainCountsQuery,
+  chainListQuery,
+  chainTypeNamesQuery,
+  registryQuery,
+} from "../state/queries.ts";
 import { EmptyState, buttonClass } from "../ui/kit.tsx";
 import { Select } from "../ui/Select.tsx";
 import { FilterBar, HealthFilter, SortControls, StatusFilter } from "./filters.tsx";
 import { ListHeader, PagedListBody, TypeGate } from "./listParts.tsx";
-import { toStatusCounts } from "./typeData.ts";
+import { registryNames, toStatusCounts } from "./typeData.ts";
 import { ChainTypeHeader } from "./TypeHeaders.tsx";
 import { chainKind } from "./Types.tsx";
 
@@ -48,6 +53,7 @@ const ChainListForType = (props: { typeName: string }) => {
   });
 
   const typeNames = useQuery(() => chainTypeNamesQuery());
+  const registry = useQuery(() => registryQuery());
   const counts = useQuery(() => chainCountsQuery(props.typeName));
   const statusCounts = () =>
     counts.isSuccess ? toStatusCounts(CHAIN_STATUSES, counts.data) : undefined;
@@ -67,7 +73,19 @@ const ChainListForType = (props: { typeName: string }) => {
     <div>
       <ListHeader
         typeName={props.typeName}
-        typeNames={typeNames.isSuccess ? typeNames.data : undefined}
+        typeNames={
+          typeNames.isSuccess
+            ? [
+                ...typeNames.data,
+                ...registryNames(
+                  registry.isSuccess ? registry.data : undefined,
+                  typeNames.data,
+                  (description) => description.entry,
+                  false,
+                ).idle,
+              ].sort()
+            : undefined
+        }
       />
       <ChainTypeHeader typeName={props.typeName} />
       <FilterBar>

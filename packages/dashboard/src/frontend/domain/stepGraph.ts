@@ -3,6 +3,8 @@ import type { JsonSchema } from "queuert";
 import type { JobTypeShape } from "./registryGraph.ts";
 
 const BLOCKER_PREVIEW = 3;
+const LABEL_LIFT = 16;
+const LABEL_GAP = 6;
 
 export type StepNode = {
   name: string;
@@ -264,3 +266,22 @@ export const linkedTo = (layout: StepGraphLayout, key: string): Set<string> =>
       edge.from === key ? [edge.to] : edge.to === key ? [edge.from] : [],
     ),
   ]);
+
+export const placeWaitLabels = (
+  labels: readonly { key: string; left: number; top: number; width: number }[],
+): Map<string, { left: number; top: number }> => {
+  const placed = new Map<string, { left: number; top: number }>();
+  const ends = new Map<number, number>();
+  for (const label of [...labels].sort((a, b) => a.top - b.top || a.left - b.left)) {
+    const lifted = [label.top, label.top - LABEL_LIFT].find(
+      (top) => label.left >= (ends.get(top) ?? Number.NEGATIVE_INFINITY) + LABEL_GAP,
+    );
+    const position =
+      lifted === undefined
+        ? { left: ends.get(label.top)! + LABEL_GAP, top: label.top }
+        : { left: label.left, top: lifted };
+    placed.set(label.key, position);
+    ends.set(position.top, position.left + label.width);
+  }
+  return placed;
+};

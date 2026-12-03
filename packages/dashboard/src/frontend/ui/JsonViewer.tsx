@@ -2,6 +2,7 @@ import { Box, ChevronRightIcon, ChoiceChips } from "@queuert/ui/components";
 import { For, Match, Show, Switch, createSignal, onSettled } from "solid-js";
 
 import { CopyButton } from "./IdChip.tsx";
+import { TruncatedText } from "./kit.tsx";
 
 const COLLAPSE_DEPTH = 2;
 const COLLAPSE_SIZE = 20;
@@ -155,12 +156,9 @@ export const JsonViewer = (props: {
     >
       <Show when={props.schema}>
         {(schema) => (
-          <p
-            class="truncate border-b border-border px-4 py-1.5 font-mono text-xs text-fg-muted"
-            title={schema()}
-          >
-            <span class="font-sans text-fg-subtle">schema </span>
-            {schema()}
+          <p class="flex gap-1.5 border-b border-border px-4 py-1.5 text-xs">
+            <span class="shrink-0 text-fg-subtle">schema</span>
+            <TruncatedText text={schema()} class="min-w-0 font-mono text-fg-muted" />
           </p>
         )}
       </Show>

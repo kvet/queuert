@@ -1,7 +1,7 @@
 import { Tooltip } from "@kobalte/core/tooltip";
 import { CloseIcon } from "@queuert/ui/components";
 import type { JSX } from "@solidjs/web";
-import { Errored, Loading, Repeat, Show, createEffect } from "solid-js";
+import { Errored, Loading, Repeat, Show, createEffect, createSignal, onSettled } from "solid-js";
 
 import { errorMessage, isNotFound } from "../api.ts";
 import { appHref } from "../base.ts";
@@ -104,6 +104,40 @@ export const Fact = (props: {
     <dd class="mt-0.5 text-sm wrap-break-word">{props.children}</dd>
   </div>
 );
+
+export const TruncatedText = (props: { text: string; class?: string }) => {
+  let element!: HTMLSpanElement;
+  const [truncated, setTruncated] = createSignal(false);
+  const [open, setOpen] = createSignal(false);
+  onSettled(() => {
+    const observer = new ResizeObserver(() => {
+      setTruncated(element.scrollWidth > element.clientWidth);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  });
+  return (
+    <Tooltip openDelay={300} placement="top" open={open() && truncated()} onOpenChange={setOpen}>
+      <Tooltip.Trigger
+        as="span"
+        ref={(node: HTMLSpanElement) => {
+          element = node;
+        }}
+        tabindex={truncated() ? "0" : undefined}
+        class={["inline-block max-w-full truncate align-bottom", props.class]}
+      >
+        {props.text}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content class="z-40 max-w-md rounded-xs border border-border bg-surface px-2 py-1 font-mono text-xs wrap-break-word text-fg shadow-lg">
+          {props.text}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip>
+  );
+};
 
 export const SkeletonRows = (props: { count?: number; class?: string }) => {
   return (
