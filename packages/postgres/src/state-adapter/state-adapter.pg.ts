@@ -14,6 +14,8 @@ import {
   validateSqlIdentifier,
 } from "@queuert/typed-sql";
 import {
+  type ChainPriority,
+  chainPriorityLevels,
   type BaseTxContext,
   type RetryConfig,
   SchemaFencedError,
@@ -64,6 +66,7 @@ type DbJob = {
 
   attempt: number;
   consecutive_failures: number;
+  priority: number;
   last_attempt_at: string | null;
   last_attempt_error: string | null;
   last_reschedule_reason: string | null;
@@ -129,6 +132,7 @@ const DB_JOB_COLUMNS = [
   "completed_by",
   "attempt",
   "consecutive_failures",
+  "priority",
   "last_attempt_at",
   "last_attempt_error",
   "last_reschedule_reason",
@@ -152,6 +156,30 @@ const chainColumnsSelect = (alias: string): string =>
 
 const chainMembers = (alias: string, chainIdExpr: string): string =>
   `((${alias}.id = ${chainIdExpr} AND ${alias}.chain_index = 0) OR (${alias}.chain_id = ${chainIdExpr} AND ${alias}.chain_index > 0))`;
+
+const pendingLevelRead = (
+  level: number | string,
+  columns: string,
+  typeName: string,
+  extraCondition: string,
+  limit: string,
+) => `SELECT ${columns}
+    FROM {{schema}}.{{table_prefix}}job j
+    WHERE j.type_name = ${typeName}
+      AND j.status = 'pending'
+      AND j.priority = ${level}
+      AND j.scheduled_at <= statement_timestamp()${extraCondition}
+    ORDER BY j.scheduled_at ASC
+    LIMIT ${limit}`;
+
+const lockedLevelsUnion = (extraCondition: string): string =>
+  chainPriorityLevels
+    .map(
+      (level) =>
+        `SELECT b.id FROM (${pendingLevelRead(level, "j.id", "q.type_name", extraCondition, "q.batches * q.batch_limit")}
+    FOR UPDATE OF j SKIP LOCKED) b`,
+    )
+    .join("\n    UNION ALL\n    ");
 
 const jobStatusConditions: Record<StateJobStatus, string> = {
   blocked: "j.status = 'blocked'",
@@ -192,6 +220,7 @@ const mapDbJobToStateJobInfo = (dbJob: DbJob): StateJobInfo => ({
 
   attempt: dbJob.attempt,
   consecutiveFailures: dbJob.consecutive_failures,
+  priority: dbJob.priority as ChainPriority,
   lastAttemptAt: dbJob.last_attempt_at ? new Date(dbJob.last_attempt_at) : null,
   lastAttemptError: dbJob.last_attempt_error,
   lastRescheduleReason: dbJob.last_reschedule_reason,
@@ -406,6 +435,7 @@ export const createPgStateAdapter = <
     completed_by: workerIdNullableDataType,
     attempt: t.number(),
     consecutive_failures: t.number(),
+    priority: t.number(),
     last_attempt_at: t["string?"](),
     last_attempt_error: t["string?"](),
     last_reschedule_reason: t["string?"](),
@@ -894,17 +924,17 @@ input_data AS (
     gi.id                AS chain_id,
     0                    AS chain_index,
     raw.input, raw.dedup_key, raw.dedup_scope,
-    raw.scheduled_at, raw.schedule_after_ms,
+    raw.scheduled_at, raw.schedule_after_ms, raw.priority,
     raw.chain_trace_context, raw.trace_context, raw.ord
   FROM unnest(
     $2::text[],
     $3::text[], $4::text[], $5::text[],
-    $6::timestamptz[], $7::double precision[],
+    $6::timestamptz[], $7::double precision[], $10::smallint[],
     $8::text[], $9::text[]
   ) WITH ORDINALITY AS raw(
     type_name,
     input, dedup_key, dedup_scope,
-    scheduled_at, schedule_after_ms,
+    scheduled_at, schedule_after_ms, priority,
     chain_trace_context, trace_context, ord
   )
   JOIN generated_ids gi USING (ord)
@@ -938,10 +968,10 @@ to_insert AS (
     )
 ),
 inserted_jobs AS (
-  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, scheduled_at, chain_trace_context, trace_context)
+  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_trace_context, trace_context)
   SELECT
     ti.id, ti.type_name, ti.chain_id,
-    ti.chain_index, 'running', ti.input::jsonb, ti.dedup_key,
+    ti.chain_index, 'running', ti.input::jsonb, ti.dedup_key, ti.priority,
     GREATEST(COALESCE(ti.scheduled_at, statement_timestamp() + (ti.schedule_after_ms * interval '1 millisecond'), statement_timestamp()), statement_timestamp()),
     ti.chain_trace_context, ti.trace_context
   FROM to_insert ti
@@ -972,6 +1002,7 @@ ORDER BY ord
               t.array<number | null>(),
               t.array<string | null>(),
               t.array<string | null>(),
+              t.array<number>(),
             ],
             columns: {
               ...dbJobColumns,
@@ -991,6 +1022,7 @@ ORDER BY ord
           jobs.map((job) => job.schedule?.afterMs ?? null),
           jobs.map((job) => job.chainTraceContext ?? null),
           jobs.map((job) => job.traceContext ?? null),
+          jobs.map((job) => job.priority),
         ],
       );
 
@@ -1046,9 +1078,9 @@ completed AS (
   RETURNING j.*
 ),
 inserted AS (
-  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, input, scheduled_at, trace_context)
+  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, priority, input, scheduled_at, trace_context)
   SELECT
-    d.new_id, d.type_name, c.chain_id, c.chain_index + 1, d.input::jsonb,
+    d.new_id, d.type_name, c.chain_id, c.chain_index + 1, c.priority, d.input::jsonb,
     GREATEST(COALESCE(d.sched_at, statement_timestamp() + (d.sched_after_ms * interval '1 millisecond'), statement_timestamp()), statement_timestamp()),
     d.trace_context
   FROM input_data d
@@ -1253,6 +1285,48 @@ JOIN {{schema}}.{{table_prefix}}job h ON h.id = u.chain_id
       });
     },
 
+    setChainPriorities: async ({ txCtx, chains }) => {
+      if (chains.length === 0) return [];
+      const rows = await execute(
+        txCtx,
+        prepared(
+          "setChainPriorities",
+          `
+WITH input_data AS (
+  SELECT chain_id, priority
+  FROM unnest($1::{{job_id_type}}[], $2::smallint[]) AS t(chain_id, priority)
+),
+updated AS (
+  UPDATE {{schema}}.{{table_prefix}}job j
+  SET priority = d.priority
+  FROM input_data d
+  WHERE ${chainMembers("j", "d.chain_id")}
+    AND ${FENCE_GUARD}
+  RETURNING j.*
+)
+SELECT
+  row_to_json(head_job) AS head_job,
+  row_to_json(tail_job) AS tail_job
+FROM updated AS head_job
+LEFT JOIN LATERAL (
+  SELECT * FROM updated u
+  WHERE u.chain_id = head_job.id AND u.chain_index > 0
+  ORDER BY u.chain_index DESC
+  LIMIT 1
+) AS tail_job ON TRUE
+WHERE head_job.chain_index = 0
+`,
+          { params: [t.array(), t.array<number>()], columns: rowToJsonJobColumns },
+        ),
+        [chains.map((chain) => chain.chainId as string), chains.map((chain) => chain.priority)],
+      );
+      const rowByChainId = new Map(rows.map((row) => [row.head_job.id, row]));
+      return chains.map((chain) => {
+        const row = rowByChainId.get(chain.chainId);
+        return row ? mapDbChainRowToStateChain(row) : undefined;
+      });
+    },
+
     deleteChains: async ({ txCtx, chainIds }) => {
       if (chainIds.length === 0) return [];
       const [row] = await execute(
@@ -1325,7 +1399,7 @@ SELECT
         prepared(
           multiType ? "startJobAttempts" : "startJobAttemptsOfType",
           `
-WITH live_worker AS (
+WITH RECURSIVE live_worker AS (
   UPDATE {{schema}}.{{table_prefix}}worker w
   SET lease_until = w.lease_until
   WHERE w.id = $2::{{worker_id_type}}
@@ -1344,29 +1418,49 @@ job_types AS (
 ),
 ${
   multiType
-    ? `batch_heads AS (
-  SELECT t.type_name, t.batch_limit, h.scheduled_at, h.position / t.batch_limit AS batch_index
+    ? `pending_levels AS (
+  SELECT t.type_name, t.batch_limit, t.claim_limit, (
+    SELECT j.priority
+    FROM {{schema}}.{{table_prefix}}job j
+    WHERE j.type_name = t.type_name
+      AND j.status = 'pending'
+    ORDER BY j.priority DESC
+    LIMIT 1
+  ) AS priority
   FROM job_types t
-  CROSS JOIN LATERAL (
-    SELECT d.scheduled_at, row_number() OVER (ORDER BY d.scheduled_at) - 1 AS position
-    FROM (
-      SELECT j.scheduled_at
-      FROM {{schema}}.{{table_prefix}}job j
-      WHERE j.type_name = t.type_name
-        AND j.status = 'pending'
-        AND j.scheduled_at <= statement_timestamp()
-      ORDER BY j.scheduled_at ASC
-      LIMIT t.claim_limit * t.batch_limit
+  UNION ALL
+  SELECT l.type_name, l.batch_limit, l.claim_limit, (
+    SELECT j.priority
+    FROM {{schema}}.{{table_prefix}}job j
+    WHERE j.type_name = l.type_name
+      AND j.status = 'pending'
+      AND j.priority < l.priority
+    ORDER BY j.priority DESC
+    LIMIT 1
+  )
+  FROM pending_levels l
+  WHERE l.priority IS NOT NULL
+),
+batch_heads AS (
+  SELECT h.type_name, h.batch_limit, h.priority, h.scheduled_at, h.position / h.batch_limit AS batch_index
+  FROM (
+    SELECT l.type_name, l.batch_limit, l.claim_limit, d.priority, d.scheduled_at,
+      row_number() OVER (PARTITION BY l.type_name ORDER BY d.priority DESC, d.scheduled_at) - 1 AS position
+    FROM pending_levels l
+    CROSS JOIN LATERAL (
+    ${pendingLevelRead("l.priority", "j.priority, j.scheduled_at", "l.type_name", "", "l.claim_limit * l.batch_limit")}
     ) d
+    WHERE l.priority IS NOT NULL
   ) h
-  WHERE h.position % t.batch_limit = 0
+  WHERE h.position < h.claim_limit * h.batch_limit
+    AND h.position % h.batch_limit = 0
 ),
 type_quotas AS (
   SELECT type_name, batch_limit, count(*) AS batches
   FROM (
     SELECT type_name, batch_limit
     FROM batch_heads
-    ORDER BY scheduled_at, type_name
+    ORDER BY priority DESC, scheduled_at, type_name
     LIMIT (SELECT claim_limit FROM claim_args)
   ) b
   GROUP BY type_name, batch_limit
@@ -1380,14 +1474,11 @@ claimed_jobs AS (
   SELECT j.id, q.type_name
   FROM type_quotas q
   CROSS JOIN LATERAL (
-    SELECT j.id
-    FROM {{schema}}.{{table_prefix}}job j
-    WHERE j.type_name = q.type_name
-      AND j.status = 'pending'
-      AND j.scheduled_at <= statement_timestamp()
-    ORDER BY j.scheduled_at ASC
+    SELECT l.id
+    FROM (
+    ${lockedLevelsUnion("")}
+    ) l
     LIMIT q.batches * q.batch_limit
-    FOR UPDATE OF j SKIP LOCKED
   ) j
   WHERE EXISTS (SELECT 1 FROM live_worker)
   LIMIT (SELECT max(claim_limit * batch_limit) FROM job_types)
@@ -1409,7 +1500,7 @@ leftover_quotas AS (
     LEFT JOIN claimed_types c ON c.type_name = b.type_name
     WHERE NOT COALESCE(c.short, false)
       AND b.batch_index >= COALESCE(c.batches, 0)
-    ORDER BY b.scheduled_at, b.type_name
+    ORDER BY b.priority DESC, b.scheduled_at, b.type_name
     LIMIT (SELECT claim_limit FROM claim_args)
       - (SELECT COALESCE(sum(claimed_batches), 0)::bigint FROM claimed_types)
   ) b
@@ -1419,15 +1510,11 @@ leftover_jobs AS (
   SELECT j.id
   FROM leftover_quotas q
   CROSS JOIN LATERAL (
-    SELECT j.id
-    FROM {{schema}}.{{table_prefix}}job j
-    WHERE j.type_name = q.type_name
-      AND j.status = 'pending'
-      AND j.scheduled_at <= statement_timestamp()
-      AND j.id NOT IN (SELECT id FROM claimed_jobs)
-    ORDER BY j.scheduled_at ASC
+    SELECT l.id
+    FROM (
+    ${lockedLevelsUnion("\n      AND j.id NOT IN (SELECT id FROM claimed_jobs)")}
+    ) l
     LIMIT q.batches * q.batch_limit
-    FOR UPDATE OF j SKIP LOCKED
   ) j
   WHERE EXISTS (SELECT 1 FROM live_worker)
   LIMIT (SELECT max(claim_limit * batch_limit) FROM job_types)
@@ -1477,11 +1564,13 @@ JOIN {{schema}}.{{table_prefix}}job h ON h.id = u.chain_id
 WITH due AS (
   SELECT j.id
   FROM unnest($1::text[]) AS t(type_name)
+  CROSS JOIN unnest('{${chainPriorityLevels.join(",")}}'::smallint[]) AS l(priority)
   CROSS JOIN LATERAL (
     SELECT j.id
     FROM {{schema}}.{{table_prefix}}job j
     WHERE j.type_name = t.type_name
       AND j.status = 'pending'
+      AND j.priority = l.priority
       AND j.scheduled_at <= statement_timestamp()
     ORDER BY j.scheduled_at ASC
     LIMIT 1
@@ -1492,11 +1581,13 @@ WITH due AS (
 upcoming AS (
   SELECT j.scheduled_at
   FROM unnest($1::text[]) AS t(type_name)
+  CROSS JOIN unnest('{${chainPriorityLevels.join(",")}}'::smallint[]) AS l(priority)
   CROSS JOIN LATERAL (
     SELECT scheduled_at
     FROM {{schema}}.{{table_prefix}}job
     WHERE type_name = t.type_name
       AND status = 'pending'
+      AND priority = l.priority
       AND scheduled_at > statement_timestamp()
     ORDER BY scheduled_at ASC
     LIMIT 1
@@ -1888,10 +1979,19 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
 
       const params: unknown[] = [];
       const paramTypes: DataType[] = [];
-      const counts = filters.map(
-        (filter, index) =>
-          `(SELECT count(*) FROM (SELECT 1 FROM ${schema}.${tablePrefix}job j WHERE ${jobFilterConditions(filter, params, paramTypes).join(" AND ")} LIMIT ${countCap + 1}) sub) AS c${index}`,
-      );
+      const counts = filters.map((filter, index) => {
+        const conditions = jobFilterConditions(filter, params, paramTypes).join(" AND ");
+        const matching =
+          filter.status === "pending" && filter.orderBy === "scheduledAt"
+            ? chainPriorityLevels
+                .map(
+                  (level) =>
+                    `(SELECT 1 FROM ${schema}.${tablePrefix}job j WHERE ${conditions} AND j.priority = ${level} LIMIT ${countCap + 1})`,
+                )
+                .join(" UNION ALL ")
+            : `SELECT 1 FROM ${schema}.${tablePrefix}job j WHERE ${conditions}`;
+        return `(SELECT count(*) FROM (${matching} LIMIT ${countCap + 1}) sub) AS c${index}`;
+      });
       const [row] = await execute(
         txCtx,
         dynamic(`SELECT ${counts.join(", ")}`, {
@@ -2028,10 +2128,19 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
       paramTypes.push(t.number());
 
       const order = `ORDER BY j.${sqlColumn} ${dir}, j.id ${dir}`;
+      const pageQuery =
+        filter.status === "pending" && filter.orderBy === "scheduledAt"
+          ? `SELECT * FROM (${chainPriorityLevels
+              .map(
+                (level) =>
+                  `(SELECT * FROM ${schema}.${tablePrefix}job j WHERE ${conditions.join(" AND ")} AND j.priority = ${level} ${order} LIMIT $${params.length})`,
+              )
+              .join(" UNION ALL ")}) j ${order} LIMIT $${params.length}`
+          : `SELECT * FROM ${schema}.${tablePrefix}job j WHERE ${conditions.join(" AND ")} ${order} LIMIT $${params.length}`;
       const rows = await execute(
         txCtx,
         dynamic(
-          `SELECT row_to_json(j) AS job, ${chainColumnsSelect("h")} FROM (SELECT * FROM ${schema}.${tablePrefix}job j WHERE ${conditions.join(" AND ")} ${order} LIMIT $${params.length}) j JOIN ${schema}.${tablePrefix}job h ON h.id = j.chain_id ${order}`,
+          `SELECT row_to_json(j) AS job, ${chainColumnsSelect("h")} FROM (${pageQuery}) j JOIN ${schema}.${tablePrefix}job h ON h.id = j.chain_id ${order}`,
           { params: paramTypes, columns: dbJsonStateJobColumns },
         ),
         params,

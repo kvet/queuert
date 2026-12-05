@@ -280,14 +280,15 @@ const Page = () => (
         <p>
           The set <code>{"{keyPrefix}"}schema-fences</code> holds the schema versions whose code may
           write. The commit script of every transaction that creates, continues, completes,
-          reschedules, blocks, unblocks or deletes jobs, or starts, stops or extends the lease of a
-          worker, checks that the set holds the adapter's version before it writes anything, and so
-          does the script that starts job attempts. Without it the script writes nothing and the
-          adapter throws <code>SchemaFencedError</code>. Until <code>migrateToLatest()</code> has
-          run, the set is empty and every such write is fenced. A breaking migration removes the
-          versions of older code, so older processes fail those writes instead of corrupting state.
-          Reads still work, and older workers report the error through <code>workerError</code> and
-          keep retrying, so a rolling deployment replaces them without stopping them first.
+          reschedules, blocks, unblocks or deletes jobs, sets chain priorities, or starts, stops or
+          extends the lease of a worker, checks that the set holds the adapter's version before it
+          writes anything, and so does the script that starts job attempts. Without it the script
+          writes nothing and the adapter throws <code>SchemaFencedError</code>. Until{" "}
+          <code>migrateToLatest()</code> has run, the set is empty and every such write is fenced. A
+          breaking migration removes the versions of older code, so older processes fail those
+          writes instead of corrupting state. Older workers report the error through{" "}
+          <code>workerError</code> and keep retrying, so a rolling deployment replaces them without
+          stopping them first.
         </p>
         <p>
           The check runs when the transaction commits, so a transaction that began before a breaking
@@ -325,12 +326,9 @@ const Page = () => (
         <p>
           A schema change ships as a numbered migration that <code>migrateToLatest()</code> applies.
           A breaking change removes the old version from <code>schema-fences</code> before it
-          touches any record and adds its own when it finishes, so no process writes while it runs.{" "}
-          <code>002_schema_v2</code> sets <code>blocking</code> on the head records that{" "}
-          <code>blocker-references</code> names and adds them to the <code>blocking-chains:*</code>{" "}
-          indexes, and adds <code>consecutiveFailures</code> to every job record, 1 for a job that
-          holds a <code>lastAttemptError</code> and 0 otherwise, in batches of 500 that each block
-          Redis briefly.
+          touches any record and adds its own when it finishes, so no process writes while it runs.
+          A migration that rewrites every job record does it in batches of 500 that each block Redis
+          briefly.
         </p>
       </Details>
       <Details summary={<span id="redis-configuration">Redis configuration</span>}>

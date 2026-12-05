@@ -12,14 +12,14 @@ export const backends = ["PostgreSQL", "SQLite", "MySQL", "MariaDB", "Redis"] as
 export type Backend = (typeof backends)[number];
 export const writerBackends = ["PostgreSQL", "MySQL", "MariaDB"] as const;
 
-/** The schema v1 adapter must run on the published core its alias pins, not on the workspace one. */
+/** The schema v2 adapter must run on the published core its alias pins, not on the workspace one. */
 export const assertLegacyCore = (adapterPackage: string): void => {
   const require = createRequire(import.meta.resolve(`${adapterPackage}/package.json`));
   const path = realpathSync(require.resolve("queuert/package.json"));
   const { version } = JSON.parse(readFileSync(path, "utf8")) as { version: string };
-  if (version !== "0.18.0" || !path.includes("/node_modules/")) {
+  if (version !== "0.19.0" || !path.includes("/node_modules/")) {
     throw new Error(
-      `${adapterPackage} resolves queuert ${version} at ${path}, not the published 0.18.0`,
+      `${adapterPackage} resolves queuert ${version} at ${path}, not the published 0.19.0`,
     );
   }
 };
@@ -31,7 +31,7 @@ const rule = "═".repeat(83);
 
 /** Prints every reported line and writes them to results/<backend>.md under a heading. */
 export const createLog = (backend: Backend, setup: string) => {
-  const heading = `Schema migration 002_schema_v2 on ${backend}`;
+  const heading = `Schema migration 003_schema_v3 on ${backend}`;
   const lines: string[] = [];
   const report = (line = "") => {
     console.log(line);
@@ -86,8 +86,8 @@ export const createPlans = (backend: Backend, rerun: string) => {
     write: () => {
       writePlansFile({
         path: new URL(`../plans/${backend.toLowerCase()}.md`, import.meta.url).pathname,
-        title: `Schema migration 002_schema_v2 plans on ${backend}`,
-        description: `Plans of every statement 002_schema_v2 runs, per run, in the order each first runs, planned in its transaction just before it runs, without cost and row estimates, and with IDs and timestamps replaced by placeholders. Rerun \`${rerun}\` after a migration change and review the diff.`,
+        title: `Schema migration 003_schema_v3 plans on ${backend}`,
+        description: `Plans of every statement the migration to 003_schema_v3 runs, per run, in the order each first runs, planned in its transaction just before it runs, without cost and row estimates, and with IDs and timestamps replaced by placeholders. Rerun \`${rerun}\` after a migration change and review the diff.`,
         sections: [...runs].map(([run, plans]) => ({
           heading: run,
           plans: [...plans]
@@ -108,7 +108,7 @@ export const seedsFor = function* (scales: number[], report: (line?: string) => 
     const seed = createSeed(scale);
     const counts = countSeed(seed);
     report(
-      `  scale ${scale}: ${counts.jobs.toLocaleString("en-US")} jobs, ${counts.blockerRows.toLocaleString("en-US")} blocker rows, generated as schema v1 in ${seconds(performance.now() - start)}s`,
+      `  scale ${scale}: ${counts.jobs.toLocaleString("en-US")} jobs, ${counts.blockerRows.toLocaleString("en-US")} blocker rows, generated as schema v2 in ${seconds(performance.now() - start)}s`,
     );
     yield { seed, counts };
   }
@@ -120,11 +120,9 @@ const datasetColumns: [string, keyof SeedCounts][] = [
   ["Continuations", "continuations"],
   ["Completed chains", "completedChains"],
   ["Blocker rows", "blockerRows"],
+  ["Pending", "pending"],
   ["Blocked", "blocked"],
-  ["Partly unblocked", "blockedPartly"],
   ["Running", "running"],
-  ["Orphaned running", "orphaned"],
-  ["Stranded blocked", "stranded"],
   ["Attempt errors", "attemptErrors"],
 ];
 
@@ -139,7 +137,7 @@ const perDialect = (scales: number[]) =>
   ["MySQL", "MariaDB"].flatMap((dialect) =>
     scales.flatMap((scale) => [
       `${dialect}, ${scaleLabel(scale).toLowerCase()}`,
-      `${dialect}, ${scaleLabel(scale).toLowerCase()}, schema v1 writers`,
+      `${dialect}, ${scaleLabel(scale).toLowerCase()}, 0.19 writers`,
     ]),
   );
 
@@ -151,52 +149,38 @@ export const tableSpecs = {
   },
   idle: { title: "Migration time, idle (s)", columns: [...backends], rows: perScale([""]) },
   writers: {
-    title: "Migration time, with schema v1 writers (s)",
+    title: "Migration time, with 0.19 writers (s)",
     columns: [...writerBackends],
     rows: perScale([""]),
   },
   stall: {
-    title: "Longest schema v1 write stall (ms)",
+    title: "Longest 0.19 write stall (ms)",
     columns: [...writerBackends],
     rows: perScale([""]),
   },
   postgresPhases: {
     title: "PostgreSQL phases",
-    columns: [
-      "Copy (s)",
-      "Copy batches",
-      "Batch p50 (ms)",
-      "Batch max (ms)",
-      "Lock wait (ms)",
-      "Swap (ms)",
-      "ANALYZE (s)",
-    ],
-    rows: perScale(["", ", schema v1 writers"]),
-  },
-  postgresWrites: {
-    title: "PostgreSQL schema v1 writes",
-    columns: [
-      "Before (ops/s)",
-      "Before p99 (ms)",
-      "During copy (ops/s)",
-      "During copy p50 (ms)",
-      "During copy p99 (ms)",
-    ],
-    rows: perScale([""]),
+    columns: ["Fence (ms)", "Index build (s)", "Index drop (ms)", "Rename (ms)"],
+    rows: perScale(["", ", 0.19 writers"]),
   },
   mysqlPhases: {
     title: "MySQL and MariaDB phases (s)",
-    columns: ["Before fence", "After fence"],
+    columns: ["Add column", "Index build", "Fence", "Index swap"],
     rows: perDialect,
   },
   mysqlWrites: {
-    title: "MySQL and MariaDB schema v1 writes",
-    columns: ["Before (ops/s)", "Before p99 (ms)", "Until fence (ops/s)", "Until fence p99 (ms)"],
+    title: "MySQL and MariaDB 0.19 writes",
+    columns: [
+      "Before (ops/s)",
+      "Before p99 (ms)",
+      "During index build (ops/s)",
+      "During index build p99 (ms)",
+    ],
     rows: (scales: number[]) => perDialect(scales).filter((row) => !row.endsWith("writers")),
   },
   redisPhases: {
     title: "Redis phases (s)",
-    columns: ["Blocking flags", "consecutiveFailures rewrite"],
+    columns: ["Pending set move", "Record rewrite"],
     rows: perScale([""]),
   },
 } satisfies Record<string, TableSpec>;

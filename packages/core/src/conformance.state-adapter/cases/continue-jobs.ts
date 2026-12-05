@@ -20,7 +20,12 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "head-job", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head-job",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -55,6 +60,50 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
+      name: "the continuation carries the priority of the job it continues",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [headChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-head",
+                  input: null,
+                  priority: -3,
+                },
+              ],
+            }),
+          ),
+        );
+        const [continued] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-child",
+                  continueFromId: headChain.head.id,
+                  input: null,
+                },
+              ],
+            }),
+          ),
+        );
+        const [stored] = yield* step(
+          stateAdapter.getJobs({ jobIds: [continued!.continuation.id] }),
+        );
+
+        assert.equal(continued!.continuation.priority, -3);
+        assert.equal(stored!.priority, -3);
+        assert.equal(continued!.priority, -3);
+      }),
+    },
+    {
       name: "schedules the continuation with a schedule.afterMs of 30 days",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
@@ -65,7 +114,12 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "far-head", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "far-head",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -109,6 +163,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fractional-head",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -148,7 +203,12 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "head-scalar", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head-scalar",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -192,7 +252,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "head", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -270,6 +337,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "completed-parent",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -328,7 +396,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "head", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -382,7 +457,12 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-head", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-head",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -448,11 +528,13 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "batch-head",
                   input: { n: 1 },
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "batch-head",
                   input: { n: 2 },
+                  priority: 0,
                 },
               ],
             }),
@@ -508,6 +590,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "batch-dup-head",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -553,6 +636,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "batch-chain-head",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -608,7 +692,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "t", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "t",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -664,7 +755,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "head", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -735,7 +833,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "head1", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head1",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -743,7 +848,14 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "head2", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head2",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -805,6 +917,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "continue-token-match",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -866,6 +979,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "continue-token-unknown",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -933,6 +1047,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   id: stateAdapter.config.generateJobId(),
                   typeName: "continue-token-replaced",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -998,7 +1113,9 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: chainId, typeName: "continue-token-recreated", input: null }],
+              jobs: [
+                { id: chainId, typeName: "continue-token-recreated", input: null, priority: 0 },
+              ],
             }),
           ),
         );
@@ -1019,7 +1136,9 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: chainId, typeName: "continue-token-recreated", input: null }],
+              jobs: [
+                { id: chainId, typeName: "continue-token-recreated", input: null, priority: 0 },
+              ],
             }),
           ),
         );

@@ -40,6 +40,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "chain-type",
                   input: { step: 1 },
+                  priority: 0,
                 },
               ],
             }),
@@ -65,7 +66,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -100,7 +106,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "test-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -110,7 +121,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "test-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -164,7 +180,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "pending-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "pending-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -174,7 +195,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "pending-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "pending-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -220,7 +246,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "running-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "running-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -230,7 +261,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "running-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "running-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -272,6 +308,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "blocker-filter",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -286,6 +323,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "blocked-filter",
                   input: { kind: "unblocked" },
+                  priority: 0,
                 },
               ],
             }),
@@ -300,6 +338,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "blocked-filter",
                   input: { kind: "blocked" },
+                  priority: 0,
                 },
               ],
             }),
@@ -365,6 +404,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "completed-mixed",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -379,6 +419,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "completed-mixed",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -462,7 +503,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-complete", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-complete",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -473,7 +519,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-complete", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-complete",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -556,7 +607,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-running", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-running",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -567,7 +623,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-running", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-running",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -634,6 +695,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   typeName: "sort-sched",
                   input: null,
                   schedule: { at: future2 },
+                  priority: 0,
                 },
               ],
             }),
@@ -650,6 +712,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   typeName: "sort-sched",
                   input: null,
                   schedule: { at: future1 },
+                  priority: 0,
                 },
               ],
             }),
@@ -685,6 +748,78 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
       }),
     },
     {
+      name: "listJobs and countJobs order and range pending jobs by scheduledAt and id regardless of priority",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const base = Math.ceil(Date.now() / 1000) * 1000 + 60_000;
+        const [tieLowId, tieHighId, ...restIds] = [0, 1, 2, 3, 4]
+          .map(() => stateAdapter.config.generateJobId())
+          .toSorted((a, b) => (a < b ? -1 : 1));
+        const jobs = [
+          { id: tieLowId, at: base, priority: -5 },
+          { id: tieHighId, at: base, priority: 5 },
+          { id: restIds[0], at: base + 1000, priority: 3 },
+          { id: restIds[1], at: base + 2000, priority: 0 },
+          { id: restIds[2], at: base + 3000, priority: 5 },
+        ] as const;
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: jobs.map((job) => ({
+                id: job.id,
+                typeName: "pending-priority",
+                input: null,
+                priority: job.priority,
+                schedule: { at: new Date(job.at) },
+              })),
+            }),
+          ),
+        );
+        const listAllPages = syncAsync(function* (orderDirection: "asc" | "desc") {
+          const listPage = syncAsync(function* (cursor?: string) {
+            return yield* step(
+              stateAdapter.listJobs({
+                typeName: "pending-priority",
+                status: "pending",
+                orderBy: "scheduledAt",
+                orderDirection,
+                page: { limit: 2, cursor },
+              }),
+            );
+          });
+          const page1 = yield* listPage.steps();
+          const page2 = yield* listPage.steps(page1.nextCursor!);
+          const page3 = yield* listPage.steps(page2.nextCursor!);
+          assert.equal(page3.nextCursor, null);
+          return [page1, page2, page3].flatMap((page) => page.items.map((job) => job.id));
+        });
+
+        const ascIds = jobs.map((job) => job.id);
+        assert.deepEqual(yield* listAllPages.steps("asc"), ascIds);
+        assert.deepEqual(yield* listAllPages.steps("desc"), ascIds.toReversed());
+
+        const range = {
+          typeName: "pending-priority",
+          status: "pending",
+          orderBy: "scheduledAt",
+          from: new Date(base + 500),
+          to: new Date(base + 2500),
+        } as const;
+        const inRange = yield* step(
+          stateAdapter.listJobs({ ...range, orderDirection: "asc", page: { limit: 10 } }),
+        );
+        assert.deepEqual(
+          inRange.items.map((job) => job.id),
+          [restIds[0], restIds[1]],
+        );
+        assert.deepEqual(yield* step(stateAdapter.countJobs({ filters: [range] })), [
+          { count: 2, hasMore: false },
+        ]);
+      }),
+    },
+    {
       name: "listJobs paginates correctly with completedAt ordering",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
@@ -704,7 +839,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
               stateAdapter.createJobs({
                 txCtx,
                 jobs: [
-                  { id: stateAdapter.config.generateJobId(), typeName: "page-type", input: null },
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "page-type",
+                    input: null,
+                    priority: 0,
+                  },
                 ],
               }),
             ),
@@ -778,6 +918,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                     id: stateAdapter.config.generateJobId(),
                     typeName: "paginate-type",
                     input: { i },
+                    priority: 0,
                   },
                 ],
               }),
@@ -824,7 +965,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-asc", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-asc",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -835,7 +981,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "sort-asc", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "sort-asc",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -864,7 +1015,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "range-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "range-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -875,7 +1031,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "range-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "range-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -919,7 +1080,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "pending-range", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "pending-range",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -930,7 +1096,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "pending-range", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "pending-range",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -984,7 +1155,12 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "multi-step", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "multi-step",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -1087,6 +1263,7 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                 id: stateAdapter.config.generateJobId(),
                 typeName: "same-time-job",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -1149,11 +1326,13 @@ export const listJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "failing-filter",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "failing-filter",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1217,7 +1396,12 @@ export const listJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
               await stateAdapter.createJobs({
                 txCtx,
                 jobs: [
-                  { id: stateAdapter.config.generateJobId(), typeName: "iso-list", input: null },
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "iso-list",
+                    input: null,
+                    priority: 0,
+                  },
                 ],
               });
               signalTxReady();

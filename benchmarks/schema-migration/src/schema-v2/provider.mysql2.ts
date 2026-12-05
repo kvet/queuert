@@ -1,6 +1,6 @@
-import type { MysqlStateProvider } from "@queuert/mysql-schema-v1";
+import type { MysqlStateProvider } from "@queuert/mysql-schema-v2";
 import type { Pool, PoolConnection } from "mysql2/promise";
-import { type TxHooks, withTxHooks } from "queuert-schema-v1";
+import { type TxHooks, withTxHooks } from "queuert-schema-v2";
 
 export type Mysql2PoolContext = { connection: PoolConnection; txHooks: TxHooks };
 
@@ -51,7 +51,7 @@ export const createMysql2PoolStateProvider = ({
           throw error;
         }
       }),
-    isTransaction: (txCtx) => openTransactions.has(txCtx.connection),
+    getTransaction: (txCtx) => (openTransactions.has(txCtx.connection) ? txCtx.txHooks : undefined),
     onTransactionCommit: (txCtx, callback) => {
       txCtx.txHooks.onCommit(callback);
     },
@@ -65,6 +65,9 @@ export const createMysql2PoolStateProvider = ({
           const tableName = /Table '([^']+)' doesn't exist/.exec(String(driverError.message))?.[1];
           return tableName === undefined ? undefined : { kind: "undefined_table", tableName };
         }
+        case 1020:
+        case 1213:
+          return { kind: "transaction_conflict" };
         default:
           return undefined;
       }

@@ -21,7 +21,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -30,7 +37,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -81,8 +95,18 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -152,7 +176,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -161,7 +192,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -170,7 +208,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -227,8 +272,18 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -289,11 +344,17 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
               stateAdapter.createJobs({
                 txCtx,
                 jobs: [
-                  { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "main",
+                    input: null,
+                    priority: 0,
+                  },
                   ...[0, 1, 2].map(() => ({
                     id: stateAdapter.config.generateJobId(),
                     typeName: "blocker",
                     input: null,
+                    priority: 0 as const,
                   })),
                 ],
               }),
@@ -358,7 +419,12 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "standalone", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "standalone",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -385,7 +451,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -394,7 +467,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -442,7 +522,12 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "standalone", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "standalone",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -471,7 +556,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -486,6 +578,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   typeName: "main",
                   input: null,
                   schedule: { at: past },
+                  priority: 0,
                 },
               ],
             }),
@@ -538,7 +631,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -553,6 +653,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   typeName: "main",
                   input: null,
                   schedule: { at: future },
+                  priority: 0,
                 },
               ],
             }),
@@ -617,6 +718,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fairness-blocker",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -633,6 +735,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   typeName: "fairness-main",
                   input: { kind: "blocked-since-creation" },
                   schedule: { at: longPast },
+                  priority: 0,
                 },
               ],
             }),
@@ -660,6 +763,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   typeName: "fairness-main",
                   input: { kind: "ready" },
                   schedule: { at: recentPast },
+                  priority: 0,
                 },
               ],
             }),
@@ -716,7 +820,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -725,7 +836,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -764,7 +882,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -773,7 +898,14 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -847,6 +979,7 @@ export const unblockJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapt
                 id: stateAdapter.config.generateJobId(),
                 typeName: "fan-in-blocker",
                 input: { index },
+                priority: 0,
               })),
             }),
           );
@@ -857,6 +990,7 @@ export const unblockJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapt
                 id: stateAdapter.config.generateJobId(),
                 typeName: "fan-in-dependent",
                 input: { index },
+                priority: 0,
               })),
             }),
           );
@@ -945,6 +1079,7 @@ export const unblockJobsConcurrentTransactionsTwoConnectionGroup: ConformanceGro
                   id: stateAdapter.config.generateJobId(),
                   typeName: "shared-blocker",
                   input: { index },
+                  priority: 0,
                 })),
               }),
             )
@@ -958,6 +1093,7 @@ export const unblockJobsConcurrentTransactionsTwoConnectionGroup: ConformanceGro
                   id: stateAdapter.config.generateJobId(),
                   typeName: "shared-main",
                   input: { index },
+                  priority: 0,
                 })),
               }),
             )
@@ -1024,6 +1160,7 @@ export const unblockJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<St
                   id: stateAdapter.config.generateJobId(),
                   typeName: "race-add-first",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1058,6 +1195,7 @@ export const unblockJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<St
                   id: stateAdapter.config.generateJobId(),
                   typeName: "race-add-first:dependent",
                   input: null,
+                  priority: 0,
                 },
               ],
             });
@@ -1108,6 +1246,7 @@ export const unblockJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<St
                   id: stateAdapter.config.generateJobId(),
                   typeName: "race-complete-first",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1157,6 +1296,7 @@ export const unblockJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<St
                   id: stateAdapter.config.generateJobId(),
                   typeName: "race-complete-first:dependent",
                   input: null,
+                  priority: 0,
                 },
               ],
             });

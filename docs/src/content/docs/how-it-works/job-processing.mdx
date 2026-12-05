@@ -80,7 +80,7 @@ The transaction context is required, including every field the provider's contex
 
 **One `applyJobOutcome` per attempt.** A second or concurrent call throws an `Error` before writing anything and leaves the attempt running, whether or not the first one's transaction has committed yet. A call that threw before writing (for example a validation error), or whose transaction or savepoint rolled back, does not count, so you can catch the error and call `applyJobOutcome` again. `applyJobOutcome` cannot be called after the handler has ended.
 
-**Each job of a batch has its own attempt.** A [batched processor](/queuert/guides/batched-processors/) settles the jobs of its batch with its handler's `applyJobOutcomes`, so the rules above hold per job.
+**Each job of a batch has its own attempt.** A [batched processor](/queuert/guides/batching/) settles the jobs of its batch with its handler's `applyJobOutcomes`, so the rules above hold per job.
 
 ## Attempt ownership
 
@@ -111,7 +111,7 @@ When the attempt no longer owns the job, `fenceJob` throws `JobTakenByAnotherWor
 
 ## Errors and commit detection
 
-The attempt counts as completed once a successful `applyJobOutcome` call's commit callbacks run, which the state provider's `onTransactionCommit` does after your transaction commits, so a successful attempt needs no extra database round-trip. If no `applyJobOutcome` call's commit callbacks ran — the handler threw before committing, or returned without calling `applyJobOutcome` — the attempt fails: the worker runs one reschedule under the attempt token, which reschedules the job with backoff while the attempt still owns it and matches nothing if an `applyJobOutcome` committed or the attempt was lost. An error thrown after a committed `applyJobOutcome` does not roll the completion back; it is reported as a `workerError`. For a [batched processor](/queuert/guides/batched-processors/), each job's attempt counts as completed once the commit callbacks of the handler's `applyJobOutcomes` call that names it run.
+The attempt counts as completed once a successful `applyJobOutcome` call's commit callbacks run, which the state provider's `onTransactionCommit` does after your transaction commits, so a successful attempt needs no extra database round-trip. If no `applyJobOutcome` call's commit callbacks ran — the handler threw before committing, or returned without calling `applyJobOutcome` — the attempt fails: the worker runs one reschedule under the attempt token, which reschedules the job with backoff while the attempt still owns it and matches nothing if an `applyJobOutcome` committed or the attempt was lost. An error thrown after a committed `applyJobOutcome` does not roll the completion back; it is reported as a `workerError`. For a [batched processor](/queuert/guides/batching/), each job's attempt counts as completed once the commit callbacks of the handler's `applyJobOutcomes` call that names it run.
 
 Commit callbacks stand for a committed write only when the state provider meets these requirements:
 

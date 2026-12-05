@@ -3,6 +3,7 @@ import type { Mode, ModeResult } from "@queuert/sync-async";
 import type { AdapterLifecycle } from "../adapter-mode.ts";
 import type { DeduplicationOptions } from "../entities/deduplication.ts";
 import type { OrderDirection, Page, PageParams } from "../entities/pagination.ts";
+import type { ChainPriority } from "../entities/priority.ts";
 import type { ScheduleOptions } from "../entities/schedule.ts";
 
 /** A job's status as a state adapter stores it. */
@@ -58,6 +59,8 @@ export type StateJobInfo = {
   chainId: string;
   /** Position in the chain, starting at 0 for the head. */
   chainIndex: number;
+  /** Priority of the job's chain, an integer from -5 to 5. */
+  priority: ChainPriority;
   /** Current status. */
   status: StateJobStatus;
   /** When the job was created. */
@@ -319,12 +322,13 @@ export type StateAdapter<
       input: unknown;
       schedule?: ScheduleOptions;
       deduplication?: DeduplicationOptions;
+      priority: ChainPriority;
       traceContext?: string | null;
       chainTraceContext?: string | null;
     }[];
   }) => ModeResult<TMode, (StateChain & { deduplicated: boolean })[]>;
 
-  /** Completes each `continueFromId` and inserts its successor, recording `workerId` as `completedBy`; `undefined` on a miss, a taken id or chain position throws, and so does a call that names the same `continueFromId` twice. */
+  /** Completes each `continueFromId` and inserts its successor with the predecessor's `priority`, recording `workerId` as `completedBy`; `undefined` on a miss, a taken id or chain position throws, and so does a call that names the same `continueFromId` twice. */
   continueJobs: (params: {
     txCtx: TTxContext;
     jobs: {
@@ -373,6 +377,17 @@ export type StateAdapter<
   ) => ModeResult<TMode, (StateJob | undefined)[]>;
 
   /**
+   * Sets each chain's priority on every job of the chain and returns the chains in input order,
+   * `undefined` for an id that names no chain head. The caller holds the locks on the chains' head
+   * and tail jobs, so no continuation is created while it runs.
+   */
+  setChainPriorities: (
+    params: {
+      chains: { chainId: TJobId; priority: ChainPriority }[];
+    } & TransactionTxContextParam<TTxContext>,
+  ) => ModeResult<TMode, (StateChain | undefined)[]>;
+
+  /**
    * Deletes chains with all their jobs and those jobs' blocker rows, and returns the deleted chains
    * in input order with `blocking` `false`, `undefined` for an id that names no chain head, and
    * sets `blocking` `false` on each other chain the deleted blocker rows were the last to reference.
@@ -388,11 +403,12 @@ export type StateAdapter<
   /**
    * Claims due jobs of the types in `batchLimits` in up to `limit` batches, each job with a new
    * `attemptToken`, while the worker row holds `workerToken` with a live lease, skipping locked rows
-   * so no two callers get the same job. A type's claimed jobs are its oldest due ones, split oldest
-   * first into batches of its batch limit, all full but the last, and the claim takes the batches
-   * whose first job is oldest across types. It locks only the jobs it claims, so it may return fewer
-   * batches than are due when a concurrent claim holds some of them. With a batch limit of 1, a
-   * batch is a job.
+   * so no two callers get the same job. A type's due jobs are ordered by priority, highest first,
+   * then oldest first, and split in that order into batches of its batch limit, all full but the
+   * last; the claim takes the batches whose first job comes first in that order across types. Each
+   * priority level is read on its own up to now, so jobs scheduled in the future are not read. It
+   * locks only the jobs it claims, so it may return fewer batches than are due when a concurrent
+   * claim holds some of them. With a batch limit of 1, a batch is a job.
    */
   startJobAttempts: (
     params: {
@@ -404,7 +420,7 @@ export type StateAdapter<
     } & AutocommitTxContextParam<TTxContext>,
   ) => ModeResult<TMode, (StateJob & { hasBlockers: boolean })[]>;
 
-  /** Ms until a pending job of these types is due: 0 if now, `null` if none. */
+  /** Ms until a pending job of these types is due at any priority: 0 if now, `null` if none. */
   getStartAttemptDelayMs: (
     params: { typeNames: string[] } & AutocommitTxContextParam<TTxContext>,
   ) => ModeResult<TMode, number | null>;

@@ -196,7 +196,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           "queuert_job_pending_idx",
           "queuert_job_running_idx",
           "queuert_migration",
-          "queuert_schema_fence_v2",
+          "queuert_schema_fence_v3",
           "queuert_worker",
           "queuert_worker_idx",
           "queuert_write_lock",
@@ -214,6 +214,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           "type_names TEXT NOT NULL",
         ]);
         expect(await jobColumnNames(provider)).toContain("attempt_token");
+        expect(await jobColumnNames(provider)).toContain("priority");
       },
     );
 
@@ -293,7 +294,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         );
 
         expect(await adapter.migrateToLatest()).toEqual({
-          applied: ["002_schema_v2"],
+          applied: ["002_schema_v2", "003_schema_v3"],
           skipped: [INSTALL],
           reverted: [],
           unrecognized: [],
@@ -303,7 +304,30 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
             provider,
             "SELECT name FROM sqlite_master WHERE name LIKE 'queuert_schema_fence_%' ORDER BY name",
           ),
-        ).toEqual(["queuert_schema_fence_v2"]);
+        ).toEqual(["queuert_schema_fence_v3"]);
+        const fencedWrite = await execute(
+          provider,
+          "INSERT INTO queuert_job (id, type_name, chain_id, chain_index) SELECT 'fenced', 't', 'fenced', 0 WHERE NOT EXISTS (SELECT 1 FROM queuert_schema_fence_v2 WHERE 1 = 0)",
+        ).then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+        expect(provider.classifyError({ error: fencedWrite })).toMatchObject({
+          kind: "undefined_table",
+          tableName: "queuert_schema_fence_v2",
+        });
+        expect(
+          await names(
+            provider,
+            "SELECT id AS name FROM queuert_job WHERE priority <> 0 ORDER BY id",
+          ),
+        ).toEqual([]);
+        expect(
+          await names(
+            provider,
+            "SELECT sql AS name FROM sqlite_master WHERE name = 'queuert_job_pending_idx'",
+          ),
+        ).toEqual([expect.stringContaining("(type_name, priority, scheduled_at)")]);
 
         expect(
           await names(
@@ -311,6 +335,49 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
             "SELECT id AS name FROM queuert_job WHERE blocking = 1 ORDER BY id",
           ),
         ).toEqual([blockerChainId, continuedBlockerChainId].toSorted());
+      },
+    );
+
+    it(
+      "completes the schema v3 upgrade after an interruption before its write fence",
+      { timeout: 60_000 },
+      async ({ database: { provider, adapter } }) => {
+        await migrateThroughHistory(provider, "queuert_", [INSTALL, "002_schema_v2"]);
+        const interruptedAdapter = createSqliteStateAdapter({
+          stateProvider: {
+            ...provider,
+            executeSql: (options) => {
+              if (options.sql.includes("CREATE TABLE queuert_schema_fence_v3")) {
+                throw new Error("upgrade interrupted");
+              }
+              return provider.executeSql(options);
+            },
+          },
+          generateJobId: (): string => randomUUID(),
+        });
+        await expect((async () => interruptedAdapter.migrateToLatest())()).rejects.toThrow(
+          "upgrade interrupted",
+        );
+
+        expect(await adapter.migrateToLatest()).toEqual({
+          applied: ["003_schema_v3"],
+          skipped: [INSTALL, "002_schema_v2"],
+          reverted: [],
+          unrecognized: [],
+        });
+        expect(await jobColumnNames(provider)).toContain("priority");
+        expect(
+          await names(
+            provider,
+            "SELECT sql AS name FROM sqlite_master WHERE name = 'queuert_job_pending_idx'",
+          ),
+        ).toEqual([expect.stringContaining("(type_name, priority, scheduled_at)")]);
+        expect(
+          await names(
+            provider,
+            "SELECT name FROM sqlite_master WHERE name LIKE 'queuert_schema_fence_%' ORDER BY name",
+          ),
+        ).toEqual(["queuert_schema_fence_v3"]);
       },
     );
 

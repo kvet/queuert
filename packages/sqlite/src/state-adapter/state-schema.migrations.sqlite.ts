@@ -184,6 +184,24 @@ DROP TABLE {{table_prefix}}schema_fence_v1`),
       yield* step(execute(txCtx, statement));
     }
   });
+  const upSchemaV3 = syncAsync(function* (txCtx: TTxContext) {
+    for (const statement of [
+      sql(/* sql */ `
+ALTER TABLE {{table_prefix}}job ADD COLUMN priority INTEGER NOT NULL DEFAULT 0`),
+      sql(/* sql */ `
+DROP INDEX {{table_prefix}}job_pending_idx`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_pending_idx
+ON {{table_prefix}}job (type_name, priority, scheduled_at)
+WHERE status = 'pending'`),
+      sql(/* sql */ `
+DROP TABLE {{table_prefix}}schema_fence_v2`),
+      sql(/* sql */ `
+CREATE TABLE {{table_prefix}}schema_fence_v3 (id INTEGER PRIMARY KEY)`),
+    ]) {
+      yield* step(execute(txCtx, statement));
+    }
+  });
   const down =
     mode === "sync"
       ? () => {
@@ -197,6 +215,11 @@ DROP TABLE {{table_prefix}}schema_fence_v1`),
     {
       name: "002_schema_v2",
       up: mode === "sync" ? upSchemaV2.sync : upSchemaV2.async,
+      down,
+    },
+    {
+      name: "003_schema_v3",
+      up: mode === "sync" ? upSchemaV3.sync : upSchemaV3.async,
       down,
     },
   ];

@@ -35,9 +35,24 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "reserve-stock", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "ship-order", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "reserve-stock", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "reserve-stock",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "ship-order",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "reserve-stock",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -107,9 +122,24 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -158,6 +188,7 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                 id: stateAdapter.config.generateJobId(),
                 typeName: "daily-digest",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -231,16 +262,19 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "capture-payment",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "capture-payment",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "capture-payment",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -317,11 +351,13 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "provision-account",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "provision-account",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -394,9 +430,24 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -443,9 +494,24 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -505,9 +571,24 @@ export const listWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "daily-digest", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "daily-digest",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),

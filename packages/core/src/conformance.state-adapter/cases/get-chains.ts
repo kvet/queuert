@@ -25,6 +25,7 @@ export const getChainsGroup: ConformanceGroup<StateAdapterConformanceContext> = 
                   id: stateAdapter.config.generateJobId(),
                   typeName: "chain-head",
                   input: { step: 1 },
+                  priority: 0,
                 },
               ],
             }),
@@ -48,7 +49,12 @@ export const getChainsGroup: ConformanceGroup<StateAdapterConformanceContext> = 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-head", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-head",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -90,7 +96,12 @@ export const getChainsGroup: ConformanceGroup<StateAdapterConformanceContext> = 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "single-head", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "single-head",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -117,6 +128,7 @@ export const getChainsGroup: ConformanceGroup<StateAdapterConformanceContext> = 
                   id: stateAdapter.config.generateJobId(),
                   typeName: "single-head-locked",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -148,6 +160,7 @@ export const getChainsGroup: ConformanceGroup<StateAdapterConformanceContext> = 
                   id: stateAdapter.config.generateJobId(),
                   typeName: "chain-lookup-test",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -175,7 +188,12 @@ export const getChainsHeldTransactionLockWaitGroup: ConformanceGroup<StateAdapte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-locked", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-locked",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -262,6 +280,7 @@ export const getChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdapter
                     id: stateAdapter.config.generateJobId(),
                     typeName: "iso-chain-create",
                     input: null,
+                    priority: 0,
                   },
                 ],
               });
@@ -293,6 +312,7 @@ export const getChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdapter
                   id: stateAdapter.config.generateJobId(),
                   typeName: "iso-latest-head",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

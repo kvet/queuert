@@ -429,12 +429,12 @@ export const createSqliteStateProviderConformanceContext = ({
 
   const withWritesFenced = syncAsync(function* (fn: () => MaybePromise<unknown>) {
     yield* migrate.steps();
-    yield* executeDdl.steps(`DROP TABLE ${tablePrefix}schema_fence_v2`);
+    yield* executeDdl.steps(`DROP TABLE ${tablePrefix}schema_fence_v3`);
     try {
       return yield* step(fn());
     } finally {
       yield* executeDdl.steps(
-        `CREATE TABLE ${tablePrefix}schema_fence_v2 (id INTEGER PRIMARY KEY)`,
+        `CREATE TABLE ${tablePrefix}schema_fence_v3 (id INTEGER PRIMARY KEY)`,
       );
     }
   });

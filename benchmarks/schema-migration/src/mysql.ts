@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { createMysqlStateAdapter } from "@queuert/mysql";
-import { createMysqlStateAdapter as createLegacyMysqlStateAdapter } from "@queuert/mysql-schema-v1";
-import { loadStateDump } from "@queuert/mysql-schema-v1/conformance-internal";
+import { createMysqlStateAdapter as createLegacyMysqlStateAdapter } from "@queuert/mysql-schema-v2";
+import { loadStateDump } from "@queuert/mysql-schema-v2/conformance-internal";
 import {
   type Mysql2PoolContext,
   createMysql2PoolStateProvider,
@@ -27,12 +27,12 @@ import {
 import {
   type Mysql2PoolContext as LegacyMysql2PoolContext,
   createMysql2PoolStateProvider as createLegacyMysql2PoolStateProvider,
-} from "./schema-v1/provider.mysql2.ts";
+} from "./schema-v2/provider.mysql2.ts";
 import { type Seed, parseScales } from "./seed.ts";
 import { type Check, verifyFence, verifySeedReadback } from "./verify.ts";
 import { type Writers, longestStall, startWriters, writeStats } from "./writers.ts";
 
-assertLegacyCore("@queuert/mysql-schema-v1");
+assertLegacyCore("@queuert/mysql-schema-v2");
 
 const dialect = process.argv.includes("--mariadb") ? "mariadb" : "mysql";
 const backend = dialect === "mariadb" ? "MariaDB" : "MySQL";
@@ -115,47 +115,18 @@ const sqlChecks = async (
 ): Promise<Check[]> => {
   const [[invariants]] = (await admin.query(`
     SELECT
-      (SELECT COUNT(*) FROM ${database}.queuert_job j
-        LEFT JOIN (
-          SELECT jb.job_id, SUM(NOT (h.chain_status <=> 'completed')) AS remaining
-          FROM ${database}.queuert_job_blocker jb
-          LEFT JOIN ${database}.queuert_job h ON h.id = jb.blocked_by_chain_id
-          GROUP BY jb.job_id
-        ) r ON r.job_id = j.id
-        WHERE j.status = 'blocked' AND j.blockers_remaining <> COALESCE(r.remaining, 0))
-        AS \`blocked job's blockers_remaining differs from a recount\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job WHERE status <> 'blocked' AND blockers_remaining <> 0)
-        AS \`job that is not blocked has blockers_remaining\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job j
-        WHERE j.status = 'blocked' AND NOT EXISTS (
-          SELECT 1 FROM ${database}.queuert_job_blocker jb
-          LEFT JOIN ${database}.queuert_job h ON h.id = jb.blocked_by_chain_id
-          WHERE jb.job_id = j.id AND NOT (h.chain_status <=> 'completed')))
-        AS \`blocked job whose blockers all completed\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job j
-        WHERE j.chain_index = 0 AND j.blocking <> EXISTS (
-          SELECT 1 FROM ${database}.queuert_job_blocker jb WHERE jb.blocked_by_chain_id = j.id))
-        AS \`chain blocking differs from a recount\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job WHERE chain_index > 0 AND blocking)
-        AS \`continuation marked blocking\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job
-        WHERE consecutive_failures <> (last_attempt_error IS NOT NULL))
-        AS \`consecutive_failures differs from last_attempt_error\`,
-      (SELECT COUNT(*) FROM ${database}.queuert_job j
-        WHERE j.status = 'running' AND NOT EXISTS (
-          SELECT 1 FROM ${database}.queuert_worker w WHERE w.id = j.attempt_by))
-        AS \`running job without a worker\`,
+      (SELECT COUNT(*) FROM ${database}.queuert_job WHERE priority <> 0) AS \`job priority is not 0\`,
       ABS((SELECT COUNT(*) FROM ${database}.queuert_job) - ${expected.jobs}) AS \`job count differs\`,
       ABS((SELECT COUNT(*) FROM ${database}.queuert_job_blocker) - ${expected.blockers})
         AS \`blocker row count differs\`,
       ABS((SELECT COUNT(*) FROM ${database}.queuert_worker) - ${expected.workers})
         AS \`worker count differs\`,
       1 - (SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema = '${database}' AND table_name = 'queuert_schema_fence_v2')
+        WHERE table_schema = '${database}' AND table_name = 'queuert_schema_fence_v3')
         + (SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema = '${database}' AND table_name = 'queuert_schema_fence_v1')
-        AS \`fence is not version 2 alone\`,
-      2 - (SELECT COUNT(*) FROM ${database}.queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2'))
+        WHERE table_schema = '${database}' AND table_name IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
+        AS \`fence is not version 3 alone\`,
+      3 - (SELECT COUNT(*) FROM ${database}.queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
         AS \`migration not recorded\`
   `)) as unknown as [[Record<string, string | number>]];
   const schema = await describeSchema(admin, database);
@@ -170,23 +141,66 @@ const sqlChecks = async (
   ];
 };
 
-const run = async (seed: Seed, withWriters: boolean) => {
-  const name = `bench_${seed.scale}_${withWriters ? "writers" : "idle"}`;
-  const connect = await openDatabase(name);
-  const legacyPool = connect(20);
-  const pool = connect(4);
-  const legacyProvider = createLegacyMysql2PoolStateProvider({ pool: legacyPool });
-  const legacyAdapter = createLegacyMysqlStateAdapter<LegacyMysql2PoolContext, string, string>({
+const analyze = async (database: string) => {
+  await admin.query(
+    `ANALYZE TABLE ${database}.queuert_job, ${database}.queuert_job_blocker, ${database}.queuert_worker`,
+  );
+};
+
+/** Loads the dataset as schema v2 once per scale into a database each run copies. */
+const createTemplate = async (seed: Seed) => {
+  const name = `template_${seed.scale}`;
+  const pool = (await openDatabase(name))(4);
+  const legacyProvider = createLegacyMysql2PoolStateProvider({ pool });
+  await createLegacyMysqlStateAdapter<LegacyMysql2PoolContext, string, string>({
     stateProvider: legacyProvider,
     dialect,
-  });
-  await legacyAdapter.migrateToLatest();
+  }).migrateToLatest();
   const loadStart = performance.now();
   await loadStateDump(legacyProvider, seed.dump, { offsetMs: seed.offsetMs });
-  await pool.query("ANALYZE TABLE queuert_job, queuert_job_blocker, queuert_worker");
+  await pool.end();
   report(
-    `  ${scaleLabel(seed.scale)}${withWriters ? ", schema v1 writers" : ""}: loaded as schema v1 in ${seconds(performance.now() - loadStart)}s`,
+    `  ${scaleLabel(seed.scale)}: loaded as schema v2 in ${seconds(performance.now() - loadStart)}s`,
   );
+  return name;
+};
+
+/** Copies every table of the template, with its indexes, inside the server. */
+const copyTemplate = async (template: string, name: string) => {
+  const connect = await openDatabase(name);
+  const [tables] = await admin.query(
+    "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = ?",
+    [template],
+  );
+  for (const { name: table } of tables as { name: string }[]) {
+    const [columns] = await admin.query(
+      "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND COALESCE(generation_expression, '') = '' ORDER BY ordinal_position",
+      [template, table],
+    );
+    const list = (columns as { name: string }[])
+      .map(({ name: column }) => `\`${column}\``)
+      .join(", ");
+    await admin.query(`CREATE TABLE ${name}.${table} LIKE ${template}.${table}`);
+    await admin.query(
+      `INSERT INTO ${name}.${table} (${list}) SELECT ${list} FROM ${template}.${table}`,
+    );
+  }
+  await analyze(name);
+  return connect;
+};
+
+const run = async (seed: Seed, template: string, withWriters: boolean) => {
+  const label = `${scaleLabel(seed.scale)}${withWriters ? ", 0.19 writers" : ""}`;
+  const name = `bench_${seed.scale}_${withWriters ? "writers" : "idle"}`;
+  const copyStart = performance.now();
+  const connect = await copyTemplate(template, name);
+  report(`  ${label}: copied in ${seconds(performance.now() - copyStart)}s`);
+  const legacyPool = connect(20);
+  const pool = connect(4);
+  const legacyAdapter = createLegacyMysqlStateAdapter<LegacyMysql2PoolContext, string, string>({
+    stateProvider: createLegacyMysql2PoolStateProvider({ pool: legacyPool }),
+    dialect,
+  });
 
   let writers: Writers | undefined;
   let writersFrom = 0;
@@ -224,20 +238,25 @@ const run = async (seed: Seed, withWriters: boolean) => {
     },
     dialect,
   });
-  plans.start(`${scaleLabel(seed.scale)}${withWriters ? ", schema v1 writers" : ""}`);
+  plans.start(label);
   const start = performance.now();
   const result = await stateAdapter.migrateToLatest();
   const totalMs = performance.now() - start;
   plans.stop();
   await writers?.stop();
-  if (!result.applied.includes("002_schema_v2") || result.applied.includes("001_schema_v1")) {
+  if (result.applied.join() !== "003_schema_v3") {
     throw new Error(`Unexpected migration result: ${JSON.stringify(result)}`);
   }
 
-  const fence = statements.find(({ sql }) => /DROP TABLE IF EXISTS \S*schema_fence_v1/.test(sql))!;
-  const row = `${backend}, ${scaleLabel(seed.scale).toLowerCase()}${withWriters ? ", schema v1 writers" : ""}`;
+  const statement = (pattern: RegExp) => statements.find(({ sql }) => pattern.test(sql))!;
+  const addColumn = statement(/ADD COLUMN priority/);
+  const indexBuild = statement(/ADD KEY \S*job_status_v3_idx/);
+  const fenceStart = statement(/DROP TABLE IF EXISTS \S*schema_fence_v2/).start;
+  const fenceEnd = statement(/CREATE TABLE IF NOT EXISTS \S*schema_fence_v3/).end;
+  const indexSwap = statement(/RENAME KEY/);
+  const row = `${backend}, ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: ${seconds(fence.end - start)}s before the fence, ${seconds(totalMs - (fence.end - start))}s after`,
+    `    migrateToLatest ${seconds(totalMs)}s: add column ${seconds(addColumn.end - addColumn.start)}s, index build ${seconds(indexBuild.end - indexBuild.start)}s, fence ${seconds(fenceEnd - fenceStart)}s, index swap ${seconds(indexSwap.end - indexSwap.start)}s`,
   );
   for (const { sql, start: from, end } of statements.filter(
     ({ start: from, end }) => end - from >= 50,
@@ -247,24 +266,26 @@ const run = async (seed: Seed, withWriters: boolean) => {
     );
   }
   set(tableSpecs.mysqlPhases, row, {
-    "Before fence": seconds(fence.end - start),
-    "After fence": seconds(totalMs - (fence.end - start)),
+    "Add column": seconds(addColumn.end - addColumn.start),
+    "Index build": seconds(indexBuild.end - indexBuild.start),
+    Fence: seconds(fenceEnd - fenceStart),
+    "Index swap": seconds(indexSwap.end - indexSwap.start),
   });
 
   let stallMs: number | undefined;
   if (writers !== undefined) {
     const before = writeStats(writers.ops, writersFrom, start);
-    const untilFence = writeStats(writers.ops, start, fence.end);
-    stallMs = longestStall(writers.ops, start, fence.end);
+    const during = writeStats(writers.ops, indexBuild.start, indexBuild.end);
+    stallMs = longestStall(writers.ops, start, fenceEnd);
     report(
-      `    schema v1 writes: before ${before.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(before.p99)}ms), until the fence ${untilFence.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(untilFence.p99)}ms), longest stall ${millis(stallMs)}ms, ${writers.ops.filter(({ outcome }) => outcome === "ok").length} committed, ${writers.ops.filter(({ outcome }) => outcome === "fenced").length} fenced, ${writers.errors.length} other errors`,
+      `    0.19 writes: before ${before.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(before.p99)}ms), during index build ${during.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(during.p99)}ms), longest stall ${millis(stallMs)}ms, ${writers.ops.filter(({ outcome }) => outcome === "ok").length} committed, ${writers.ops.filter(({ outcome }) => outcome === "fenced").length} fenced, ${writers.errors.length} other errors`,
     );
     for (const error of writers.errors.slice(0, 5)) report(`      error: ${error}`);
     set(tableSpecs.mysqlWrites, `${backend}, ${scaleLabel(seed.scale).toLowerCase()}`, {
       "Before (ops/s)": before.opsPerSecond.toFixed(0),
       "Before p99 (ms)": millis(before.p99),
-      "Until fence (ops/s)": untilFence.opsPerSecond.toFixed(0),
-      "Until fence p99 (ms)": millis(untilFence.p99),
+      "During index build (ops/s)": during.opsPerSecond.toFixed(0),
+      "During index build p99 (ms)": millis(during.p99),
     });
   }
 
@@ -284,13 +305,12 @@ const run = async (seed: Seed, withWriters: boolean) => {
         readJobs,
         readBlockers: async (jobIds) => stateAdapter.getJobsBlockers({ jobIds }),
         seed,
-        repairs: { releasesOrphans: true, unblocksStranded: true },
       }),
     ) +
     (writers === undefined
       ? 0
       : log.reportChecks(
-          `read back ${writers.expectedJobCount()} jobs schema v1 writers wrote`,
+          `read back ${writers.expectedJobCount()} jobs 0.19 writers wrote`,
           await writers.verifyReadback(readJobs),
         )) +
     log.reportChecks(
@@ -307,7 +327,7 @@ const run = async (seed: Seed, withWriters: boolean) => {
           stateAdapter.withTransaction(async (txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null }],
+              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null, priority: 0 }],
             }),
           ),
       }),
@@ -323,8 +343,10 @@ log.start();
 let violations = 0;
 for (const { seed, counts } of seedsFor(scales, report)) {
   set(tableSpecs.dataset, scaleLabel(seed.scale), datasetCells(counts));
-  const idle = await run(seed, false);
-  const loaded = await run(seed, true);
+  const template = await createTemplate(seed);
+  const idle = await run(seed, template, false);
+  const loaded = await run(seed, template, true);
+  await admin.query(`DROP DATABASE ${template}`);
   violations += idle.violations + loaded.violations;
   set(tableSpecs.idle, scaleLabel(seed.scale), { [backend]: seconds(idle.totalMs) });
   set(tableSpecs.writers, scaleLabel(seed.scale), { [backend]: seconds(loaded.totalMs) });
@@ -338,5 +360,5 @@ await admin.end();
 await container.stop();
 writeMigrationResults({ backend, scales, measured });
 if (violations > 0) {
-  throw new Error(`${violations} invariant checks failed after 002_schema_v2 on ${backend}`);
+  throw new Error(`${violations} invariant checks failed after 003_schema_v3 on ${backend}`);
 }

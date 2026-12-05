@@ -128,7 +128,7 @@ for (const { label, snapshotIsolation, it } of suites) {
           const [chain] = await stateAdapter.withTransaction(async (ownTxCtx) =>
             stateAdapter.createJobs({
               txCtx: ownTxCtx,
-              jobs: [{ id: randomUUID(), typeName: "late-chain", input: null }],
+              jobs: [{ id: randomUUID(), typeName: "late-chain", input: null, priority: 0 }],
             }),
           );
           const [lockedChain] = await stateAdapter.getChains({
@@ -155,6 +155,7 @@ for (const { label, snapshotIsolation, it } of suites) {
             id: randomUUID(),
             typeName,
             input: null,
+            priority: 0,
           })),
         }),
       );
@@ -201,6 +202,7 @@ for (const { label, snapshotIsolation, it } of suites) {
               id: randomUUID(),
               typeName,
               input: null,
+              priority: 0,
             })),
           }),
       );
@@ -242,6 +244,7 @@ for (const { label, snapshotIsolation, it } of suites) {
               id: randomUUID(),
               typeName,
               input: null,
+              priority: 0,
             })),
           }),
       );
@@ -290,6 +293,7 @@ for (const { label, snapshotIsolation, it } of suites) {
             id: randomUUID(),
             typeName,
             input: null,
+            priority: 0,
           })),
         }),
       );
@@ -333,6 +337,7 @@ for (const { label, snapshotIsolation, it } of suites) {
               id: randomUUID(),
               typeName,
               input: null,
+              priority: 0,
             })),
           }),
       );
@@ -379,6 +384,7 @@ for (const { label, snapshotIsolation, it } of suites) {
             id: randomUUID(),
             typeName,
             input: null,
+            priority: 0,
           })),
         }),
       );
@@ -414,7 +420,7 @@ for (const { label, snapshotIsolation, it } of suites) {
       const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
         stateAdapter.createJobs({
           txCtx,
-          jobs: [{ id: randomUUID(), typeName: "locked-chain", input: null }],
+          jobs: [{ id: randomUUID(), typeName: "locked-chain", input: null, priority: 0 }],
         }),
       );
 
@@ -452,7 +458,7 @@ for (const { label, snapshotIsolation, it } of suites) {
       await stateAdapter.withTransaction(async (txCtx) =>
         stateAdapter.createJobs({
           txCtx,
-          jobs: [{ id: randomUUID(), typeName, input: null }],
+          jobs: [{ id: randomUUID(), typeName, input: null, priority: 0 }],
         }),
       );
       const [attempt] = await stateAdapter.startJobAttempts({

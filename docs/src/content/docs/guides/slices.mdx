@@ -77,7 +77,7 @@ Both fields accept a single slice or an array of slices. When an array is passed
 
 A slice's health thresholds follow the same shape: `createHealthDefinitions` per slice and an array of them for their consumers — see [Health](../health/#define-them-per-slice).
 
-To run a slice's job types on different workers, split its registry with `pickProcessors` / `omitProcessors` — see [Splitting a Registry](../horizontal-scaling/#splitting-a-registry).
+To run a slice's job types on different workers, split its registry with `pickProcessors` / `omitProcessors` — see [Splitting a registry](../partitioning/#splitting-a-registry).
 
 ## Cross-slice references
 
@@ -110,4 +110,4 @@ orders.confirm-order
 notifications.send-notification
 ```
 
-The runnable code is in [examples/guides-slices](https://github.com/kvet/queuert/tree/main/examples/guides-slices/src). Related: [Chain patterns](../chain-patterns/) for continuation patterns and the [API reference](/queuert/api/core/readme/) for `defineJobTypes`, `createJobTypes`, `createProcessors`, `pickProcessors` and `omitProcessors`.
+The runnable code is in [examples/guides-slices](https://github.com/kvet/queuert/tree/main/examples/guides-slices/src). Related: [Chain patterns](../chain-patterns/) for continuation patterns, [Partitioning](../partitioning/) for running slices on separate workers, and the [API reference](/queuert/api/core/readme/) for `defineJobTypes`, `createJobTypes`, `createProcessors`, `pickProcessors` and `omitProcessors`.

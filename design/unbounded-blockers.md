@@ -113,7 +113,7 @@ const workerRunner = createWorkerRunner({
 
 `createBatchedUnblockProcessors({ requiredAttemptMiddleware? })` returns a processors object with the user's middleware applied — logging, tracing, etc. wrap the system handler naturally.
 
-The user controls which workers process system jobs, consistent with the horizontal-scaling model where each worker explicitly declares which job types it handles.
+The user controls which workers process system jobs, consistent with the partitioning model where each worker explicitly declares which job types it handles.
 
 If no worker registers the system processor, continuation chains pile up unprocessed. The library should emit a loud runtime warning (or error) when a system chain is created or continued for a type no active worker has registered.
 

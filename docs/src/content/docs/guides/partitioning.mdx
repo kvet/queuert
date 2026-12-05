@@ -1,0 +1,109 @@
+---
+title: Partitioning
+description: Reserve worker capacity for urgent workloads by partitioning job types across workers.
+sidebar:
+  order: 10
+---
+
+import { Arrow, Diagram, Flow, Group, Node, Rows } from "../../../components/diagram";
+
+Workers define partitions: each worker owns a subset of job types, and its capacity (concurrency slots) is reserved for those types only. Give an urgent workload its own worker and it can never wait behind a long or slow one. Partitioning is a different kind of prioritization from [chain priority](../prioritization/): a partition decides how much capacity a workload gets, and priority decides which due job a worker claims first within its partition.
+
+<Diagram
+  label="Two workers with separate capacity: the transactional worker's three slots only acquire transactional emails; the marketing worker's single slot only acquires marketing emails"
+>
+  <Flow align="stretch">
+    <Rows stack="columns" columns="auto minmax(9rem, auto)">
+      <Flow>
+        <Group title="transactional · concurrency 3">
+          <Flow>
+            <Node>slot</Node>
+            <Node>slot</Node>
+            <Node>slot</Node>
+          </Flow>
+        </Group>
+        <Arrow label="email.transactional" />
+      </Flow>
+      <Flow>
+        <Group title="marketing · concurrency 1">
+          <Node>slot</Node>
+        </Group>
+        <Arrow label="email.marketing" />
+      </Flow>
+    </Rows>
+    <Node sub="filtered by typeName">your database</Node>
+  </Flow>
+</Diagram>
+
+## Workloads and capacity
+
+A worker provides a fixed amount of capacity — up to `concurrency` attempt handler calls in flight at once, each one job or one batch of a [batched processor](/queuert/guides/batching/). By default, every job type in its processor registry competes for those same slots. If one worker registers every type, a long-running bulk workload can occupy every slot and stall urgent work behind it.
+
+The fix is to run multiple workers, each owning a different subset of job types. Customer-facing transactional emails (password resets, 2FA codes) and bulk marketing emails (digests, newsletters) are two workloads in one registry:
+
+<ExampleCode example="guides" file="src/partitioning.ts" region="job-types" />
+
+The transactional worker gets three slots and registers `email.transactional`; the marketing worker gets one slot and registers `email.marketing`, so its throttled backlog never interferes with the other worker:
+
+<ExampleCode example="guides" file="src/partitioning.ts" region="workers" />
+
+Each worker's acquisition query filters to its own `typeNames`, so the transactional worker never observes the marketing backlog and picks urgent work up the moment it's enqueued. In the example, three transactional emails enqueued after five marketing emails all complete before the first marketing email does.
+
+## Splitting a registry
+
+When one `createProcessors` registry (`appProcessors` below) holds the processors for every job type, split it across workers with `pickProcessors` and `omitProcessors`. `pickProcessors` keeps only the listed job types; `omitProcessors` keeps everything else, so the two together cover every job type. Each processor keeps its handler, its slice's middleware chain, and its `backoffConfig`:
+
+<Details summary="The registry" hint="3 processors">
+
+<ExampleCode example="guides" file="src/partitioning.ts" region="registry" />
+
+</Details>
+
+The image worker takes the image job types and the default worker takes everything else:
+
+<ExampleCode example="guides" file="src/partitioning.ts" region="split" />
+
+Job type names are type-checked against the registry, and both functions throw on a name the registry has no processor for. Neither accepts a selection that leaves no processors. To pick from several slices, pick from each one and pass the results as an array: `processors: [pickProcessors(orderProcessors, [...]), pickProcessors(billingProcessors, [...])]`.
+
+A single worker can also handle several domains by merging slices:
+
+<ExampleCode example="guides" file="src/cleanup.ts" region="merge-worker" />
+
+See [Feature slices](../slices/) for organizing job types and processors into independent modules. For CPU-heavy work, run each worker in its own thread or process so they get true parallelism: each one creates its own client, state adapter and worker, and they share nothing except the database.
+
+## Tradeoffs vs. a shared pool
+
+Partitioning reserves capacity: a workload with its own worker always has slots available.
+
+The cost is utilization. Idle slots on one worker cannot drain another worker's backlog. If the reserved workload is bursty and rare, its slots sit unused while other work piles up elsewhere. A single worker with adequate concurrency is simpler and has higher utilization — partition only when a specific workload's latency matters enough to justify reserving capacity for it.
+
+Start with one worker. Split when you have evidence that a specific workload is being delayed by others.
+
+## Interactions
+
+### Chains
+
+A chain's `continueWith` can target any job type, so a single chain can start on one worker and continue on another. The handoff happens through the database. With `alert.dispatch` registered on the transactional worker and `alert.archive` on the marketing worker, the time-sensitive step runs under reserved capacity and the follow-up is deferred to cheaper bulk capacity:
+
+<ExampleCode example="guides" file="src/partitioning.ts" region="handoff" />
+
+### Blockers
+
+[Blockers](../job-blockers/) are cross-chain, so they work regardless of which worker the blocking chain runs on — a bulk job can block on urgent prerequisites, or the reverse. The job type decides which worker eventually picks up the blocked job once its blockers complete.
+
+### Deduplication
+
+[Deduplication](../deduplication/) keys are scoped by chain type. If you model the same logical work as two separate job types, one per workload, submitting the key `sync:user:42` to both `sync.transactional` and `sync.marketing` creates two chains, because the key is namespaced by `typeName`.
+
+Decide which workload a job belongs to before enqueueing, then submit to exactly one type. Don't rely on the dedup key alone to collapse duplicates across workloads.
+
+## One client vs. multiple clients
+
+One `createClient` owns one `jobTypes`. Two ways to split workloads across workers:
+
+- **One client, multiple workers** — the default. Each worker subsets the shared registry via its own `Processors`. Use when workloads share the same database and notify adapter.
+- **Multiple clients** — one client per workload, each with its own registry, adapters, and connection pool. Reach for this when workloads need different infrastructure: separate connection pools to cap each workload's DB load, different notify channels, or notify adapters that scale independently. Clients don't share the in-process default, so clients in one process that should wake each other's workers pass a shared notify adapter.
+
+Start with one client. Split only when a concrete resource constraint forces it.
+
+The runnable code is in [examples/guides/src/partitioning.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/partitioning.ts). Related: [Prioritization](../prioritization/), [Scaling](../scaling/) and [Feature slices](../slices/).

@@ -169,7 +169,9 @@ describe("transaction conflict retries", () => {
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: crypto.randomUUID(), typeName: "retried-acquisition", input: null }],
+        jobs: [
+          { id: crypto.randomUUID(), typeName: "retried-acquisition", input: null, priority: 0 },
+        ],
       }),
     );
 
@@ -230,10 +232,10 @@ describe("transaction conflict retries", () => {
           stateAdapter.createJobs({
             txCtx,
             jobs: [
-              { id: rootId, typeName: "root", input: null },
-              { id: middleId, typeName: "middle", input: null },
-              { id: leafId, typeName: "leaf", input: null },
-              { id: fanId, typeName: "fan", input: null },
+              { id: rootId, typeName: "root", input: null, priority: 0 },
+              { id: middleId, typeName: "middle", input: null, priority: 0 },
+              { id: leafId, typeName: "leaf", input: null, priority: 0 },
+              { id: fanId, typeName: "fan", input: null, priority: 0 },
             ],
           }),
         );

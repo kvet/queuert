@@ -24,6 +24,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-test",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -70,6 +71,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-acquire",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -116,6 +118,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-fields",
                   input: { key: "value" },
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -151,18 +154,21 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-batch",
                   input: { i: 1 },
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "trigger-batch",
                   input: { i: 2 },
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "trigger-batch",
                   input: { i: 3 },
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -209,6 +215,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-duplicate",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -255,6 +262,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-missing",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -288,12 +296,14 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "trigger-not-pending",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "trigger-not-pending",
                   input: null,
                   schedule: { at: futureDate },
+                  priority: 0,
                 },
               ],
             }),
@@ -342,6 +352,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-fail-test",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -405,6 +416,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-running-test",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -460,6 +472,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-count-test",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -566,6 +579,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-no-attempt",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -601,7 +615,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "resched-at", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "resched-at",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -630,7 +649,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "resched-after", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "resched-after",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -657,7 +681,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "resched-far", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "resched-far",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -690,6 +719,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-fractional",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -723,6 +753,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "resched-past",
                   input: null,
                   schedule: { at: new Date(Date.now() + 60_000) },
+                  priority: 0,
                 },
               ],
             }),
@@ -755,12 +786,14 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-blocker",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-blocked",
                   input: null,
                   schedule: { at: new Date(Date.now() + 60_000) },
+                  priority: 0,
                 },
               ],
             }),
@@ -816,6 +849,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   typeName: "resched-now",
                   input: null,
                   schedule: { at: new Date(Date.now() + 60_000) },
+                  priority: 0,
                 },
               ],
             }),
@@ -855,6 +889,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-token-unknown",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -909,6 +944,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-token-replaced",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -968,7 +1004,9 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: chainId, typeName: "resched-token-recreated", input: null }],
+              jobs: [
+                { id: chainId, typeName: "resched-token-recreated", input: null, priority: 0 },
+              ],
             }),
           ),
         );
@@ -989,7 +1027,9 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: chainId, typeName: "resched-token-recreated", input: null }],
+              jobs: [
+                { id: chainId, typeName: "resched-token-recreated", input: null, priority: 0 },
+              ],
             }),
           ),
         );
@@ -1024,6 +1064,139 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
       }),
     },
     {
+      name: "setChainPriorities sets the priority on every job of each chain and returns the chains",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [continuedChain, singleChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "set-priority",
+                  input: null,
+                  priority: 2,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "set-priority",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        const [continued] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "set-priority",
+                  continueFromId: continuedChain.id,
+                  input: null,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const results = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.setChainPriorities({
+              txCtx,
+              chains: [
+                { chainId: continuedChain.id, priority: -4 },
+                { chainId: singleChain.id, priority: 5 },
+              ],
+            }),
+          ),
+        );
+        const stored = yield* step(
+          stateAdapter.getJobs({
+            jobIds: [continuedChain.id, continued!.continuation.id, singleChain.id],
+          }),
+        );
+
+        assert.deepEqual(
+          results.map((chain) => chain!.id),
+          [continuedChain.id, singleChain.id],
+        );
+        assert.equal(results[0]!.head.priority, -4);
+        assert.equal(results[0]!.tail!.priority, -4);
+        assert.equal(results[1]!.head.priority, 5);
+        assert.deepEqual(
+          stored.map((job) => job!.priority),
+          [-4, -4, 5],
+        );
+      }),
+    },
+    {
+      name: "setChainPriorities returns undefined for an id that names no chain head",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [chain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "set-priority",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        const [continued] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "set-priority",
+                  continueFromId: chain.id,
+                  input: null,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const results = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.setChainPriorities({
+              txCtx,
+              chains: [
+                { chainId: stateAdapter.config.generateJobId(), priority: 3 },
+                { chainId: continued!.continuation.id, priority: 3 },
+                { chainId: chain.id, priority: 3 },
+              ],
+            }),
+          ),
+        );
+        const stored = yield* step(
+          stateAdapter.getJobs({ jobIds: [chain.id, continued!.continuation.id] }),
+        );
+
+        assert.equal(results[0], undefined);
+        assert.equal(results[1], undefined);
+        assert.equal(results[2]!.id, chain.id);
+        assert.deepEqual(
+          stored.map((job) => job!.priority),
+          [3, 3],
+        );
+      }),
+    },
+    {
       name: "reschedules without a txCtx, committing on its own",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
@@ -1045,6 +1218,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-autocommit",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

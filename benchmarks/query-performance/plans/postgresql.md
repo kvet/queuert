@@ -1397,12 +1397,74 @@ Nested Loop
                 One-Time Filter: (InitPlan 5).col1
                 ->  Nested Loop
                       ->  CTE Scan on job_types job_types_1
-                      ->  Subquery Scan on j
-                            ->  Limit
-                                  ->  LockRows
-                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
-                                              Index Cond: ((type_name = job_types_1.type_name) AND (scheduled_at <= statement_timestamp()))
-                                              Filter: (status = 'pending'::text)
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
   CTE updated
     ->  Update on queuert_job job
           InitPlan 8
@@ -1458,12 +1520,74 @@ Nested Loop
                 One-Time Filter: (InitPlan 5).col1
                 ->  Nested Loop
                       ->  CTE Scan on job_types job_types_1
-                      ->  Subquery Scan on j
-                            ->  Limit
-                                  ->  LockRows
-                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
-                                              Index Cond: ((type_name = job_types_1.type_name) AND (scheduled_at <= statement_timestamp()))
-                                              Filter: (status = 'pending'::text)
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
   CTE updated
     ->  Update on queuert_job job
           InitPlan 8
@@ -1519,12 +1643,74 @@ Nested Loop
                 One-Time Filter: (InitPlan 5).col1
                 ->  Nested Loop
                       ->  CTE Scan on job_types job_types_1
-                      ->  Subquery Scan on j
-                            ->  Limit
-                                  ->  LockRows
-                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
-                                              Index Cond: ((type_name = job_types_1.type_name) AND (scheduled_at <= statement_timestamp()))
-                                              Filter: (status = 'pending'::text)
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
   CTE updated
     ->  Update on queuert_job job
           InitPlan 8
@@ -1569,42 +1755,116 @@ Nested Loop
     ->  Nested Loop
           ->  CTE Scan on claim_args a
           ->  Function Scan on u_1
-  CTE batch_heads
-    ->  Nested Loop
+  CTE pending_levels
+    ->  Recursive Union
           ->  CTE Scan on job_types t
-          ->  Subquery Scan on h_1
-                Filter: ((h_1."position" % (t.batch_limit)::bigint) = 0)
-                ->  WindowAgg
-                      Window: w1 AS (ORDER BY j.scheduled_at ROWS UNBOUNDED PRECEDING)
-                      ->  Limit
-                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j
-                                  Index Cond: ((type_name = t.type_name) AND (scheduled_at <= statement_timestamp()))
+                SubPlan 5
+                  ->  Limit
+                        ->  Index Only Scan Backward using queuert_job_pending_idx on queuert_job j
+                              Index Cond: (type_name = t.type_name)
+          ->  WorkTable Scan on pending_levels l
+                Filter: (priority IS NOT NULL)
+  CTE batch_heads
+    ->  Subquery Scan on h_1
+          Filter: ((h_1."position" < (h_1.claim_limit * h_1.batch_limit)) AND ((h_1."position" % (h_1.batch_limit)::bigint) = 0))
+          ->  WindowAgg
+                Window: w1 AS (PARTITION BY l_1.type_name ORDER BY j_1.priority, j_1.scheduled_at ROWS UNBOUNDED PRECEDING)
+                ->  Sort
+                      Sort Key: l_1.type_name, j_1.priority DESC, j_1.scheduled_at
+                      ->  Nested Loop
+                            ->  CTE Scan on pending_levels l_1
+                                  Filter: (priority IS NOT NULL)
+                            ->  Limit
+                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                                        Index Cond: ((type_name = l_1.type_name) AND (priority = l_1.priority) AND (scheduled_at <= statement_timestamp()))
   CTE type_quotas
     ->  HashAggregate
           Group Key: batch_heads.type_name, batch_heads.batch_limit
           ->  Limit
-                InitPlan 6
+                InitPlan 9
                   ->  CTE Scan on claim_args
                 ->  Sort
-                      Sort Key: batch_heads.scheduled_at, batch_heads.type_name
+                      Sort Key: batch_heads.priority DESC, batch_heads.scheduled_at, batch_heads.type_name
                       ->  CTE Scan on batch_heads
   CTE claimed_jobs
     ->  Limit
-          InitPlan 8
+          InitPlan 11
             ->  CTE Scan on live_worker
-          InitPlan 9
+          InitPlan 12
             ->  Aggregate
                   ->  CTE Scan on job_types
           ->  Result
-                One-Time Filter: (InitPlan 8).col1
+                One-Time Filter: (InitPlan 11).col1
                 ->  Nested Loop
                       ->  CTE Scan on type_quotas q
-                      ->  Subquery Scan on j_1
-                            ->  Limit
-                                  ->  LockRows
-                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
-                                              Index Cond: ((type_name = q.type_name) AND (scheduled_at <= statement_timestamp()))
-                                              Filter: (status = 'pending'::text)
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_11
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_12
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
   CTE claimed_types
     ->  HashAggregate
           Group Key: q_1.type_name, q_1.batch_limit, q_1.batches
@@ -1615,61 +1875,795 @@ Nested Loop
                       ->  CTE Scan on type_quotas q_1
   CTE leftover_jobs
     ->  Limit
-          InitPlan 12
+          InitPlan 15
             ->  CTE Scan on live_worker live_worker_1
-          InitPlan 13
+          InitPlan 16
             ->  Aggregate
                   ->  CTE Scan on job_types job_types_1
           ->  Result
-                One-Time Filter: (InitPlan 12).col1
+                One-Time Filter: (InitPlan 15).col1
                 ->  Nested Loop
                       ->  GroupAggregate
-                            Group Key: b.type_name, b.batch_limit
+                            Group Key: b_11.type_name, b_11.batch_limit
                             ->  Sort
-                                  Sort Key: b.type_name, b.batch_limit
-                                  ->  Subquery Scan on b
+                                  Sort Key: b_11.type_name, b_11.batch_limit
+                                  ->  Subquery Scan on b_11
                                         ->  Limit
-                                              InitPlan 14
+                                              InitPlan 17
                                                 ->  CTE Scan on claim_args claim_args_1
-                                              InitPlan 15
+                                              InitPlan 18
                                                 ->  Aggregate
                                                       ->  CTE Scan on claimed_types
                                               ->  Sort
-                                                    Sort Key: b_1.scheduled_at, b_1.type_name
+                                                    Sort Key: b_12.priority DESC, b_12.scheduled_at, b_12.type_name
                                                     ->  Hash Left Join
-                                                          Hash Cond: (b_1.type_name = c_1.type_name)
-                                                          Filter: ((NOT COALESCE(c_1.short, false)) AND (b_1.batch_index >= COALESCE(c_1.batches, '0'::bigint)))
-                                                          ->  CTE Scan on batch_heads b_1
+                                                          Hash Cond: (b_12.type_name = c_1.type_name)
+                                                          Filter: ((NOT COALESCE(c_1.short, false)) AND (b_12.batch_index >= COALESCE(c_1.batches, '0'::bigint)))
+                                                          ->  CTE Scan on batch_heads b_12
                                                           ->  Hash
                                                                 ->  CTE Scan on claimed_types c_1
-                      ->  Subquery Scan on j_3
-                            ->  Limit
-                                  ->  LockRows
-                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
-                                              Index Cond: ((type_name = b.type_name) AND (scheduled_at <= statement_timestamp()))
-                                              Filter: ((NOT (ANY (id = (hashed SubPlan 16).col1))) AND (status = 'pending'::text))
-                                              SubPlan 16
-                                                ->  CTE Scan on claimed_jobs
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b_13
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_13
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 19).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 19
+                                                            ->  CTE Scan on claimed_jobs
+                                  ->  Subquery Scan on b_14
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_14
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 20).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 20
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_1
+                                  ->  Subquery Scan on b_15
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_15
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 21).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 21
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_2
+                                  ->  Subquery Scan on b_16
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_16
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 22).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 22
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_3
+                                  ->  Subquery Scan on b_17
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_17
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 23).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 23
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_4
+                                  ->  Subquery Scan on b_18
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_18
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 24).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 24
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_5
+                                  ->  Subquery Scan on b_19
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_19
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 25).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 25
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_6
+                                  ->  Subquery Scan on b_20
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_20
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 26).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 26
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_7
+                                  ->  Subquery Scan on b_21
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_21
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 27).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 27
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_8
+                                  ->  Subquery Scan on b_22
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_22
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 28).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 28
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_9
+                                  ->  Subquery Scan on b_23
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_23
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 29).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 29
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_10
   CTE updated
     ->  Update on queuert_job job
-          InitPlan 18
+          InitPlan 31
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 18).col1)
+                One-Time Filter: (NOT (InitPlan 31).col1)
                 ->  Nested Loop
                       ->  Append
-                            ->  CTE Scan on claimed_jobs claimed_jobs_1
+                            ->  CTE Scan on claimed_jobs claimed_jobs_11
                             ->  CTE Scan on leftover_jobs
                       ->  Index Scan using queuert_job_pkey on queuert_job job
-                            Index Cond: (id = claimed_jobs_1.id)
+                            Index Cond: (id = claimed_jobs_11.id)
   ->  CTE Scan on updated u
   ->  Memoize
         Cache Key: u.chain_id
         Cache Mode: logical
         ->  Index Scan using queuert_job_pkey on queuert_job h
               Index Cond: (id = u.chain_id)
-  SubPlan 20
+  SubPlan 33
+    ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+          Index Cond: (job_id = u.id)
+```
+
+## startJobAttempts/priorities
+
+1. `startJobAttemptsOfType`
+
+```
+Nested Loop
+  CTE live_worker
+    ->  Update on queuert_worker w
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Index Scan using queuert_worker_pkey on queuert_worker w
+                      Index Cond: (id = '<uuid>'::uuid)
+                      Filter: ((token = '<uuid>'::uuid) AND (lease_until > statement_timestamp()))
+  CTE claim_args
+    ->  Result
+  CTE job_types
+    ->  Nested Loop
+          ->  CTE Scan on claim_args a
+          ->  Function Scan on u_1
+  CTE claimed_jobs
+    ->  Limit
+          InitPlan 5
+            ->  CTE Scan on live_worker
+          InitPlan 6
+            ->  Aggregate
+                  ->  CTE Scan on job_types
+          ->  Result
+                One-Time Filter: (InitPlan 5).col1
+                ->  Nested Loop
+                      ->  CTE Scan on job_types job_types_1
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+  CTE updated
+    ->  Update on queuert_job job
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 8).col1)
+                ->  Nested Loop
+                      ->  CTE Scan on claimed_jobs
+                      ->  Index Scan using queuert_job_pkey on queuert_job job
+                            Index Cond: (id = claimed_jobs.id)
+  ->  CTE Scan on updated u
+  ->  Memoize
+        Cache Key: u.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = u.chain_id)
+  SubPlan 10
+    ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+          Index Cond: (job_id = u.id)
+```
+
+## startJobAttempts/prioritiesLimit100
+
+1. `startJobAttemptsOfType`
+
+```
+Nested Loop
+  CTE live_worker
+    ->  Update on queuert_worker w
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Index Scan using queuert_worker_pkey on queuert_worker w
+                      Index Cond: (id = '<uuid>'::uuid)
+                      Filter: ((token = '<uuid>'::uuid) AND (lease_until > statement_timestamp()))
+  CTE claim_args
+    ->  Result
+  CTE job_types
+    ->  Nested Loop
+          ->  CTE Scan on claim_args a
+          ->  Function Scan on u_1
+  CTE claimed_jobs
+    ->  Limit
+          InitPlan 5
+            ->  CTE Scan on live_worker
+          InitPlan 6
+            ->  Aggregate
+                  ->  CTE Scan on job_types
+          ->  Result
+                One-Time Filter: (InitPlan 5).col1
+                ->  Nested Loop
+                      ->  CTE Scan on job_types job_types_1
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+  CTE updated
+    ->  Update on queuert_job job
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 8).col1)
+                ->  Nested Loop
+                      ->  CTE Scan on claimed_jobs
+                      ->  Index Scan using queuert_job_pkey on queuert_job job
+                            Index Cond: (id = claimed_jobs.id)
+  ->  CTE Scan on updated u
+  ->  Memoize
+        Cache Key: u.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = u.chain_id)
+  SubPlan 10
+    ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+          Index Cond: (job_id = u.id)
+```
+
+## startJobAttempts/prioritiesBatchLimit10
+
+1. `startJobAttemptsOfType`
+
+```
+Nested Loop
+  CTE live_worker
+    ->  Update on queuert_worker w
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Index Scan using queuert_worker_pkey on queuert_worker w
+                      Index Cond: (id = '<uuid>'::uuid)
+                      Filter: ((token = '<uuid>'::uuid) AND (lease_until > statement_timestamp()))
+  CTE claim_args
+    ->  Result
+  CTE job_types
+    ->  Nested Loop
+          ->  CTE Scan on claim_args a
+          ->  Function Scan on u_1
+  CTE claimed_jobs
+    ->  Limit
+          InitPlan 5
+            ->  CTE Scan on live_worker
+          InitPlan 6
+            ->  Aggregate
+                  ->  CTE Scan on job_types
+          ->  Result
+                One-Time Filter: (InitPlan 5).col1
+                ->  Nested Loop
+                      ->  CTE Scan on job_types job_types_1
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = job_types_1.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+  CTE updated
+    ->  Update on queuert_job job
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 8).col1)
+                ->  Nested Loop
+                      ->  CTE Scan on claimed_jobs
+                      ->  Index Scan using queuert_job_pkey on queuert_job job
+                            Index Cond: (id = claimed_jobs.id)
+  ->  CTE Scan on updated u
+  ->  Memoize
+        Cache Key: u.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = u.chain_id)
+  SubPlan 10
+    ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+          Index Cond: (job_id = u.id)
+```
+
+## startJobAttempts/prioritiesBatch100
+
+1. `startJobAttempts`
+
+```
+Nested Loop
+  CTE live_worker
+    ->  Update on queuert_worker w
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Index Scan using queuert_worker_pkey on queuert_worker w
+                      Index Cond: (id = '<uuid>'::uuid)
+                      Filter: ((token = '<uuid>'::uuid) AND (lease_until > statement_timestamp()))
+  CTE claim_args
+    ->  Result
+  CTE job_types
+    ->  Nested Loop
+          ->  CTE Scan on claim_args a
+          ->  Function Scan on u_1
+  CTE pending_levels
+    ->  Recursive Union
+          ->  CTE Scan on job_types t
+                SubPlan 5
+                  ->  Limit
+                        ->  Index Only Scan Backward using queuert_job_pending_idx on queuert_job j
+                              Index Cond: (type_name = t.type_name)
+          ->  WorkTable Scan on pending_levels l
+                Filter: (priority IS NOT NULL)
+  CTE batch_heads
+    ->  Subquery Scan on h_1
+          Filter: ((h_1."position" < (h_1.claim_limit * h_1.batch_limit)) AND ((h_1."position" % (h_1.batch_limit)::bigint) = 0))
+          ->  WindowAgg
+                Window: w1 AS (PARTITION BY l_1.type_name ORDER BY j_1.priority, j_1.scheduled_at ROWS UNBOUNDED PRECEDING)
+                ->  Sort
+                      Sort Key: l_1.type_name, j_1.priority DESC, j_1.scheduled_at
+                      ->  Nested Loop
+                            ->  CTE Scan on pending_levels l_1
+                                  Filter: (priority IS NOT NULL)
+                            ->  Limit
+                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                                        Index Cond: ((type_name = l_1.type_name) AND (priority = l_1.priority) AND (scheduled_at <= statement_timestamp()))
+  CTE type_quotas
+    ->  HashAggregate
+          Group Key: batch_heads.type_name, batch_heads.batch_limit
+          ->  Limit
+                InitPlan 9
+                  ->  CTE Scan on claim_args
+                ->  Sort
+                      Sort Key: batch_heads.priority DESC, batch_heads.scheduled_at, batch_heads.type_name
+                      ->  CTE Scan on batch_heads
+  CTE claimed_jobs
+    ->  Limit
+          InitPlan 11
+            ->  CTE Scan on live_worker
+          InitPlan 12
+            ->  Aggregate
+                  ->  CTE Scan on job_types
+          ->  Result
+                One-Time Filter: (InitPlan 11).col1
+                ->  Nested Loop
+                      ->  CTE Scan on type_quotas q
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_2
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_1
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_3
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_2
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_4
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_3
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_5
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_4
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_6
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_5
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_7
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_6
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_8
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_7
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_9
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_8
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_10
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_9
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_11
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+                                  ->  Subquery Scan on b_10
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_12
+                                                          Index Cond: ((type_name = q.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: (status = 'pending'::text)
+  CTE claimed_types
+    ->  HashAggregate
+          Group Key: q_1.type_name, q_1.batch_limit, q_1.batches
+          ->  Hash Right Join
+                Hash Cond: (c.type_name = q_1.type_name)
+                ->  CTE Scan on claimed_jobs c
+                ->  Hash
+                      ->  CTE Scan on type_quotas q_1
+  CTE leftover_jobs
+    ->  Limit
+          InitPlan 15
+            ->  CTE Scan on live_worker live_worker_1
+          InitPlan 16
+            ->  Aggregate
+                  ->  CTE Scan on job_types job_types_1
+          ->  Result
+                One-Time Filter: (InitPlan 15).col1
+                ->  Nested Loop
+                      ->  GroupAggregate
+                            Group Key: b_11.type_name, b_11.batch_limit
+                            ->  Sort
+                                  Sort Key: b_11.type_name, b_11.batch_limit
+                                  ->  Subquery Scan on b_11
+                                        ->  Limit
+                                              InitPlan 17
+                                                ->  CTE Scan on claim_args claim_args_1
+                                              InitPlan 18
+                                                ->  Aggregate
+                                                      ->  CTE Scan on claimed_types
+                                              ->  Sort
+                                                    Sort Key: b_12.priority DESC, b_12.scheduled_at, b_12.type_name
+                                                    ->  Hash Left Join
+                                                          Hash Cond: (b_12.type_name = c_1.type_name)
+                                                          Filter: ((NOT COALESCE(c_1.short, false)) AND (b_12.batch_index >= COALESCE(c_1.batches, '0'::bigint)))
+                                                          ->  CTE Scan on batch_heads b_12
+                                                          ->  Hash
+                                                                ->  CTE Scan on claimed_types c_1
+                      ->  Limit
+                            ->  Append
+                                  ->  Subquery Scan on b_13
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_13
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 5) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 19).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 19
+                                                            ->  CTE Scan on claimed_jobs
+                                  ->  Subquery Scan on b_14
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_14
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 4) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 20).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 20
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_1
+                                  ->  Subquery Scan on b_15
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_15
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 3) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 21).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 21
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_2
+                                  ->  Subquery Scan on b_16
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_16
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 2) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 22).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 22
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_3
+                                  ->  Subquery Scan on b_17
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_17
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 1) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 23).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 23
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_4
+                                  ->  Subquery Scan on b_18
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_18
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = 0) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 24).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 24
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_5
+                                  ->  Subquery Scan on b_19
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_19
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-1'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 25).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 25
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_6
+                                  ->  Subquery Scan on b_20
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_20
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-2'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 26).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 26
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_7
+                                  ->  Subquery Scan on b_21
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_21
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-3'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 27).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 27
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_8
+                                  ->  Subquery Scan on b_22
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_22
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-4'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 28).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 28
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_9
+                                  ->  Subquery Scan on b_23
+                                        ->  Limit
+                                              ->  LockRows
+                                                    ->  Index Scan using queuert_job_pending_idx on queuert_job j_23
+                                                          Index Cond: ((type_name = b_11.type_name) AND (priority = '-5'::integer) AND (scheduled_at <= statement_timestamp()))
+                                                          Filter: ((NOT (ANY (id = (hashed SubPlan 29).col1))) AND (status = 'pending'::text))
+                                                          SubPlan 29
+                                                            ->  CTE Scan on claimed_jobs claimed_jobs_10
+  CTE updated
+    ->  Update on queuert_job job
+          InitPlan 31
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 31).col1)
+                ->  Nested Loop
+                      ->  Append
+                            ->  CTE Scan on claimed_jobs claimed_jobs_11
+                            ->  CTE Scan on leftover_jobs
+                      ->  Index Scan using queuert_job_pkey on queuert_job job
+                            Index Cond: (id = claimed_jobs_11.id)
+  ->  CTE Scan on updated u
+  ->  Memoize
+        Cache Key: u.chain_id
+        Cache Mode: logical
+        ->  Index Scan using queuert_job_pkey on queuert_job h
+              Index Cond: (id = u.chain_id)
+  SubPlan 33
     ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
           Index Cond: (job_id = u.id)
 ```
@@ -1765,12 +2759,14 @@ Result
     ->  Limit
           ->  Nested Loop
                 ->  Function Scan on unnest t
-                ->  Subquery Scan on j
-                      ->  Limit
-                            ->  LockRows
-                                  ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
-                                        Index Cond: ((type_name = t.type_name) AND (scheduled_at <= statement_timestamp()))
-                                        Filter: (status = 'pending'::text)
+                ->  Nested Loop
+                      ->  Function Scan on unnest l
+                      ->  Subquery Scan on j
+                            ->  Limit
+                                  ->  LockRows
+                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                              Index Cond: ((type_name = t.type_name) AND (priority = l.priority) AND (scheduled_at <= statement_timestamp()))
+                                              Filter: (status = 'pending'::text)
   InitPlan 2
     ->  Limit
           ->  CTE Scan on due
@@ -1781,9 +2777,11 @@ Result
                       Sort Key: queuert_job.scheduled_at
                       ->  Nested Loop
                             ->  Function Scan on unnest t_1
-                            ->  Limit
-                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job
-                                        Index Cond: ((type_name = t_1.type_name) AND (scheduled_at > statement_timestamp()))
+                            ->  Nested Loop
+                                  ->  Function Scan on unnest l_1
+                                  ->  Limit
+                                        ->  Index Only Scan using queuert_job_pending_idx on queuert_job
+                                              Index Cond: ((type_name = t_1.type_name) AND (priority = l_1.priority) AND (scheduled_at > statement_timestamp()))
   InitPlan 4
     ->  Limit
           ->  CTE Scan on due due_1
@@ -1794,9 +2792,11 @@ Result
                       Sort Key: queuert_job_1.scheduled_at
                       ->  Nested Loop
                             ->  Function Scan on unnest t_2
-                            ->  Limit
-                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
-                                        Index Cond: ((type_name = t_2.type_name) AND (scheduled_at > statement_timestamp()))
+                            ->  Nested Loop
+                                  ->  Function Scan on unnest l_2
+                                  ->  Limit
+                                        ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
+                                              Index Cond: ((type_name = t_2.type_name) AND (priority = l_2.priority) AND (scheduled_at > statement_timestamp()))
 ```
 
 ## getStartAttemptDelayMs/batch100
@@ -1809,13 +2809,15 @@ Result
   CTE due
     ->  Limit
           ->  Nested Loop
-                ->  Function Scan on unnest t
-                ->  Subquery Scan on j
-                      ->  Limit
-                            ->  LockRows
-                                  ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
-                                        Index Cond: ((type_name = t.type_name) AND (scheduled_at <= statement_timestamp()))
-                                        Filter: (status = 'pending'::text)
+                ->  Function Scan on unnest l
+                ->  Nested Loop
+                      ->  Function Scan on unnest t
+                      ->  Subquery Scan on j
+                            ->  Limit
+                                  ->  LockRows
+                                        ->  Index Scan using queuert_job_pending_idx on queuert_job j_1
+                                              Index Cond: ((type_name = t.type_name) AND (priority = l.priority) AND (scheduled_at <= statement_timestamp()))
+                                              Filter: (status = 'pending'::text)
   InitPlan 2
     ->  Limit
           ->  CTE Scan on due
@@ -1825,10 +2827,12 @@ Result
                 ->  Sort
                       Sort Key: queuert_job.scheduled_at
                       ->  Nested Loop
-                            ->  Function Scan on unnest t_1
-                            ->  Limit
-                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job
-                                        Index Cond: ((type_name = t_1.type_name) AND (scheduled_at > statement_timestamp()))
+                            ->  Function Scan on unnest l_1
+                            ->  Nested Loop
+                                  ->  Function Scan on unnest t_1
+                                  ->  Limit
+                                        ->  Index Only Scan using queuert_job_pending_idx on queuert_job
+                                              Index Cond: ((type_name = t_1.type_name) AND (priority = l_1.priority) AND (scheduled_at > statement_timestamp()))
   InitPlan 4
     ->  Limit
           ->  CTE Scan on due due_1
@@ -1838,10 +2842,12 @@ Result
                 ->  Sort
                       Sort Key: queuert_job_1.scheduled_at
                       ->  Nested Loop
-                            ->  Function Scan on unnest t_2
-                            ->  Limit
-                                  ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
-                                        Index Cond: ((type_name = t_2.type_name) AND (scheduled_at > statement_timestamp()))
+                            ->  Function Scan on unnest l_2
+                            ->  Nested Loop
+                                  ->  Function Scan on unnest t_2
+                                  ->  Limit
+                                        ->  Index Only Scan using queuert_job_pending_idx on queuert_job queuert_job_1
+                                              Index Cond: ((type_name = t_2.type_name) AND (priority = l_2.priority) AND (scheduled_at > statement_timestamp()))
 ```
 
 ## rescheduleJobs/default
@@ -1888,6 +2894,72 @@ Nested Loop
   ->  CTE Scan on updated u
   ->  Index Scan using queuert_job_pkey on queuert_job h
         Index Cond: (id = u.chain_id)
+```
+
+## setChainPriorities/default
+
+1. `setChainPriorities`
+
+```
+Nested Loop Left Join
+  CTE updated
+    ->  Update on queuert_job j
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Nested Loop
+                      ->  Function Scan on t
+                      ->  Bitmap Heap Scan on queuert_job j
+                            Recheck Cond: ((id = t.chain_id) OR ((chain_id = t.chain_id) AND (chain_index > 0)))
+                            Filter: (((id = t.chain_id) AND (chain_index = 0)) OR ((chain_id = t.chain_id) AND (chain_index > 0)))
+                            ->  BitmapOr
+                                  ->  Bitmap Index Scan on queuert_job_pkey
+                                        Index Cond: (id = t.chain_id)
+                                  ->  Bitmap Index Scan on queuert_chain_index_idx
+                                        Index Cond: ((chain_id = t.chain_id) AND (chain_index > 0))
+  ->  CTE Scan on updated head_job
+        Filter: (chain_index = 0)
+  ->  Subquery Scan on tail_job
+        ->  Limit
+              ->  Sort
+                    Sort Key: u.chain_index DESC
+                    ->  CTE Scan on updated u
+                          Filter: ((chain_index > 0) AND (chain_id = head_job.id))
+```
+
+## setChainPriorities/batch100
+
+1. `setChainPriorities`
+
+```
+Nested Loop Left Join
+  CTE updated
+    ->  Update on queuert_job j
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 1).col1)
+                ->  Nested Loop
+                      ->  Function Scan on t
+                      ->  Bitmap Heap Scan on queuert_job j
+                            Recheck Cond: ((id = t.chain_id) OR ((chain_id = t.chain_id) AND (chain_index > 0)))
+                            Filter: (((id = t.chain_id) AND (chain_index = 0)) OR ((chain_id = t.chain_id) AND (chain_index > 0)))
+                            ->  BitmapOr
+                                  ->  Bitmap Index Scan on queuert_job_pkey
+                                        Index Cond: (id = t.chain_id)
+                                  ->  Bitmap Index Scan on queuert_chain_index_idx
+                                        Index Cond: ((chain_id = t.chain_id) AND (chain_index > 0))
+  ->  CTE Scan on updated head_job
+        Filter: (chain_index = 0)
+  ->  Subquery Scan on tail_job
+        ->  Limit
+              ->  Sort
+                    Sort Key: u.chain_index DESC
+                    ->  CTE Scan on updated u
+                          Filter: ((chain_index > 0) AND (chain_id = head_job.id))
 ```
 
 ## deleteChains/default
@@ -3397,18 +4469,114 @@ Result
   InitPlan 1
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j
-                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                ->  Append
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 5) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 4) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_2
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 3) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_3
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 2) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_4
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 1) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_5
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 0) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_6
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-1'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_7
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-2'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_8
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-3'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_9
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-4'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_10
+                                  Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-5'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 2
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_1
-                      Index Cond: ((type_name = 'seed:pending:payment'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                ->  Append
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_11
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 5) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_12
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 4) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_13
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 3) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_14
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 2) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_15
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 1) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_16
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = 0) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_17
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = '-1'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_18
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = '-2'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_19
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = '-3'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_20
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = '-4'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_21
+                                  Index Cond: ((type_name = 'seed:pending:payment'::text) AND (priority = '-5'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 3
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_2
-                      Index Cond: ((type_name = 'seed:pending:notify'::text) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                ->  Append
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_22
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 5) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_23
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 4) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_24
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 3) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_25
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 2) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_26
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 1) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_27
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = 0) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_28
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = '-1'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_29
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = '-2'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_30
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = '-3'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_31
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = '-4'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                      ->  Limit
+                            ->  Index Only Scan using queuert_job_pending_idx on queuert_job j_32
+                                  Index Cond: ((type_name = 'seed:pending:notify'::text) AND (priority = '-5'::integer) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
 ```
 
 ## countJobs/batch100
@@ -4080,11 +5248,9 @@ Result
   InitPlan 20
     ->  Aggregate
           ->  Limit
-                ->  Bitmap Heap Scan on queuert_job j_19
-                      Recheck Cond: ((type_name = 'seed:bg:18'::text) AND (consecutive_failures > 0))
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_19
+                      Index Cond: (type_name = 'seed:bg:18'::text)
                       Filter: (consecutive_failures >= 2)
-                      ->  Bitmap Index Scan on queuert_job_failing_idx
-                            Index Cond: (type_name = 'seed:bg:18'::text)
   InitPlan 21
     ->  Aggregate
           ->  Limit
@@ -5754,16 +6920,76 @@ Nested Loop
 Nested Loop
   ->  Subquery Scan on j
         ->  Limit
-              ->  Incremental Sort
-                    Sort Key: j_1.scheduled_at DESC, j_1.id DESC
-                    Presorted Key: j_1.scheduled_at
-                    ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_1
-                          Index Cond: (type_name = 'seed:pending:order'::text)
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+              ->  Merge Append
+                    Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                                Presorted Key: j_2.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_2
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 5))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_3.scheduled_at DESC, j_3.id DESC
+                                Presorted Key: j_3.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_3
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 4))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_4.scheduled_at DESC, j_4.id DESC
+                                Presorted Key: j_4.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_4
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 3))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_5.scheduled_at DESC, j_5.id DESC
+                                Presorted Key: j_5.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_5
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 2))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_6.scheduled_at DESC, j_6.id DESC
+                                Presorted Key: j_6.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_6
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 1))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_7.scheduled_at DESC, j_7.id DESC
+                                Presorted Key: j_7.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_7
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 0))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_8.scheduled_at DESC, j_8.id DESC
+                                Presorted Key: j_8.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_8
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-1'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_9.scheduled_at DESC, j_9.id DESC
+                                Presorted Key: j_9.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_9
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-2'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_10.scheduled_at DESC, j_10.id DESC
+                                Presorted Key: j_10.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_10
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-3'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_11.scheduled_at DESC, j_11.id DESC
+                                Presorted Key: j_11.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_11
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-4'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_12.scheduled_at DESC, j_12.id DESC
+                                Presorted Key: j_12.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_12
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-5'::integer))
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 ## listJobs/pending/fromTo
@@ -5774,16 +7000,76 @@ Nested Loop
 Nested Loop
   ->  Subquery Scan on j
         ->  Limit
-              ->  Incremental Sort
-                    Sort Key: j_1.scheduled_at DESC, j_1.id DESC
-                    Presorted Key: j_1.scheduled_at
-                    ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_1
-                          Index Cond: ((type_name = 'seed:pending:order'::text) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+              ->  Merge Append
+                    Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                                Presorted Key: j_2.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_2
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 5) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_3.scheduled_at DESC, j_3.id DESC
+                                Presorted Key: j_3.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_3
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 4) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_4.scheduled_at DESC, j_4.id DESC
+                                Presorted Key: j_4.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_4
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 3) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_5.scheduled_at DESC, j_5.id DESC
+                                Presorted Key: j_5.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_5
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 2) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_6.scheduled_at DESC, j_6.id DESC
+                                Presorted Key: j_6.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_6
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 1) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_7.scheduled_at DESC, j_7.id DESC
+                                Presorted Key: j_7.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_7
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 0) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_8.scheduled_at DESC, j_8.id DESC
+                                Presorted Key: j_8.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_8
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-1'::integer) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_9.scheduled_at DESC, j_9.id DESC
+                                Presorted Key: j_9.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_9
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-2'::integer) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_10.scheduled_at DESC, j_10.id DESC
+                                Presorted Key: j_10.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_10
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-3'::integer) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_11.scheduled_at DESC, j_11.id DESC
+                                Presorted Key: j_11.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_11
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-4'::integer) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_12.scheduled_at DESC, j_12.id DESC
+                                Presorted Key: j_12.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_12
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-5'::integer) AND (scheduled_at >= '<timestamp>'::timestamp with time zone) AND (scheduled_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 ## listJobs/pending/orderByCreatedAt
@@ -5815,16 +7101,76 @@ Nested Loop
 Nested Loop
   ->  Subquery Scan on j
         ->  Limit
-              ->  Incremental Sort
-                    Sort Key: j_1.scheduled_at DESC, j_1.id DESC
-                    Presorted Key: j_1.scheduled_at
-                    ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_1
-                          Index Cond: (type_name = 'seed:pending:order'::text)
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+              ->  Merge Append
+                    Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                                Presorted Key: j_2.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_2
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 5))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_3.scheduled_at DESC, j_3.id DESC
+                                Presorted Key: j_3.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_3
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 4))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_4.scheduled_at DESC, j_4.id DESC
+                                Presorted Key: j_4.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_4
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 3))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_5.scheduled_at DESC, j_5.id DESC
+                                Presorted Key: j_5.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_5
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 2))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_6.scheduled_at DESC, j_6.id DESC
+                                Presorted Key: j_6.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_6
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 1))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_7.scheduled_at DESC, j_7.id DESC
+                                Presorted Key: j_7.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_7
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 0))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_8.scheduled_at DESC, j_8.id DESC
+                                Presorted Key: j_8.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_8
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-1'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_9.scheduled_at DESC, j_9.id DESC
+                                Presorted Key: j_9.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_9
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-2'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_10.scheduled_at DESC, j_10.id DESC
+                                Presorted Key: j_10.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_10
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-3'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_11.scheduled_at DESC, j_11.id DESC
+                                Presorted Key: j_11.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_11
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-4'::integer))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_12.scheduled_at DESC, j_12.id DESC
+                                Presorted Key: j_12.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_12
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-5'::integer))
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 2. `dynamic`
@@ -5833,17 +7179,87 @@ Nested Loop
 Nested Loop
   ->  Subquery Scan on j
         ->  Limit
-              ->  Incremental Sort
-                    Sort Key: j_1.scheduled_at DESC, j_1.id DESC
-                    Presorted Key: j_1.scheduled_at
-                    ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_1
-                          Index Cond: (type_name = 'seed:pending:order'::text)
-                          Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+              ->  Merge Append
+                    Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_2.scheduled_at DESC, j_2.id DESC
+                                Presorted Key: j_2.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_2
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 5))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_3.scheduled_at DESC, j_3.id DESC
+                                Presorted Key: j_3.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_3
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 4))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_4.scheduled_at DESC, j_4.id DESC
+                                Presorted Key: j_4.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_4
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 3))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_5.scheduled_at DESC, j_5.id DESC
+                                Presorted Key: j_5.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_5
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 2))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_6.scheduled_at DESC, j_6.id DESC
+                                Presorted Key: j_6.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_6
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 1))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_7.scheduled_at DESC, j_7.id DESC
+                                Presorted Key: j_7.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_7
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = 0))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_8.scheduled_at DESC, j_8.id DESC
+                                Presorted Key: j_8.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_8
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-1'::integer))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_9.scheduled_at DESC, j_9.id DESC
+                                Presorted Key: j_9.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_9
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-2'::integer))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_10.scheduled_at DESC, j_10.id DESC
+                                Presorted Key: j_10.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_10
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-3'::integer))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_11.scheduled_at DESC, j_11.id DESC
+                                Presorted Key: j_11.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_11
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-4'::integer))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+                    ->  Limit
+                          ->  Incremental Sort
+                                Sort Key: j_12.scheduled_at DESC, j_12.id DESC
+                                Presorted Key: j_12.scheduled_at
+                                ->  Index Scan Backward using queuert_job_pending_idx on queuert_job j_12
+                                      Index Cond: ((type_name = 'seed:pending:order'::text) AND (priority = '-5'::integer))
+                                      Filter: ((scheduled_at < '<timestamp>'::timestamp with time zone) OR ((scheduled_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 ## listJobs/blocked/default
@@ -6802,9 +8218,10 @@ Limit
 
 ```
 Limit
-  ->  Sort
+  ->  Incremental Sort
         Sort Key: started_at, id
-        ->  Seq Scan on queuert_worker w
+        Presorted Key: started_at
+        ->  Index Scan using queuert_worker_idx on queuert_worker w
               Filter: ('seed:pending:order'::text = ANY (type_names))
 ```
 
@@ -6856,11 +8273,8 @@ Nested Loop
                     Presorted Key: j_1.attempt_at
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 ## listWorkerJobs/cursor
@@ -6876,11 +8290,8 @@ Nested Loop
                     Presorted Key: j_1.attempt_at
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```
 
 2. `dynamic`
@@ -6895,9 +8306,6 @@ Nested Loop
                     ->  Index Scan using queuert_job_attempt_by_idx on queuert_job j_1
                           Index Cond: (attempt_by = '<uuid>'::uuid)
                           Filter: ((attempt_at > '<timestamp>'::timestamp with time zone) OR ((attempt_at = '<timestamp>'::timestamp with time zone) AND (id > '<uuid>'::uuid)))
-  ->  Memoize
-        Cache Key: j.chain_id
-        Cache Mode: logical
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = j.chain_id)
+  ->  Index Scan using queuert_job_pkey on queuert_job h
+        Index Cond: (id = j.chain_id)
 ```

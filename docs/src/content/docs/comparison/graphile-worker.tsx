@@ -145,9 +145,7 @@ const Page = () => (
     <ul>
       <li>Your work is single jobs, and you want the fastest PostgreSQL queue with low latency.</li>
       <li>You want to enqueue from triggers, stored functions, or other languages through SQL.</li>
-      <li>
-        You want a crontab, priority, serial named queues, and job-key deduplication built in.
-      </li>
+      <li>You want a crontab, serial named queues, and job-key deduplication built in.</li>
       <li>Your tasks are idempotent, or can be made so with job keys.</li>
     </ul>
     <p>

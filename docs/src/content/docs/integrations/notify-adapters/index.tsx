@@ -196,7 +196,7 @@ const Page = () => (
     </ul>
     <p>
       For multi-worker coordination via notifications, see{" "}
-      <a href={siteHref("/guides/horizontal-scaling/")}>Horizontal Scaling</a>.
+      <a href={siteHref("/guides/scaling/")}>Scaling</a>.
     </p>
   </>
 );

@@ -1,7 +1,13 @@
 import { RpcError } from "@queuert/rpc";
 import type { ServerFn } from "@queuert/rpc/server";
 import { step, syncAsync } from "@queuert/sync-async";
-import { BlockerReferenceError, type Client, type HealthDefinitions, type Page } from "queuert";
+import {
+  BlockerReferenceError,
+  ChainNotFoundError,
+  type Client,
+  type HealthDefinitions,
+  type Page,
+} from "queuert";
 import { helpersSymbol } from "queuert/internal";
 import * as v from "valibot";
 
@@ -229,6 +235,39 @@ export const deleteChain: ServerFn<{ id: string }, { deleted: Promise<DeleteChai
       const chain = await lookupOrNotFound(client, async () => client.getChain({ id: data.id }));
       if (!chain) throw chainNotFound();
       return { deleted: deleteChainNow(client, data.id) };
+    });
+
+const setChainPriorityInTransaction = syncAsync(function* (
+  client: Client<any, any>,
+  chainId: string,
+  priority: number,
+  txCtx: object,
+) {
+  return yield* step(client.setChainPriority({ ...txCtx, id: chainId, priority }));
+});
+
+export const setChainPriority: ServerFn<{ id: string; priority: number }, UnknownChain> =
+  createServerFn()
+    .inputValidator(
+      v.strictObject({
+        id,
+        priority: v.pipe(v.number(), v.integer(), v.minValue(-5), v.maxValue(5)),
+      }),
+    )
+    .handler(async ({ data, client, healthDefinitions }) => {
+      const helpers = client[helpersSymbol];
+      try {
+        // oxlint-disable-next-line typescript/promise-function-async -- runs in the client's mode: a sync state adapter rejects an async callback
+        const chain = await helpers.stateAdapter.withTransaction((txCtx) =>
+          helpers.sync
+            ? setChainPriorityInTransaction.sync(client, data.id, data.priority, txCtx)
+            : setChainPriorityInTransaction.async(client, data.id, data.priority, txCtx),
+        );
+        return withChainHealth(healthDefinitions, chain);
+      } catch (err) {
+        if (err instanceof ChainNotFoundError) throw chainNotFound();
+        throw err;
+      }
     });
 
 export const getChainTypeNames: ServerFn<undefined, string[]> = createServerFn().handler(

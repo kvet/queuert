@@ -33,7 +33,14 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "step-1", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "step-1",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -100,7 +107,14 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "step-1", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "step-1",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -145,7 +159,14 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "step-0", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "step-0",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -222,7 +243,14 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "step-0", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "step-0",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -292,7 +320,14 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "step-1", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "step-1",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -301,7 +336,12 @@ export const listChainJobsGroup: ConformanceGroup<StateAdapterConformanceContext
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "other-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "other-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -338,6 +378,7 @@ export const listChainJobsConcurrentTransactionsGroup: ConformanceGroup<StateAda
                   id: stateAdapter.config.generateJobId(),
                   typeName: "iso-chain-jobs-head",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

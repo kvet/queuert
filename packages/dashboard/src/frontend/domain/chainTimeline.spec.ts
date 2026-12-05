@@ -15,6 +15,7 @@ const completedChain = (id: string, createdAt: number, completedAt: number): Unk
   typeName: id,
   input: null,
   createdAt: new Date(createdAt),
+  priority: 0,
   overdueAt: null,
   status: "completed",
   output: null,
@@ -26,6 +27,7 @@ const runningChain = (id: string, createdAt: number): UnknownChain => ({
   typeName: id,
   input: null,
   createdAt: new Date(createdAt),
+  priority: 0,
   overdueAt: null,
   status: "running",
 });

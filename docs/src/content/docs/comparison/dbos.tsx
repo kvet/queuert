@@ -162,7 +162,7 @@ const Page = () => (
       <li>
         You want to write a workflow as one function, with durable sleeps and messages inside.
       </li>
-      <li>You need queue controls — rate limits, partitioned concurrency, priority — built in.</li>
+      <li>You need queue controls — rate limits, partitioned concurrency — built in.</li>
       <li>You want cron schedules and workflow management (fork, rewind) out of the box.</li>
       <li>You need SDKs beyond TypeScript, or plan to pay for Conductor for fleet operations.</li>
     </ul>

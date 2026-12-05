@@ -2,6 +2,8 @@ import { chunk } from "@queuert/helpers/chunk";
 import { createLatch } from "@queuert/helpers/latch";
 import type { MigrationResult } from "@queuert/typed-sql";
 import {
+  type ChainPriority,
+  chainPriorityLevels,
   type OrderDirection,
   type Page,
   type RetryConfig,
@@ -46,7 +48,6 @@ import {
   type IndexEntries,
   SCHEMA_VERSION,
   createRedisSchema,
-  dueJobId,
   opaqueRecordFields,
 } from "./state-schema.redis.ts";
 
@@ -57,7 +58,6 @@ type DbJob = StateJobInfo & {
   chainCompletedAt: Date | null;
   deduplicationKey: string | null;
   chainTraceContext: string | null;
-  seq: string;
   blocking: boolean;
   blockers: BlockerEntry[];
 };
@@ -137,6 +137,7 @@ const jobInfo = (job: DbJob): StateJobInfo => ({
   typeName: job.typeName,
   chainId: job.chainId,
   chainIndex: job.chainIndex,
+  priority: job.priority,
   status: job.status,
   createdAt: job.createdAt,
   input: job.input,
@@ -213,6 +214,32 @@ const takeMembers = async (
   return taken;
 };
 
+const nextMember = async (scan: AsyncGenerator<ZsetMember>): Promise<ZsetMember | undefined> => {
+  const result = await scan.next();
+  return result.done ? undefined : result.value;
+};
+
+const mergeScans = async function* (
+  scans: AsyncGenerator<ZsetMember>[],
+  direction: OrderDirection,
+): AsyncGenerator<ZsetMember> {
+  const sign = direction === "asc" ? 1 : -1;
+  const heads = await Promise.all(scans.map(nextMember));
+  while (true) {
+    const next = heads.reduce<number | undefined>(
+      (best, head, index) =>
+        head !== undefined &&
+        (best === undefined || compareZsetMembers(head, heads[best]!) * sign < 0)
+          ? index
+          : best,
+      undefined,
+    );
+    if (next === undefined) return;
+    yield heads[next]!;
+    heads[next] = await nextMember(scans[next]);
+  }
+};
+
 const jobLockTtlMs = 60_000;
 const claimLockedSlack = 16;
 const claimScanCap = 1_000;
@@ -255,12 +282,6 @@ const timestampPage = <T>(
         : null,
   };
 };
-
-let sequenceCounter = 0;
-export const nextSeq = (now: Date): string =>
-  `${now.getTime().toString(36).padStart(10, "0")}${(sequenceCounter++ % 36 ** 6)
-    .toString(36)
-    .padStart(6, "0")}`;
 
 const transactionSymbol: unique symbol = Symbol("queuert.redis.transaction");
 
@@ -540,10 +561,12 @@ export const createRedisStateAdapter = ({
     status,
     orderBy,
   }: StateJobFilter) => ({
-    key:
-      minConsecutiveFailures === undefined
-        ? keys.jobs(orderBy, status ?? "all", typeName)
-        : keys.failingJobs(typeName),
+    keys:
+      minConsecutiveFailures !== undefined
+        ? [keys.failingJobs(typeName)]
+        : status === "pending" && orderBy === "scheduledAt"
+          ? chainPriorityLevels.map((priority) => keys.due(typeName, priority))
+          : [keys.jobs(orderBy, status ?? "all", typeName)],
     min: from?.getTime() ?? -Infinity,
     max: to?.getTime() ?? Infinity,
     scanned:
@@ -555,14 +578,17 @@ export const createRedisStateAdapter = ({
     filter: StateJobFilter,
     { direction, after, limit }: { direction: OrderDirection; after?: ZsetMember; limit: number },
   ): AsyncGenerator<ZsetMember> => {
-    const { key, min, max, scanned } = jobFilterRange(filter);
-    const scan = tx.zscan(key, {
-      direction,
-      min,
-      max,
-      after,
-      batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
-    });
+    const { keys: rangeKeys, min, max, scanned } = jobFilterRange(filter);
+    const scans = rangeKeys.map((key) =>
+      tx.zscan(key, {
+        direction,
+        min,
+        max,
+        after,
+        batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
+      }),
+    );
+    const scan = scans.length === 1 ? scans[0] : mergeScans(scans, direction);
     return scanned
       ? filterBatches(scan, async (batch) =>
           (
@@ -768,6 +794,7 @@ export const createRedisStateAdapter = ({
     typeName: string;
     chainId: string;
     chainIndex: number;
+    priority: ChainPriority;
     deduplicationKey: string | null;
     input: unknown;
     schedule?: ScheduleOptions;
@@ -779,6 +806,7 @@ export const createRedisStateAdapter = ({
     typeName: params.typeName,
     chainId: params.chainId,
     chainIndex: params.chainIndex,
+    priority: params.priority,
     chainStatus: params.chainIndex === 0 ? "running" : null,
     chainCompletedAt: null,
     continuedToId: null,
@@ -800,7 +828,6 @@ export const createRedisStateAdapter = ({
     deduplicationKey: params.deduplicationKey,
     chainTraceContext: params.chainTraceContext ?? null,
     traceContext: params.traceContext ?? null,
-    seq: nextSeq(params.now),
     blocking: false,
     blockers: [],
   });
@@ -825,28 +852,36 @@ export const createRedisStateAdapter = ({
     typeName: string,
     count: number,
     max?: number,
-  ): Promise<ZsetMember[]> => {
-    const found: ZsetMember[] = [];
+    levels: readonly number[] = chainPriorityLevels,
+  ): Promise<(ZsetMember & { priority: number })[]> => {
+    const found: (ZsetMember & { priority: number })[] = [];
     const batchSize = Math.min(Math.max(count + claimLockedSlack, 16), 500);
-    let batch: ZsetMember[] = [];
     let scanned = 0;
-    const keepUnlocked = async (): Promise<void> => {
-      const locked = await tx.foreignLocks(batch.map(({ member }) => keys.job(dueJobId(member))));
-      for (const [index, member] of batch.entries()) {
-        if (!locked[index] && found.length < count) found.push(member);
+    for (const priority of levels) {
+      let batch: ZsetMember[] = [];
+      const keepUnlocked = async (): Promise<void> => {
+        const locked = await tx.foreignLocks(batch.map(({ member }) => keys.job(member)));
+        for (const [index, member] of batch.entries()) {
+          if (!locked[index] && found.length < count) found.push({ ...member, priority });
+        }
+        batch = [];
+      };
+      for await (const member of tx.zscan(keys.due(typeName, priority), {
+        direction: "asc",
+        max,
+        batchSize,
+      })) {
+        batch.push(member);
+        scanned++;
+        if (batch.length >= batchSize) {
+          await keepUnlocked();
+          if (found.length >= count) break;
+        }
+        if (scanned >= claimScanCap) break;
       }
-      batch = [];
-    };
-    for await (const member of tx.zscan(keys.due(typeName), { direction: "asc", max, batchSize })) {
-      batch.push(member);
-      scanned++;
-      if (batch.length >= batchSize) {
-        await keepUnlocked();
-        if (found.length >= count) break;
-      }
-      if (scanned >= claimScanCap) break;
+      if (batch.length > 0 && found.length < count) await keepUnlocked();
+      if (found.length >= count || scanned >= claimScanCap) break;
     }
-    if (batch.length > 0 && found.length < count) await keepUnlocked();
     return found;
   };
 
@@ -921,8 +956,16 @@ export const createRedisStateAdapter = ({
         const results: (StateChain & { deduplicated: boolean })[] = [];
         const deduplicatedHeads = new Map<number, DbJob>();
         for (const [index, jobInput] of jobs.entries()) {
-          const { typeName, id, input, schedule, chainTraceContext, traceContext, deduplication } =
-            jobInput;
+          const {
+            typeName,
+            id,
+            input,
+            schedule,
+            priority,
+            chainTraceContext,
+            traceContext,
+            deduplication,
+          } = jobInput;
           const deduplicationRecordKey = deduplicationRecordKeys[index];
           const runningChainIds: string[] = [];
           if (deduplication && deduplicationRecordKey !== undefined) {
@@ -951,6 +994,7 @@ export const createRedisStateAdapter = ({
             typeName,
             chainId: id,
             chainIndex: 0,
+            priority,
             deduplicationKey: deduplication?.key ?? null,
             input,
             schedule,
@@ -1022,6 +1066,7 @@ export const createRedisStateAdapter = ({
             typeName: jobInput.typeName,
             chainId: parent.chainId,
             chainIndex,
+            priority: parent.priority,
             deduplicationKey: null,
             input: jobInput.input,
             schedule: jobInput.schedule,
@@ -1154,6 +1199,36 @@ export const createRedisStateAdapter = ({
         return jobs.map(({ jobId }) => views.get(jobId));
       }),
 
+    setChainPriorities: async ({ txCtx, chains }) =>
+      withFencedWrite(txCtx, async (tx) => {
+        const priorityByChainId = new Map(
+          chains.map(({ chainId, priority }) => [chainId, priority] as const),
+        );
+        const chainIds = [...priorityByChainId.keys()];
+        const loadedHeads = await loadJobs(tx, chainIds);
+        const heads = loadedHeads.map((head) =>
+          head && head.id === head.chainId ? head : undefined,
+        );
+        const members = await tx.zmembersMany(
+          heads.filter((head) => head !== undefined).map((head) => keys.chainJobs(head.id)),
+        );
+        const updatedHeads = new Map<string, DbJob>();
+        for (const job of await loadPresentJobs(
+          tx,
+          members.flat().map(({ member }) => member),
+        )) {
+          const updated = { ...job, priority: priorityByChainId.get(job.chainId)! };
+          writeJob(tx, job, updated);
+          if (job.id === job.chainId) updatedHeads.set(job.id, updated);
+        }
+        const views = new Map(
+          (await chainViews(tx, [...updatedHeads.values()])).map(
+            (view) => [view.id, view] as const,
+          ),
+        );
+        return chains.map(({ chainId }) => views.get(chainId));
+      }),
+
     deleteChains: async ({ txCtx, chainIds }) =>
       withFencedWrite(txCtx, async (tx) => {
         const uniqueChainIds = new Set(chainIds);
@@ -1238,6 +1313,7 @@ export const createRedisStateAdapter = ({
                 limit,
                 lockedSlack: claimLockedSlack,
                 scanCap: claimScanCap,
+                priorityLevels: chainPriorityLevels,
                 replayTtlMs,
                 batchLimits,
                 attemptTokens: Array.from(
@@ -1276,6 +1352,16 @@ export const createRedisStateAdapter = ({
         if (!worker || worker.token !== workerToken || !isLive(worker, await tx.serverTimeMs()))
           return acquired;
 
+        const typeLevels = Object.keys(batchLimits).flatMap((typeName) =>
+          chainPriorityLevels.map((priority) => ({ typeName, priority })),
+        );
+        const sizes = await tx.zcardMany(
+          typeLevels.map(({ typeName, priority }) => keys.due(typeName, priority)),
+        );
+        const presentLevels = Map.groupBy(
+          typeLevels.filter((_, index) => sizes[index] > 0),
+          ({ typeName }) => typeName,
+        );
         let acquiredBatches = 0;
         while (acquiredBatches < limit) {
           const remaining = limit - acquiredBatches;
@@ -1283,12 +1369,21 @@ export const createRedisStateAdapter = ({
           const batches = (
             await Promise.all(
               Object.entries(batchLimits).map(async ([typeName, batchLimit]) =>
-                chunk(await unlockedDue(tx, typeName, window * batchLimit, nowMs), batchLimit),
+                chunk(
+                  await unlockedDue(
+                    tx,
+                    typeName,
+                    window * batchLimit,
+                    nowMs,
+                    (presentLevels.get(typeName) ?? []).map(({ priority }) => priority),
+                  ),
+                  batchLimit,
+                ),
               ),
             )
           )
             .flat()
-            .toSorted((a, b) => compareZsetMembers(a[0], b[0]))
+            .toSorted((a, b) => b[0].priority - a[0].priority || compareZsetMembers(a[0], b[0]))
             .slice(0, window);
           const candidateBatches =
             window === remaining
@@ -1303,7 +1398,7 @@ export const createRedisStateAdapter = ({
           const claimable = (
             await loadPresentJobs(
               tx,
-              candidateBatches.flat().map(({ member }) => dueJobId(member)),
+              candidateBatches.flat().map(({ member }) => member),
             )
           ).filter((job) => job.status === "pending" && job.scheduledAt.getTime() <= nowMs);
           await loadJobs(
@@ -1330,7 +1425,7 @@ export const createRedisStateAdapter = ({
           if (claimed.length === 0) break;
           const claimedIds = new Set(claimed.map((job) => job.id));
           acquiredBatches += candidateBatches.filter((batch) =>
-            batch.some(({ member }) => claimedIds.has(dueJobId(member))),
+            batch.some(({ member }) => claimedIds.has(member)),
           ).length;
         }
         return acquired;
@@ -1339,9 +1434,23 @@ export const createRedisStateAdapter = ({
 
     getStartAttemptDelayMs: async ({ txCtx, typeNames }) =>
       withRead(txCtx, async (tx) => {
-        const firstUnlocked = async (typeName: string): Promise<number[]> =>
-          (await unlockedDue(tx, typeName, 1)).map(({ score }) => score);
-        const scores = (await Promise.all(typeNames.map(firstUnlocked))).flat();
+        const levels = typeNames.flatMap((typeName) =>
+          chainPriorityLevels.map((priority) => ({ typeName, priority })),
+        );
+        const sizes = await tx.zcardMany(
+          levels.map(({ typeName, priority }) => keys.due(typeName, priority)),
+        );
+        const scores = (
+          await Promise.all(
+            levels
+              .filter((_, index) => sizes[index] > 0)
+              .map(async ({ typeName, priority }) =>
+                (await unlockedDue(tx, typeName, 1, undefined, [priority])).map(
+                  ({ score }) => score,
+                ),
+              ),
+          )
+        ).flat();
         if (scores.length === 0) return null;
         return Math.max(0, Math.min(...scores) - Date.now());
       }),
@@ -1548,7 +1657,13 @@ export const createRedisStateAdapter = ({
     countJobs: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) => {
         const ranges = filters.map(jobFilterRange);
-        const counts = await tx.zcountMany(ranges.filter((range) => !range.scanned));
+        const counts = await tx.zcountMany(
+          ranges
+            .filter((range) => !range.scanned)
+            .flatMap(({ keys: rangeKeys, min, max }) =>
+              rangeKeys.map((key) => ({ key, min, max })),
+            ),
+        );
         let countIndex = 0;
         const results: StateCount[] = [];
         for (const [index, range] of ranges.entries()) {
@@ -1561,7 +1676,9 @@ export const createRedisStateAdapter = ({
                       countCap + 1,
                     )
                   ).length
-                : counts[countIndex++],
+                : counts
+                    .slice(countIndex, (countIndex += range.keys.length))
+                    .reduce((total, count) => total + count, 0),
               countCap,
             ),
           );

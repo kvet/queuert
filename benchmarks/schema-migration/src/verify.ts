@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { SchemaFencedError } from "queuert-schema-v1";
+import { SchemaFencedError } from "queuert-schema-v2";
 
 import type { Seed } from "./seed.ts";
 
@@ -25,6 +25,7 @@ export type MigratedJob = {
   attemptBy: string | null;
   attemptToken: string | null;
   traceContext: string | null;
+  priority: number;
   chain: {
     status: string;
     completedAt: Date | null;
@@ -37,8 +38,6 @@ export type MigratedJob = {
 export type ReadJobs = (jobIds: string[]) => Promise<(MigratedJob | undefined)[]>;
 
 export type ReadBlockers = (jobIds: string[]) => Promise<{ id: string }[][]>;
-
-export type Repairs = { releasesOrphans: boolean; unblocksStranded: boolean };
 
 export type Check = { name: string; violations: number };
 
@@ -72,21 +71,19 @@ export const createFailures = () => {
 const time = (date: Date | null) => (date === null ? null : date.getTime());
 
 /**
- * Reads every seeded job back through the current adapter and compares it with the schema v1 dump:
- * columns 002 keeps must be unchanged, and the ones it adds or repairs must hold their new values.
+ * Reads every seeded job back through the current adapter and compares it with the schema v2 dump:
+ * every field must be unchanged, and the priority 003 adds must be 0.
  */
 export const verifySeedReadback = async ({
   readJobs,
   readBlockers,
   seed,
-  repairs,
 }: {
   readJobs: ReadJobs;
   readBlockers: ReadBlockers;
   seed: Seed;
-  repairs: Repairs;
 }): Promise<Check[]> => {
-  const { dump, offsetMs, orphanedJobIds, strandedJobIds, blockingChainIds } = seed;
+  const { dump, offsetMs } = seed;
   const chains = new Map(dump.chains.map((chain) => [chain.id, chain]));
   const shifted = (date: Date | null) => (date === null ? null : date.getTime() + offsetMs);
   const { compared, fail, checks } = createFailures();
@@ -99,8 +96,6 @@ export const verifySeedReadback = async ({
         fail("job missing", expected.id, undefined, expected.status);
         continue;
       }
-      const released = repairs.releasesOrphans && orphanedJobIds.has(expected.id);
-      const unblocked = repairs.unblocksStranded && strandedJobIds.has(expected.id);
       const chain = chains.get(expected.chainId)!;
       const compare = (field: string, actualValue: unknown, expectedValue: unknown) => {
         compared();
@@ -114,31 +109,26 @@ export const verifySeedReadback = async ({
       compare("continuedToId", actual.continuedToId, expected.continuedToId);
       compare("input", actual.input, expected.input);
       compare("output", actual.output, expected.output);
-      compare("status", actual.status, released || unblocked ? "pending" : expected.status);
+      compare("status", actual.status, expected.status);
       compare("createdAt", time(actual.createdAt), shifted(expected.createdAt));
-      if (!released && !unblocked) {
-        compare("scheduledAt", time(actual.scheduledAt), shifted(expected.scheduledAt));
-      }
+      compare("scheduledAt", time(actual.scheduledAt), shifted(expected.scheduledAt));
       compare("completedAt", time(actual.completedAt), shifted(expected.completedAt));
       compare("completedBy", actual.completedBy, expected.completedBy);
       compare("attempt", actual.attempt, expected.attempt);
-      compare(
-        "consecutiveFailures",
-        actual.consecutiveFailures,
-        expected.lastAttemptError === null ? 0 : 1,
-      );
+      compare("consecutiveFailures", actual.consecutiveFailures, expected.consecutiveFailures);
       compare("lastAttemptAt", time(actual.lastAttemptAt), shifted(expected.lastAttemptAt));
       compare("lastAttemptError", actual.lastAttemptError, expected.lastAttemptError);
-      compare("lastRescheduleReason", actual.lastRescheduleReason, null);
-      compare("attemptAt", time(actual.attemptAt), released ? null : shifted(expected.attemptAt));
-      compare("attemptBy", actual.attemptBy, released ? null : expected.attemptBy);
-      compare("attemptToken", actual.attemptToken, released ? null : expected.attemptToken);
+      compare("lastRescheduleReason", actual.lastRescheduleReason, expected.lastRescheduleReason);
+      compare("attemptAt", time(actual.attemptAt), shifted(expected.attemptAt));
+      compare("attemptBy", actual.attemptBy, expected.attemptBy);
+      compare("attemptToken", actual.attemptToken, expected.attemptToken);
       compare("traceContext", actual.traceContext, expected.traceContext);
+      compare("priority", actual.priority, 0);
       compare("chain.status", actual.chain.status, chain.status);
       compare("chain.completedAt", time(actual.chain.completedAt), shifted(chain.completedAt));
       compare("chain.deduplicationKey", actual.chain.deduplicationKey, chain.deduplicationKey);
       compare("chain.traceContext", actual.chain.traceContext, chain.traceContext);
-      compare("chain.blocking", actual.chain.blocking, blockingChainIds.has(chain.id));
+      compare("chain.blocking", actual.chain.blocking, chain.blocking);
     }
   }
   const blockerChainIds = new Map<string, string[]>();
@@ -159,7 +149,7 @@ export const verifySeedReadback = async ({
   return checks();
 };
 
-/** After 002, a schema v1 write must fail with its `SchemaFencedError` and a current write must not. */
+/** After 003, a schema v2 write must fail with its `SchemaFencedError` and a current write must not. */
 export const verifyFence = async ({
   legacyWrite,
   currentWrite,
@@ -177,7 +167,7 @@ export const verifyFence = async ({
   );
   return [
     {
-      name: `schema v1 write not fenced (${String(legacyError)})`,
+      name: `schema v2 write not fenced (${String(legacyError)})`,
       violations: legacyError instanceof SchemaFencedError ? 0 : 1,
     },
     {

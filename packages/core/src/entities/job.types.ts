@@ -1,5 +1,6 @@
 import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
 import type { JobTypeNames } from "../job-types/job-types.resolvers.ts";
+import type { ChainPriority } from "./priority.ts";
 
 /** Possible statuses of a job. A `blocked` job is waiting on incomplete blocker chains. */
 export type JobStatus = "blocked" | "pending" | "running" | "completed";
@@ -12,6 +13,8 @@ export type JobFields<TJobId, TJobTypeName, TChainTypeName, TInput> = {
   typeName: TJobTypeName;
   /** Type name of the chain this job belongs to. */
   chainTypeName: TChainTypeName;
+  /** Priority of the job's chain, an integer from -5 to 5. */
+  chainPriority: ChainPriority;
   /** Position in the chain: 0 for the head job, incrementing for each continuation. */
   chainIndex: number;
   input: TInput;

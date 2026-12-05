@@ -252,6 +252,40 @@ describe("chain server functions", () => {
     });
   });
 
+  describe("setChainPriority", () => {
+    it("sets the priority on every job of the chain and returns the chain", async () => {
+      const { call, stateAdapter } = await createTestDashboard();
+      const root = await createJob(stateAdapter, "chain-type", null);
+      await createContinuation(stateAdapter, "chain-step2", root.id, null);
+
+      const res = await call("setChainPriority", { id: root.chainId, priority: 3 });
+      const detail = await parseBody(await call("getChainDetail", { id: root.chainId }));
+
+      expect(res.status).toBe(200);
+      expect((await parseBody(res)).priority).toBe(3);
+      expect(detail.chain.priority).toBe(3);
+      expect(detail.jobs.map((job: { chainPriority: number }) => job.chainPriority)).toEqual([
+        3, 3,
+      ]);
+    });
+
+    it("returns 404 for missing chain", async () => {
+      const { call } = await createTestDashboard();
+      const res = await call("setChainPriority", { id: "nonexistent", priority: 1 });
+      expect(res.status).toBe(404);
+    });
+
+    it("rejects a priority that is not an integer from -5 to 5", async () => {
+      const { call, stateAdapter } = await createTestDashboard();
+      const root = await createJob(stateAdapter, "chain-type", null);
+
+      expect((await call("setChainPriority", { id: root.chainId, priority: 6 })).status).toBe(400);
+      expect((await call("setChainPriority", { id: root.chainId, priority: 1.5 })).status).toBe(
+        400,
+      );
+    });
+  });
+
   describe("getChainTypeNames", () => {
     it("returns distinct chain type names sorted alphabetically", async () => {
       const { call, stateAdapter } = await createTestDashboard();

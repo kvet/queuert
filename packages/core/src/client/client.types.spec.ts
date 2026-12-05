@@ -2,7 +2,9 @@ import type { UUID } from "node:crypto";
 
 import { describe, expectTypeOf, it } from "vitest";
 
+import type { ChainPriority } from "../entities/priority.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
+import type { NewChain, NewJob } from "../job-types/job-types.resolvers.ts";
 import type { JobTypes } from "../job-types/job-types.ts";
 import type { InProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import type { GetStateAdapterTxContext, StateAdapter } from "../state-adapter/state-adapter.ts";
@@ -37,6 +39,19 @@ describe("createChain", () => {
         input: { wrong: "field" },
       }),
     ).toBeFunction();
+  });
+
+  it("accepts a priority", () => {
+    expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
+      const chain = await client.createChain({
+        ...txCtx,
+        typeName: "test",
+        input: { value: 0 },
+        priority: -3,
+      });
+
+      expectTypeOf(chain.priority).toEqualTypeOf<ChainPriority>();
+    }).toBeFunction();
   });
 
   it("rejects non-entry type name at compile time", () => {
@@ -206,6 +221,31 @@ describe("queries", () => {
       const chain = await client.getChain({ typeName: "notification", id: "notification-id" });
 
       expectTypeOf(chain!.typeName).toEqualTypeOf<"notification">();
+    }).toBeFunction();
+  });
+
+  it("setChainPriority returns the chain narrowed by typeName", () => {
+    expectTypeOf(async (client: QueryClient) => {
+      const chain = await client.setChainPriority({
+        ...txCtx,
+        typeName: "notification",
+        id: "notification-id",
+        priority: 2,
+      });
+
+      expectTypeOf(chain.typeName).toEqualTypeOf<"notification">();
+      expectTypeOf(chain.priority).toEqualTypeOf<ChainPriority>();
+    }).toBeFunction();
+  });
+
+  it("setChainPriorities returns the chains narrowed by typeName", () => {
+    expectTypeOf(async (client: QueryClient) => {
+      const chains = await client.setChainPriorities({
+        ...txCtx,
+        items: [{ typeName: "notification", id: "notification-id", priority: 2 }],
+      });
+
+      expectTypeOf(chains[0].typeName).toEqualTypeOf<"notification">();
     }).toBeFunction();
   });
 
@@ -485,6 +525,17 @@ describe("applyJobOutcome", () => {
         continueWith: { typeName: "ship", input: { orderId: 1 } },
       });
     }).toBeFunction();
+  });
+
+  it("gives a chain a priority and a continuation none", () => {
+    type Definitions = typeof jobTypes extends JobTypes<infer TDefinitions> ? TDefinitions : never;
+
+    expectTypeOf<
+      "priority" extends keyof NewChain<string, Definitions> ? true : false
+    >().toEqualTypeOf<true>();
+    expectTypeOf<
+      "priority" extends keyof NewJob<string, Definitions, "ship", Definitions> ? true : false
+    >().toEqualTypeOf<false>();
   });
 
   it("rejects a continueWith blocker whose chain type the slot does not accept", () => {

@@ -29,6 +29,7 @@ const it = baseIt.extend("setup", async ({}, { onCleanup }) => {
             id: stateAdapter.config.generateJobId(),
             typeName,
             input: null,
+            priority: 0,
             ...(deduplicationKey === undefined
               ? {}
               : { deduplication: { key: deduplicationKey, scope: "running" as const } }),
@@ -78,6 +79,7 @@ describe("Redis state adapter storage", () => {
             id: stateAdapter.config.generateJobId(),
             typeName: "send-welcome-email",
             input: { to: "ada@example.com" },
+            priority: 0,
           },
         ],
       }),
@@ -104,8 +106,20 @@ describe("Redis state adapter storage", () => {
     expect(
       await client.zrange(`${keyPrefix}jobs:attemptAt:running:send-welcome-email`, "0", "-1"),
     ).toEqual([jobId]);
-    expect(await client.zcard(`${keyPrefix}due:send-welcome-email`)).toBe(0);
+    expect(await client.zcard(`${keyPrefix}due:send-welcome-email:0`)).toBe(0);
     expect((await client.hget(jobKey(jobId), "d"))!).not.toContain("null");
+  });
+
+  it("moves a pending job's due member to the level setChainPriorities sets", async ({ setup }) => {
+    const { client, keyPrefix, stateAdapter, createChain } = setup;
+    const chain = await createChain("send-welcome-email");
+
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.setChainPriorities({ txCtx, chains: [{ chainId: chain.head.id, priority: 3 }] }),
+    );
+
+    expect(await client.zcard(`${keyPrefix}due:send-welcome-email:0`)).toBe(0);
+    expect(await client.zcard(`${keyPrefix}due:send-welcome-email:3`)).toBe(1);
   });
 
   it("keeps only running chains and the newest one in a deduplication record", async ({

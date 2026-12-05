@@ -3,6 +3,11 @@ import { type Migration, type MigrationResult, createMigrator } from "@queuert/t
 import { createRedisMigrationStore } from "../migration-store/migration-store.redis.ts";
 import type { RedisStateProvider } from "../state-provider/state-provider.redis.ts";
 import { rewriteConsecutiveFailures } from "./consecutive-failures.redis.ts";
+import {
+  clearDueStaged,
+  movePendingToDefaultPriority,
+  rewriteJobPriorities,
+} from "./job-priority.redis.ts";
 import type { RedisStoreContext } from "./redis-transaction.ts";
 import {
   type IndexedJob,
@@ -62,6 +67,32 @@ export const createRedisSchemaMigrations = ({
         await withTransaction(async ({ transaction }) => {
           transaction.sadd(keys.schemaFences, "2");
         });
+      },
+      down: async () => {
+        throw new Error("The Queuert schema cannot be reverted.");
+      },
+    },
+    {
+      name: "003_schema_v3",
+      type: "non-transactional",
+      up: async ({ assertLockHeld }) => {
+        await withTransaction(async ({ transaction }) => {
+          transaction.srem(keys.schemaFences, "2");
+        });
+        const fenced =
+          (await stateProvider.eval(
+            "return redis.call('SISMEMBER', KEYS[1], '3')",
+            [keys.schemaFences],
+            [],
+          )) === 1;
+        if (!fenced) {
+          await movePendingToDefaultPriority({ stateProvider, schema, assertLockHeld });
+          await rewriteJobPriorities({ stateProvider, schema, assertLockHeld });
+          await withTransaction(async ({ transaction }) => {
+            transaction.sadd(keys.schemaFences, "3");
+          });
+        }
+        await clearDueStaged({ stateProvider, schema });
       },
       down: async () => {
         throw new Error("The Queuert schema cannot be reverted.");

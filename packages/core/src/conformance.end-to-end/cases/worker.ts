@@ -400,6 +400,7 @@ export const workerGroup: ConformanceGroup<StateAdapterConformanceContext> = {
               ),
             ),
           );
+          yield* wait(sleep(5));
         }
 
         yield* wait(workerRunner.start());

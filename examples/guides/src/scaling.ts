@@ -6,8 +6,6 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
-  omitProcessors,
-  pickProcessors,
 } from "queuert";
 
 const jobTypes = defineJobTypes<{
@@ -32,7 +30,6 @@ const client = createClient({ stateAdapter, jobTypes });
 
 const handledBy: { workerId: string; typeName: string; imageId: string }[] = [];
 
-// #region registry
 const appProcessors = createProcessors({
   client,
   jobTypes,
@@ -87,7 +84,6 @@ const appProcessors = createProcessors({
     },
   },
 });
-// #endregion
 
 {
   // #region identical
@@ -121,48 +117,4 @@ const appProcessors = createProcessors({
     assert.ok(["worker-a", "worker-b", "worker-c"].includes(entry.workerId));
   }
   handledBy.length = 0;
-}
-
-// #region split
-const imageJobTypeNames = ["images.resize", "images.transcode"] as const;
-
-await using imageWorkerRunner = createWorkerRunner({
-  client,
-  workerId: "image-worker",
-  concurrency: 1,
-  processors: pickProcessors(appProcessors, imageJobTypeNames),
-});
-
-await using defaultWorkerRunner = createWorkerRunner({
-  client,
-  workerId: "default-worker",
-  concurrency: 100,
-  processors: omitProcessors(appProcessors, imageJobTypeNames),
-});
-// #endregion
-
-await imageWorkerRunner.start();
-await defaultWorkerRunner.start();
-
-const chains = await stateAdapter.withTransaction(async (txCtx) =>
-  client.createChains({
-    ...txCtx,
-    items: [
-      { typeName: "images.resize", input: { imageId: "img-3" } },
-      { typeName: "images.resize", input: { imageId: "img-4" } },
-      { typeName: "images.transcode", input: { imageId: "img-5" } },
-      { typeName: "images.transcode", input: { imageId: "img-6" } },
-    ],
-  }),
-);
-await client.awaitChains({ chains, timeoutMs: 5000 });
-
-const expectedWorkerIds: Record<string, string> = {
-  "images.resize": "image-worker",
-  "images.transcode": "image-worker",
-  "notifications.send-email": "default-worker",
-};
-assert.equal(handledBy.length, 6);
-for (const entry of handledBy) {
-  assert.equal(entry.workerId, expectedWorkerIds[entry.typeName], entry.typeName);
 }

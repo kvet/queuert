@@ -184,14 +184,25 @@ Plans of every statement each query-performance case runs, at scale 100, without
 
 ## getChainTails/lockBlockers
 
-1. `lockChainHeads`
+1. `readChainBlockerEdges`
 
 ```
--> Nested loop inner join
-    -> Filter: (d.id is not null)
-        -> Materialize table function
-    -> Filter: (h.chain_index = 0)
-        -> Single-row index lookup on h using PRIMARY (id = d.id)
+-> Nested loop left join
+    -> Nested loop left join
+        -> Table scan on h
+            -> Materialize union CTE locked_heads if needed with deduplication
+                -> Materialize table function
+                -> Nested loop inner join
+                    -> Nested loop inner join
+                        -> Filter: (d.id is not null)
+                            -> Materialize table function
+                        -> Covering index lookup on m using queuert_chain_index_idx (chain_id = d.id)
+                    -> Covering index lookup on jb using PRIMARY (job_id = m.id)
+        -> Covering index lookup on j using queuert_chain_index_idx (chain_id = h.id)
+    -> Nested loop inner join
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+        -> Single-row covering index lookup on locked_heads using <auto_distinct_key> (id = jb.blocked_by_chain_id)
+            -> Materialize union CTE locked_heads if needed (query plan printed elsewhere) with deduplication
 ```
 
 2. `lockChainHeads`
@@ -204,7 +215,28 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on h using PRIMARY (id = d.id)
 ```
 
-3. `lockChainHeads`
+3. `readChainBlockerEdges`
+
+```
+-> Nested loop left join
+    -> Nested loop left join
+        -> Table scan on h
+            -> Materialize union CTE locked_heads if needed with deduplication
+                -> Materialize table function
+                -> Nested loop inner join
+                    -> Nested loop inner join
+                        -> Filter: (d.id is not null)
+                            -> Materialize table function
+                        -> Covering index lookup on m using queuert_chain_index_idx (chain_id = d.id)
+                    -> Covering index lookup on jb using PRIMARY (job_id = m.id)
+        -> Covering index lookup on j using queuert_chain_index_idx (chain_id = h.id)
+    -> Nested loop inner join
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+        -> Single-row covering index lookup on locked_heads using <auto_distinct_key> (id = jb.blocked_by_chain_id)
+            -> Materialize union CTE locked_heads if needed (query plan printed elsewhere) with deduplication
+```
+
+4. `lockChainHeads`
 
 ```
 -> Nested loop inner join
@@ -214,7 +246,17 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on h using PRIMARY (id = d.id)
 ```
 
-4. `getChainTailsLocked`
+5. `lockChainHeads`
+
+```
+-> Nested loop inner join
+    -> Filter: (d.id is not null)
+        -> Materialize table function
+    -> Filter: (h.chain_index = 0)
+        -> Single-row index lookup on h using PRIMARY (id = d.id)
+```
+
+6. `getChainTailsLocked`
 
 ```
 -> Nested loop inner join
@@ -234,14 +276,25 @@ Plans of every statement each query-performance case runs, at scale 100, without
 
 ## getChainTails/lockBlockersBatch100
 
-1. `lockChainHeads`
+1. `readChainBlockerEdges`
 
 ```
--> Nested loop inner join
-    -> Filter: (d.id is not null)
-        -> Materialize table function
-    -> Filter: (h.chain_index = 0)
-        -> Single-row index lookup on h using PRIMARY (id = d.id)
+-> Nested loop left join
+    -> Nested loop left join
+        -> Table scan on h
+            -> Materialize union CTE locked_heads if needed with deduplication
+                -> Materialize table function
+                -> Nested loop inner join
+                    -> Nested loop inner join
+                        -> Filter: (d.id is not null)
+                            -> Materialize table function
+                        -> Covering index lookup on m using queuert_chain_index_idx (chain_id = d.id)
+                    -> Covering index lookup on jb using PRIMARY (job_id = m.id)
+        -> Covering index lookup on j using queuert_chain_index_idx (chain_id = h.id)
+    -> Nested loop inner join
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+        -> Single-row covering index lookup on locked_heads using <auto_distinct_key> (id = jb.blocked_by_chain_id)
+            -> Materialize union CTE locked_heads if needed (query plan printed elsewhere) with deduplication
 ```
 
 2. `lockChainHeads`
@@ -254,7 +307,28 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on h using PRIMARY (id = d.id)
 ```
 
-3. `lockChainHeads`
+3. `readChainBlockerEdges`
+
+```
+-> Nested loop left join
+    -> Nested loop left join
+        -> Table scan on h
+            -> Materialize union CTE locked_heads if needed with deduplication
+                -> Materialize table function
+                -> Nested loop inner join
+                    -> Nested loop inner join
+                        -> Filter: (d.id is not null)
+                            -> Materialize table function
+                        -> Covering index lookup on m using queuert_chain_index_idx (chain_id = d.id)
+                    -> Covering index lookup on jb using PRIMARY (job_id = m.id)
+        -> Covering index lookup on j using queuert_chain_index_idx (chain_id = h.id)
+    -> Nested loop inner join
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+        -> Single-row covering index lookup on locked_heads using <auto_distinct_key> (id = jb.blocked_by_chain_id)
+            -> Materialize union CTE locked_heads if needed (query plan printed elsewhere) with deduplication
+```
+
+4. `lockChainHeads`
 
 ```
 -> Nested loop inner join
@@ -264,7 +338,17 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on h using PRIMARY (id = d.id)
 ```
 
-4. `getChainTailsLocked`
+5. `lockChainHeads`
+
+```
+-> Nested loop inner join
+    -> Filter: (d.id is not null)
+        -> Materialize table function
+    -> Filter: (h.chain_index = 0)
+        -> Single-row index lookup on h using PRIMARY (id = d.id)
+```
+
+6. `getChainTailsLocked`
 
 ```
 -> Nested loop inner join
@@ -910,7 +994,58 @@ Plans of every statement each query-performance case runs, at scale 100, without
 -> Rows fetched before execution
 ```
 
-2. `claimJobs`
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 1 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+```
+
+3. `claimJobs`
 
 ```
 -> Update j (buffered)
@@ -920,7 +1055,7 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on j using PRIMARY (id = d.id)
 ```
 
-3. `readClaimedJobs`
+4. `readClaimedJobs`
 
 ```
 -> Nested loop inner join
@@ -942,7 +1077,58 @@ Plans of every statement each query-performance case runs, at scale 100, without
 -> Rows fetched before execution
 ```
 
-2. `claimJobs`
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 100 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+```
+
+3. `claimJobs`
 
 ```
 -> Update j (buffered)
@@ -952,7 +1138,7 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on j using PRIMARY (id = d.id)
 ```
 
-3. `readClaimedJobs`
+4. `readClaimedJobs`
 
 ```
 -> Nested loop inner join
@@ -974,7 +1160,58 @@ Plans of every statement each query-performance case runs, at scale 100, without
 -> Rows fetched before execution
 ```
 
-2. `claimJobs`
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 100 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:batch:start-batches') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:batch:start-batches' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+```
+
+3. `claimJobs`
 
 ```
 -> Update j (buffered)
@@ -984,7 +1221,7 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on j using PRIMARY (id = d.id)
 ```
 
-3. `readClaimedJobs`
+4. `readClaimedJobs`
 
 ```
 -> Nested loop inner join
@@ -1006,326 +1243,154 @@ Plans of every statement each query-performance case runs, at scale 100, without
 -> Rows fetched before execution
 ```
 
-2. `planPendingJobBatches:100`
+2. `readPresentLevels`
 
 ```
--> Table scan on <temporary>
-    -> Aggregate using temporary table
-        -> Table scan on batch_heads
-            -> Materialize
-                -> Limit: 10 row(s)
-                    -> Sort: numbered_jobs.picked_ts, numbered_jobs.type_name, limit input to 10 row(s) per chunk
-                        -> Filter: ((numbered_jobs.position % numbered_jobs.batch_limit) = 0)
-                            -> Table scan on numbered_jobs
-                                -> Materialize
-                                    -> Window aggregate with buffering: count(0) OVER (PARTITION BY due_jobs.type_name )
-                                        -> Sort: due_jobs.type_name
-                                            -> Table scan on <temporary>
-                                                -> Temporary table
-                                                    -> Window aggregate: row_number() OVER (PARTITION BY due_jobs.type_name ORDER BY due_jobs.picked_ts )
-                                                        -> Sort: due_jobs.type_name, due_jobs.picked_ts
-                                                            -> Table scan on due_jobs
-                                                                -> Union all materialize
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:0') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:0' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:1') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:1' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:2') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:2' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:3') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:3' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:4') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:4' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:5') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:5' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:6') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:6' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:7') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:7' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:8') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:8' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:9') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:9' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:10') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:10' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:11') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:11' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:12') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:12' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:13') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:13' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:14') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:14' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:15') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:15' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:16') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:16' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:17') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:17' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:18') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:18' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:19') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:19' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:20') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:20' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:21') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:21' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:22') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:22' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:23') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:23' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:24') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:24' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:25') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:25' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:26') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:26' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:27') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:27' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:28') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:28' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:29') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:29' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:30') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:30' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:31') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:31' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:32') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:32' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:33') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:33' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:34') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:34' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:35') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:35' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:36') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:36' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:37') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:37' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:38') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:38' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:39') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:39' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:40') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:40' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:41') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:41' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:42') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:42' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:43') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:43' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:44') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:44' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:45') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:45' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:46') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:46' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:47') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:47' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:48') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:48' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:49') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:49' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:50') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:50' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:51') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:51' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:52') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:52' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:53') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:53' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:54') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:54' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:55') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:55' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:56') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:56' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:57') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:57' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:58') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:58' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:59') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:59' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:60') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:60' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:61') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:61' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:62') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:62' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:63') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:63' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:64') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:64' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:65') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:65' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:66') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:66' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:67') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:67' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:68') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:68' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:69') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:69' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:70') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:70' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:71') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:71' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:72') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:72' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:73') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:73' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:74') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:74' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:75') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:75' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:76') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:76' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:77') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:77' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:78') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:78' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:79') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:79' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:80') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:80' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:81') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:81' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:82') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:82' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:83') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:83' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:84') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:84' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:85') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:85' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:86') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:86' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:87') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:87' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:88') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:88' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:89') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:89' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:90') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:90' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:91') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:91' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:92') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:92' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:93') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:93' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:94') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:94' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:95') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:95' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:96') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:96' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:97') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:97' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
-                                                                    -> Limit: 10 row(s)
-                                                                        -> Filter: ((queuert_job.`status` = 'pending') and (queuert_job.type_name = 'idx:type:98') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
-                                                                            -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'idx:type:98' AND status = 'pending' AND NULL < status_ts <= '<timestamp>')
+-> Nested loop semijoin (FirstMatch)
+    -> Filter: ((l.type_name is not null) and (l.priority is not null))
+        -> Materialize table function
+    -> Filter: (l.priority = p.priority)
+        -> Covering index lookup on p using queuert_job_status_idx (type_name = l.type_name, status = 'pending', priority = l.priority)
+```
+
+3. `planPendingJobBatches:7`
+
+```
+-> Sort: n.priority DESC, n.type_name
+    -> Table scan on <temporary>
+        -> Aggregate using temporary table
+            -> Filter: (n.position < p.picked_jobs)
+                -> Inner hash join (n.type_name = p.type_name)
+                    -> Table scan on n
+                        -> Materialize CTE numbered_jobs if needed
+                            -> Window aggregate: row_number() OVER (PARTITION BY due_jobs.type_name ORDER BY due_jobs.priority desc,due_jobs.picked_ts )
+                                -> Sort: due_jobs.type_name, due_jobs.priority DESC, due_jobs.picked_ts
+                                    -> Table scan on due_jobs
+                                        -> Materialize union CTE due_jobs if needed
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:payment') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:payment') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:notify') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:notify') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                    -> Hash
+                        -> Table scan on p
+                            -> Materialize CTE picked_types
+                                -> Table scan on <temporary>
+                                    -> Aggregate using temporary table
+                                        -> Table scan on batch_heads
+                                            -> Materialize
+                                                -> Limit: 10 row(s)
+                                                    -> Sort: numbered_jobs.priority DESC, numbered_jobs.picked_ts, numbered_jobs.type_name, limit input to 10 row(s) per chunk
+                                                        -> Filter: ((numbered_jobs.position % numbered_jobs.batch_limit) = 0)
+                                                            -> Table scan on numbered_jobs
+                                                                -> Materialize CTE numbered_jobs if needed (query plan printed elsewhere)
+```
+
+4. `lockPendingJobs:1`
+
+```
+-> Limit: 10 row(s)
+    -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+```
+
+5. `claimJobs`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+```
+
+6. `readClaimedJobs`
+
+```
+-> Nested loop inner join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+-> Select #2 (subquery in projection; dependent)
+    -> Limit: 1 row(s)
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+```
+
+## startJobAttempts/priorities
+
+1. `lockLiveWorker`
+
+```
+-> Rows fetched before execution
+```
+
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 1 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 1 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
 ```
 
 3. `claimJobs`
@@ -1339,6 +1404,280 @@ Plans of every statement each query-performance case runs, at scale 100, without
 ```
 
 4. `readClaimedJobs`
+
+```
+-> Nested loop inner join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+-> Select #2 (subquery in projection; dependent)
+    -> Limit: 1 row(s)
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+```
+
+## startJobAttempts/prioritiesLimit100
+
+1. `lockLiveWorker`
+
+```
+-> Rows fetched before execution
+```
+
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 100 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+```
+
+3. `claimJobs`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+```
+
+4. `readClaimedJobs`
+
+```
+-> Nested loop inner join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+-> Select #2 (subquery in projection; dependent)
+    -> Limit: 1 row(s)
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+```
+
+## startJobAttempts/prioritiesBatchLimit10
+
+1. `lockLiveWorker`
+
+```
+-> Rows fetched before execution
+```
+
+2. `lockPendingJobsOfType`
+
+```
+-> Limit: 100 row(s)
+    -> Append
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+        -> Stream results
+            -> Limit: 100 row(s)
+                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+```
+
+3. `claimJobs`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+```
+
+4. `readClaimedJobs`
+
+```
+-> Nested loop inner join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+-> Select #2 (subquery in projection; dependent)
+    -> Limit: 1 row(s)
+        -> Covering index lookup on jb using PRIMARY (job_id = j.id)
+```
+
+## startJobAttempts/prioritiesBatch100
+
+1. `lockLiveWorker`
+
+```
+-> Rows fetched before execution
+```
+
+2. `readPresentLevels`
+
+```
+-> Nested loop semijoin (FirstMatch)
+    -> Filter: ((l.type_name is not null) and (l.priority is not null))
+        -> Materialize table function
+    -> Filter: (l.priority = p.priority)
+        -> Covering index lookup on p using queuert_job_status_idx (type_name = l.type_name, status = 'pending', priority = l.priority)
+```
+
+3. `planPendingJobBatches:10`
+
+```
+-> Sort: n.priority DESC, n.type_name
+    -> Table scan on <temporary>
+        -> Aggregate using temporary table
+            -> Filter: (n.position < p.picked_jobs)
+                -> Inner hash join (n.type_name = p.type_name)
+                    -> Table scan on n
+                        -> Materialize CTE numbered_jobs if needed
+                            -> Window aggregate: row_number() OVER (PARTITION BY due_jobs.type_name ORDER BY due_jobs.priority desc,due_jobs.picked_ts )
+                                -> Sort: due_jobs.type_name, due_jobs.priority DESC, due_jobs.picked_ts
+                                    -> Table scan on due_jobs
+                                        -> Materialize union CTE due_jobs if needed
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:priority') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:priority' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:payment') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:payment') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:notify') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                                            -> Limit: 10 row(s)
+                                                -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:notify') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                                                    -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                    -> Hash
+                        -> Table scan on p
+                            -> Materialize CTE picked_types
+                                -> Table scan on <temporary>
+                                    -> Aggregate using temporary table
+                                        -> Table scan on batch_heads
+                                            -> Materialize
+                                                -> Limit: 10 row(s)
+                                                    -> Sort: numbered_jobs.priority DESC, numbered_jobs.picked_ts, numbered_jobs.type_name, limit input to 10 row(s) per chunk
+                                                        -> Filter: ((numbered_jobs.position % numbered_jobs.batch_limit) = 0)
+                                                            -> Table scan on numbered_jobs
+                                                                -> Materialize CTE numbered_jobs if needed (query plan printed elsewhere)
+```
+
+4. `lockPendingJobs:1`
+
+```
+-> Limit: 10 row(s)
+    -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:pending:order') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+```
+
+5. `claimJobs`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+```
+
+6. `readClaimedJobs`
 
 ```
 -> Nested loop inner join
@@ -1406,11 +1745,107 @@ Plans of every statement each query-performance case runs, at scale 100, without
 
 ## getStartAttemptDelayMs/default
 
-No query plans.
+1. `getStartAttemptDelayMs:11`
+
+```
+-> Limit: 1 row(s)
+    -> Sort: delay_ms, limit input to 1 row(s) per chunk
+        -> Table scan on <union temporary>
+            -> Union all materialize
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 5 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 4 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 3 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 2 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 1 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -1 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -2 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -3 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -4 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -5 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 5) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 5 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 4) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 4 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 3) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 3 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 2) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 2 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 1) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 1 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(1))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -1 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(2))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -2 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(3))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -3 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(4))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -4 AND '<timestamp>' < status_ts)
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = <cache>(-(5))) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = -5 AND '<timestamp>' < status_ts)
+```
 
 ## getStartAttemptDelayMs/batch100
 
-No query plans.
+1. `readPresentLevels`
+
+```
+-> Nested loop semijoin (FirstMatch)
+    -> Filter: ((l.type_name is not null) and (l.priority is not null))
+        -> Materialize table function
+    -> Filter: (l.priority = p.priority)
+        -> Covering index lookup on p using queuert_job_status_idx (type_name = l.type_name, status = 'pending', priority = l.priority)
+```
+
+2. `getStartAttemptDelayMs:1`
+
+```
+-> Limit: 1 row(s)
+    -> Sort: delay_ms, limit input to 1 row(s) per chunk
+        -> Table scan on <union temporary>
+            -> Union all materialize
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts <= <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND NULL < status_ts <= '<timestamp>')
+                -> Limit: 1 row(s)
+                    -> Filter: ((queuert_job.priority = 0) and (queuert_job.`status` = 'pending') and (queuert_job.type_name = 'seed:throwaway:pending') and (queuert_job.status_ts > <cache>(utc_timestamp(6))))
+                        -> Covering index range scan on queuert_job using queuert_job_status_idx over (type_name = 'seed:throwaway:pending' AND status = 'pending' AND priority = 0 AND '<timestamp>' < status_ts)
+```
 
 ## rescheduleJobs/default
 
@@ -1474,6 +1909,66 @@ No query plans.
             -> Materialize table function
         -> Single-row index lookup on j using PRIMARY (id = d.id)
     -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+```
+
+## setChainPriorities/default
+
+1. `setChainPriorities`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.chain_id is not null)
+            -> Materialize table function
+        -> Index lookup on j using queuert_chain_index_idx (chain_id = d.chain_id)
+```
+
+2. `getChains`
+
+```
+-> Nested loop left join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Filter: (h.chain_index = 0)
+            -> Single-row index lookup on h using PRIMARY (id = d.id)
+    -> Filter: (t.id = (select #2))
+        -> Single-row index lookup on t using PRIMARY (id = (select #2))
+        -> Select #2 (subquery in condition; dependent)
+            -> Limit: 1 row(s)
+                -> Sort: tail_lookup.chain_index DESC, limit input to 1 row(s) per chunk
+                    -> Filter: (tail_lookup.chain_index > 0)
+                        -> Covering index lookup on tail_lookup using queuert_chain_index_idx (chain_id = h.id)
+```
+
+## setChainPriorities/batch100
+
+1. `setChainPriorities`
+
+```
+-> Update j (buffered)
+    -> Nested loop inner join
+        -> Filter: (d.chain_id is not null)
+            -> Materialize table function
+        -> Index lookup on j using queuert_chain_index_idx (chain_id = d.chain_id)
+```
+
+2. `getChains`
+
+```
+-> Nested loop left join
+    -> Nested loop inner join
+        -> Filter: (d.id is not null)
+            -> Materialize table function
+        -> Filter: (h.chain_index = 0)
+            -> Single-row index lookup on h using PRIMARY (id = d.id)
+    -> Filter: (t.id = (select #2))
+        -> Single-row index lookup on t using PRIMARY (id = (select #2))
+        -> Select #2 (subquery in condition; dependent)
+            -> Limit: 1 row(s)
+                -> Sort: tail_lookup.chain_index DESC, limit input to 1 row(s) per chunk
+                    -> Filter: (tail_lookup.chain_index > 0)
+                        -> Covering index lookup on tail_lookup using queuert_chain_index_idx (chain_id = h.id)
 ```
 
 ## deleteChains/default
@@ -3125,24 +3620,147 @@ No query plans.
 -> Select #2 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
-            -> Materialize
-                -> Limit: 10001 row(s)
-                    -> Filter: ((j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND NULL < status_ts < '<timestamp>')
--> Select #4 (subquery in projection; run only once)
+            -> Union all materialize
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 5) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 5 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 4) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 3) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 2) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 1) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 0) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -5 AND NULL < status_ts < '<timestamp>')
+-> Select #15 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
-            -> Materialize
-                -> Limit: 10001 row(s)
-                    -> Filter: ((j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND NULL < status_ts < '<timestamp>')
--> Select #6 (subquery in projection; run only once)
+            -> Union all materialize
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 5) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 5 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 4) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 3) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 2) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 1) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 0) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = 0 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = -1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = -2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = -3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = -4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:payment') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:payment' AND status = 'pending' AND priority = -5 AND NULL < status_ts < '<timestamp>')
+-> Select #28 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
-            -> Materialize
-                -> Limit: 10001 row(s)
-                    -> Filter: ((j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND NULL < status_ts < '<timestamp>')
+            -> Union all materialize
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 5) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 5 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 4) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 3) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 2) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 1) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = 0) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = 0 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = -1 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = -2 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = -3 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = -4 AND NULL < status_ts < '<timestamp>')
+                -> Limit table size: 10001 row(s)
+                    -> Limit: 10001 row(s)
+                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:notify') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:notify' AND status = 'pending' AND priority = -5 AND NULL < status_ts < '<timestamp>')
 ```
 
 ## countJobs/batch100
@@ -5206,10 +5824,39 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 5) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 4) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 3) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 2) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 1) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 0) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(1)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(2)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(3)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(4)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/pending/fromTo
@@ -5217,10 +5864,50 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND '<timestamp>' <= status_ts < '<timestamp>') (reverse), with index condition: ((j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 5 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 4 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 2 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 1 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -1 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -2 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -3 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -4 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -5 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/pending/orderByCreatedAt
@@ -5240,19 +5927,88 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 3 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 3 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 3 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 5) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 4) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 3) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 2) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 1) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = 0) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(1)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(2)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(3)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(4)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:pending:order', status = 'pending', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 2. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse), with index condition: ((j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = 0 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'pending') and (j.type_name = 'seed:pending:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:pending:order' AND status = 'pending' AND priority = -5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/blocked/default
@@ -5260,10 +6016,39 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 5) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 4) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 3) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 2) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 1) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 0) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(1)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(2)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(3)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(4)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/blocked/fromTo
@@ -5271,10 +6056,50 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND '<timestamp>' <= status_ts < '<timestamp>') (reverse), with index condition: ((j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 5 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 4 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 3 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 2 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 1 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 0 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -1 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -2 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -3 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -4 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and (j.status_ts >= TIMESTAMP'<timestamp>') and (j.status_ts < TIMESTAMP'<timestamp>'))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -5 AND '<timestamp>' <= status_ts < '<timestamp>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/blocked/orderByCreatedAt
@@ -5285,7 +6110,7 @@ No query plans.
 -> Limit: 21 row(s)
     -> Nested loop inner join
         -> Filter: (j.`status` = 'blocked')
-            -> Index lookup on j using queuert_job_idx (type_name = 'seed:blocked:fanin:1') (reverse)
+            -> Index range scan on j using queuert_job_idx over (type_name = 'seed:blocked:fanin:1') (reverse), with index condition: (j.type_name = 'seed:blocked:fanin:1')
         -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
@@ -5294,19 +6119,88 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 3 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 3 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 3 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 5) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 4) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 3) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 2) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 1) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = 0) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(1)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(2)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(3)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(4)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:blocked:fanin:1', status = 'blocked', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 2. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse), with index condition: ((j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 0 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = 0 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'blocked') and (j.type_name = 'seed:blocked:fanin:1') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:blocked:fanin:1' AND status = 'blocked' AND priority = -5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/running/default
@@ -5314,10 +6208,39 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 5) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 4) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 3) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 2) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 1) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 0) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(1)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(2)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(3)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(4)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/running/orderByCreatedAt
@@ -5337,19 +6260,88 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 3 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 3 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 3 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 5) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 4) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 3) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 2) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 1) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = 0) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(1)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(2)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(3)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(4)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:running:order', status = 'running', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 2. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse), with index condition: ((j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = 0 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = 0 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = -1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = -1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = -2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = -2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = -3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = -3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = -4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = -4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'running') and (j.type_name = 'seed:running:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:running:order' AND status = 'running' AND priority = -5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:running:order' AND status = 'running' AND priority = -5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/completed/default
@@ -5357,10 +6349,39 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 5) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 4) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 3) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 2) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 1) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 0) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(1)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(2)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(3)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(4)) (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/completed/orderByCreatedAt
@@ -5371,7 +6392,7 @@ No query plans.
 -> Limit: 21 row(s)
     -> Nested loop inner join
         -> Filter: (j.`status` = 'completed')
-            -> Index range scan on j using queuert_job_idx over (type_name = 'seed:completed:order') (reverse), with index condition: (j.type_name = 'seed:completed:order')
+            -> Index lookup on j using queuert_job_idx (type_name = 'seed:completed:order') (reverse)
         -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
@@ -5380,19 +6401,88 @@ No query plans.
 1. `dynamic`
 
 ```
--> Limit: 3 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed') (reverse)
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 3 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 3 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 5) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 4) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 3) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 2) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 1) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = 0) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(1)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(2)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(3)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(4)) (reverse)
+                                    -> Limit: 3 row(s)
+                                        -> Covering index lookup on j using queuert_job_status_idx (type_name = 'seed:completed:order', status = 'completed', priority = -(5)) (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 2. `dynamic`
 
 ```
--> Limit: 21 row(s)
+-> Nested loop inner join
     -> Nested loop inner join
-        -> Index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse), with index condition: ((j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
-        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+        -> Sort: d.status_ts DESC, d.id DESC
+            -> Table scan on d
+                -> Materialize
+                    -> Limit: 21 row(s)
+                        -> Sort: status_ts DESC, id DESC, limit input to 21 row(s) per chunk
+                            -> Table scan on <union temporary>
+                                -> Union all materialize
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 5) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 4) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 3) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 2) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 1) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = 0) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 0 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = 0 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(1))) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -1 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -1 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(2))) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -2 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -2 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(3))) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -3 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -3 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(4))) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -4 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -4 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+                                    -> Limit: 21 row(s)
+                                        -> Filter: ((j.priority = <cache>(-(5))) and (j.`status` = 'completed') and (j.type_name = 'seed:completed:order') and ((j.status_ts < TIMESTAMP'<timestamp>') or ((j.status_ts = TIMESTAMP'<timestamp>') and (j.id < '<uuid>'))))
+                                            -> Covering index range scan on j using queuert_job_status_idx over (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -5 AND NULL < status_ts < '<timestamp>') OR (type_name = 'seed:completed:order' AND status = 'completed' AND priority = -5 AND status_ts = '<timestamp>' AND id < '<uuid>') (reverse)
+        -> Single-row index lookup on j using PRIMARY (id = d.id)
+    -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 
 ## listJobs/failing/default
@@ -5427,7 +6517,7 @@ No query plans.
 -> Limit: 21 row(s)
     -> Nested loop inner join
         -> Filter: ((j.`status` = 'pending') and (j.consecutive_failures >= 1))
-            -> Index range scan on j using queuert_job_idx over (type_name = 'seed:retried') (reverse), with index condition: (j.type_name = 'seed:retried')
+            -> Index lookup on j using queuert_job_idx (type_name = 'seed:retried') (reverse)
         -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
 ```
 

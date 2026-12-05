@@ -208,12 +208,12 @@ export const createMysqlStateProviderConformanceContext = ({
     },
     withWritesFenced: async (fn) => {
       await migrate();
-      await executeStatements([`DROP TABLE ${tables}schema_fence_v2`]);
+      await executeStatements([`DROP TABLE ${tables}schema_fence_v3`]);
       try {
         return await fn();
       } finally {
         await executeStatements([
-          `CREATE TABLE ${tables}schema_fence_v2 (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB`,
+          `CREATE TABLE ${tables}schema_fence_v3 (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB`,
         ]);
       }
     },

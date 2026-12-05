@@ -24,6 +24,7 @@ const spiedMethods = [
   "continueJobs",
   "completeJobs",
   "rescheduleJobs",
+  "setChainPriorities",
   "deleteChains",
   "startJobAttempts",
   "getStartAttemptDelayMs",

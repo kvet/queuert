@@ -24,6 +24,7 @@ import {
 } from "../entities/job.ts";
 import type { JobRef } from "../entities/job.types.ts";
 import type { OrderDirection, Page } from "../entities/pagination.ts";
+import { type ChainPriority, assertChainPriority } from "../entities/priority.ts";
 import { type Worker, type WorkerFilter, mapStateWorkerToWorker } from "../entities/worker.ts";
 import {
   ChainsNotFoundError,
@@ -196,7 +197,7 @@ type CreateChainsResult<
  * The public API for managing chains. Created via {@link createClient}.
  *
  * Methods are split into four categories:
- * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, MySQL/MariaDB, SQLite, Redis), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
+ * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, MySQL/MariaDB, SQLite, Redis), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
  * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
  * - **Registry** — `describeJobTypes`. Reads the client's job types, not the state, and takes no transaction context.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
@@ -272,6 +273,7 @@ export type Client<
    * @throws {@link JobTypeValidationError} if the job type rejects the entry, input, or blockers.
    * @throws {@link UnknownJobTypeError} if a merged registry owns no slice for the job type.
    * @throws TypeError if `deduplication.scope` is missing or not `"running"` / `"any"`.
+   * @throws RangeError if `priority` is not an integer from -5 to 5.
    * @throws The state adapter's own error (e.g. a unique-constraint violation) if a caller-supplied `id` is already taken.
    */
   createChain: <TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions>>(
@@ -296,6 +298,7 @@ export type Client<
    * @throws {@link JobsTypeValidationError} (listing every offending item) if a job type rejects an item's entry, input, or blockers.
    * @throws {@link UnknownJobTypesError} (listing every offending item) if a merged registry owns no slice for an item's type.
    * @throws TypeError if `deduplication.scope` is missing or not `"running"` / `"any"`.
+   * @throws RangeError if `priority` is not an integer from -5 to 5.
    * @throws The state adapter's own error (e.g. a unique-constraint violation) if a caller-supplied `id` is already taken.
    */
   createChains: <const TChains extends readonly NewChain<TJobId, TJobTypeDefinitions>[]>(
@@ -341,6 +344,47 @@ export type Client<
       ids: TJobId[];
     } & GetStateAdapterTxContext<TStateAdapter>,
   ) => ModeResult<TMode, ResolvedChain<TJobId, TJobTypeDefinitions, TEntryName>[]>;
+
+  /**
+   * Set a chain's priority, an integer from -5 to 5, on every job of the chain. Its pending jobs
+   * are claimed in their new order from the next claim on. Locks the chain's head and tail jobs
+   * first, as `getChainTailJob` with `lock: "exclusive"` does, so a continuation created at the
+   * same time gets the new priority too.
+   *
+   * @throws {@link ChainNotFoundError} if the chain does not exist.
+   * @throws {@link ChainTypeMismatchError} if `typeName` is provided and does not match.
+   * @throws RangeError if `priority` is not an integer from -5 to 5.
+   */
+  setChainPriority: <
+    TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+      JobTypeEntryNames<TJobTypeDefinitions>,
+  >(
+    options: {
+      id: TJobId;
+      typeName?: TChainTypeName;
+      priority: ChainPriority;
+    } & GetStateAdapterTxContext<TStateAdapter>,
+  ) => ModeResult<TMode, ResolvedChain<TJobId, TJobTypeDefinitions, TChainTypeName>>;
+
+  /**
+   * Set the priority of several chains, each an integer from -5 to 5, on every job of each chain,
+   * and return the chains in input order. Their pending jobs are claimed in their new order from
+   * the next claim on. Locks the chains' head and tail jobs first, as `getChainTailJobs` with
+   * `lock: "exclusive"` does, so a continuation created at the same time gets the new priority too.
+   *
+   * @throws {@link ChainsNotFoundError} (listing every missing id) if any chain does not exist.
+   * @throws {@link ChainsTypeMismatchError} (listing every offending id) if any item's `typeName` is provided and does not match.
+   * @throws RangeError if any `priority` is not an integer from -5 to 5.
+   * @throws TypeError if two items name the same chain.
+   */
+  setChainPriorities: <
+    TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+      JobTypeEntryNames<TJobTypeDefinitions>,
+  >(
+    options: {
+      items: { id: TJobId; typeName?: TChainTypeName; priority: ChainPriority }[];
+    } & GetStateAdapterTxContext<TStateAdapter>,
+  ) => ModeResult<TMode, ResolvedChain<TJobId, TJobTypeDefinitions, TChainTypeName>[]>;
 
   /**
    * Apply one outcome to a job, the same outcomes an attempt handler's `applyJobOutcome` takes:
@@ -823,11 +867,12 @@ export const createClient = <
       runInMode(
         helpers,
         syncAsync(function* () {
-          const { input, id, typeName, deduplication, schedule, blockers, ...rest } = options;
+          const { input, id, typeName, deduplication, priority, schedule, blockers, ...rest } =
+            options;
           const txCtx = requireTxCtx(helpers.stateAdapter, rest, "createChain");
           try {
             const [result] = yield* runCreateChains.steps(helpers, {
-              chains: [{ typeName, id, input, deduplication, schedule, blockers }],
+              chains: [{ typeName, id, input, deduplication, priority, schedule, blockers }],
               txCtx,
             });
             return result as ResolvedChain<TJobId, TJobTypeDefinitions, TChainTypeName> & {
@@ -902,6 +947,91 @@ export const createClient = <
               >,
           );
           return deletedChains;
+        }),
+      ),
+
+    setChainPriority: <
+      TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+        JobTypeEntryNames<TJobTypeDefinitions>,
+    >(
+      options: {
+        id: TJobId;
+        typeName?: TChainTypeName;
+        priority: ChainPriority;
+      } & GetStateAdapterTxContext<TStateAdapter>,
+    ) =>
+      runInMode(
+        helpers,
+        syncAsync(function* () {
+          const { id, typeName, priority, ...rest } = options;
+          try {
+            const [chain] = yield* step(
+              client.setChainPriorities<TChainTypeName>({
+                ...(rest as GetStateAdapterTxContext<TStateAdapter>),
+                items: [{ id, typeName, priority }],
+              }),
+            );
+            return chain;
+          } catch (error) {
+            throw toSingleChainError(error);
+          }
+        }),
+      ),
+
+    setChainPriorities: <
+      TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+        JobTypeEntryNames<TJobTypeDefinitions>,
+    >(
+      options: {
+        items: { id: TJobId; typeName?: TChainTypeName; priority: ChainPriority }[];
+      } & GetStateAdapterTxContext<TStateAdapter>,
+    ) =>
+      runInMode(
+        helpers,
+        syncAsync(function* () {
+          const {
+            items,
+            ...rest
+          }: { items: { id: TJobId; typeName?: string; priority: ChainPriority }[] } = options;
+          for (const { priority } of items) assertChainPriority(priority);
+          const chainIds = items.map(({ id }) => id);
+          const repeated = chainIds.filter((id, index) => chainIds.indexOf(id) !== index);
+          if (repeated.length > 0) {
+            throw new TypeError(
+              `Chains named more than once: ${[...new Set(repeated)].join(", ")}`,
+            );
+          }
+          const txCtx = requireTxCtx(helpers.stateAdapter, rest, "setChainPriorities");
+          if (items.length === 0) {
+            return [] as ResolvedChain<TJobId, TJobTypeDefinitions, TChainTypeName>[];
+          }
+          const locked = (yield* step(
+            helpers.stateAdapter.getChainTails({ txCtx, chainIds, lock: "exclusive" }),
+          )).map((tail) => tail?.chain);
+          const missing = chainIds.filter((_, index) => locked[index] === undefined);
+          if (missing.length > 0) {
+            throw new ChainsNotFoundError(`Chains not found: ${missing.join(", ")}`, {
+              chainIds: missing,
+            });
+          }
+          assertChainsTypeName(locked, {
+            chainIds,
+            typeNames: items.map(({ typeName }) => typeName),
+          });
+          const updated = yield* step(
+            helpers.stateAdapter.setChainPriorities({
+              txCtx,
+              chains: items.map(({ id, priority }) => ({ chainId: id, priority })),
+            }),
+          );
+          return updated.map(
+            (stateChain) =>
+              mapStateChainToChain(stateChain!, helpers.jobTypes) as ResolvedChain<
+                TJobId,
+                TJobTypeDefinitions,
+                TChainTypeName
+              >,
+          );
         }),
       ),
 

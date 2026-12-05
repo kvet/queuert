@@ -403,11 +403,11 @@ export const createPgStateProviderConformanceContext = ({
     },
     withWritesFenced: async (fn) => {
       await migrate();
-      await executeDdl(`DROP TABLE ${tables}schema_fence_v2`);
+      await executeDdl(`DROP TABLE ${tables}schema_fence_v3`);
       try {
         return await fn();
       } finally {
-        await executeDdl(`CREATE TABLE ${tables}schema_fence_v2 (id integer PRIMARY KEY)`);
+        await executeDdl(`CREATE TABLE ${tables}schema_fence_v3 (id integer PRIMARY KEY)`);
       }
     },
   };

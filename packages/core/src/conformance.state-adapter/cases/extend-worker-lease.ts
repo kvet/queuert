@@ -225,6 +225,7 @@ export const extendWorkerLeaseConcurrentTransactionsGroup: ConformanceGroup<Stat
                   id: stateAdapter.config.generateJobId(),
                   typeName: "lease-open-claim",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -283,6 +284,7 @@ export const extendWorkerLeaseConcurrentTransactionsGroup: ConformanceGroup<Stat
                 id: stateAdapter.config.generateJobId(),
                 typeName: "lease-contention",
                 input: null,
+                priority: 0,
               })),
             }),
           );

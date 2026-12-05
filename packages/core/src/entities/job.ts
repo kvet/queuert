@@ -15,6 +15,7 @@ export const mapStateJobToJob = (
     id: stateJob.id,
     chainId: stateJob.chainId,
     chainTypeName: stateJob.chain.typeName,
+    chainPriority: stateJob.priority,
     chainIndex: stateJob.chainIndex,
     typeName: stateJob.typeName,
     input: jobTypes.decodeInput(stateJob.typeName, stateJob.input),

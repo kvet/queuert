@@ -287,7 +287,7 @@ CREATE BLOOM FILTER
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 ```
 
@@ -310,7 +310,7 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 ```
 
@@ -321,7 +321,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 ```
 
@@ -344,7 +344,7 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 ```
 
@@ -355,7 +355,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH p USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
 ```
@@ -365,7 +365,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 2
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -393,7 +393,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH p USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
 ```
@@ -403,7 +403,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 2
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -431,7 +431,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH h EXISTS USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -456,7 +456,7 @@ LIST SUBQUERY 4
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SCALAR SUBQUERY 5
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
 CREATE BLOOM FILTER
@@ -486,7 +486,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH h EXISTS USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -511,7 +511,7 @@ LIST SUBQUERY 4
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SCALAR SUBQUERY 5
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
 CREATE BLOOM FILTER
@@ -596,7 +596,7 @@ SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 1
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 2
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
@@ -628,7 +628,7 @@ SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 1
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 2
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
@@ -650,7 +650,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 1
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## startWorker/batch100
@@ -660,7 +660,7 @@ SCAN queuert_schema_fence_v2
 ```
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 1
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## extendWorkerLease/default
@@ -670,7 +670,7 @@ SCAN queuert_schema_fence_v2
 ```
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
 SCALAR SUBQUERY 1
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## stopWorker/default
@@ -680,7 +680,7 @@ SCAN queuert_schema_fence_v2
 ```
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
 SCALAR SUBQUERY 1
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## startJobAttempts/default
@@ -689,34 +689,34 @@ SCAN queuert_schema_fence_v2
 
 ```
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 5
+LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-15)
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED LIST SUBQUERY 1
-SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-15)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
-USE TEMP B-TREE FOR GROUP BY
 USE TEMP B-TREE FOR ORDER BY
 SCAN b
-BLOOM FILTER ON c (batch_index=? AND type_name=?)
-SEARCH c USING AUTOMATIC COVERING INDEX (batch_index=? AND type_name=?)
-SCALAR SUBQUERY 4
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
-SCALAR SUBQUERY 6
-SCAN queuert_schema_fence_v2
-CORRELATED SCALAR SUBQUERY 7
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 8
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 11
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 12
@@ -724,6 +724,14 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -733,34 +741,34 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 
 ```
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 5
+LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-15)
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED LIST SUBQUERY 1
-SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-15)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
-USE TEMP B-TREE FOR GROUP BY
 USE TEMP B-TREE FOR ORDER BY
 SCAN b
-BLOOM FILTER ON c (batch_index=? AND type_name=?)
-SEARCH c USING AUTOMATIC COVERING INDEX (batch_index=? AND type_name=?)
-SCALAR SUBQUERY 4
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
-SCALAR SUBQUERY 6
-SCAN queuert_schema_fence_v2
-CORRELATED SCALAR SUBQUERY 7
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 8
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 11
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 12
@@ -768,6 +776,14 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -777,34 +793,34 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 
 ```
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 5
+LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-15)
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED LIST SUBQUERY 1
-SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-15)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
-USE TEMP B-TREE FOR GROUP BY
 USE TEMP B-TREE FOR ORDER BY
 SCAN b
-BLOOM FILTER ON c (batch_index=? AND type_name=?)
-SEARCH c USING AUTOMATIC COVERING INDEX (batch_index=? AND type_name=?)
-SCALAR SUBQUERY 4
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
-SCALAR SUBQUERY 6
-SCAN queuert_schema_fence_v2
-CORRELATED SCALAR SUBQUERY 7
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 8
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 11
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 12
@@ -812,6 +828,14 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -821,34 +845,34 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 
 ```
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 5
+LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-15)
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED LIST SUBQUERY 1
-SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-15)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
-USE TEMP B-TREE FOR GROUP BY
 USE TEMP B-TREE FOR ORDER BY
 SCAN b
-BLOOM FILTER ON c (batch_index=? AND type_name=?)
-SEARCH c USING AUTOMATIC COVERING INDEX (batch_index=? AND type_name=?)
-SCALAR SUBQUERY 4
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
 SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
-SCALAR SUBQUERY 6
-SCAN queuert_schema_fence_v2
-CORRELATED SCALAR SUBQUERY 7
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 8
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 11
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 12
@@ -856,6 +880,222 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
+## startJobAttempts/priorities
+
+1. `startJobAttempts`
+
+```
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 9
+MATERIALIZE candidate_jobs
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
+SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-19)
+MATERIALIZE acquired_batches
+SCAN candidate_jobs
+USE TEMP B-TREE FOR ORDER BY
+SCAN b
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
+SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 11
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 13
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
+## startJobAttempts/prioritiesLimit100
+
+1. `startJobAttempts`
+
+```
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 9
+MATERIALIZE candidate_jobs
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
+SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-19)
+MATERIALIZE acquired_batches
+SCAN candidate_jobs
+USE TEMP B-TREE FOR ORDER BY
+SCAN b
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
+SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 11
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 13
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
+## startJobAttempts/prioritiesBatchLimit10
+
+1. `startJobAttempts`
+
+```
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 9
+MATERIALIZE candidate_jobs
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
+SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-19)
+MATERIALIZE acquired_batches
+SCAN candidate_jobs
+USE TEMP B-TREE FOR ORDER BY
+SCAN b
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
+SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 11
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 13
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
+## startJobAttempts/prioritiesBatch100
+
+1. `startJobAttempts`
+
+```
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 9
+MATERIALIZE candidate_jobs
+CO-ROUTINE (subquery-19)
+MATERIALIZE pending_levels
+SETUP
+SCAN t VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+RECURSIVE STEP
+SCAN l
+CORRELATED SCALAR SUBQUERY 3
+SEARCH p USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority<?)
+SCAN l
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED LIST SUBQUERY 5
+SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-19)
+MATERIALIZE acquired_batches
+SCAN candidate_jobs
+USE TEMP B-TREE FOR ORDER BY
+SCAN b
+BLOOM FILTER ON c (type_name=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (type_name=?)
+SCALAR SUBQUERY 8
+SEARCH queuert_worker USING INDEX sqlite_autoindex_queuert_worker_1 (id=?)
+SCALAR SUBQUERY 10
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 11
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 13
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 14
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 15
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 18
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -872,16 +1112,16 @@ SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SCAN targets
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 RIGHT
 SCAN targets
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 SCAN ids
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 5
 BLOOM FILTER ON tg (job_id=?)
@@ -940,16 +1180,16 @@ SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SCAN targets
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 RIGHT
 SCAN targets
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
 SCAN ids
 SCALAR SUBQUERY 10
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 5
 BLOOM FILTER ON tg (job_id=?)
@@ -1000,10 +1240,10 @@ SEARCH tg USING AUTOMATIC COVERING INDEX (chain_id=?)
 1. `getStartAttemptDelayMs`
 
 ```
-SEARCH job USING COVERING INDEX queuert_job_pending_idx (type_name=?)
-LIST SUBQUERY 1
-SCAN json_each VIRTUAL TABLE INDEX 1:
-USE TEMP B-TREE FOR ORDER BY
+SEARCH t VIRTUAL TABLE INDEX 1:
+SEARCH l VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH job USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
 ```
 
 ## getStartAttemptDelayMs/batch100
@@ -1011,10 +1251,10 @@ USE TEMP B-TREE FOR ORDER BY
 1. `getStartAttemptDelayMs`
 
 ```
-SEARCH job USING COVERING INDEX queuert_job_pending_idx (type_name=?)
-LIST SUBQUERY 1
-SCAN json_each VIRTUAL TABLE INDEX 1:
-USE TEMP B-TREE FOR ORDER BY
+SEARCH t VIRTUAL TABLE INDEX 1:
+SEARCH l VIRTUAL TABLE INDEX 1:
+CORRELATED SCALAR SUBQUERY 1
+SEARCH job USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
 ```
 
 ## rescheduleJobs/default
@@ -1024,7 +1264,7 @@ USE TEMP B-TREE FOR ORDER BY
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 3
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -1049,7 +1289,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 3
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -1065,6 +1305,68 @@ CORRELATED SCALAR SUBQUERY 8
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+## setChainPriorities/default
+
+1. `setChainPriorities`
+
+```
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+UNION ALL
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
+SCAN queuert_schema_fence_v3
+SEARCH t USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+2. `getChainsByChainIds`
+
+```
+SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 1
+SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+```
+
+## setChainPriorities/batch100
+
+1. `setChainPriorities`
+
+```
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+UNION ALL
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
+SCAN queuert_schema_fence_v3
+SEARCH t USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+2. `getChainsByChainIds`
+
+```
+SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 1
+SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 ```
 
 ## deleteChains/default
@@ -1108,7 +1410,7 @@ SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CREATE BLOOM FILTER
 SCALAR SUBQUERY 9
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 8
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
 LIST SUBQUERY 7
@@ -1139,7 +1441,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 4
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 4. `deleteChains`
@@ -1155,7 +1457,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## deleteChains/multiJob
@@ -1199,7 +1501,7 @@ SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CREATE BLOOM FILTER
 SCALAR SUBQUERY 9
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 8
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
 LIST SUBQUERY 7
@@ -1230,7 +1532,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 4
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 4. `deleteChains`
@@ -1246,7 +1548,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## deleteChains/batch100
@@ -1290,7 +1592,7 @@ SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CREATE BLOOM FILTER
 SCALAR SUBQUERY 9
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 CORRELATED SCALAR SUBQUERY 8
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
 LIST SUBQUERY 7
@@ -1321,7 +1623,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 4
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 4. `deleteChains`
@@ -1337,7 +1639,7 @@ LIST SUBQUERY 2
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v2
+SCAN queuert_schema_fence_v3
 ```
 
 ## getChainTypeNames/default
@@ -1442,7 +1744,7 @@ SCAN (subquery-7)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
+SEARCH head_job USING INDEX queuert_job_idx (type_name=?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
@@ -2352,18 +2654,150 @@ SCAN (subquery-7)
 
 ```
 SCAN CONSTANT ROW
-SCALAR SUBQUERY 2
+SCALAR SUBQUERY 23
+CO-ROUTINE (subquery-22)
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
 CO-ROUTINE (subquery-1)
-SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 SCAN (subquery-1)
-SCALAR SUBQUERY 4
+UNION ALL
 CO-ROUTINE (subquery-3)
-SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 SCAN (subquery-3)
-SCALAR SUBQUERY 6
+UNION ALL
 CO-ROUTINE (subquery-5)
-SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at<?)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 SCAN (subquery-5)
+UNION ALL
+CO-ROUTINE (subquery-7)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-7)
+UNION ALL
+CO-ROUTINE (subquery-9)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-9)
+UNION ALL
+CO-ROUTINE (subquery-11)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-11)
+UNION ALL
+CO-ROUTINE (subquery-13)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-13)
+UNION ALL
+CO-ROUTINE (subquery-15)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-15)
+UNION ALL
+CO-ROUTINE (subquery-17)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-17)
+UNION ALL
+CO-ROUTINE (subquery-19)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-19)
+UNION ALL
+CO-ROUTINE (subquery-21)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-21)
+SCAN (subquery-22)
+SCALAR SUBQUERY 46
+CO-ROUTINE (subquery-45)
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+CO-ROUTINE (subquery-24)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-24)
+UNION ALL
+CO-ROUTINE (subquery-26)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-26)
+UNION ALL
+CO-ROUTINE (subquery-28)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-28)
+UNION ALL
+CO-ROUTINE (subquery-30)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-30)
+UNION ALL
+CO-ROUTINE (subquery-32)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-32)
+UNION ALL
+CO-ROUTINE (subquery-34)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-34)
+UNION ALL
+CO-ROUTINE (subquery-36)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-36)
+UNION ALL
+CO-ROUTINE (subquery-38)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-38)
+UNION ALL
+CO-ROUTINE (subquery-40)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-40)
+UNION ALL
+CO-ROUTINE (subquery-42)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-42)
+UNION ALL
+CO-ROUTINE (subquery-44)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-44)
+SCAN (subquery-45)
+SCALAR SUBQUERY 69
+CO-ROUTINE (subquery-68)
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+CO-ROUTINE (subquery-47)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-47)
+UNION ALL
+CO-ROUTINE (subquery-49)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-49)
+UNION ALL
+CO-ROUTINE (subquery-51)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-51)
+UNION ALL
+CO-ROUTINE (subquery-53)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-53)
+UNION ALL
+CO-ROUTINE (subquery-55)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-55)
+UNION ALL
+CO-ROUTINE (subquery-57)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-57)
+UNION ALL
+CO-ROUTINE (subquery-59)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-59)
+UNION ALL
+CO-ROUTINE (subquery-61)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-61)
+UNION ALL
+CO-ROUTINE (subquery-63)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-63)
+UNION ALL
+CO-ROUTINE (subquery-65)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-65)
+UNION ALL
+CO-ROUTINE (subquery-67)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
+SCAN (subquery-67)
+SCAN (subquery-68)
 ```
 
 ## countJobs/batch100
@@ -2374,7 +2808,7 @@ SCAN (subquery-5)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=?)
+SEARCH j USING INDEX queuert_job_idx (type_name=?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
@@ -4182,8 +4616,10 @@ SCAN (subquery-199)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4194,8 +4630,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=? AND created_at>? AND created_at<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4206,8 +4644,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4216,8 +4656,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4228,8 +4670,91 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
-SEARCH j USING INDEX queuert_job_pending_idx (type_name=?)
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-1)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-3)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-3)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-5)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-5)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-7)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-7)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-9)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-9)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-11)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-11)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-13)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-13)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-15)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-15)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-17)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-17)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-19)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-19)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-21)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-21)
+USE TEMP B-TREE FOR ORDER BY
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4240,8 +4765,91 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
-SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND scheduled_at>? AND scheduled_at<?)
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-1)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-3)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-3)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-5)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-5)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-7)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-7)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-9)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-9)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-11)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-11)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-13)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-13)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-15)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-15)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-17)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-17)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-19)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-19)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-21)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at>? AND scheduled_at<?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-21)
+USE TEMP B-TREE FOR ORDER BY
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4252,8 +4860,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4264,8 +4874,91 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
-SEARCH j USING INDEX queuert_job_pending_idx (type_name=?)
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-1)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-3)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-3)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-5)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-5)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-7)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-7)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-9)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-9)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-11)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-11)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-13)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-13)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-15)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-15)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-17)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-17)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-19)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-19)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-21)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-21)
+USE TEMP B-TREE FOR ORDER BY
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4274,8 +4967,91 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
-SEARCH j USING INDEX queuert_job_pending_idx (type_name=?)
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-1)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-3)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-3)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-5)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-5)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-7)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-7)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-9)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-9)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-11)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-11)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-13)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-13)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-15)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-15)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION ALL)
+LEFT
+MERGE (UNION ALL)
+LEFT
+CO-ROUTINE (subquery-17)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-17)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-19)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-19)
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+CO-ROUTINE (subquery-21)
+SEARCH j USING INDEX queuert_job_pending_idx (type_name=? AND priority=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-21)
+USE TEMP B-TREE FOR ORDER BY
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4286,8 +5062,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_blocked_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4298,8 +5076,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_blocked_idx (type_name=? AND scheduled_at>? AND scheduled_at<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4310,8 +5090,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4322,8 +5104,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_blocked_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4332,8 +5116,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_blocked_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4344,8 +5130,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4356,8 +5144,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4368,8 +5158,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4378,8 +5170,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4390,8 +5184,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4402,8 +5198,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4414,8 +5212,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4424,8 +5224,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4436,8 +5238,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_failing_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4448,8 +5252,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_failing_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4460,8 +5266,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_failing_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
@@ -4472,8 +5280,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 CO-ROUTINE j
+CO-ROUTINE (subquery-1)
 SEARCH j USING INDEX queuert_job_running_idx (type_name=?)
 USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-1)
 SCAN j
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```

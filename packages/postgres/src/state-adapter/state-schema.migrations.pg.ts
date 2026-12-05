@@ -622,6 +622,117 @@ DROP TABLE IF EXISTS {{schema}}.{{table_prefix}}schema_fence_v1`),
         throw new Error("The Queuert schema cannot be reverted.");
       },
     },
+    {
+      name: "003_schema_v3",
+      type: "non-transactional",
+      up: async ({ assertLockHeld }) => {
+        await withRetry(
+          async () => {
+            assertLockHeld();
+            await stateProvider.withTransaction(async (txCtx) => {
+              for (const statement of [
+                sql(/* sql */ `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`),
+                sql(/* sql */ `SET LOCAL lock_timeout = '5000ms'`),
+                sql(/* sql */ `
+ALTER TABLE {{schema}}.{{table_prefix}}job
+  ADD COLUMN IF NOT EXISTS priority smallint NOT NULL DEFAULT 0`),
+                sql(/* sql */ `
+CREATE TABLE IF NOT EXISTS {{schema}}.{{table_prefix}}schema_fence_v3 (id integer PRIMARY KEY)`),
+                sql(/* sql */ `
+DROP TABLE IF EXISTS {{schema}}.{{table_prefix}}schema_fence_v2`),
+              ]) {
+                await execute(txCtx, statement);
+              }
+            });
+          },
+          LOCK_RETRY,
+          isLockConflict,
+        );
+
+        const [{ rebuilt }] = await exec({
+          sql: applyTemplate(
+            sql(
+              /* sql */ `
+SELECT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_index i
+  JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+  WHERE i.indexrelid = to_regclass('{{schema}}.{{table_prefix}}job_pending_idx')
+    AND a.attname = 'priority'
+) AS rebuilt`,
+              { columns: { rebuilt: t.boolean() } },
+            ),
+          ),
+        });
+        if (!rebuilt) {
+          const [{ invalid }] = await exec({
+            sql: applyTemplate(
+              sql(
+                /* sql */ `
+SELECT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_index
+  WHERE indexrelid = to_regclass('{{schema}}.{{table_prefix}}job_pending_v3_idx')
+    AND NOT indisvalid
+) AS invalid`,
+                { columns: { invalid: t.boolean() } },
+              ),
+            ),
+          });
+          assertLockHeld();
+          if (invalid) {
+            await execute(
+              undefined,
+              sql(
+                /* sql */ `DROP INDEX CONCURRENTLY {{schema}}.{{table_prefix}}job_pending_v3_idx`,
+              ),
+            );
+          }
+          assertLockHeld();
+          await execute(
+            undefined,
+            sql(/* sql */ `
+CREATE INDEX CONCURRENTLY IF NOT EXISTS {{table_prefix}}job_pending_v3_idx
+ON {{schema}}.{{table_prefix}}job (type_name, priority, scheduled_at) WHERE status = 'pending'`),
+          );
+        }
+        const [{ staged }] = await exec({
+          sql: applyTemplate(
+            sql(
+              /* sql */ `
+SELECT to_regclass('{{schema}}.{{table_prefix}}job_pending_v3_idx') IS NOT NULL AS staged`,
+              { columns: { staged: t.boolean() } },
+            ),
+          ),
+        });
+        if (staged) {
+          assertLockHeld();
+          await execute(
+            undefined,
+            sql(
+              /* sql */ `DROP INDEX CONCURRENTLY IF EXISTS {{schema}}.{{table_prefix}}job_pending_idx`,
+            ),
+          );
+          await withRetry(
+            async () => {
+              assertLockHeld();
+              await stateProvider.withTransaction(async (txCtx) => {
+                for (const statement of [
+                  sql(/* sql */ `SET LOCAL lock_timeout = '5000ms'`),
+                  sql(/* sql */ `
+ALTER INDEX {{schema}}.{{table_prefix}}job_pending_v3_idx RENAME TO {{table_prefix}}job_pending_idx`),
+                ]) {
+                  await execute(txCtx, statement);
+                }
+              });
+            },
+            LOCK_RETRY,
+            isLockConflict,
+          );
+        }
+      },
+      down: async () => {
+        throw new Error("The Queuert schema cannot be reverted.");
+      },
+    },
   ];
 };
 

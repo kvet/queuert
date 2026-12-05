@@ -38,12 +38,7 @@ export const siteSections: SiteSection[] = [
       { label: "", slugs: ["guides"] },
       {
         label: "Shape workflows",
-        slugs: [
-          "guides/chain-patterns",
-          "guides/job-blockers",
-          "guides/batched-processors",
-          "guides/slices",
-        ],
+        slugs: ["guides/chain-patterns", "guides/job-blockers", "guides/batching", "guides/slices"],
       },
       {
         label: "Handle failure",
@@ -54,8 +49,9 @@ export const siteSections: SiteSection[] = [
         slugs: [
           "guides/scheduling",
           "guides/deduplication",
+          "guides/partitioning",
           "guides/prioritization",
-          "guides/horizontal-scaling",
+          "guides/scaling",
         ],
       },
       {

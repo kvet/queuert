@@ -14,13 +14,13 @@
   },
   "dependencies": {
     "@queuert/mysql": "workspace:*",
-    "@queuert/mysql-schema-v1": "npm:@queuert/mysql@0.18.0",
+    "@queuert/mysql-schema-v2": "npm:@queuert/mysql@0.19.0",
     "@queuert/postgres": "workspace:*",
-    "@queuert/postgres-schema-v1": "npm:@queuert/postgres@0.18.0",
+    "@queuert/postgres-schema-v2": "npm:@queuert/postgres@0.19.0",
     "@queuert/redis": "workspace:*",
-    "@queuert/redis-schema-v1": "npm:@queuert/redis@0.18.0",
+    "@queuert/redis-schema-v2": "npm:@queuert/redis@0.19.0",
     "@queuert/sqlite": "workspace:*",
-    "@queuert/sqlite-schema-v1": "npm:@queuert/sqlite@0.18.0",
+    "@queuert/sqlite-schema-v2": "npm:@queuert/sqlite@0.19.0",
     "benchmark-results": "workspace:*",
     "better-sqlite3": "13.2.0",
     "example-mysql-state-mysql2": "workspace:*",
@@ -30,7 +30,7 @@
     "ioredis": "6.1.0",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
-    "queuert-schema-v1": "npm:queuert@0.18.0"
+    "queuert-schema-v2": "npm:queuert@0.19.0"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",

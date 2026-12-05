@@ -2,11 +2,7 @@ import type { StateJobBlockerInfo } from "queuert";
 import { type DumpJobRow, type StateDump, createDumpRowMapper } from "queuert/conformance-internal";
 
 import { encodeRecord } from "../state-adapter/redis-transaction.ts";
-import {
-  type StoredJob,
-  type StoredWorker,
-  nextSeq,
-} from "../state-adapter/state-adapter.redis.ts";
+import type { StoredJob, StoredWorker } from "../state-adapter/state-adapter.redis.ts";
 import {
   type IndexEntries,
   createRedisSchema,
@@ -60,6 +56,7 @@ const toStoredJob = (row: DumpJobRow, blockers: StateJobBlockerInfo[]): StoredJo
   typeName: row.typeName,
   chainId: row.chainId,
   chainIndex: row.chainIndex,
+  priority: row.priority,
   status: row.status,
   createdAt: row.createdAt,
   input: row.input,
@@ -81,7 +78,6 @@ const toStoredJob = (row: DumpJobRow, blockers: StateJobBlockerInfo[]): StoredJo
   chainCompletedAt: row.chainCompletedAt,
   deduplicationKey: row.chainDeduplicationKey,
   chainTraceContext: row.chainTraceContext,
-  seq: nextSeq(new Date(row.createdAt)),
   blocking: row.blocking,
   blockers: blockers.map(({ blockedByChainId, index, traceContext }) => ({
     blockedByChainId,

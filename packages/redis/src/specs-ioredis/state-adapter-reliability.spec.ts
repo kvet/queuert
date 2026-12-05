@@ -1,3 +1,4 @@
+import { sleep } from "@queuert/helpers/sleep";
 // oxlint-disable no-empty-pattern -- vitest fixtures must destructure their context
 import { acquireRedis } from "@queuert/testcontainers";
 import { Redis } from "ioredis";
@@ -36,7 +37,9 @@ const it = baseIt.extend("setup", async ({}, { onCleanup }) => {
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName, input: { typeName } }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName, input: { typeName }, priority: 0 },
+        ],
       }),
     );
     return chain.head.id;
@@ -68,7 +71,9 @@ describe("Redis state adapter reliability", () => {
       runs++;
       return stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "task", input: null }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName: "task", input: null, priority: 0 },
+        ],
       });
     });
     setIntercept(undefined);
@@ -85,6 +90,7 @@ describe("Redis state adapter reliability", () => {
   it("returns the same claimed jobs when the provider resends a claim", async ({ setup }) => {
     const { stateAdapter, baseProvider, setIntercept, createJob, startWorker } = setup;
     const firstJobId = await createJob();
+    await sleep(5);
     const secondJobId = await createJob();
     const worker = await startWorker();
     setIntercept(async (script, keys, args) => {
@@ -173,7 +179,9 @@ describe("Redis state adapter reliability", () => {
       }
       await stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "other", input: null }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName: "other", input: null, priority: 0 },
+        ],
       });
     });
 
@@ -272,7 +280,14 @@ describe("Redis state adapter reliability", () => {
     const [blocker] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+        jobs: [
+          {
+            id: stateAdapter.config.generateJobId(),
+            typeName: "blocker",
+            input: null,
+            priority: 0,
+          },
+        ],
       }),
     );
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
@@ -286,6 +301,7 @@ describe("Redis state adapter reliability", () => {
             traceContext: lone,
             chainTraceContext: lone,
             deduplication: { key: lone, scope: "any" },
+            priority: 0,
           },
         ],
       }),
@@ -344,7 +360,14 @@ describe("Redis state adapter reliability", () => {
       stateAdapter.withTransaction(async (txCtx) =>
         stateAdapter.createJobs({
           txCtx,
-          jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "task\ud83d", input: null }],
+          jobs: [
+            {
+              id: stateAdapter.config.generateJobId(),
+              typeName: "task\ud83d",
+              input: null,
+              priority: 0,
+            },
+          ],
         }),
       ),
     ).rejects.toThrow(/lone surrogate/);

@@ -3,7 +3,7 @@ import type { BaseTxContext } from "queuert";
 
 import type { PgStateProvider } from "../state-provider/state-provider.pg.ts";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const createSchemaSnapshot = <TTxContext extends BaseTxContext>(
   stateProvider: PgStateProvider<TTxContext>,
@@ -47,7 +47,8 @@ CREATE TABLE {{schema}}.{{table_prefix}}job (
   attempt_token                 uuid,
 
   blocking                      boolean NOT NULL DEFAULT false,
-  blockers_remaining            integer NOT NULL DEFAULT 0
+  blockers_remaining            integer NOT NULL DEFAULT 0,
+  priority                      smallint NOT NULL DEFAULT 0
 ) WITH (
   fillfactor = 75,
   autovacuum_vacuum_cost_delay = 0,
@@ -69,7 +70,7 @@ CREATE INDEX {{table_prefix}}job_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_pending_idx
-ON {{schema}}.{{table_prefix}}job (type_name, scheduled_at)
+ON {{schema}}.{{table_prefix}}job (type_name, priority, scheduled_at)
 WHERE status = 'pending'`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_blocked_idx

@@ -42,13 +42,29 @@ export const countWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "get-count", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "get-count", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "get-count", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "get-count",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "get-count",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "get-count",
+                  input: null,
+                  priority: 0,
+                },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "get-count-other",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -126,11 +142,13 @@ export const countWorkerJobsGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "provision-account",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "provision-account",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

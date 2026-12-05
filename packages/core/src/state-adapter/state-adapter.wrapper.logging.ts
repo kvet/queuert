@@ -37,6 +37,7 @@ export const wrapStateAdapterWithLogging = <
     continueJobs: wrap("continueJobs", stateAdapter.continueJobs),
     completeJobs: wrap("completeJobs", stateAdapter.completeJobs),
     rescheduleJobs: wrap("rescheduleJobs", stateAdapter.rescheduleJobs),
+    setChainPriorities: wrap("setChainPriorities", stateAdapter.setChainPriorities),
     deleteChains: wrap("deleteChains", stateAdapter.deleteChains),
     startJobAttempts: wrap("startJobAttempts", stateAdapter.startJobAttempts),
     getStartAttemptDelayMs: wrap("getStartAttemptDelayMs", stateAdapter.getStartAttemptDelayMs),

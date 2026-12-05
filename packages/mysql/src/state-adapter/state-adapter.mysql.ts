@@ -13,6 +13,8 @@ import {
   validateSqlIdentifier,
 } from "@queuert/typed-sql";
 import {
+  type ChainPriority,
+  chainPriorityLevels,
   type BaseTxContext,
   type OrderDirection,
   type RetryConfig,
@@ -69,6 +71,7 @@ const DB_JOB_COLUMNS = [
   "completed_by",
   "attempt",
   "consecutive_failures",
+  "priority",
   "last_attempt_error",
   "last_reschedule_reason",
   "last_attempt_at",
@@ -220,6 +223,7 @@ const mapDbJobToStateJobInfo = (row: Row, prefix = ""): StateJobInfo | undefined
     completedBy: (column("completed_by") as string | null) ?? null,
     attempt: Number(column("attempt")),
     consecutiveFailures: Number(column("consecutive_failures")),
+    priority: Number(column("priority")) as ChainPriority,
     lastAttemptAt: parseNullableTimestamp(column("last_attempt_at")),
     lastAttemptError: (column("last_attempt_error") as string | null) ?? null,
     lastRescheduleReason: (column("last_reschedule_reason") as string | null) ?? null,
@@ -430,6 +434,7 @@ export const createMysqlStateAdapter = <
     completed_by: nullableWorkerIdDataType,
     attempt: t.number(),
     consecutive_failures: t.number(),
+    priority: t.number(),
     last_attempt_error: t["string?"](),
     last_reschedule_reason: t["string?"](),
     last_attempt_at: t["string?"](),
@@ -648,94 +653,168 @@ export const createMysqlStateAdapter = <
     return new Map(rows.map((row) => [row.h_id as string, mapDbChainRowToStateChain(row)]));
   };
 
-  const planTypeQuotas = async (
-    txCtx: TTxContext,
-    batchLimits: Record<string, number>,
-    limit: number,
-  ): Promise<{ typeName: string; jobs: number }[]> => {
-    const typeNames = Object.keys(batchLimits);
+  const readPresentLevels = async (
+    txCtx: TTxContext | undefined,
+    levels: { typeName: string; priority: number }[],
+  ): Promise<{ typeName: string; priority: number }[]> => {
     const rows = await execute(
       txCtx,
       prepared(
-        `planPendingJobBatches:${typeNames.length}`,
+        "readPresentLevels",
         `
-SELECT type_name, LEAST(COUNT(*) * MAX(batch_limit), MAX(due_count)) AS jobs
-FROM (
-  SELECT type_name, batch_limit, due_count
-  FROM (
-    SELECT type_name, picked_ts, batch_limit,
-      ROW_NUMBER() OVER (PARTITION BY type_name ORDER BY picked_ts) - 1 AS position,
-      COUNT(*) OVER (PARTITION BY type_name) AS due_count
-    FROM (
-      ${typeNames
-        .map(
-          () =>
-            `(SELECT type_name, status_ts AS picked_ts, CAST(? AS UNSIGNED) AS batch_limit FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT ?)`,
-        )
-        .join("\n      UNION ALL\n      ")}
-    ) AS due_jobs
-  ) AS numbered_jobs
-  WHERE position MOD batch_limit = 0
-  ORDER BY picked_ts, type_name
-  LIMIT ?
-) AS batch_heads
-GROUP BY type_name`,
+SELECT l.type_name, l.priority
+FROM JSON_TABLE(?, '$[*]' COLUMNS (
+  type_name {{name_type}} PATH '$.typeName',
+  priority SMALLINT PATH '$.priority'
+)) l
+WHERE EXISTS (
+  SELECT 1 FROM {{prefix}}job p FORCE INDEX ({{name_prefix}}job_status_idx)
+  WHERE p.type_name = l.type_name AND p.status = 'pending' AND p.priority = l.priority
+)`,
         {
-          params: [...typeNames.flatMap(() => [t.number(), t.string(), t.number()]), t.number()],
-          columns: { type_name: t.string(), jobs: t.number() },
+          params: [t.string()],
+          columns: { type_name: t.string(), priority: t.number() },
+        },
+      ),
+      [JSON.stringify(levels)],
+    );
+    return rows.map((row) => ({
+      typeName: row.type_name as string,
+      priority: Number(row.priority),
+    }));
+  };
+
+  const planFromDueJobs = (dueJobs: string): string => `
+WITH due_jobs AS (
+  ${dueJobs}
+),
+numbered_jobs AS (
+  SELECT type_name, priority, picked_ts, batch_limit,
+    ROW_NUMBER() OVER (PARTITION BY type_name ORDER BY priority DESC, picked_ts) - 1 AS position
+  FROM due_jobs
+),
+picked_types AS (
+  SELECT type_name, COUNT(*) * MAX(batch_limit) AS picked_jobs
+  FROM (
+    SELECT type_name, batch_limit
+    FROM numbered_jobs
+    WHERE position MOD batch_limit = 0
+    ORDER BY priority DESC, picked_ts, type_name
+    LIMIT ?
+  ) AS batch_heads
+  GROUP BY type_name
+)
+SELECT n.type_name, n.priority, COUNT(*) AS jobs
+FROM numbered_jobs n
+JOIN picked_types p ON p.type_name = n.type_name
+WHERE n.position < p.picked_jobs
+GROUP BY n.type_name, n.priority
+ORDER BY n.priority DESC, n.type_name`;
+
+  const planLevelQuotas = async (
+    txCtx: TTxContext,
+    levels: { typeName: string; priority: number }[],
+    batchLimits: Record<string, number>,
+    limit: number,
+  ): Promise<{ typeName: string; priority: number; jobs: number }[]> => {
+    const presentLevels =
+      new Set(levels.map(({ typeName }) => typeName)).size === 1
+        ? levels
+        : await readPresentLevels(txCtx, levels);
+    if (presentLevels.length === 0) return [];
+    const rows = await execute(
+      txCtx,
+      prepared(
+        `planPendingJobBatches:${presentLevels.length}`,
+        planFromDueJobs(
+          presentLevels
+            .map(
+              () =>
+                `(SELECT type_name, priority, status_ts AS picked_ts, CAST(? AS UNSIGNED) AS batch_limit FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND priority = ? AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT ?)`,
+            )
+            .join("\n  UNION ALL\n  "),
+        ),
+        {
+          params: [
+            ...presentLevels.flatMap(() => [t.number(), t.string(), t.number(), t.number()]),
+            t.number(),
+          ],
+          columns: { type_name: t.string(), priority: t.number(), jobs: t.number() },
         },
       ),
       [
-        ...typeNames.flatMap((typeName) => [
+        ...presentLevels.flatMap(({ typeName, priority }) => [
           batchLimits[typeName],
           typeName,
+          priority,
           limit * batchLimits[typeName],
         ]),
         limit,
       ],
     );
-    return rows.map((row) => ({ typeName: row.type_name as string, jobs: Number(row.jobs) }));
+    return rows.map((row) => ({
+      typeName: row.type_name as string,
+      priority: Number(row.priority),
+      jobs: Number(row.jobs),
+    }));
   };
 
-  const claimPendingJobs = async (
+  const lockPendingJobsOfType = async (
     txCtx: TTxContext,
-    {
-      batchLimits,
-      limit,
-      workerId,
-    }: { batchLimits: Record<string, number>; limit: number; workerId: string },
-  ): Promise<string[]> => {
-    const typeNames = Object.keys(batchLimits);
-    if (limit <= 0 || typeNames.length === 0) return [];
-    const typeQuotas =
-      typeNames.length === 1
-        ? [{ typeName: typeNames[0], jobs: limit * batchLimits[typeNames[0]] }]
-        : await planTypeQuotas(txCtx, batchLimits, limit);
-    if (typeQuotas.length === 0) return [];
-
-    const lockedRows = await execute(
+    typeName: string,
+    jobs: number,
+  ): Promise<Row[]> =>
+    execute(
       txCtx,
       prepared(
-        `lockPendingJobs:${typeQuotas.length}`,
-        typeQuotas
+        "lockPendingJobsOfType",
+        `(${chainPriorityLevels
           .map(
-            () =>
-              `(SELECT id, type_name FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT ? FOR UPDATE SKIP LOCKED)`,
+            (level) =>
+              `SELECT id, type_name FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND priority = ${level} AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT ? FOR UPDATE SKIP LOCKED`,
           )
-          .join("\nUNION ALL\n"),
+          .join(")\nUNION ALL\n(")})\nLIMIT ?`,
         {
-          params: typeQuotas.flatMap(() => [t.string(), t.number()]),
+          params: [...chainPriorityLevels.flatMap(() => [t.string(), t.number()]), t.number()],
           columns: { id: jobIdDataType, type_name: t.string() },
         },
       ),
-      typeQuotas.flatMap(({ typeName, jobs }) => [typeName, jobs]),
+      [...chainPriorityLevels.flatMap(() => [typeName, jobs]), jobs],
     );
-    if (lockedRows.length > 0) {
-      await execute(
-        txCtx,
-        prepared(
-          "claimJobs",
-          `
+
+  const lockPlannedQuotas = async (
+    txCtx: TTxContext,
+    quotas: { typeName: string; priority: number; jobs: number }[],
+  ): Promise<Row[]> =>
+    execute(
+      txCtx,
+      prepared(
+        `lockPendingJobs:${quotas.length}`,
+        quotas
+          .map(
+            () =>
+              `(SELECT id, type_name, priority FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND priority = ? AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT ? FOR UPDATE SKIP LOCKED)`,
+          )
+          .join("\nUNION ALL\n"),
+        {
+          params: quotas.flatMap(() => [t.string(), t.number(), t.number()]),
+          columns: { id: jobIdDataType, type_name: t.string(), priority: t.number() },
+        },
+      ),
+      quotas.flatMap(({ typeName, priority, jobs }) => [typeName, priority, jobs]),
+    );
+
+  const markJobsRunning = async (
+    txCtx: TTxContext,
+    lockedRows: Row[],
+    workerId: string,
+  ): Promise<void> => {
+    if (lockedRows.length === 0) return;
+    await execute(
+      txCtx,
+      prepared(
+        "claimJobs",
+        `
 UPDATE JSON_TABLE(?, '$[*]' COLUMNS (
   id {{job_id_type}} PATH '$.id',
   attempt_token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PATH '$.attempt_token'
@@ -747,35 +826,76 @@ SET j.status = 'running',
   j.attempt_by = ?,
   j.attempt_token = d.attempt_token
 WHERE {{fence_guard}}`,
-          { params: [t.string(), workerIdDataType] },
+        { params: [t.string(), workerIdDataType] },
+      ),
+      [
+        JSON.stringify(
+          lockedRows.map((row) => ({ id: row.id, attempt_token: crypto.randomUUID() })),
         ),
-        [
-          JSON.stringify(
-            lockedRows.map((row) => ({ id: row.id, attempt_token: crypto.randomUUID() })),
-          ),
-          workerId,
-        ],
-      );
-    }
-
-    const lockedQuotas = typeQuotas.map((quota) => ({
-      ...quota,
-      locked: lockedRows.filter((row) => row.type_name === quota.typeName).length,
-    }));
-    const shortTypeNames = new Set(
-      lockedQuotas.filter(({ jobs, locked }) => locked < jobs).map(({ typeName }) => typeName),
+        workerId,
+      ],
     );
-    const claimedBatches = lockedQuotas.reduce(
-      (batches, { typeName, locked }) => batches + Math.ceil(locked / batchLimits[typeName]),
+  };
+
+  const claimPendingJobs = async (
+    txCtx: TTxContext,
+    {
+      batchLimits,
+      levels,
+      limit,
+      workerId,
+    }: {
+      batchLimits: Record<string, number>;
+      levels: { typeName: string; priority: number }[];
+      limit: number;
+      workerId: string;
+    },
+  ): Promise<string[]> => {
+    if (limit <= 0 || levels.length === 0) return [];
+    const typeNames = [...new Set(levels.map(({ typeName }) => typeName))];
+    if (
+      dialect === "mysql" &&
+      typeNames.length === 1 &&
+      levels.length === chainPriorityLevels.length
+    ) {
+      const rows = await lockPendingJobsOfType(
+        txCtx,
+        typeNames[0],
+        limit * batchLimits[typeNames[0]],
+      );
+      await markJobsRunning(txCtx, rows, workerId);
+      return rows.map((row) => row.id as string);
+    }
+    const quotas = await planLevelQuotas(txCtx, levels, batchLimits, limit);
+    if (quotas.length === 0) return [];
+    const lockedRows = await lockPlannedQuotas(txCtx, quotas);
+    await markJobsRunning(txCtx, lockedRows, workerId);
+
+    const lockedIds = lockedRows.map((row) => row.id as string);
+    const lockedOf = (typeName: string, priority?: number): number =>
+      lockedRows.filter(
+        (row) =>
+          row.type_name === typeName &&
+          (priority === undefined || Number(row.priority) === priority),
+      ).length;
+    const shortLevels = quotas.filter(
+      ({ typeName, priority, jobs }) => lockedOf(typeName, priority) < jobs,
+    );
+    if (shortLevels.length === 0) return lockedIds;
+    const claimedBatches = typeNames.reduce(
+      (batches, typeName) => batches + Math.ceil(lockedOf(typeName) / batchLimits[typeName]),
       0,
     );
-    const lockedIds = lockedRows.map((row) => row.id as string);
-    if (shortTypeNames.size === 0) return lockedIds;
     return [
       ...lockedIds,
       ...(await claimPendingJobs(txCtx, {
-        batchLimits: Object.fromEntries(
-          Object.entries(batchLimits).filter(([typeName]) => !shortTypeNames.has(typeName)),
+        batchLimits,
+        levels: levels.filter(
+          (level) =>
+            !shortLevels.some(
+              ({ typeName, priority }) =>
+                typeName === level.typeName && priority === level.priority,
+            ),
         ),
         limit: limit - claimedBatches,
         workerId,
@@ -1196,12 +1316,13 @@ ${tailJoin("h", "t")}`,
           prepared(
             "createJobs",
             `
-INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, scheduled_at, chain_trace_context, trace_context)
-SELECT d.id, d.type_name, d.id, 0, 'running', JSON_EXTRACT(d.input, '$'), d.deduplication_key, ${scheduleExpression("d")}, d.chain_trace_context, d.trace_context
+INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, priority, chain_deduplication_key, scheduled_at, chain_trace_context, trace_context)
+SELECT d.id, d.type_name, d.id, 0, 'running', JSON_EXTRACT(d.input, '$'), d.priority, d.deduplication_key, ${scheduleExpression("d")}, d.chain_trace_context, d.trace_context
 FROM JSON_TABLE(?, '$[*]' COLUMNS (
   id {{job_id_type}} PATH '$.id',
   type_name {{name_type}} PATH '$.type_name',
   input LONGTEXT CHARACTER SET utf8mb4 PATH '$.input',
+  priority INT PATH '$.priority',
   deduplication_key {{name_type}} PATH '$.deduplication_key',
   scheduled_at DATETIME(6) PATH '$.scheduled_at',
   schedule_after_ms DOUBLE PATH '$.schedule_after_ms',
@@ -1217,6 +1338,7 @@ WHERE {{fence_guard}}`,
                 id: job.id,
                 type_name: job.typeName,
                 input: stringifyOptional(job.input),
+                priority: job.priority,
                 deduplication_key: job.deduplication?.key,
                 scheduled_at: job.schedule?.at ? formatTimestamp(job.schedule.at) : undefined,
                 schedule_after_ms: job.schedule?.afterMs,
@@ -1311,8 +1433,8 @@ WHERE j.status <> 'completed'
         prepared(
           "insertContinuations",
           `
-INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, input, scheduled_at, trace_context)
-SELECT d.new_id, d.type_name, c.chain_id, c.chain_index + 1, JSON_EXTRACT(d.input, '$'), ${scheduleExpression("d")}, d.trace_context
+INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, input, priority, scheduled_at, trace_context)
+SELECT d.new_id, d.type_name, c.chain_id, c.chain_index + 1, JSON_EXTRACT(d.input, '$'), c.priority, ${scheduleExpression("d")}, d.trace_context
 FROM JSON_TABLE(?, '$[*]' COLUMNS (${continuationColumns})) d
 STRAIGHT_JOIN {{prefix}}job c FORCE INDEX (PRIMARY)
   ON c.id = d.continue_from_id AND c.continued_to_id = d.new_id
@@ -1508,6 +1630,37 @@ WHERE {{fence_guard}}`,
       });
     },
 
+    setChainPriorities: async ({ txCtx, chains }) => {
+      if (chains.length === 0) return [];
+      await execute(
+        txCtx,
+        prepared(
+          "setChainPriorities",
+          `
+UPDATE JSON_TABLE(?, '$[*]' COLUMNS (
+  chain_id {{job_id_type}} PATH '$.chain_id',
+  priority INT PATH '$.priority'
+)) d
+STRAIGHT_JOIN {{prefix}}job j FORCE INDEX ({{name_prefix}}chain_index_idx) ON j.chain_id = d.chain_id
+SET j.priority = d.priority
+WHERE {{fence_guard}}`,
+          { params: [t.string()] },
+        ),
+        [
+          toJsonParam(
+            [...chains]
+              .sort(compareBy((chain) => chain.chainId))
+              .map((chain) => ({ chain_id: chain.chainId, priority: chain.priority })),
+          ),
+        ],
+      );
+      const read = await readChains(
+        txCtx,
+        chains.map((chain) => chain.chainId),
+      );
+      return chains.map((chain) => read.get(chain.chainId));
+    },
+
     deleteChains: async ({ txCtx, chainIds }) => {
       if (chainIds.length === 0) return [];
       const deletedChainIds = new Set<string>(chainIds);
@@ -1625,7 +1778,14 @@ WHERE h.blocking = TRUE
         );
         if (!liveWorker) return [];
 
-        const pickedIds = await claimPendingJobs(txCtx, { batchLimits, limit, workerId });
+        const pickedIds = await claimPendingJobs(txCtx, {
+          batchLimits,
+          levels: Object.keys(batchLimits).flatMap((typeName) =>
+            chainPriorityLevels.map((priority) => ({ typeName, priority })),
+          ),
+          limit,
+          workerId,
+        });
         if (pickedIds.length === 0) return [];
 
         const rows = await execute(
@@ -1651,26 +1811,35 @@ STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = j.chain_id`,
 
     getStartAttemptDelayMs: async ({ txCtx, typeNames }) => {
       if (typeNames.length === 0) return null;
+      const levels = typeNames.flatMap((typeName) =>
+        chainPriorityLevels.map((priority) => ({ typeName, priority })),
+      );
+      const presentLevels =
+        typeNames.length === 1 ? levels : await readPresentLevels(txCtx, levels);
+      if (presentLevels.length === 0) return null;
       const [next] = await execute(
         txCtx,
         prepared(
-          `getStartAttemptDelayMs:${typeNames.length}`,
+          `getStartAttemptDelayMs:${presentLevels.length}`,
           `${[
-            ...typeNames.map(
+            ...presentLevels.map(
               () =>
-                `(SELECT 0 AS delay_ms FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT 1 FOR UPDATE SKIP LOCKED)`,
+                `(SELECT 0 AS delay_ms FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND priority = ? AND status_ts <= UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT 1 FOR UPDATE SKIP LOCKED)`,
             ),
-            ...typeNames.map(
+            ...presentLevels.map(
               () =>
-                `(SELECT CEIL(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(6), status_ts) / 1000) AS delay_ms FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND status_ts > UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT 1)`,
+                `(SELECT CEIL(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(6), status_ts) / 1000) AS delay_ms FROM {{prefix}}job FORCE INDEX ({{name_prefix}}job_status_idx) WHERE type_name = ? AND status = 'pending' AND priority = ? AND status_ts > UTC_TIMESTAMP(6) ORDER BY status_ts LIMIT 1)`,
             ),
           ].join(" UNION ALL ")} ORDER BY delay_ms LIMIT 1`,
           {
-            params: [...typeNames, ...typeNames].map(() => t.string()),
+            params: [...presentLevels, ...presentLevels].flatMap(() => [t.string(), t.number()]),
             columns: { delay_ms: t.number() },
           },
         ),
-        [...typeNames, ...typeNames],
+        [...presentLevels, ...presentLevels].flatMap(({ typeName, priority }) => [
+          typeName,
+          priority,
+        ]),
       );
       return next === undefined ? null : Math.max(0, Number(next.delay_ms));
     },
@@ -1970,16 +2139,32 @@ WHERE {{fence_guard}}`,
               ? "job_status_idx"
               : "job_idx",
       }));
+      const counts = queries.map((query) => {
+        const levels =
+          query.index === "job_status_idx" && query.sortColumn === "status_ts"
+            ? chainPriorityLevels.map((level) => ` AND j.priority = ${level}`)
+            : [""];
+        return {
+          sql: levels
+            .map(
+              (level) =>
+                `(SELECT 1 FROM {{prefix}}job j FORCE INDEX ({{name_prefix}}${query.index}) WHERE ${query.conditions.join(" AND ")}${level} LIMIT ${countCap + 1})`,
+            )
+            .join(" UNION ALL "),
+          params: levels.flatMap(() => query.params),
+          paramTypes: levels.flatMap(() => query.paramTypes),
+        };
+      });
       const [row] = await execute(
         txCtx,
         dynamic(
-          `SELECT ${queries.map((query, index) => `(SELECT COUNT(*) FROM (SELECT 1 FROM {{prefix}}job j FORCE INDEX ({{name_prefix}}${query.index}) WHERE ${query.conditions.join(" AND ")} LIMIT ${countCap + 1}) capped) AS c${index}`).join(", ")}`,
+          `SELECT ${counts.map((count, index) => `(SELECT COUNT(*) FROM (${count.sql} LIMIT ${countCap + 1}) capped) AS c${index}`).join(", ")}`,
           {
-            params: queries.flatMap((query) => query.paramTypes),
+            params: counts.flatMap((count) => count.paramTypes),
             columns: Object.fromEntries(filters.map((_filter, index) => [`c${index}`, t.number()])),
           },
         ),
-        queries.flatMap((query) => query.params),
+        counts.flatMap((count) => count.params),
       );
       return filters.map((_filter, index) => capCount(row[`c${index}`], countCap));
     },
@@ -2098,11 +2283,28 @@ WHERE {{fence_guard}}`,
 
       const rows = await execute(
         txCtx,
-        dynamic(
-          `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM {{prefix}}job j${sortColumn === "status_ts" ? " FORCE INDEX ({{name_prefix}}job_status_idx)" : ""} JOIN {{prefix}}job h ON h.id = j.chain_id WHERE ${conditions.join(" AND ")} ORDER BY j.${sortColumn} ${direction}, j.id ${direction} LIMIT ?`,
-          { params: paramTypes, columns: dbJobRowColumns },
-        ),
-        params,
+        sortColumn === "status_ts"
+          ? dynamic(
+              `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM (${chainPriorityLevels
+                .map(
+                  (level) =>
+                    `(SELECT j.id, j.status_ts FROM {{prefix}}job j FORCE INDEX ({{name_prefix}}job_status_idx) WHERE ${conditions.join(" AND ")} AND j.priority = ${level} ORDER BY j.status_ts ${direction}, j.id ${direction} LIMIT ?)`,
+                )
+                .join(
+                  " UNION ALL ",
+                )} ORDER BY status_ts ${direction}, id ${direction} LIMIT ?) d STRAIGHT_JOIN {{prefix}}job j FORCE INDEX (PRIMARY) ON j.id = d.id STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = j.chain_id ORDER BY d.status_ts ${direction}, d.id ${direction}`,
+              {
+                params: [...chainPriorityLevels.flatMap(() => paramTypes), t.number()],
+                columns: dbJobRowColumns,
+              },
+            )
+          : dynamic(
+              `SELECT ${selectJob("j")}, ${selectChain("h", "c_")} FROM {{prefix}}job j JOIN {{prefix}}job h ON h.id = j.chain_id WHERE ${conditions.join(" AND ")} ORDER BY j.${sortColumn} ${direction}, j.id ${direction} LIMIT ?`,
+              { params: paramTypes, columns: dbJobRowColumns },
+            ),
+        sortColumn === "status_ts"
+          ? [...chainPriorityLevels.flatMap(() => params), page.limit + 1]
+          : params,
       );
       const hasMore = rows.length > page.limit;
       const pageRows = hasMore ? rows.slice(0, page.limit) : rows;

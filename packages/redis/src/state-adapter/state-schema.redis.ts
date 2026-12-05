@@ -1,4 +1,4 @@
-import type { StateChainStatus, StateJobStatus } from "queuert";
+import type { ChainPriority, StateChainStatus, StateJobStatus } from "queuert";
 
 import type { RedisStoreContext } from "./redis-transaction.ts";
 
@@ -7,9 +7,9 @@ export type IndexedJob = {
   typeName: string;
   chainId: string;
   chainIndex: number;
+  priority: ChainPriority;
   status: StateJobStatus;
   chainStatus: StateChainStatus | null;
-  seq: string;
   createdAt: number;
   scheduledAt: number;
   completedAt: number | null;
@@ -63,7 +63,7 @@ export type RedisKeys = {
   jobLock: (id: string) => string;
   worker: (id: string) => string;
   deduplication: (typeName: string, key: string) => string;
-  due: (typeName: string) => string;
+  due: (typeName: string, priority: number | string) => string;
   jobs: (orderBy: string, status: StateJobStatus | "all", typeName: string) => string;
   failingJobs: (typeName: string) => string;
   chains: (orderBy: string, status: StateChainStatus | "all", typeName: string) => string;
@@ -90,7 +90,7 @@ export type RedisSchema = {
   workerIndexEntries: (worker: IndexedWorker) => IndexEntries;
 };
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const opaqueRecordFields: string[] = [
   "input",
@@ -103,16 +103,6 @@ export const opaqueRecordFields: string[] = [
   "completedBy",
   "blockers",
 ];
-
-const dueMemberSeparator = "|";
-
-export const dueMember = (seq: string, id: string): string => `${seq}${dueMemberSeparator}${id}`;
-
-export const dueJobId = (member: string): string =>
-  member.slice(member.indexOf(dueMemberSeparator) + dueMemberSeparator.length);
-
-export const dueJobIdLua = (member: string): string =>
-  `string.sub(${member}, string.find(${member}, '${dueMemberSeparator}', 1, true) + ${dueMemberSeparator.length})`;
 
 export const placeholder = (field: string): string => `\0${field}\0`;
 
@@ -141,7 +131,7 @@ export const createRedisKeys = (keyPrefix: string): RedisKeys => ({
   jobLock: (id) => `${keyPrefix}job-lock:${id}`,
   worker: (id) => `${keyPrefix}worker:${id}`,
   deduplication: (typeName, key) => `${keyPrefix}deduplication:${JSON.stringify([typeName, key])}`,
-  due: (typeName) => `${keyPrefix}due:${typeName}`,
+  due: (typeName, priority) => `${keyPrefix}due:${typeName}:${priority}`,
   jobs: (orderBy, status, typeName) => `${keyPrefix}jobs:${orderBy}:${status}:${typeName}`,
   failingJobs: (typeName) => `${keyPrefix}failing-jobs:${typeName}`,
   chains: (orderBy, status, typeName) => `${keyPrefix}chains:${orderBy}:${status}:${typeName}`,
@@ -186,16 +176,8 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     name: "job_pending_idx",
     type: "zset",
     where: { status: "pending" },
-    key: (job) => keys.jobs("scheduledAt", "pending", job.typeName),
+    key: (job) => keys.due(job.typeName, job.priority),
     member: (job) => job.id,
-    score: "scheduledAt",
-  },
-  {
-    name: "job_due_idx",
-    type: "zset",
-    where: { status: "pending" },
-    key: (job) => keys.due(job.typeName),
-    member: (job) => dueMember(job.seq, job.id),
     score: "scheduledAt",
   },
   {

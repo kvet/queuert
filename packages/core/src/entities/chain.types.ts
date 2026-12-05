@@ -1,5 +1,6 @@
 import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
 import type { JobTypeEntryNames } from "../job-types/job-types.resolvers.ts";
+import type { ChainPriority } from "./priority.ts";
 
 /** Possible statuses of a chain. */
 export type ChainStatus = "running" | "completed";
@@ -29,6 +30,8 @@ export type ChainFields<TJobId, TChainTypeName, TInput> = {
   typeName: TChainTypeName;
   /** Input payload provided when the chain was started. */
   input: TInput;
+  /** Chain priority, an integer from -5 to 5; due jobs with a higher one are claimed first. */
+  priority: ChainPriority;
   createdAt: Date;
 };
 

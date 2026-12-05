@@ -24,7 +24,12 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-create", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-create",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -38,7 +43,9 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                 stateAdapter.withTransaction((txCtx) =>
                   stateAdapter.createJobs({
                     txCtx,
-                    jobs: [{ id: fencedJobId, typeName: "fenced-create", input: null }],
+                    jobs: [
+                      { id: fencedJobId, typeName: "fenced-create", input: null, priority: 0 },
+                    ],
                   }),
                 ),
               (error: unknown) => error instanceof SchemaFencedError && error.cause !== undefined,
@@ -56,7 +63,14 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                       yield* step(
                         stateAdapter.createJobs({
                           txCtx,
-                          jobs: [{ id: fencedJobId, typeName: "fenced-create", input: null }],
+                          jobs: [
+                            {
+                              id: fencedJobId,
+                              typeName: "fenced-create",
+                              input: null,
+                              priority: 0,
+                            },
+                          ],
                         }),
                       );
                     } catch (error) {
@@ -96,6 +110,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-continue",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -190,8 +205,14 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -266,8 +287,14 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -412,6 +439,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-start-attempt",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -465,6 +493,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-complete",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -529,6 +558,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-reschedule",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -552,6 +582,47 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
       }),
     },
     {
+      name: "setChainPriorities fails with SchemaFencedError once its writes are fenced, leaving priorities unchanged",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, ...context }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [chain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-priority",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        const before = yield* step(stateAdapter.getJobs({ jobIds: [chain.head.id] }));
+
+        yield* step(
+          context.withWritesFenced(() =>
+            assertRejects(
+              () =>
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.setChainPriorities({
+                    txCtx,
+                    chains: [{ chainId: chain.head.id, priority: 5 }],
+                  }),
+                ),
+              SchemaFencedError,
+            ),
+          ),
+        );
+
+        assert.deepEqual(yield* step(stateAdapter.getJobs({ jobIds: [chain.head.id] })), before);
+        assert.equal(before[0]!.priority, 0);
+      }),
+    },
+    {
       name: "deleteChains fails with SchemaFencedError once its writes are fenced, keeping the chain and the chain it waits on",
       run: dynamicSyncAsync(function* ({ createStateAdapter, ...context }) {
         const stateAdapter = yield* resource(createStateAdapter());
@@ -565,8 +636,14 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-delete-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-delete", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-delete",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -639,7 +716,12 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-stop", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-stop",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -686,7 +768,12 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "fenced-read", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "fenced-read",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -731,6 +818,7 @@ export const schemaFenceConcurrentTransactionsGroup: ConformanceGroup<SchemaFenc
                   id: stateAdapter.config.generateJobId(),
                   typeName: "fenced-open-tx",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -744,7 +832,9 @@ export const schemaFenceConcurrentTransactionsGroup: ConformanceGroup<SchemaFenc
                 await context.withWritesFenced(async () =>
                   stateAdapter.createJobs({
                     txCtx,
-                    jobs: [{ id: fencedJobId, typeName: "fenced-open-tx", input: null }],
+                    jobs: [
+                      { id: fencedJobId, typeName: "fenced-open-tx", input: null, priority: 0 },
+                    ],
                   }),
                 );
               }),
@@ -767,7 +857,7 @@ export const schemaFenceConcurrentTransactionsGroup: ConformanceGroup<SchemaFenc
           await stateAdapter.withTransaction(async (txCtx) => {
             await stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: jobId, typeName: "fenced-committed", input: null }],
+              jobs: [{ id: jobId, typeName: "fenced-committed", input: null, priority: 0 }],
             });
             readAfterDrop = Promise.resolve(
               context.withWritesFenced(async () => {

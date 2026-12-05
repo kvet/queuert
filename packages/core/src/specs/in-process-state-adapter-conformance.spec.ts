@@ -59,7 +59,7 @@ it("generates UUID job IDs", async ({ conformance: { createStateAdapter } }) => 
   const [stateChain] = await stateAdapter.withTransaction((txCtx) =>
     stateAdapter.createJobs({
       txCtx,
-      jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "t", input: null }],
+      jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "t", input: null, priority: 0 }],
     }),
   );
   expect(UUID_PATTERN.test(stateChain.head.id)).toBe(true);
@@ -77,6 +77,7 @@ it("stamps every job of one createJobs call with the same createdAt", async ({
         id: stateAdapter.config.generateJobId(),
         typeName: "t",
         input: null,
+        priority: 0,
       })),
     }),
   );

@@ -34,11 +34,13 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-test",
                   input: { order: 1 },
+                  priority: 0,
                 },
               ],
             }),
           ),
         );
+        yield* wait(sleep(5));
 
         yield* step(
           stateAdapter.withTransaction((txCtx) =>
@@ -49,6 +51,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-test",
                   input: { order: 2 },
+                  priority: 0,
                 },
               ],
             }),
@@ -117,7 +120,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocked-skip", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocked-skip",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -128,7 +136,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocked-skip", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocked-skip",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -176,7 +189,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocked-only", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocked-only",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -200,6 +218,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "blocked-only",
                   input: { value: "blocked" },
+                  priority: 0,
                 },
               ],
             }),
@@ -211,7 +230,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocked-only", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocked-only",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -278,6 +302,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "future-acquire",
                   input: null,
                   schedule: { afterMs: 60_000 },
+                  priority: 0,
                 },
               ],
             }),
@@ -320,12 +345,14 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                     id: stateAdapter.config.generateJobId(),
                     typeName: "acquire-limit",
                     input: { order },
+                    priority: 0,
                   },
                 ],
               }),
             ),
           );
           createdChains.push(createdChain);
+          yield* wait(sleep(5));
         }
 
         const firstBatch = yield* step(
@@ -383,11 +410,13 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-multi-a",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-multi-b",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -434,6 +463,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-fill-a",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -479,6 +509,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-batch",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -492,6 +523,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-batch",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -547,6 +579,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-batch-a",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -559,6 +592,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-batch-b",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -601,6 +635,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-oldest-b",
                 input: null,
+                priority: 0,
               })),
             }),
           ),
@@ -615,6 +650,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-oldest-a",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -634,6 +670,454 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
           acquired.map((job) => job.id).sort(),
           older.map((chain) => chain.head.id).sort(),
         );
+      }),
+    },
+    {
+      name: "acquires the highest-priority due job first, then the oldest",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["priority-order"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const createdIds = [];
+        for (const priority of [0, 3, 3, -2] as const) {
+          const [createdChain] = yield* step(
+            stateAdapter.withTransaction((txCtx) =>
+              stateAdapter.createJobs({
+                txCtx,
+                jobs: [
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "priority-order",
+                    input: null,
+                    priority,
+                  },
+                ],
+              }),
+            ),
+          );
+          createdIds.push(createdChain.head.id);
+          yield* wait(sleep(10));
+        }
+
+        const claimedIds = [];
+        for (let claim = 0; claim < createdIds.length; claim++) {
+          const [claimed] = yield* step(
+            stateAdapter.startJobAttempts({
+              workerId: worker.id,
+              workerToken: worker.token,
+              batchLimits: { "priority-order": 1 },
+              limit: 1,
+            }),
+          );
+          claimedIds.push(claimed.id);
+        }
+
+        assert.deepEqual(claimedIds, [createdIds[1], createdIds[2], createdIds[0], createdIds[3]]);
+      }),
+    },
+    {
+      name: "acquires a due lower-priority job while higher-priority jobs are scheduled in the future",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["priority-future"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: Array.from({ length: 3 }, () => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName: "priority-future",
+                input: null,
+                priority: 5,
+                schedule: { afterMs: 60_000 },
+              })),
+            }),
+          ),
+        );
+        const [due] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-future",
+                  input: null,
+                  priority: -5,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const acquired = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-future": 5 },
+            limit: 5,
+          }),
+        );
+
+        assert.deepEqual(
+          acquired.map((job) => job.id),
+          [due.head.id],
+        );
+      }),
+    },
+    {
+      name: "splits a type's due jobs into batches in priority order, a batch spanning levels",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["priority-batch"],
+            concurrency: 2,
+            leaseMs: 60_000,
+          }),
+        );
+        const createdIds = [];
+        for (const priority of [0, 5, 0, 5, -1] as const) {
+          const [createdChain] = yield* step(
+            stateAdapter.withTransaction((txCtx) =>
+              stateAdapter.createJobs({
+                txCtx,
+                jobs: [
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "priority-batch",
+                    input: null,
+                    priority,
+                  },
+                ],
+              }),
+            ),
+          );
+          createdIds.push(createdChain.head.id);
+          yield* wait(sleep(10));
+        }
+
+        const first = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-batch": 3 },
+            limit: 1,
+          }),
+        );
+        const second = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-batch": 3 },
+            limit: 1,
+          }),
+        );
+
+        assert.deepEqual(
+          first.map((job) => job.id).sort(),
+          [createdIds[1], createdIds[3], createdIds[0]].sort(),
+        );
+        assert.deepEqual(second.map((job) => job.id).sort(), [createdIds[2], createdIds[4]].sort());
+      }),
+    },
+    {
+      name: "acquires the batches whose first job has the highest priority across types",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["priority-across-a", "priority-across-b"],
+            concurrency: 2,
+            leaseMs: 60_000,
+          }),
+        );
+        const older = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: Array.from({ length: 2 }, () => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName: "priority-across-a",
+                input: null,
+                priority: 0,
+              })),
+            }),
+          ),
+        );
+        yield* wait(sleep(10));
+        const newer = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-across-b",
+                  input: null,
+                  priority: 2,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const first = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-across-a": 2, "priority-across-b": 2 },
+            limit: 1,
+          }),
+        );
+        const second = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-across-a": 2, "priority-across-b": 2 },
+            limit: 1,
+          }),
+        );
+
+        assert.deepEqual(
+          first.map((job) => job.id),
+          [newer[0].head.id],
+        );
+        assert.deepEqual(
+          second.map((job) => job.id).sort(),
+          older.map((chain) => chain.head.id).sort(),
+        );
+      }),
+    },
+    {
+      name: "acquires several batches in one call by the priority of their first job, a batch carrying lower-priority jobs ahead of another type",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const batchLimits = { "priority-carry-a": 2, "priority-carry-b": 2 };
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: Object.keys(batchLimits),
+            concurrency: 3,
+            leaseMs: 60_000,
+          }),
+        );
+        const createdIds = [];
+        for (const [typeName, priority] of [
+          ["priority-carry-a", 5],
+          ["priority-carry-a", 0],
+          ["priority-carry-a", 0],
+          ["priority-carry-b", 3],
+        ] as const) {
+          const [createdChain] = yield* step(
+            stateAdapter.withTransaction((txCtx) =>
+              stateAdapter.createJobs({
+                txCtx,
+                jobs: [
+                  { id: stateAdapter.config.generateJobId(), typeName, input: null, priority },
+                ],
+              }),
+            ),
+          );
+          createdIds.push(createdChain.head.id);
+          yield* wait(sleep(10));
+        }
+
+        const first = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits,
+            limit: 2,
+          }),
+        );
+        const second = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits,
+            limit: 2,
+          }),
+        );
+
+        assert.deepEqual(
+          first.map((job) => job.id).sort(),
+          [createdIds[0], createdIds[1], createdIds[3]].sort(),
+        );
+        assert.deepEqual(
+          second.map((job) => job.id),
+          [createdIds[2]],
+        );
+      }),
+    },
+    {
+      name: "acquires across types by priority, then the oldest, passing types without jobs and levels with only future jobs",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const batchLimits = {
+          "priority-sparse-empty": 1,
+          "priority-sparse-a": 1,
+          "priority-sparse-b": 1,
+        };
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: Object.keys(batchLimits),
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: Array.from({ length: 2 }, () => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName: "priority-sparse-a",
+                input: null,
+                priority: 5,
+                schedule: { afterMs: 60_000 },
+              })),
+            }),
+          ),
+        );
+        const createdIds = [];
+        for (const [typeName, priority] of [
+          ["priority-sparse-a", -3],
+          ["priority-sparse-b", -3],
+          ["priority-sparse-b", 1],
+          ["priority-sparse-a", 3],
+        ] as const) {
+          const [createdChain] = yield* step(
+            stateAdapter.withTransaction((txCtx) =>
+              stateAdapter.createJobs({
+                txCtx,
+                jobs: [
+                  { id: stateAdapter.config.generateJobId(), typeName, input: null, priority },
+                ],
+              }),
+            ),
+          );
+          createdIds.push(createdChain.head.id);
+          yield* wait(sleep(10));
+        }
+
+        const claimedIds = [];
+        for (let claim = 0; claim <= createdIds.length; claim++) {
+          const claimed = yield* step(
+            stateAdapter.startJobAttempts({
+              workerId: worker.id,
+              workerToken: worker.token,
+              batchLimits,
+              limit: 1,
+            }),
+          );
+          claimedIds.push(claimed.map((job) => job.id));
+        }
+
+        assert.deepEqual(claimedIds, [
+          [createdIds[3]],
+          [createdIds[2]],
+          [createdIds[0]],
+          [createdIds[1]],
+          [],
+        ]);
+      }),
+    },
+    {
+      name: "acquires jobs by the priority setChainPriorities gave their chain",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["priority-set"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [older] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-set",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        yield* wait(sleep(10));
+        const [newer] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-set",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.setChainPriorities({
+              txCtx,
+              chains: [{ chainId: newer.id, priority: 4 }],
+            }),
+          ),
+        );
+
+        const [first] = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-set": 1 },
+            limit: 1,
+          }),
+        );
+        const [second] = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "priority-set": 1 },
+            limit: 1,
+          }),
+        );
+
+        assert.equal(first.id, newer.id);
+        assert.equal(first.priority, 4);
+        assert.equal(second.id, older.id);
       }),
     },
     {
@@ -659,6 +1143,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "acquire-chain",
                   input: null,
                   chainTraceContext: "chain-trace",
+                  priority: 0,
                 },
               ],
             }),
@@ -703,6 +1188,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "has-blockers-blocker",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -723,7 +1209,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "has-blockers", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "has-blockers",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -765,6 +1256,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "has-no-blockers",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -802,7 +1294,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "timeout-other", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "timeout-other",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -849,6 +1346,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "acquire-autocommit",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -893,7 +1391,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "gate-no-row", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "gate-no-row",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -935,7 +1438,12 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "gate-expired", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "gate-expired",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -983,6 +1491,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "gate-clock-ahead",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1027,8 +1536,18 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "gate-stopped", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "gate-stopped", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "gate-stopped",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "gate-stopped",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -1100,6 +1619,7 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
                   id: stateAdapter.config.generateJobId(),
                   typeName: "gate-stale-run",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1165,6 +1685,7 @@ export const startJobAttemptHeldTransactionGroup: ConformanceGroup<StateAdapterC
                   typeName: "acquire-schedule-in-tx",
                   input: null,
                   schedule: { afterMs: 100 },
+                  priority: 0,
                 },
               ],
             });
@@ -1210,6 +1731,7 @@ export const startJobAttemptHeldTransactionLockWaitGroup: ConformanceGroup<State
                   id: stateAdapter.config.generateJobId(),
                   typeName: "gate-reclaimed",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -1283,6 +1805,7 @@ export const startJobAttemptConcurrentTransactionsGroup: ConformanceGroup<StateA
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-concurrency",
                 input: { index: i },
+                priority: 0,
               })),
             }),
           );
@@ -1324,6 +1847,7 @@ export const startJobAttemptConcurrentTransactionsGroup: ConformanceGroup<StateA
                 id: stateAdapter.config.generateJobId(),
                 typeName: "acquire-batch-concurrency",
                 input: { index },
+                priority: 0,
               })),
             }),
           );
@@ -1387,6 +1911,7 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
                 id: stateAdapter.config.generateJobId(),
                 typeName: "claim-footprint",
                 input: { index },
+                priority: 0,
               })),
             }),
           );
@@ -1431,6 +1956,89 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
           assert.equal(secondJobs.length, count - firstLimit);
           const claimedIds = [...firstJobs, ...secondJobs].map((job) => job.id);
           assert.equal(new Set(claimedIds).size, count);
+        },
+      },
+      {
+        name: "a claim in an open transaction leaves a due lower-priority job to a concurrent claim",
+        run: async ({ createStateAdapter }) => {
+          await using stateAdapter = await createStateAdapter();
+
+          const firstWorker = await stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["claim-priority-footprint"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          });
+          const secondWorker = await stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["claim-priority-footprint"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          });
+          const [high, low] = await stateAdapter.withTransaction(async (txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claim-priority-footprint",
+                  input: null,
+                  priority: 5,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claim-priority-footprint",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          );
+
+          const firstClaimed = Promise.withResolvers<void>();
+          const releaseFirst = Promise.withResolvers<void>();
+          const firstTx = stateAdapter.withTransaction(async (txCtx) => {
+            const jobs = await stateAdapter.startJobAttempts({
+              txCtx,
+              workerId: firstWorker.id,
+              workerToken: firstWorker.token,
+              batchLimits: { "claim-priority-footprint": 1 },
+              limit: 1,
+            });
+            firstClaimed.resolve();
+            await releaseFirst.promise;
+            return jobs;
+          });
+          await firstClaimed.promise;
+
+          const secondClaim = stateAdapter.startJobAttempts({
+            workerId: secondWorker.id,
+            workerToken: secondWorker.token,
+            batchLimits: { "claim-priority-footprint": 1 },
+            limit: 1,
+          });
+          try {
+            assert.equal(
+              await raceWithSleep(
+                Promise.resolve(secondClaim).then(() => "settled"),
+                SETTLE_BOUND_MS,
+              ),
+              "settled",
+            );
+          } finally {
+            releaseFirst.resolve();
+          }
+
+          const firstJobs = await firstTx;
+          const secondJobs = await secondClaim;
+          assert.deepEqual(
+            firstJobs.map((job) => job.id),
+            [high.head.id],
+          );
+          assert.deepEqual(
+            secondJobs.map((job) => job.id),
+            [low.head.id],
+          );
         },
       },
       ...[
@@ -1519,6 +2127,7 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
                   id: stateAdapter.config.generateJobId(),
                   typeName,
                   input: null,
+                  priority: 0,
                 })),
               }),
             );
@@ -1583,7 +2192,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "claim-drained", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claim-drained",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -1608,7 +2222,7 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
           const produce = stateAdapter.withTransaction(async (txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: producedId, typeName: "claim-drained", input: null }],
+              jobs: [{ id: producedId, typeName: "claim-drained", input: null, priority: 0 }],
             }),
           );
           try {
@@ -1647,7 +2261,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "locked-head", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "locked-head",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -1712,7 +2331,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "locked-job", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "locked-job",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -1738,7 +2362,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
               stateAdapter.createJobs({
                 txCtx,
                 jobs: [
-                  { id: stateAdapter.config.generateJobId(), typeName: "locked-job", input: null },
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "locked-job",
+                    input: null,
+                    priority: 0,
+                  },
                 ],
               }),
             );
@@ -1784,7 +2413,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "locked-oldest", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "locked-oldest",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -1793,7 +2427,12 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "free-younger", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "free-younger",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );

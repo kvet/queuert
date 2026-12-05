@@ -166,6 +166,7 @@ export const createInProcessStateAdapterWithState = (
           continueJobs: locked(methods.continueJobs),
           completeJobs: locked(methods.completeJobs),
           rescheduleJobs: locked(methods.rescheduleJobs),
+          setChainPriorities: locked(methods.setChainPriorities),
           deleteChains: locked(methods.deleteChains),
           startJobAttempts: locked(methods.startJobAttempts),
           getStartAttemptDelayMs: locked(methods.getStartAttemptDelayMs),

@@ -22,7 +22,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -31,7 +38,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -64,7 +78,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -82,7 +103,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -114,7 +142,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -165,8 +200,18 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -177,8 +222,18 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -228,7 +283,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -245,7 +307,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -255,8 +324,18 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -311,6 +390,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "blocker",
                   input: null,
                   chainTraceContext: blockerChainTraceContext,
+                  priority: 0,
                 },
               ],
             }),
@@ -321,7 +401,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -359,6 +446,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "blockerA",
                   input: null,
                   chainTraceContext: chainTraceA,
+                  priority: 0,
                 },
               ],
             }),
@@ -375,6 +463,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "blockerB",
                   input: null,
                   chainTraceContext: chainTraceB,
+                  priority: 0,
                 },
               ],
             }),
@@ -385,7 +474,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -418,7 +514,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -443,7 +546,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -489,7 +599,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -498,7 +615,14 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "main", input: null }],
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
+              ],
             }),
           ),
         );
@@ -538,8 +662,18 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "dependent", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "dependent",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -604,8 +738,18 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "blocker", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "dependent", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "dependent",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -648,9 +792,24 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "upstream", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "middle", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "downstream", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "upstream",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "middle",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "downstream",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -693,8 +852,14 @@ export const addJobsBlockersConcurrentTransactionsGroup: ConformanceGroup<StateA
                   id: stateAdapter.config.generateJobId(),
                   typeName: "attached-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -754,6 +919,7 @@ export const addJobsBlockersConcurrentTransactionsGroup: ConformanceGroup<StateA
                 id: stateAdapter.config.generateJobId(),
                 typeName: "fan-in-blocker",
                 input: null,
+                priority: 0,
               })),
             }),
           );
@@ -766,7 +932,9 @@ export const addJobsBlockersConcurrentTransactionsGroup: ConformanceGroup<StateA
               stateAdapter.withTransaction(async (txCtx) => {
                 await stateAdapter.createJobs({
                   txCtx,
-                  jobs: [{ id: dependentId, typeName: "fan-in-dependent", input: null }],
+                  jobs: [
+                    { id: dependentId, typeName: "fan-in-dependent", input: null, priority: 0 },
+                  ],
                 });
                 const blockedByChainIds = [0, 1, 2].map(
                   (offset) => blockerChains[(index + offset) % blockerChains.length].id,
@@ -821,8 +989,14 @@ export const addJobsBlockersConcurrentTransactionsTwoConnectionGroup: Conformanc
                   id: stateAdapter.config.generateJobId(),
                   typeName: "late-completed-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -882,8 +1056,14 @@ export const addJobsBlockersConcurrentTransactionsLockWaitGroup: ConformanceGrou
                   id: stateAdapter.config.generateJobId(),
                   typeName: "deleted-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -943,8 +1123,14 @@ export const addJobsBlockersConcurrentTransactionsLockWaitGroup: ConformanceGrou
                   id: stateAdapter.config.generateJobId(),
                   typeName: "continued-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -1015,8 +1201,14 @@ export const addJobsBlockersConcurrentTransactionsLockWaitGroup: ConformanceGrou
                   id: stateAdapter.config.generateJobId(),
                   typeName: "completed-blocker",
                   input: null,
+                  priority: 0,
                 },
-                { id: stateAdapter.config.generateJobId(), typeName: "main", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );

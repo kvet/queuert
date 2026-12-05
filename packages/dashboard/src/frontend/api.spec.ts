@@ -14,7 +14,14 @@ const createChain = async (stateAdapter: InProcessStateAdapter<"async">) => {
   const [stateChain] = await stateAdapter.withTransaction(async (txCtx) =>
     stateAdapter.createJobs({
       txCtx,
-      jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "test-type", input: null }],
+      jobs: [
+        {
+          id: stateAdapter.config.generateJobId(),
+          typeName: "test-type",
+          input: null,
+          priority: 0,
+        },
+      ],
     }),
   );
   return stateChain.head;

@@ -1,6 +1,6 @@
-import type { SqliteStateProvider } from "@queuert/sqlite-schema-v1";
+import type { SqliteStateProvider } from "@queuert/sqlite-schema-v2";
 import type Database from "better-sqlite3";
-import { type TxHooks, withTxHooks } from "queuert-schema-v1";
+import { type TxHooks, withTxHooks } from "queuert-schema-v2";
 
 export type BetterSqlite3Context = { db: Database.Database; txHooks: TxHooks };
 
@@ -31,7 +31,7 @@ export const createBetterSqlite3StateProvider = ({
   return {
     sync: true,
     withTransaction: (fn) => withTxHooks((txHooks) => db.transaction(() => fn({ db, txHooks }))()),
-    isTransaction: (txCtx) => txCtx.db.inTransaction,
+    getTransaction: (txCtx) => (txCtx.db.inTransaction ? requireTxHooks(txCtx) : undefined),
     onTransactionCommit: (txCtx, callback) => {
       requireTxHooks(txCtx).onCommit(callback);
     },

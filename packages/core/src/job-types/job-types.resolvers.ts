@@ -32,6 +32,7 @@ import type {
   RunningJobFields,
   TerminalJobFields,
 } from "../entities/job.ts";
+import type { ChainPriority } from "../entities/priority.ts";
 import type { ScheduleOptions } from "../entities/schedule.ts";
 import type {
   BaseJobTypeDefinitions,
@@ -471,6 +472,13 @@ export type NewChain<
 > = {
   [TName in TChainTypeName]: NewJob<TJobId, TJobTypeDefinitions, TName, TJobTypeDefinitions> & {
     deduplication?: DeduplicationOptions;
+    /**
+     * Chain priority, an integer from -5 to 5. A claim takes a type's due jobs with the highest
+     * priority first; every job of the chain carries it.
+     *
+     * @defaultValue 0
+     */
+    priority?: ChainPriority;
   };
 }[TChainTypeName];
 

@@ -1,6 +1,6 @@
 import { type TypedSqlTemplate, sql } from "@queuert/typed-sql";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const schemaSnapshotStatements: TypedSqlTemplate<readonly []>[] = [
   sql(/* sql */ `
@@ -35,7 +35,8 @@ CREATE TABLE {{table_prefix}}job (
   attempt_token                 TEXT,
   blocking                      INTEGER NOT NULL DEFAULT 0,
   last_reschedule_reason        TEXT,
-  consecutive_failures          INTEGER NOT NULL DEFAULT 0
+  consecutive_failures          INTEGER NOT NULL DEFAULT 0,
+  priority                      INTEGER NOT NULL DEFAULT 0
 )`),
   sql(/* sql */ `
 CREATE UNIQUE INDEX {{table_prefix}}chain_index_idx
@@ -48,10 +49,6 @@ WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0`),
   sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_idx
 ON {{table_prefix}}job (type_name, created_at)`),
-  sql(/* sql */ `
-CREATE INDEX {{table_prefix}}job_pending_idx
-ON {{table_prefix}}job (type_name, scheduled_at)
-WHERE status = 'pending'`),
   sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_blocked_idx
 ON {{table_prefix}}job (type_name, scheduled_at)
@@ -111,6 +108,10 @@ WHERE chain_index = 0 AND blocking = 1`),
 CREATE INDEX {{table_prefix}}job_failing_idx
 ON {{table_prefix}}job (type_name, created_at)
 WHERE consecutive_failures > 0`),
+  sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_pending_idx
+ON {{table_prefix}}job (type_name, priority, scheduled_at)
+WHERE status = 'pending'`),
   sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v${SCHEMA_VERSION} (id INTEGER PRIMARY KEY)`),
 ];

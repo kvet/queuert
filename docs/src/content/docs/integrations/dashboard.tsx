@@ -115,12 +115,12 @@ const Page = () => (
         {
           name: "Chain detail",
           description:
-            "The chain's run as a timeline, its jobs in sequence, the blockers each job waited on, and the jobs in other chains that wait on this chain.",
+            "The chain's run as a timeline, its jobs in sequence, its priority, the blockers each job waited on, and the jobs in other chains that wait on this chain.",
         },
         {
           name: "Job detail",
           description:
-            "Input, output, the last error, attempt info, the continuation link, and a link to its row in the chain's run.",
+            "Input, output, the last error, attempt info, the chain priority, the continuation link, and a link to its row in the chain's run.",
         },
         {
           name: "Workers",
@@ -135,8 +135,8 @@ const Page = () => (
       ]}
     />
     <p>
-      Supports a small set of mutations (running a scheduled job now, deleting a chain) in addition
-      to read queries.
+      Besides read queries, it supports a small set of mutations: running a scheduled job now,
+      setting a chain's priority and deleting a chain.
     </p>
 
     <h2>Authentication</h2>
@@ -345,6 +345,11 @@ const Page = () => (
       blocker. Those jobs keep that reference even after they finish, and a chain cannot be deleted
       while any job still references it: the delete dialog says so up front and names the job whose
       chain must be deleted first. Long job sequences and blocked-job lists load more as you scroll.
+    </p>
+    <p>
+      A chain shows its priority in its details, and so does each of its jobs. The chain's actions
+      menu sets its priority, from -5 to 5, on every job of the chain with{" "}
+      <code>client.setChainPriority</code>.
     </p>
 
     <h3>Job list</h3>

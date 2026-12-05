@@ -55,6 +55,7 @@ describe.each([
           id: holder.config.generateJobId(),
           typeName,
           input: null,
+          priority: 0,
         })),
       }),
     );
@@ -119,7 +120,7 @@ describe.each([
     const [chain] = await holder.withTransaction(async (txCtx) =>
       holder.createJobs({
         txCtx,
-        jobs: [{ id: holder.config.generateJobId(), typeName, input: null }],
+        jobs: [{ id: holder.config.generateJobId(), typeName, input: null, priority: 0 }],
       }),
     );
 

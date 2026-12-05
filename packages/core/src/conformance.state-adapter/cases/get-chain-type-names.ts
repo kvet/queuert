@@ -27,10 +27,30 @@ export const getChainTypeNamesGroup: ConformanceGroup<StateAdapterConformanceCon
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "zebra", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "alpha", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "zebra", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "mid", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "zebra",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "alpha",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "zebra",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "mid",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -50,7 +70,12 @@ export const getChainTypeNamesGroup: ConformanceGroup<StateAdapterConformanceCon
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "head-type", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head-type",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),

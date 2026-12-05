@@ -1,4 +1,5 @@
 import {
+  type ChainPriority,
   type OrderDirection,
   type Page,
   type ScheduleOptions,
@@ -52,6 +53,7 @@ const newJob = (
     chainId: string;
     chainIndex: number;
     input: unknown;
+    priority: ChainPriority;
     schedule?: ScheduleOptions;
     traceContext?: string | null;
   },
@@ -61,6 +63,7 @@ const newJob = (
   typeName: job.typeName,
   chainId: job.chainId,
   chainIndex: job.chainIndex,
+  priority: job.priority,
   status: "pending",
   createdAt: now,
   input: job.input ?? null,
@@ -334,7 +337,10 @@ export const createMemoryStateAdapter = (
           if (taken) throw new Error(`Chain ${parent.chainId} already has a job at ${chainIndex}`);
           if (state.jobs.has(job.id)) throw new Error(`Job ${job.id} already exists`);
 
-          const continuation = newJob({ ...job, chainId: parent.chainId, chainIndex }, now);
+          const continuation = newJob(
+            { ...job, chainId: parent.chainId, chainIndex, priority: parent.priority },
+            now,
+          );
           state.jobs.set(continuation.id, continuation);
 
           parent.status = "completed";
@@ -394,6 +400,18 @@ export const createMemoryStateAdapter = (
         });
       }),
 
+    setChainPriorities: async ({ txCtx, chains }) =>
+      write(txCtx, (state) =>
+        chains.map(({ chainId, priority }) => {
+          const chain = state.chains.get(chainId);
+          if (!chain) return undefined;
+          for (const job of state.jobs.values()) {
+            if (job.chainId === chainId) job.priority = priority;
+          }
+          return toChain(state, chain);
+        }),
+      ),
+
     deleteChains: async ({ txCtx, chainIds }) =>
       write(txCtx, (state) => {
         const deleted = chainIds.map((chainId) => {
@@ -426,12 +444,19 @@ export const createMemoryStateAdapter = (
                 (job) =>
                   job.status === "pending" && job.typeName === typeName && job.scheduledAt <= now,
               )
-              .toSorted((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+              .toSorted(
+                (a, b) =>
+                  b.priority - a.priority || a.scheduledAt.getTime() - b.scheduledAt.getTime(),
+              );
             return Array.from({ length: Math.ceil(typeJobs.length / batchLimit) }, (_, index) =>
               typeJobs.slice(index * batchLimit, (index + 1) * batchLimit),
             );
           })
-          .toSorted((a, b) => a[0].scheduledAt.getTime() - b[0].scheduledAt.getTime())
+          .toSorted(
+            (a, b) =>
+              b[0].priority - a[0].priority ||
+              a[0].scheduledAt.getTime() - b[0].scheduledAt.getTime(),
+          )
           .slice(0, limit)
           .flat();
         return due.map((job) => {

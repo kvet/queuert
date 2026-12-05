@@ -139,6 +139,7 @@ export const createSqlDumpRowMapper = (
         last_attempt_error: row.lastAttemptError,
         last_reschedule_reason: row.lastRescheduleReason,
         consecutive_failures: row.consecutiveFailures,
+        priority: row.priority,
         attempt_by: row.attemptBy,
         attempt_token: row.attemptToken,
         completed_by: row.completedBy,

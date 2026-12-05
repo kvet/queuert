@@ -112,7 +112,7 @@ export const compareTools: CompareTool[] = [
       delayed: { mark: "yes", text: "schedule, reschedule" },
       cron: { mark: "no", text: "A chain schedules its successor" },
       deadLetter: { mark: "no", text: "Errors stay on the job as lastAttemptError" },
-      priority: { mark: "no", text: "Partition job types across workers" },
+      priority: { mark: "yes", text: "Chain priority from -5 to 5" },
       rateLimit: { mark: "no", text: "Not provided" },
       wakeup: {
         text: "LISTEN/NOTIFY, Redis, NATS or IPC on one host — tens of ms; polling fallback",

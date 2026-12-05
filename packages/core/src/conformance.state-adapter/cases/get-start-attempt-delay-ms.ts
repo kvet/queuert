@@ -18,7 +18,12 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "avail-test", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "avail-test",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -43,6 +48,7 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
                   typeName: "future-test",
                   input: null,
                   schedule: { afterMs: 5000 },
+                  priority: 0,
                 },
               ],
             }),
@@ -50,6 +56,116 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
         );
 
         const ms = yield* step(stateAdapter.getStartAttemptDelayMs({ typeNames: ["future-test"] }));
+        assert.notEqual(ms, null);
+        assert.ok(ms! > 3000);
+        assert.ok(ms! <= 5100);
+      }),
+    },
+    {
+      name: "returns 0 for a due job below future-scheduled higher-priority jobs",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-due-test",
+                  input: null,
+                  priority: 5,
+                  schedule: { afterMs: 60_000 },
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-due-test",
+                  input: null,
+                  priority: -5,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const ms = yield* step(
+          stateAdapter.getStartAttemptDelayMs({ typeNames: ["priority-due-test"] }),
+        );
+        assert.equal(ms, 0);
+      }),
+    },
+    {
+      name: "returns the delay to the earliest pending job across priorities",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-delay-test",
+                  input: null,
+                  priority: 5,
+                  schedule: { afterMs: 600_000 },
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "priority-delay-test",
+                  input: null,
+                  priority: -5,
+                  schedule: { afterMs: 5000 },
+                },
+              ],
+            }),
+          ),
+        );
+
+        const ms = yield* step(
+          stateAdapter.getStartAttemptDelayMs({ typeNames: ["priority-delay-test"] }),
+        );
+        assert.notEqual(ms, null);
+        assert.ok(ms! > 3000);
+        assert.ok(ms! <= 5100);
+      }),
+    },
+    {
+      name: "returns the delay to the earliest pending job across types",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "types-delay-later",
+                  input: null,
+                  schedule: { afterMs: 600_000 },
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "types-delay-sooner",
+                  input: null,
+                  priority: -5,
+                  schedule: { afterMs: 5000 },
+                },
+              ],
+            }),
+          ),
+        );
+
+        const ms = yield* step(
+          stateAdapter.getStartAttemptDelayMs({
+            typeNames: ["types-delay-later", "types-delay-none", "types-delay-sooner"],
+          }),
+        );
         assert.notEqual(ms, null);
         assert.ok(ms! > 3000);
         assert.ok(ms! <= 5100);
@@ -71,6 +187,7 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
                   typeName: "far-future-test",
                   input: null,
                   schedule: { at: new Date(Date.now() + thirtyDaysMs) },
+                  priority: 0,
                 },
               ],
             }),
@@ -95,12 +212,18 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "mixed-test", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "mixed-test",
+                  input: null,
+                  priority: 0,
+                },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "mixed-test",
                   input: null,
                   schedule: { afterMs: 5000 },
+                  priority: 0,
                 },
               ],
             }),
@@ -134,7 +257,12 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "delay-blocker", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "delay-blocker",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -150,6 +278,7 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
                   typeName: "delay-blocked",
                   input: null,
                   schedule: { afterMs: 5000 },
+                  priority: 0,
                 },
               ],
             }),
@@ -200,6 +329,7 @@ export const getStartAttemptDelayMsConcurrentTransactionsGroup: ConformanceGroup
                     typeName: "iso-next",
                     input: null,
                     schedule: { afterMs: 5000 },
+                    priority: 0,
                   },
                 ],
               });

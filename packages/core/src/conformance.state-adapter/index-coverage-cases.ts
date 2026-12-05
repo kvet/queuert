@@ -121,12 +121,18 @@ export type IndexCoverageCaseKey =
   | "startJobAttempts/limit100"
   | "startJobAttempts/batchLimit10"
   | "startJobAttempts/batch100"
+  | "startJobAttempts/priorities"
+  | "startJobAttempts/prioritiesLimit100"
+  | "startJobAttempts/prioritiesBatchLimit10"
+  | "startJobAttempts/prioritiesBatch100"
   | "completeJobs/default"
   | "completeJobs/batch100"
   | "getStartAttemptDelayMs/default"
   | "getStartAttemptDelayMs/batch100"
   | "rescheduleJobs/default"
   | "rescheduleJobs/batch100"
+  | "setChainPriorities/default"
+  | "setChainPriorities/batch100"
   | "deleteChains/default"
   | "deleteChains/multiJob"
   | "deleteChains/batch100";
@@ -156,6 +162,8 @@ export type IndexCoverageGroup = {
 };
 
 const BATCH_SIZE = 100;
+
+const rollback = new Error("roll the transaction back");
 
 const seedBatchTypeNames = [
   ...Object.keys(seedMinConsecutiveFailures),
@@ -1963,7 +1971,12 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                   stateAdapter.createJobs({
                     txCtx,
                     jobs: [
-                      { id: stateAdapter.config.generateJobId(), typeName: "idx:test", input: {} },
+                      {
+                        id: stateAdapter.config.generateJobId(),
+                        typeName: "idx:test",
+                        input: {},
+                        priority: 0,
+                      },
                     ],
                   }),
                 ),
@@ -1988,6 +2001,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                         typeName: "idx:dedup",
                         input: {},
                         deduplication: { key: "idx-dedup-key", scope: "running" },
+                        priority: 0,
                       },
                     ],
                   }),
@@ -2011,6 +2025,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:test",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2034,6 +2049,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       typeName: "idx:dedup",
                       input: {},
                       deduplication: { key: `idx-dedup-key-${index}`, scope: "running" as const },
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2112,6 +2128,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:continue",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2181,6 +2198,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                         id: stateAdapter.config.generateJobId(),
                         typeName: "idx:blocker-target",
                         input: {},
+                        priority: 0,
                       },
                     ],
                   }),
@@ -2223,6 +2241,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:blocker-target",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2337,6 +2356,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                               id: stateAdapter.config.generateJobId(),
                               typeName: "idx:unblocker",
                               input: {},
+                              priority: 0,
                             },
                           ],
                         }),
@@ -2348,6 +2368,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                             id: stateAdapter.config.generateJobId(),
                             typeName: "idx:unblock-target",
                             input: {},
+                            priority: 0,
                           })),
                         }),
                       );
@@ -2556,6 +2577,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:start",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2600,6 +2622,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:start-batches",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2638,7 +2661,10 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
             syncAsync(function* () {
               const typeNames = [
                 sentinels.throwaway.pendingTypeName,
-                ...Array.from({ length: BATCH_SIZE - 1 }, (_, index) => `idx:type:${index}`),
+                "seed:pending:order",
+                "seed:pending:payment",
+                "seed:pending:notify",
+                ...Array.from({ length: BATCH_SIZE - 4 }, (_, index) => `idx:type:${index}`),
               ];
               const worker = yield* step(
                 stateAdapter.startWorker({
@@ -2652,14 +2678,237 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                 runInModeOf(
                   stateAdapter,
                   syncAsync(function* () {
-                    yield* step(
-                      stateAdapter.startJobAttempts({
-                        batchLimits: Object.fromEntries(typeNames.map((typeName) => [typeName, 1])),
-                        workerId: worker.id,
-                        workerToken: worker.token,
-                        limit: 10,
-                      }),
-                    );
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.startJobAttempts({
+                                  txCtx,
+                                  batchLimits: Object.fromEntries(
+                                    typeNames.map((typeName) => [typeName, 1]),
+                                  ),
+                                  workerId: worker.id,
+                                  workerToken: worker.token,
+                                  limit: 10,
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "startJobAttempts/priorities",
+        label: "priorities",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const typeNames = ["seed:pending:priority"];
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames,
+                  concurrency: 1,
+                  leaseMs: 60_000,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.startJobAttempts({
+                                  txCtx,
+                                  batchLimits: Object.fromEntries(
+                                    typeNames.map((typeName) => [typeName, 1]),
+                                  ),
+                                  workerId: worker.id,
+                                  workerToken: worker.token,
+                                  limit: 1,
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "startJobAttempts/prioritiesLimit100",
+        label: "priorities, limit 100",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const typeNames = ["seed:pending:priority"];
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames,
+                  concurrency: BATCH_SIZE,
+                  leaseMs: 60_000,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.startJobAttempts({
+                                  txCtx,
+                                  batchLimits: Object.fromEntries(
+                                    typeNames.map((typeName) => [typeName, 1]),
+                                  ),
+                                  workerId: worker.id,
+                                  workerToken: worker.token,
+                                  limit: BATCH_SIZE,
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "startJobAttempts/prioritiesBatchLimit10",
+        label: "priorities, 10 batches of 10",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const typeNames = ["seed:pending:priority"];
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames,
+                  concurrency: 10,
+                  leaseMs: 60_000,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.startJobAttempts({
+                                  txCtx,
+                                  batchLimits: Object.fromEntries(
+                                    typeNames.map((typeName) => [typeName, 10]),
+                                  ),
+                                  workerId: worker.id,
+                                  workerToken: worker.token,
+                                  limit: 10,
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "startJobAttempts/prioritiesBatch100",
+        label: "priorities, 100 type names",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const typeNames = [
+                "seed:pending:priority",
+                "seed:pending:order",
+                "seed:pending:payment",
+                "seed:pending:notify",
+                ...Array.from({ length: BATCH_SIZE - 4 }, (_, index) => `idx:type:${index}`),
+              ];
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames,
+                  concurrency: 10,
+                  leaseMs: 60_000,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.startJobAttempts({
+                                  txCtx,
+                                  batchLimits: Object.fromEntries(
+                                    typeNames.map((typeName) => [typeName, 1]),
+                                  ),
+                                  workerId: worker.id,
+                                  workerToken: worker.token,
+                                  limit: 10,
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
                   }),
                 );
             }),
@@ -2734,6 +2983,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:complete",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2860,6 +3110,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:reschedule",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),
@@ -2899,6 +3150,94 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                         }),
                       ),
                     );
+                  }),
+                );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
+    name: "setChainPriorities",
+    cases: [
+      {
+        key: "setChainPriorities/default",
+        label: "default",
+        run: () => (stateAdapter, sentinels) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              try {
+                yield* step(
+                  stateAdapter.withTransaction((txCtx) =>
+                    runInModeOf(
+                      stateAdapter,
+                      syncAsync(function* () {
+                        yield* step(
+                          stateAdapter.setChainPriorities({
+                            txCtx,
+                            chains: [{ chainId: sentinels.pending.jobId, priority: 3 }],
+                          }),
+                        );
+                        throw rollback;
+                      }),
+                    ),
+                  ),
+                );
+              } catch (error) {
+                if (error !== rollback) throw error;
+              }
+            }),
+          ),
+      },
+      {
+        key: "setChainPriorities/batch100",
+        label: "batch of 100",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const chains = yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.createJobs({
+                    txCtx,
+                    jobs: Array.from({ length: BATCH_SIZE }, () => ({
+                      id: stateAdapter.config.generateJobId(),
+                      typeName: "idx:batch:set-priority",
+                      input: {},
+                      priority: 0,
+                    })),
+                  }),
+                ),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    try {
+                      yield* step(
+                        stateAdapter.withTransaction((txCtx) =>
+                          runInModeOf(
+                            stateAdapter,
+                            syncAsync(function* () {
+                              yield* step(
+                                stateAdapter.setChainPriorities({
+                                  txCtx,
+                                  chains: chains.map((chain) => ({
+                                    chainId: chain.id,
+                                    priority: 3,
+                                  })),
+                                }),
+                              );
+                              throw rollback;
+                            }),
+                          ),
+                        ),
+                      );
+                    } catch (error) {
+                      if (error !== rollback) throw error;
+                    }
                   }),
                 );
             }),
@@ -2949,6 +3288,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                               id: stateAdapter.config.generateJobId(),
                               typeName: "idx:delete-multi",
                               input: {},
+                              priority: 0,
                             },
                           ],
                         }),
@@ -3000,6 +3340,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:batch:delete",
                       input: {},
+                      priority: 0,
                     })),
                   }),
                 ),

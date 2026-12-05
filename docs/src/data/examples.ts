@@ -126,7 +126,7 @@ export const examples: Example[] = [
     runtime: "Node.js",
     services: ["PostgreSQL"],
     files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Horizontal scaling", href: "/guides/horizontal-scaling/" },
+    guide: { title: "Scaling", href: "/guides/scaling/" },
   },
   {
     name: "sqlite/multi-worker",
@@ -136,7 +136,7 @@ export const examples: Example[] = [
     runtime: "Node.js",
     services: [],
     files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Horizontal scaling", href: "/guides/horizontal-scaling/" },
+    guide: { title: "Scaling", href: "/guides/scaling/" },
   },
   {
     name: "sqlite/state-better-sqlite3",
@@ -307,7 +307,7 @@ export const examples: Example[] = [
     runtime: "Node.js",
     services: ["MySQL"],
     files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Horizontal scaling", href: "/guides/horizontal-scaling/" },
+    guide: { title: "Scaling", href: "/guides/scaling/" },
   },
   {
     name: "redis/state-ioredis",
@@ -335,7 +335,7 @@ export const examples: Example[] = [
     runtime: "Node.js",
     services: ["Redis"],
     files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Horizontal scaling", href: "/guides/horizontal-scaling/" },
+    guide: { title: "Scaling", href: "/guides/scaling/" },
   },
   {
     name: "postgresql/notify-redis-ioredis",

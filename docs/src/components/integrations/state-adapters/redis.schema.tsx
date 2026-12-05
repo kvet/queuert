@@ -8,8 +8,8 @@ export const redisRecordKeys = (): FieldItem[] => [
       <>
         One job, the Redis form of a <code>job</code> row with its <code>job_blocker</code> rows.{" "}
         <code>v</code> is the version of its last write, <code>d</code> the JSON fields the Lua
-        scripts read and change (ids, type name, status, chain status, attempt fields, timestamps
-        and, on a chain's head, <code>blocking</code>, the counterpart of the SQL{" "}
+        scripts read and change (ids, type name, status, chain status, priority, attempt fields,
+        timestamps and, on a chain's head, <code>blocking</code>, the counterpart of the SQL{" "}
         <code>blocking</code> column), and <code>u</code> the JSON fields no script reads: input,
         output, last attempt error, last reschedule reason, trace contexts, deduplication key,{" "}
         <code>completedBy</code> and blockers. A field that is <code>null</code> is left out of
@@ -103,15 +103,10 @@ export const redisIndexKeys = (): FieldItem[] => [
       "The jobs of a type in one status by creation time: per-status counts and listings.",
   },
   {
-    name: "jobs:scheduledAt:pending:<typeName>",
-    chips: ["zset", "job_pending_idx"],
-    description: "Pending jobs by scheduled time: listings of pending jobs.",
-  },
-  {
-    name: "due:<typeName>",
+    name: "due:<typeName>:<priority>",
     chips: ["zset", "job_pending_idx"],
     description:
-      "Pending jobs by scheduled time, with the creation order in the member to break ties: the claim scans it for due jobs.",
+      "Pending jobs of one priority by scheduled time: the claim scans each level, highest first, for due jobs, and listings of pending jobs merge the levels. Jobs scheduled in the same millisecond may be claimed in any order.",
   },
   {
     name: "jobs:scheduledAt:blocked:<typeName>",

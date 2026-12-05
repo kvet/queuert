@@ -44,6 +44,12 @@ export const mysqlTables: SchemaTable[] = [
           "Attempts in a row that failed or were reclaimed; 0 after any other outcome or a client reschedule",
       },
       {
+        name: "priority",
+        type: "TINYINT",
+        description:
+          "Priority of the job's chain, an integer from -5 to 5; higher is claimed first",
+      },
+      {
         name: "last_attempt_at",
         type: "DATETIME(6)",
         description: "UTC — when the last attempt that returned the job to pending ended",
@@ -212,8 +218,8 @@ export const mysqlIndexes: SchemaIndex[] = [
   {
     name: "job_status_idx",
     table: "job",
-    definition: "(type_name, status, status_ts)",
-    purpose: "Job acquisition and job listing by status",
+    definition: "(type_name, status, priority, status_ts)",
+    purpose: "Job acquisition by priority, job listing by status, due counts and the next due time",
   },
   {
     name: "job_idx",

@@ -1,6 +1,6 @@
 import { type MutationOptions, type QueryKey, mutationOptions } from "@tanstack/solid-query";
 
-import type { UnknownJob } from "../../shared/types.ts";
+import type { UnknownChain, UnknownJob } from "../../shared/types.ts";
 import { isNotFound, serverFns } from "../api.ts";
 import {
   blockedJobsQuery,
@@ -82,6 +82,24 @@ export const deleteChainMutation = (): MutationOptions<"deleted" | "blocked", Er
         return;
       }
       forgetCachedChain(id);
+      void invalidateExcept();
+    },
+  });
+
+export const setChainPriorityMutation = (): MutationOptions<
+  UnknownChain,
+  Error,
+  { id: string; priority: number }
+> =>
+  mutationOptions({
+    mutationKey: ["chains", "setPriority"],
+    mutationFn: async (data: { id: string; priority: number }) =>
+      serverFns.setChainPriority({ data }),
+    onSuccess: (chain) => {
+      queryClient.setQueryData(
+        chainDetailQuery(chain.id).queryKey,
+        (detail) => detail && { ...detail, chain },
+      );
       void invalidateExcept();
     },
   });

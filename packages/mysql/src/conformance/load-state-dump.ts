@@ -24,6 +24,7 @@ const jobColumns = {
   output: TEXT,
   attempt: "INT",
   consecutive_failures: "INT",
+  priority: "TINYINT",
   last_attempt_error: TEXT,
   last_reschedule_reason: TEXT,
   attempt_by: ID,

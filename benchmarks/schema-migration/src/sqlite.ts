@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createSqliteStateAdapter } from "@queuert/sqlite";
-import { createSqliteStateAdapter as createLegacySqliteStateAdapter } from "@queuert/sqlite-schema-v1";
-import { loadStateDump } from "@queuert/sqlite-schema-v1/conformance-internal";
+import { createSqliteStateAdapter as createLegacySqliteStateAdapter } from "@queuert/sqlite-schema-v2";
+import { loadStateDump } from "@queuert/sqlite-schema-v2/conformance-internal";
 import Database from "better-sqlite3";
 import { createBetterSqlite3StateProvider } from "example-sqlite-state-better-sqlite3/provider";
 
@@ -21,11 +21,11 @@ import {
   tableSpecs,
   writeMigrationResults,
 } from "./results.ts";
-import { createBetterSqlite3StateProvider as createLegacyBetterSqlite3StateProvider } from "./schema-v1/provider.better-sqlite3.ts";
+import { createBetterSqlite3StateProvider as createLegacyBetterSqlite3StateProvider } from "./schema-v2/provider.better-sqlite3.ts";
 import { type Seed, parseScales } from "./seed.ts";
 import { type Check, verifyFence, verifySeedReadback } from "./verify.ts";
 
-assertLegacyCore("@queuert/sqlite-schema-v1");
+assertLegacyCore("@queuert/sqlite-schema-v2");
 
 const scales = parseScales();
 const log = createLog("SQLite", "better-sqlite3, file in WAL mode");
@@ -80,21 +80,15 @@ const sqlChecks = (
   const invariants = db
     .prepare(
       `SELECT
-        (SELECT count(*) FROM queuert_job j WHERE j.chain_index = 0 AND j.blocking <> EXISTS (
-          SELECT 1 FROM queuert_job_blocker jb WHERE jb.blocked_by_chain_id = j.id)
-        ) AS "chain blocking differs from a recount",
-        (SELECT count(*) FROM queuert_job WHERE chain_index > 0 AND blocking <> 0)
-          AS "continuation marked blocking",
-        (SELECT count(*) FROM queuert_job WHERE consecutive_failures <> (last_attempt_error IS NOT NULL))
-          AS "consecutive_failures differs from last_attempt_error",
+        (SELECT count(*) FROM queuert_job WHERE priority <> 0) AS "job priority is not 0",
         abs((SELECT count(*) FROM queuert_job) - ${expected.jobs}) AS "job count differs",
         abs((SELECT count(*) FROM queuert_job_blocker) - ${expected.blockers})
           AS "blocker row count differs",
         abs((SELECT count(*) FROM queuert_worker) - ${expected.workers}) AS "worker count differs",
-        1 - (SELECT count(*) FROM sqlite_master WHERE name = 'queuert_schema_fence_v2')
-          + (SELECT count(*) FROM sqlite_master WHERE name = 'queuert_schema_fence_v1')
-          AS "fence is not version 2 alone",
-        2 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2'))
+        1 - (SELECT count(*) FROM sqlite_master WHERE name = 'queuert_schema_fence_v3')
+          + (SELECT count(*) FROM sqlite_master WHERE name IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
+          AS "fence is not version 3 alone",
+        3 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
           AS "migration not recorded"`,
     )
     .get() as Record<string, number>;
@@ -121,7 +115,7 @@ const run = async (seed: Seed) => {
   db.exec("ANALYZE");
   db.pragma("wal_checkpoint(TRUNCATE)");
   report(
-    `  ${scaleLabel(seed.scale)}: loaded as schema v1 in ${seconds(performance.now() - loadStart)}s, database file ${(statSync(join(directory, `${name}.db`)).size / 2 ** 20).toFixed(0)} MB`,
+    `  ${scaleLabel(seed.scale)}: loaded as schema v2 in ${seconds(performance.now() - loadStart)}s, database file ${(statSync(join(directory, `${name}.db`)).size / 2 ** 20).toFixed(0)} MB`,
   );
 
   const base = createBetterSqlite3StateProvider({ db });
@@ -145,7 +139,7 @@ const run = async (seed: Seed) => {
   const result = stateAdapter.migrateToLatest();
   const totalMs = performance.now() - start;
   plans.stop();
-  if (!result.applied.includes("002_schema_v2") || result.applied.includes("001_schema_v1")) {
+  if (result.applied.join() !== "003_schema_v3") {
     throw new Error(`Unexpected migration result: ${JSON.stringify(result)}`);
   }
   report(`    migrateToLatest ${seconds(totalMs)}s, one transaction`);
@@ -165,7 +159,6 @@ const run = async (seed: Seed) => {
         readJobs: async (jobIds) => stateAdapter.getJobs({ jobIds }),
         readBlockers: async (jobIds) => stateAdapter.getJobsBlockers({ jobIds }),
         seed,
-        repairs: { releasesOrphans: false, unblocksStranded: false },
       }),
     ) +
     log.reportChecks(
@@ -182,7 +175,7 @@ const run = async (seed: Seed) => {
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null }],
+              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null, priority: 0 }],
             }),
           ),
       }),
@@ -207,5 +200,5 @@ plans.write();
 rmSync(directory, { recursive: true, force: true });
 writeMigrationResults({ backend: "SQLite", scales, measured });
 if (violations > 0) {
-  throw new Error(`${violations} invariant checks failed after 002_schema_v2 on SQLite`);
+  throw new Error(`${violations} invariant checks failed after 003_schema_v3 on SQLite`);
 }

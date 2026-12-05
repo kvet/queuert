@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { createPgStateAdapter } from "@queuert/postgres";
-import { createPgStateAdapter as createLegacyPgStateAdapter } from "@queuert/postgres-schema-v1";
-import { loadStateDump } from "@queuert/postgres-schema-v1/conformance-internal";
+import { createPgStateAdapter as createLegacyPgStateAdapter } from "@queuert/postgres-schema-v2";
+import { loadStateDump } from "@queuert/postgres-schema-v2/conformance-internal";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import {
   type PgPoolContext,
@@ -27,12 +27,12 @@ import {
 import {
   type PgPoolContext as LegacyPgPoolContext,
   createPgPoolStateProvider as createLegacyPgPoolStateProvider,
-} from "./schema-v1/provider.pg.ts";
+} from "./schema-v2/provider.pg.ts";
 import { type Seed, parseScales } from "./seed.ts";
 import { type Check, verifyFence, verifySeedReadback } from "./verify.ts";
 import { type Writers, longestStall, startWriters, writeStats } from "./writers.ts";
 
-assertLegacyCore("@queuert/postgres-schema-v1");
+assertLegacyCore("@queuert/postgres-schema-v2");
 
 const scales = parseScales();
 const log = createLog("PostgreSQL", "PostgreSQL 18, pg");
@@ -47,8 +47,12 @@ const container = await new PostgreSqlContainer("postgres:18")
   .start();
 const admin = new Pool({ connectionString: container.getConnectionUri(), max: 1 });
 
-const openDatabase = async (name: string) => {
-  await admin.query(`CREATE DATABASE ${name}`);
+const openDatabase = async (name: string, template?: string) => {
+  await admin.query(
+    template === undefined
+      ? `CREATE DATABASE ${name}`
+      : `CREATE DATABASE ${name} TEMPLATE ${template} STRATEGY FILE_COPY`,
+  );
   const uri = new URL(container.getConnectionUri());
   uri.pathname = `/${name}`;
   return (max: number) => new Pool({ connectionString: uri.toString(), max });
@@ -95,7 +99,7 @@ type Transaction = {
   statements: { sql: string; start: number; end: number }[];
 };
 
-/** Wraps the current provider so each transaction 002 runs is timed with its statements. */
+/** Wraps the current provider so each transaction 003 runs is timed with its statements. */
 const createRecordingProvider = (pool: Pool) => {
   const base = createPgPoolStateProvider({ pool });
   const transactions: Transaction[] = [];
@@ -142,23 +146,19 @@ const createRecordingProvider = (pool: Pool) => {
 };
 
 const phasesOf = (transactions: Transaction[]) => {
-  const contains = (transaction: Transaction, pattern: RegExp) =>
-    transaction.statements.some(({ sql }) => pattern.test(sql));
-  const copies = transactions.filter((transaction) => contains(transaction, /FOR KEY SHARE/));
-  const swap = transactions.find((transaction) => contains(transaction, /ACCESS EXCLUSIVE MODE/))!;
-  const lock = swap.statements.find(({ sql }) => /ACCESS EXCLUSIVE MODE/.test(sql))!;
-  const analyze = transactions.find((transaction) => contains(transaction, /^\s*ANALYZE/))!;
-  const batches = copies.map(({ start, end }) => end - start).toSorted((a, b) => a - b);
+  const transactionWith = (pattern: RegExp) =>
+    transactions.findLast(({ statements }) => statements.some(({ sql }) => pattern.test(sql)))!;
+  const indexBuild = transactionWith(/CREATE INDEX CONCURRENTLY/);
+  const fence = transactionWith(/schema_fence_v3/);
+  const indexDrop = transactionWith(/DROP INDEX CONCURRENTLY IF EXISTS/);
+  const rename = transactionWith(/RENAME TO/);
   return {
-    slowSwapStatements: swap.statements.filter(({ start, end }) => end - start >= 20),
-    copyStart: copies[0].start,
-    copyEnd: copies.at(-1)!.end,
-    batches,
-    lockStart: lock.start,
-    lockWaitMs: lock.end - lock.start,
-    swapMs: swap.end - lock.end,
-    fenceAt: swap.end,
-    analyzeMs: analyze.end - analyze.start,
+    indexStart: indexBuild.start,
+    indexEnd: indexBuild.end,
+    fenceMs: fence.end - fence.start,
+    fenceAt: fence.end,
+    indexDropMs: indexDrop.end - indexDrop.start,
+    renameMs: rename.end - rename.start,
   };
 };
 
@@ -168,42 +168,17 @@ const sqlChecks = async (
 ): Promise<Check[]> => {
   const [invariants] = (
     await pool.query<Record<string, string>>(`
-      WITH remaining AS (
-        SELECT jb.job_id,
-          count(*) FILTER (WHERE h.chain_status IS DISTINCT FROM 'completed')::integer AS remaining
-        FROM queuert_job_blocker jb
-        LEFT JOIN queuert_job h ON h.id = jb.blocked_by_chain_id
-        GROUP BY jb.job_id
-      )
       SELECT
-        count(*) FILTER (WHERE j.status = 'blocked' AND j.blockers_remaining <> coalesce(r.remaining, 0))
-          AS "blocked job's blockers_remaining differs from a recount",
-        count(*) FILTER (WHERE j.status <> 'blocked' AND j.blockers_remaining <> 0)
-          AS "job that is not blocked has blockers_remaining",
-        count(*) FILTER (WHERE j.status = 'blocked' AND coalesce(r.remaining, 0) = 0)
-          AS "blocked job whose blockers all completed",
-        count(*) FILTER (WHERE j.chain_index = 0 AND j.blocking <> EXISTS (
-          SELECT 1 FROM queuert_job_blocker jb WHERE jb.blocked_by_chain_id = j.id))
-          AS "chain blocking differs from a recount",
-        count(*) FILTER (WHERE j.chain_index > 0 AND j.blocking)
-          AS "continuation marked blocking",
-        count(*) FILTER (WHERE j.consecutive_failures <> (j.last_attempt_error IS NOT NULL)::integer)
-          AS "consecutive_failures differs from last_attempt_error",
-        count(*) FILTER (WHERE j.status = 'running' AND NOT EXISTS (
-          SELECT 1 FROM queuert_worker w WHERE w.id = j.attempt_by))
-          AS "running job without a worker",
-        abs(count(*) - ${expected.jobs}) AS "job count differs",
+        (SELECT count(*) FROM queuert_job WHERE priority <> 0) AS "job priority is not 0",
+        abs((SELECT count(*) FROM queuert_job) - ${expected.jobs}) AS "job count differs",
         abs((SELECT count(*) FROM queuert_job_blocker) - ${expected.blockers}) AS "blocker row count differs",
         abs((SELECT count(*) FROM queuert_worker) - ${expected.workers}) AS "worker count differs",
-        (SELECT count(*) FROM pg_class WHERE relname LIKE 'queuert_job_v2%')
-          AS "copy tables left behind",
-        1 - (SELECT count(*) FROM pg_class WHERE relname = 'queuert_schema_fence_v2')
-          + (SELECT count(*) FROM pg_class WHERE relname = 'queuert_schema_fence_v1')
-          AS "fence is not version 2 alone",
-        2 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2'))
+        (SELECT count(*) FROM pg_index WHERE NOT indisvalid OR NOT indisready) AS "invalid index left behind",
+        1 - (SELECT count(*) FROM pg_class WHERE relname = 'queuert_schema_fence_v3')
+          + (SELECT count(*) FROM pg_class WHERE relname IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
+          AS "fence is not version 3 alone",
+        3 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
           AS "migration not recorded"
-      FROM queuert_job j
-      LEFT JOIN remaining r ON r.job_id = j.id
     `)
   ).rows;
   const schema = await describeSchema(pool);
@@ -221,17 +196,14 @@ const sqlChecks = async (
   ];
 };
 
-const run = async (seed: Seed, withWriters: boolean) => {
-  const name = `bench_${seed.scale}_${withWriters ? "writers" : "idle"}`;
-  const connect = await openDatabase(name);
-  const legacyPool = connect(20);
-  const pool = connect(4);
-  for (const each of [legacyPool, pool]) each.on("error", () => {});
-  const legacyProvider = createLegacyPgPoolStateProvider({ pool: legacyPool });
-  const legacyAdapter = createLegacyPgStateAdapter<LegacyPgPoolContext, string, string>({
+/** Loads the dataset as schema v2 once per scale into a template each run copies. */
+const createTemplate = async (seed: Seed) => {
+  const name = `template_${seed.scale}`;
+  const pool = (await openDatabase(name))(4);
+  const legacyProvider = createLegacyPgPoolStateProvider({ pool });
+  await createLegacyPgStateAdapter<LegacyPgPoolContext, string, string>({
     stateProvider: legacyProvider,
-  });
-  await legacyAdapter.migrateToLatest();
+  }).migrateToLatest();
   const loadStart = performance.now();
   await loadStateDump(legacyProvider, seed.dump, { offsetMs: seed.offsetMs });
   await pool.query("VACUUM ANALYZE");
@@ -240,9 +212,24 @@ const run = async (seed: Seed, withWriters: boolean) => {
   } = await pool.query<{ size: string }>(
     "SELECT pg_size_pretty(pg_total_relation_size('queuert_job')) AS size",
   );
+  await pool.end();
   report(
-    `  ${scaleLabel(seed.scale)}${withWriters ? ", schema v1 writers" : ""}: loaded as schema v1 in ${seconds(performance.now() - loadStart)}s, job table ${size}`,
+    `  ${scaleLabel(seed.scale)}: loaded as schema v2 in ${seconds(performance.now() - loadStart)}s, job table ${size}`,
   );
+  return name;
+};
+
+const run = async (seed: Seed, template: string, withWriters: boolean) => {
+  const label = `${scaleLabel(seed.scale)}${withWriters ? ", 0.19 writers" : ""}`;
+  const name = `bench_${seed.scale}_${withWriters ? "writers" : "idle"}`;
+  const connect = await openDatabase(name, template);
+  const legacyPool = connect(20);
+  const pool = connect(4);
+  for (const each of [legacyPool, pool]) each.on("error", () => {});
+  const legacyAdapter = createLegacyPgStateAdapter<LegacyPgPoolContext, string, string>({
+    stateProvider: createLegacyPgPoolStateProvider({ pool: legacyPool }),
+  });
+  report(`  ${label}:`);
 
   let writers: Writers | undefined;
   let writersFrom = 0;
@@ -263,7 +250,7 @@ const run = async (seed: Seed, withWriters: boolean) => {
   const failures: string[] = [];
   let attemptStart = start;
   let result: Awaited<ReturnType<typeof stateAdapter.migrateToLatest>> | undefined;
-  plans.start(`${scaleLabel(seed.scale)}${withWriters ? ", schema v1 writers" : ""}`);
+  plans.start(label);
   while (result === undefined) {
     attemptStart = performance.now();
     try {
@@ -279,47 +266,30 @@ const run = async (seed: Seed, withWriters: boolean) => {
   const totalMs = performance.now() - start;
   plans.stop();
   await writers?.stop();
-  if (!result.applied.includes("002_schema_v2") || result.applied.includes("001_schema_v1")) {
+  if (result.applied.join() !== "003_schema_v3") {
     throw new Error(`Unexpected migration result: ${JSON.stringify(result)}`);
   }
 
   const phases = phasesOf(transactions.filter(({ start: from }) => from >= attemptStart));
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: copy ${seconds(phases.copyEnd - phases.copyStart)}s in ${phases.batches.length} batches (p50 ${millis(phases.batches[Math.floor(phases.batches.length / 2)])}ms, max ${millis(phases.batches.at(-1)!)}ms), ACCESS EXCLUSIVE wait ${millis(phases.lockWaitMs)}ms, held ${millis(phases.swapMs)}ms, ANALYZE ${seconds(phases.analyzeMs)}s`,
+    `    migrateToLatest ${seconds(totalMs)}s: fence ${millis(phases.fenceMs)}ms, index build ${seconds(phases.indexEnd - phases.indexStart)}s, index drop ${millis(phases.indexDropMs)}ms, rename ${millis(phases.renameMs)}ms`,
   );
-  for (const { sql, start: from, end } of phases.slowSwapStatements) {
-    report(
-      `      swap ${millis(end - from).padStart(9)}ms  ${sql.replaceAll(/\s+/g, " ").trim().slice(0, 110)}`,
-    );
-  }
-  const row = `${scaleLabel(seed.scale)}${withWriters ? ", schema v1 writers" : ""}`;
-  set(tableSpecs.postgresPhases, row, {
-    "Copy (s)": seconds(phases.copyEnd - phases.copyStart),
-    "Copy batches": String(phases.batches.length),
-    "Batch p50 (ms)": millis(phases.batches[Math.floor(phases.batches.length / 2)]),
-    "Batch max (ms)": millis(phases.batches.at(-1)!),
-    "Lock wait (ms)": millis(phases.lockWaitMs),
-    "Swap (ms)": millis(phases.swapMs),
-    "ANALYZE (s)": seconds(phases.analyzeMs),
+  set(tableSpecs.postgresPhases, label, {
+    "Fence (ms)": millis(phases.fenceMs),
+    "Index build (s)": seconds(phases.indexEnd - phases.indexStart),
+    "Index drop (ms)": millis(phases.indexDropMs),
+    "Rename (ms)": millis(phases.renameMs),
   });
 
   let stallMs: number | undefined;
   if (writers !== undefined) {
     const before = writeStats(writers.ops, writersFrom, start);
-    const during = writeStats(writers.ops, phases.copyStart, phases.copyEnd);
     stallMs = longestStall(writers.ops, start, phases.fenceAt);
     const fenced = writers.ops.filter(({ outcome }) => outcome === "fenced").length;
     report(
-      `    schema v1 writes: before ${before.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(before.p99)}ms), during copy ${during.opsPerSecond.toFixed(0)} ops/s (p50 ${millis(during.p50)}ms, p99 ${millis(during.p99)}ms), longest stall ${millis(stallMs)}ms, ${writers.ops.filter(({ outcome }) => outcome === "ok").length} committed, ${fenced} fenced, ${writers.errors.length} other errors`,
+      `    0.19 writes: before ${before.opsPerSecond.toFixed(0)} ops/s (p99 ${millis(before.p99)}ms), longest stall ${millis(stallMs)}ms, ${writers.ops.filter(({ outcome }) => outcome === "ok").length} committed, ${fenced} fenced, ${writers.errors.length} other errors`,
     );
     for (const error of writers.errors.slice(0, 5)) report(`      error: ${error}`);
-    set(tableSpecs.postgresWrites, scaleLabel(seed.scale), {
-      "Before (ops/s)": before.opsPerSecond.toFixed(0),
-      "Before p99 (ms)": millis(before.p99),
-      "During copy (ops/s)": during.opsPerSecond.toFixed(0),
-      "During copy p50 (ms)": millis(during.p50),
-      "During copy p99 (ms)": millis(during.p99),
-    });
   }
 
   const readJobs = async (jobIds: string[]) => stateAdapter.getJobs({ jobIds });
@@ -341,13 +311,12 @@ const run = async (seed: Seed, withWriters: boolean) => {
         readJobs,
         readBlockers: async (jobIds) => stateAdapter.getJobsBlockers({ jobIds }),
         seed,
-        repairs: { releasesOrphans: true, unblocksStranded: true },
       }),
     ) +
     (writers === undefined
       ? 0
       : log.reportChecks(
-          `read back ${writers.expectedJobCount()} jobs schema v1 writers wrote`,
+          `read back ${writers.expectedJobCount()} jobs 0.19 writers wrote`,
           await writers.verifyReadback(readJobs),
         )) +
     log.reportChecks(
@@ -364,7 +333,7 @@ const run = async (seed: Seed, withWriters: boolean) => {
           stateAdapter.withTransaction(async (txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null }],
+              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null, priority: 0 }],
             }),
           ),
       }),
@@ -380,8 +349,10 @@ log.start();
 let violations = 0;
 for (const { seed, counts } of seedsFor(scales, report)) {
   set(tableSpecs.dataset, scaleLabel(seed.scale), datasetCells(counts));
-  const idle = await run(seed, false);
-  const loaded = await run(seed, true);
+  const template = await createTemplate(seed);
+  const idle = await run(seed, template, false);
+  const loaded = await run(seed, template, true);
+  await dropDatabase(template);
   violations += idle.violations + loaded.violations;
   set(tableSpecs.idle, scaleLabel(seed.scale), { PostgreSQL: seconds(idle.totalMs) });
   set(tableSpecs.writers, scaleLabel(seed.scale), { PostgreSQL: seconds(loaded.totalMs) });
@@ -395,5 +366,5 @@ await admin.end();
 await container.stop();
 writeMigrationResults({ backend: "PostgreSQL", scales, measured });
 if (violations > 0) {
-  throw new Error(`${violations} invariant checks failed after 002_schema_v2 on PostgreSQL`);
+  throw new Error(`${violations} invariant checks failed after 003_schema_v3 on PostgreSQL`);
 }

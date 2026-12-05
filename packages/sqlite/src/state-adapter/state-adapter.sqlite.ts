@@ -22,6 +22,8 @@ import {
   validateSqlIdentifier,
 } from "@queuert/typed-sql";
 import {
+  chainPriorityLevels,
+  type ChainPriority,
   type BaseTxContext,
   SchemaFencedError,
   type StateAdapter,
@@ -82,6 +84,7 @@ const jobColumns = [
   "input",
   "output",
   "blocking",
+  "priority",
 ] as const;
 
 const jobColumnsSelect = (alias: string): string =>
@@ -174,6 +177,7 @@ const dbJobColumns = {
   chain_trace_context: t["string?"](),
   trace_context: t["string?"](),
   blocking: t.number(),
+  priority: t.number(),
 } as const;
 
 const dbChainColumns = {
@@ -224,6 +228,7 @@ const dbChainRowColumns = {
   tail_chain_trace_context: t["string?"](),
   tail_trace_context: t["string?"](),
   tail_blocking: t["number?"](),
+  tail_priority: t["number?"](),
 } as const;
 
 const dbBlockerColumns = {
@@ -237,6 +242,25 @@ type DbJob = InferColumns<typeof dbJobColumns>;
 type DbChainColumns = InferColumns<typeof dbChainColumns>;
 type DbWorker = InferColumns<typeof dbWorkerColumns>;
 type DbChainRow = InferColumns<typeof dbChainRowColumns>;
+
+const pendingLevels = `pending_levels(type_name, batch_limit, priority) AS (
+  SELECT t.key, t.value, (
+    SELECT p.priority FROM {{table_prefix}}job AS p INDEXED BY {{table_prefix}}job_pending_idx
+    WHERE p.type_name = t.key AND p.status = 'pending'
+    ORDER BY p.priority DESC
+    LIMIT 1
+  )
+  FROM json_each(?) AS t
+  UNION ALL
+  SELECT l.type_name, l.batch_limit, (
+    SELECT p.priority FROM {{table_prefix}}job AS p INDEXED BY {{table_prefix}}job_pending_idx
+    WHERE p.type_name = l.type_name AND p.status = 'pending' AND p.priority < l.priority
+    ORDER BY p.priority DESC
+    LIMIT 1
+  )
+  FROM pending_levels AS l
+  WHERE l.priority IS NOT NULL
+)`;
 
 const FENCE_GUARD = "NOT EXISTS (SELECT 1 FROM {{fence_table}} WHERE 1 = 0)";
 
@@ -349,6 +373,7 @@ const mapDbJobToStateJob = (row: DbJob): StateJobInfo => ({
   completedBy: row.completed_by,
   attempt: row.attempt,
   consecutiveFailures: row.consecutive_failures,
+  priority: row.priority as ChainPriority,
   lastAttemptAt: row.last_attempt_at ? sqliteDate(row.last_attempt_at) : null,
   lastAttemptError: row.last_attempt_error,
   lastRescheduleReason: row.last_reschedule_reason,
@@ -882,6 +907,7 @@ JOIN {{table_prefix}}job AS head_job ON head_job.id = (
               type_name: typeName,
               input: input !== undefined ? JSON.stringify(input) : null,
               chain_deduplication_key: job.deduplication?.key ?? null,
+              priority: job.priority,
               scheduled_at: schedule?.at?.toISOString().replace("T", " ").replace("Z", "") ?? null,
               schedule_after_ms: schedule?.afterMs ?? null,
               chain_trace_context: chainTraceContext ?? null,
@@ -904,13 +930,14 @@ WITH input_data AS (
     json_extract(je.value, '$.type_name')               AS type_name,
     json_extract(je.value, '$.input')                   AS input,
     json_extract(je.value, '$.chain_deduplication_key') AS chain_deduplication_key,
+    json_extract(je.value, '$.priority')                AS priority,
     json_extract(je.value, '$.scheduled_at')            AS scheduled_at_input,
     json_extract(je.value, '$.schedule_after_ms')       AS schedule_after_ms_input,
     json_extract(je.value, '$.chain_trace_context')     AS chain_trace_context,
     json_extract(je.value, '$.trace_context')           AS trace_context
   FROM json_each(?) AS je
 )
-INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, scheduled_at, chain_trace_context, trace_context)
+INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_trace_context, trace_context)
 SELECT
   d.new_id,
   d.type_name,
@@ -919,6 +946,7 @@ SELECT
   'running',
   d.input,
   d.chain_deduplication_key,
+  d.priority,
   MAX(
     COALESCE(
       d.scheduled_at_input,
@@ -998,13 +1026,14 @@ WITH input_data AS (
     json_extract(je.value, '$.attempt_token') AS attempt_token
   FROM json_each(?) AS je
 )
-INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, input, scheduled_at, trace_context)
+INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, input, priority, scheduled_at, trace_context)
 SELECT
   d.new_id,
   d.type_name,
   p.chain_id,
   p.chain_index + 1,
   d.input,
+  p.priority,
   MAX(
     COALESCE(
       d.scheduled_at_input,
@@ -1237,6 +1266,71 @@ RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}
       }),
     ),
 
+    setChainPriorities: pick(
+      syncAsync(function* ({ txCtx, chains }) {
+        if (chains.length === 0) return [];
+        yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "setChainPriorities",
+              `
+WITH input_data AS (
+  SELECT
+    json_extract(je.value, '$.chain_id') AS chain_id,
+    json_extract(je.value, '$.priority') AS priority
+  FROM json_each(?) AS je
+),
+members AS (
+  SELECT h.id, d.priority
+  FROM input_data d
+  JOIN {{table_prefix}}job AS h ON h.id = d.chain_id AND h.chain_index = 0
+  UNION ALL
+  SELECT t.id, d.priority
+  FROM input_data d
+  JOIN {{table_prefix}}job AS t ON t.chain_id = d.chain_id AND t.chain_index > 0
+)
+UPDATE {{table_prefix}}job
+SET priority = m.priority
+FROM members m
+WHERE {{table_prefix}}job.id = m.id
+  AND ${FENCE_GUARD}
+`,
+              { params: [t.string()], columns: {} },
+            ),
+            [
+              JSON.stringify(
+                chains.map((chain) => ({ chain_id: chain.chainId, priority: chain.priority })),
+              ),
+            ],
+          ),
+        );
+        const rows = yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "getChainsByChainIds",
+              `
+SELECT
+  {{job_columns:head_job}},
+  {{job_columns_prefixed:tail_job:tail_}}
+FROM {{table_prefix}}job AS head_job${tailJoin("head_job")}
+WHERE head_job.id IN (SELECT value FROM json_each(?))
+  AND head_job.chain_index = 0
+`,
+              { params: [t.string()], columns: { ...dbChainRowColumns }, readOnly: true },
+            ),
+            [JSON.stringify(chains.map((chain) => chain.chainId))],
+          ),
+        );
+        const rowById = new Map(rows.map((row) => [row.id, row]));
+        return chains.map(({ chainId }) => {
+          const row = rowById.get(chainId);
+          return row ? mapDbChainRowToStateChain(row) : undefined;
+        });
+      }),
+    ),
+
     deleteChains: pick(
       syncAsync(function* ({ txCtx, chainIds }) {
         if (chainIds.length === 0) return [];
@@ -1343,35 +1437,39 @@ WHERE ((id IN (SELECT value FROM json_each(?)) AND chain_index = 0)
 
     startJobAttempts: pick(
       syncAsync(function* ({ txCtx, batchLimits, workerId, workerToken, limit }) {
+        const rowLimit = limit * Math.max(1, ...Object.values(batchLimits));
         const results = yield* step(
           execute(
             txCtx,
             prepared(
               "startJobAttempts",
               `
-WITH candidate_jobs AS (
+WITH RECURSIVE ${pendingLevels},
+candidate_jobs AS (
   SELECT
     j.id,
     j.type_name,
+    j.priority,
     j.scheduled_at,
-    (row_number() OVER (PARTITION BY j.type_name ORDER BY j.scheduled_at, j.id) - 1)
-      / t.value AS batch_index
-  FROM json_each(?) AS t
+    row_number() OVER (PARTITION BY j.type_name ORDER BY j.priority DESC, j.scheduled_at, j.id) - 1 AS position,
+    l.batch_limit
+  FROM pending_levels AS l
   JOIN {{table_prefix}}job AS j ON j.id IN (
-    SELECT p.id
-    FROM {{table_prefix}}job AS p INDEXED BY {{table_prefix}}job_pending_idx
-    WHERE p.type_name = t.key
+    SELECT p.id FROM {{table_prefix}}job AS p INDEXED BY {{table_prefix}}job_pending_idx
+    WHERE p.type_name = l.type_name
       AND p.status = 'pending'
+      AND p.priority = l.priority
       AND p.scheduled_at <= datetime('now', 'subsec')
-    ORDER BY p.scheduled_at ASC
+    ORDER BY p.scheduled_at
     LIMIT CAST(? AS INTEGER)
   )
+  WHERE l.priority IS NOT NULL
 ),
 acquired_batches AS (
-  SELECT type_name, batch_index
+  SELECT type_name, position / batch_limit AS batch_index
   FROM candidate_jobs
-  GROUP BY type_name, batch_index
-  ORDER BY min(scheduled_at), type_name, batch_index
+  WHERE position % batch_limit = 0
+  ORDER BY priority DESC, scheduled_at, type_name, batch_index
   LIMIT CAST(? AS INTEGER)
 )
 UPDATE {{table_prefix}}job
@@ -1389,7 +1487,8 @@ WHERE EXISTS (
   AND id IN (
     SELECT c.id
     FROM candidate_jobs AS c
-    JOIN acquired_batches AS b ON b.type_name = c.type_name AND b.batch_index = c.batch_index
+    JOIN acquired_batches AS b
+      ON b.type_name = c.type_name AND b.batch_index = c.position / c.batch_limit
   )
   AND ${FENCE_GUARD}
 RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}, EXISTS (
@@ -1401,21 +1500,18 @@ RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}, EXISTS (
                 columns: { ...dbJobColumns, ...dbChainColumns, has_blockers: t.number() },
               },
             ),
-            [
-              JSON.stringify(batchLimits),
-              limit * Math.max(1, ...Object.values(batchLimits)),
-              limit,
-              workerId,
-              workerId,
-              workerToken,
-            ],
+            [JSON.stringify(batchLimits), rowLimit, limit, workerId, workerId, workerToken],
           ),
         );
 
-        return results.map((result) => ({
-          ...mapDbJobRowToStateJob(result),
-          hasBlockers: result.has_blockers === 1,
-        }));
+        return results
+          .toSorted(
+            (a, b) => b.priority - a.priority || a.scheduled_at.localeCompare(b.scheduled_at),
+          )
+          .map((result) => ({
+            ...mapDbJobRowToStateJob(result),
+            hasBlockers: result.has_blockers === 1,
+          }));
       }),
     ),
     getStartAttemptDelayMs: pick(
@@ -1427,19 +1523,23 @@ RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}, EXISTS (
               "getStartAttemptDelayMs",
               `
 SELECT
-  MAX(0, CAST((julianday(job.scheduled_at) - julianday(datetime('now', 'subsec'))) * 86400000 AS INTEGER)) AS delay_ms
-FROM {{table_prefix}}job as job INDEXED BY {{table_prefix}}job_pending_idx
-WHERE job.type_name IN (SELECT value FROM json_each(?))
-  AND job.status = 'pending'
-ORDER BY job.scheduled_at ASC
-LIMIT 1
+  MAX(0, CAST((julianday(MIN(first.scheduled_at)) - julianday(datetime('now', 'subsec'))) * 86400000 AS INTEGER)) AS delay_ms
+FROM (
+  SELECT (
+    SELECT job.scheduled_at FROM {{table_prefix}}job AS job INDEXED BY {{table_prefix}}job_pending_idx
+    WHERE job.type_name = t.value AND job.status = 'pending' AND job.priority = l.value
+    ORDER BY job.scheduled_at
+    LIMIT 1
+  ) AS scheduled_at
+  FROM json_each(?) AS t, json_each('${JSON.stringify(chainPriorityLevels)}') AS l
+) AS first
 `,
-              { params: [t.string()], columns: { delay_ms: t.number() }, readOnly: true },
+              { params: [t.string()], columns: { delay_ms: t["number?"]() }, readOnly: true },
             ),
             [JSON.stringify(typeNames)],
           ),
         );
-        return result ? result.delay_ms : null;
+        return result?.delay_ms ?? null;
       }),
     ),
     addJobsBlockers: pick(
@@ -1864,12 +1964,27 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
       syncAsync(function* ({ txCtx, filters }) {
         if (filters.length === 0) return [];
 
-        const counts = filters.map((filter) => jobFilterConditions(filter));
+        const counts = filters.map((filter) => {
+          const source = jobFilterConditions(filter);
+          if (filter.status !== "pending" || filter.orderBy !== "scheduledAt") {
+            return { ...source, sql: `SELECT 1 ${source.sql}` };
+          }
+          return {
+            sql: chainPriorityLevels
+              .map(
+                (level) =>
+                  `SELECT * FROM (SELECT 1 ${source.sql} AND j.priority = ${level} LIMIT ${countCap + 1})`,
+              )
+              .join(" UNION ALL "),
+            params: chainPriorityLevels.flatMap(() => source.params),
+            paramTypes: chainPriorityLevels.flatMap(() => source.paramTypes),
+          };
+        });
         const [row] = yield* step(
           execute(
             txCtx,
             dynamic(
-              `SELECT ${counts.map((count, index) => `(SELECT count(*) FROM (SELECT 1 ${count.sql} LIMIT ${countCap + 1})) AS c${index}`).join(", ")}`,
+              `SELECT ${counts.map((count, index) => `(SELECT count(*) FROM (${count.sql} LIMIT ${countCap + 1})) AS c${index}`).join(", ")}`,
               {
                 params: counts.flatMap((count) => count.paramTypes),
                 columns: Object.fromEntries(filters.map((_, index) => [`c${index}`, t.number()])),
@@ -2017,18 +2132,27 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
             : undefined,
         );
 
+        const order = `ORDER BY j.${sortColumn} ${sortDirection}, j.id ${sortDirection}`;
+        const levels =
+          filter.status === "pending" && filter.orderBy === "scheduledAt"
+            ? chainPriorityLevels.map((level) => ` AND j.priority = ${level}`)
+            : [""];
         const rows = yield* step(
           execute(
             txCtx,
             dynamic(
-              `SELECT {{job_columns:j}}, {{chain_columns:h}} FROM (SELECT j.* ${source.sql} ORDER BY j.${sortColumn} ${sortDirection}, j.id ${sortDirection} LIMIT ?) j JOIN {{table_prefix}}job h ON h.id = j.chain_id ORDER BY j.${sortColumn} ${sortDirection}, j.id ${sortDirection}`,
+              `SELECT {{job_columns:j}}, {{chain_columns:h}} FROM (SELECT j.* FROM (${levels
+                .map((level) => `SELECT * FROM (SELECT j.* ${source.sql}${level} ${order} LIMIT ?)`)
+                .join(
+                  " UNION ALL ",
+                )}) j ${order} LIMIT ?) j JOIN {{table_prefix}}job h ON h.id = j.chain_id ${order}`,
               {
-                params: [...source.paramTypes, t.number()],
+                params: [...levels.flatMap(() => [...source.paramTypes, t.number()]), t.number()],
                 columns: { ...dbJobColumns, ...dbChainColumns },
                 readOnly: true,
               },
             ),
-            [...source.params, page.limit + 1],
+            [...levels.flatMap(() => [...source.params, page.limit + 1]), page.limit + 1],
           ),
         );
 

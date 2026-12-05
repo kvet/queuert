@@ -26,7 +26,7 @@ import { BlockedJobRow } from "../rows/BlockedJobRow.tsx";
 import { FoldItem, JobItem } from "../rows/JobItem.tsx";
 import { PageHeader } from "../shell/PageHeader.tsx";
 import { now } from "../state/clock.ts";
-import { deleteChainMutation } from "../state/mutations.ts";
+import { deleteChainMutation, setChainPriorityMutation } from "../state/mutations.ts";
 import {
   blockedJobsQuery,
   chainDetailQuery,
@@ -64,8 +64,8 @@ const sameEntry = (a: JobEntry, b: JobEntry): boolean =>
       a.jobs.length === b.jobs.length &&
       a.jobs.every((job, index) => job === b.jobs[index]);
 
-const ActionsMenu = (props: { onDelete: () => void }) => {
-  let deleteSelected = false;
+const ActionsMenu = (props: { onSetPriority: () => void; onDelete: () => void }) => {
+  let selected: "priority" | "delete" | undefined;
 
   return (
     <DropdownMenu placement="bottom-end" gutter={4}>
@@ -76,15 +76,24 @@ const ActionsMenu = (props: { onDelete: () => void }) => {
         <DropdownMenu.Content
           class="z-40 w-44 rounded-xs border border-border bg-surface p-1 shadow-lg outline-none"
           onCloseAutoFocus={() => {
-            if (!deleteSelected) return;
-            deleteSelected = false;
-            props.onDelete();
+            const action = selected;
+            selected = undefined;
+            if (action === "priority") props.onSetPriority();
+            if (action === "delete") props.onDelete();
           }}
         >
           <DropdownMenu.Item
+            class="w-full cursor-pointer rounded-xs px-3 py-1.5 text-left text-sm outline-none data-highlighted:bg-surface-2"
+            onSelect={() => {
+              selected = "priority";
+            }}
+          >
+            Set priority…
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
             class="w-full cursor-pointer rounded-xs px-3 py-1.5 text-left text-sm text-error-fg outline-none data-highlighted:bg-error-bg"
             onSelect={() => {
-              deleteSelected = true;
+              selected = "delete";
             }}
           >
             Delete chain…
@@ -107,6 +116,91 @@ const CurrentJobChip = (props: { job: UnknownJob }) => (
     {props.job.status}
   </a>
 );
+
+const chainPriorityOptions = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5];
+
+const SetPriorityDialog = (props: { open: boolean; onClose: () => void; chain: UnknownChain }) => {
+  const [priority, setPriority] = createSignal(0);
+  const update = useMutation(() => setChainPriorityMutation());
+  const saving = () => update.isPending;
+  const error = () => (update.error ? errorMessage(update.error) : null);
+
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (open) {
+        setPriority(props.chain.priority);
+        update.reset();
+      }
+    },
+  );
+
+  const submit = async () => {
+    if (saving()) return;
+    const updated = await update
+      .mutate({ id: props.chain.id, priority: priority() })
+      .catch(() => undefined);
+    if (updated !== undefined) props.onClose();
+  };
+
+  return (
+    <Dialog open={props.open} onClose={props.onClose} title="Set priority" busy={saving()}>
+      <p class="text-sm">
+        A worker claims due jobs with a higher priority first. The new priority applies to every job
+        of the chain <strong class="font-semibold">{props.chain.typeName}</strong> from the next
+        claim on.
+      </p>
+      <form
+        class="mt-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <label class="text-sm text-fg-muted" for="chain-priority">
+          Priority, from -5 to 5:
+        </label>
+        <select
+          id="chain-priority"
+          class="mt-1 h-9 w-full rounded-xs border border-border-strong bg-surface px-3 text-sm tabular-nums"
+          value={priority()}
+          onChange={(event) => setPriority(Number(event.currentTarget.value))}
+        >
+          <For each={chainPriorityOptions}>
+            {(level) => (
+              <option value={level}>{level === 0 ? "0 (default)" : String(level)}</option>
+            )}
+          </For>
+        </select>
+      </form>
+      <Show when={error()}>
+        <p class="mt-3 text-sm text-error-fg" role="alert">
+          {error()}
+        </p>
+      </Show>
+      <div class="mt-4 flex justify-end gap-2">
+        <button
+          type="button"
+          class={buttonClass.secondary}
+          disabled={saving()}
+          onClick={() => {
+            props.onClose();
+          }}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class={buttonClass.primary}
+          disabled={priority() === props.chain.priority || saving()}
+          onClick={() => void submit()}
+        >
+          {saving() ? "Saving…" : "Set priority"}
+        </button>
+      </div>
+    </Dialog>
+  );
+};
 
 const DeleteChainDialog = (props: {
   open: boolean;
@@ -253,6 +347,7 @@ const ChainDetailBody = (props: { id: string }) => {
   const [searchParams] = useSearchParams();
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set());
   const [openFolds, setOpenFolds] = createSignal<ReadonlySet<string>>(new Set());
+  const [priorityOpen, setPriorityOpen] = createSignal(false);
   const [deleteOpen, setDeleteOpen] = createSignal(false);
   const [nearEnd, setNearEnd] = createSignal(false);
   let sentinel!: HTMLDivElement;
@@ -420,6 +515,10 @@ const ChainDetailBody = (props: { id: string }) => {
             <span>
               Jobs <strong class="font-semibold text-fg tabular-nums">{jobsLabel()}</strong>
             </span>
+            <span>
+              Priority{" "}
+              <strong class="font-semibold text-fg tabular-nums">{chain().priority}</strong>
+            </span>
             <Show when={blockerChainCount() > 0}>
               <span>
                 Waited on{" "}
@@ -440,7 +539,10 @@ const ChainDetailBody = (props: { id: string }) => {
             </a>
           </div>
         </div>
-        <ActionsMenu onDelete={() => setDeleteOpen(true)} />
+        <ActionsMenu
+          onSetPriority={() => setPriorityOpen(true)}
+          onDelete={() => setDeleteOpen(true)}
+        />
       </div>
 
       <div class="flex flex-col gap-6">
@@ -543,6 +645,11 @@ const ChainDetailBody = (props: { id: string }) => {
         </div>
       </div>
 
+      <SetPriorityDialog
+        open={priorityOpen()}
+        onClose={() => setPriorityOpen(false)}
+        chain={chain()}
+      />
       <DeleteChainDialog
         open={deleteOpen()}
         onClose={() => setDeleteOpen(false)}

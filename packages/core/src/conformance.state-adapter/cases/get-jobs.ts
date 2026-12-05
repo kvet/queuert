@@ -21,7 +21,12 @@ export const getJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "lookup-test", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "lookup-test",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -52,6 +57,7 @@ export const getJobsHeldTransactionLockWaitGroup: ConformanceGroup<StateAdapterC
                   id: stateAdapter.config.generateJobId(),
                   typeName: "lock-blocking-job",
                   input: { value: 1 },
+                  priority: 0,
                 },
               ],
             }),
@@ -110,6 +116,7 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
                 id: stateAdapter.config.generateJobId(),
                 typeName: "parallel-read",
                 input: { index: i },
+                priority: 0,
               })),
             }),
           );
@@ -140,7 +147,12 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
               const [stateChain] = await stateAdapter.createJobs({
                 txCtx,
                 jobs: [
-                  { id: stateAdapter.config.generateJobId(), typeName: "iso-insert", input: null },
+                  {
+                    id: stateAdapter.config.generateJobId(),
+                    typeName: "iso-insert",
+                    input: null,
+                    priority: 0,
+                  },
                 ],
               });
               insertedId = stateChain.head.id;
@@ -173,7 +185,12 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "iso-update", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "iso-update",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -217,7 +234,12 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "iso-delete", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "iso-delete",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -262,6 +284,7 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
                   id: stateAdapter.config.generateJobId(),
                   typeName: "iso-locked-job",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -322,6 +345,7 @@ export const getJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateA
                   id: stateAdapter.config.generateJobId(),
                   typeName: "lock-head-chain",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

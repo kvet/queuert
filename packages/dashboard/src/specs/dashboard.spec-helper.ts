@@ -58,7 +58,7 @@ export const createJob = async (
   const [stateChain] = await stateAdapter.withTransaction(async (txCtx) =>
     stateAdapter.createJobs({
       txCtx,
-      jobs: [{ id: stateAdapter.config.generateJobId(), typeName, input }],
+      jobs: [{ id: stateAdapter.config.generateJobId(), typeName, input, priority: 0 }],
     }),
   );
   return stateChain.head;

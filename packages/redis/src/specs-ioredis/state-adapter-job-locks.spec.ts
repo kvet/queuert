@@ -23,7 +23,9 @@ const it = baseIt.extend("setup", async ({}, { onCleanup }) => {
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "task", input: null }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName: "task", input: null, priority: 0 },
+        ],
       }),
     );
     return chain.head.id;

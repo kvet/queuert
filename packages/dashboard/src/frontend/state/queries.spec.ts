@@ -30,6 +30,7 @@ const createChains = async (stateAdapter: InProcessStateAdapter<"async">, count:
         id: stateAdapter.config.generateJobId(),
         typeName: "test-type",
         input: null,
+        priority: 0,
       })),
     }),
   );

@@ -81,7 +81,8 @@ const relations = async (provider: Provider): Promise<Record<string, boolean>> =
             to_regclass('public.queuert_migration_lock') AS migration_lock,
             to_regclass('public.queuert_worker') AS worker,
             to_regclass('public.queuert_schema_fence_v1') AS schema_fence_v1,
-            to_regclass('public.queuert_schema_fence_v2') AS schema_fence_v2`,
+            to_regclass('public.queuert_schema_fence_v2') AS schema_fence_v2,
+            to_regclass('public.queuert_schema_fence_v3') AS schema_fence_v3`,
   );
   return Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value !== null]));
 };
@@ -204,7 +205,8 @@ describe("migrateToLatest", () => {
         migration_lock: true,
         worker: true,
         schema_fence_v1: false,
-        schema_fence_v2: true,
+        schema_fence_v2: false,
+        schema_fence_v3: true,
       });
       expect(await workerColumns(provider)).toEqual([
         "concurrency int4 NOT NULL",
@@ -218,6 +220,7 @@ describe("migrateToLatest", () => {
       expect(await jobColumnNames(provider)).toContain("attempt_token");
       expect(await jobColumnTypes(provider)).toMatchObject({
         consecutive_failures: "int4 NOT NULL",
+        priority: "int2 NOT NULL",
         last_attempt_error: "text",
         last_reschedule_reason: "text",
       });
@@ -245,7 +248,7 @@ describe("migrateToLatest", () => {
       "queuert_job_running_idx",
       "queuert_migration_lock_pkey",
       "queuert_migration_pkey",
-      "queuert_schema_fence_v2_pkey",
+      "queuert_schema_fence_v3_pkey",
       "queuert_worker_idx",
       "queuert_worker_pkey",
     ]);
@@ -343,7 +346,7 @@ describe("upgrading from 001_schema_v1", () => {
       );
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: [INSTALL],
         reverted: [],
         unrecognized: [],
@@ -364,20 +367,22 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "replaces the write fence of 001_schema_v1 with its own",
+    "replaces the write fence of each migration with the next one's",
     { timeout: 120_000 },
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
       expect(await relations(provider)).toMatchObject({
         schema_fence_v1: true,
         schema_fence_v2: false,
+        schema_fence_v3: false,
       });
 
       await adapter.migrateToLatest();
 
       expect(await relations(provider)).toMatchObject({
         schema_fence_v1: false,
-        schema_fence_v2: true,
+        schema_fence_v2: false,
+        schema_fence_v3: true,
       });
     },
   );
@@ -490,7 +495,7 @@ describe("upgrading from 001_schema_v1", () => {
         });
 
         expect(await serializableAdapter.migrateToLatest()).toMatchObject({
-          applied: ["002_schema_v2"],
+          applied: ["002_schema_v2", "003_schema_v3"],
         });
         expect(levels.length).toBeGreaterThanOrEqual(2);
         expect(new Set(levels.map(({ level }) => level))).toEqual(new Set(["read committed"]));
@@ -640,7 +645,7 @@ describe("upgrading from 001_schema_v1", () => {
       });
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: [INSTALL],
         reverted: [],
         unrecognized: [],
@@ -680,7 +685,8 @@ describe("upgrading from 001_schema_v1", () => {
       ).toEqual([{ consecutive_failures: 1, last_attempt_error: "boom" }]);
       expect(await relations(provider)).toMatchObject({
         schema_fence_v1: false,
-        schema_fence_v2: true,
+        schema_fence_v2: false,
+        schema_fence_v3: true,
       });
 
       await adapter.withTransaction(async (txCtx) => {
@@ -753,7 +759,7 @@ describe("upgrading from 001_schema_v1", () => {
           adapter.withTransaction(async (txCtx) =>
             adapter.createJobs({
               txCtx,
-              jobs: [{ typeName: "created", id: randomUUID(), input: null }],
+              jobs: [{ typeName: "created", id: randomUUID(), input: null, priority: 0 }],
             }),
           ),
         continueJobs: async () =>
@@ -785,6 +791,10 @@ describe("upgrading from 001_schema_v1", () => {
           ),
         rescheduleJobs: async () =>
           adapter.rescheduleJobs({ jobs: [{ jobId: pendingId, error: "boom" }] }),
+        setChainPriorities: async () =>
+          adapter.withTransaction(async (txCtx) =>
+            adapter.setChainPriorities({ txCtx, chains: [{ chainId: pendingId, priority: 1 }] }),
+          ),
         unblockJobs: async () =>
           adapter.withTransaction(async (txCtx) =>
             adapter.unblockJobs({ txCtx, blockedByChainId: blockerId }),
@@ -813,10 +823,11 @@ describe("upgrading from 001_schema_v1", () => {
       }
       releaseCopy();
 
-      expect(outcomes).toEqual(
-        Object.fromEntries(Object.keys(writes).map((name) => [name, "fenced"])),
-      );
-      expect(await migrated).toMatchObject({ applied: ["002_schema_v2"] });
+      expect(outcomes).toEqual({
+        ...Object.fromEntries(Object.keys(writes).map((name) => [name, "fenced"])),
+        createJobs: expect.any(Error),
+      });
+      expect(await migrated).toMatchObject({ applied: ["002_schema_v2", "003_schema_v3"] });
     },
   );
 
@@ -865,7 +876,7 @@ describe("upgrading from 001_schema_v1", () => {
       );
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: [INSTALL],
         reverted: [],
         unrecognized: [],
@@ -988,7 +999,7 @@ describe("upgrading from 001_schema_v1", () => {
         await writer.query("COMMIT");
         writer.release();
 
-        expect(await migrated).toMatchObject({ applied: ["002_schema_v2"] });
+        expect(await migrated).toMatchObject({ applied: ["002_schema_v2", "003_schema_v3"] });
       } finally {
         await pool.end();
       }
@@ -1025,7 +1036,7 @@ describe("upgrading from 001_schema_v1", () => {
         });
 
         expect(await blockedAdapter.migrateToLatest()).toMatchObject({
-          applied: ["002_schema_v2"],
+          applied: ["002_schema_v2", "003_schema_v3"],
         });
         await released;
         expect(cutovers).toBeGreaterThanOrEqual(2);
@@ -1079,7 +1090,7 @@ describe("upgrading from 001_schema_v1", () => {
       });
 
       expect(await resumingAdapter.migrateToLatest()).toMatchObject({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
       });
 
       expect(copies).toBe(0);
@@ -1095,10 +1106,13 @@ describe("upgrading from 001_schema_v1", () => {
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
       await adapter.migrateToLatest();
-      await query(provider, `DELETE FROM queuert_migration WHERE name = '002_schema_v2'`);
+      await query(
+        provider,
+        `DELETE FROM queuert_migration WHERE name IN ('002_schema_v2', '003_schema_v3')`,
+      );
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: [INSTALL],
         reverted: [],
         unrecognized: [],
@@ -1132,8 +1146,130 @@ describe("upgrading from 001_schema_v1", () => {
       ).toEqual([]);
       expect(await relations(provider)).toMatchObject({
         schema_fence_v1: false,
-        schema_fence_v2: true,
+        schema_fence_v2: false,
+        schema_fence_v3: true,
       });
+    },
+  );
+
+  it(
+    "reads priority 0 on the jobs of an upgraded database and rewrites the write fence",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      const jobId = randomUUID();
+      await query(
+        provider,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status)
+         VALUES ('${jobId}', 'legacy', '${jobId}', 0, 'pending', 'running')`,
+      );
+
+      await adapter.migrateToLatest();
+
+      const [job] = await adapter.getJobs({ jobIds: [jobId] });
+      expect(job).toMatchObject({ priority: 0 });
+      expect(await relations(provider)).toMatchObject({
+        schema_fence_v2: false,
+        schema_fence_v3: true,
+      });
+      expect(
+        await query(
+          provider,
+          `SELECT pg_get_indexdef('public.queuert_job_pending_idx'::regclass) AS definition`,
+        ),
+      ).toEqual([
+        {
+          definition:
+            "CREATE INDEX queuert_job_pending_idx ON public.queuert_job USING btree (type_name, priority, scheduled_at) WHERE (status = 'pending'::text)",
+        },
+      ]);
+      expect(await indexNames(provider)).not.toContain("queuert_job_pending_v3_idx");
+    },
+  );
+
+  it(
+    "adds the priority column in the transaction that swaps the write fence, before it builds the new pending index",
+    { timeout: 120_000 },
+    async ({ database: { provider } }) => {
+      await migrateToInstall(provider);
+      const statements: { sql: string; txCtx: unknown }[] = [];
+      await using adapter = createPgStateAdapter({
+        stateProvider: {
+          ...provider,
+          executeSql: async (options) => {
+            statements.push({ sql: options.sql, txCtx: options.txCtx });
+            return provider.executeSql(options);
+          },
+        },
+      });
+
+      await adapter.migrateToLatest();
+
+      const position = (pattern: RegExp) =>
+        statements.findIndex((statement) => pattern.test(statement.sql));
+      const addColumn = position(/ADD COLUMN IF NOT EXISTS priority/);
+      const fence = position(/CREATE TABLE IF NOT EXISTS public\.queuert_schema_fence_v3/);
+      expect(statements[addColumn].txCtx).toBeDefined();
+      expect(statements[addColumn].txCtx).toBe(statements[fence].txCtx);
+      expect(addColumn).toBeLessThan(position(/CREATE INDEX CONCURRENTLY/));
+    },
+  );
+
+  it(
+    "rebuilds an invalid job_pending_v3_idx that an interrupted 003_schema_v3 left behind, then swaps it in",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      await adapter.migrateToLatest();
+      await query(provider, `DELETE FROM queuert_migration WHERE name = '003_schema_v3'`);
+      await query(provider, `DROP INDEX queuert_job_pending_idx`);
+      await query(
+        provider,
+        `CREATE INDEX queuert_job_pending_idx ON queuert_job (type_name, scheduled_at) WHERE status = 'pending'`,
+      );
+      await query(
+        provider,
+        `CREATE INDEX queuert_job_pending_v3_idx ON queuert_job (type_name, priority, scheduled_at) WHERE status = 'pending'`,
+      );
+      await query(
+        provider,
+        `UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'public.queuert_job_pending_v3_idx'::regclass`,
+      );
+
+      expect(await adapter.migrateToLatest()).toMatchObject({ applied: ["003_schema_v3"] });
+
+      expect(
+        await query(
+          provider,
+          `SELECT indisvalid, pg_get_indexdef(indexrelid) AS definition FROM pg_index WHERE indexrelid = 'public.queuert_job_pending_idx'::regclass`,
+        ),
+      ).toEqual([
+        {
+          indisvalid: true,
+          definition:
+            "CREATE INDEX queuert_job_pending_idx ON public.queuert_job USING btree (type_name, priority, scheduled_at) WHERE (status = 'pending'::text)",
+        },
+      ]);
+      expect(await indexNames(provider)).not.toContain("queuert_job_pending_v3_idx");
+    },
+  );
+
+  it(
+    "renames the job_pending_v3_idx that an interrupted 003_schema_v3 left after dropping the old job_pending_idx",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      await adapter.migrateToLatest();
+      await query(provider, `DELETE FROM queuert_migration WHERE name = '003_schema_v3'`);
+      await query(
+        provider,
+        `ALTER INDEX queuert_job_pending_idx RENAME TO queuert_job_pending_v3_idx`,
+      );
+
+      expect(await adapter.migrateToLatest()).toMatchObject({ applied: ["003_schema_v3"] });
+
+      expect(await indexNames(provider)).toContain("queuert_job_pending_idx");
+      expect(await indexNames(provider)).not.toContain("queuert_job_pending_v3_idx");
     },
   );
 });

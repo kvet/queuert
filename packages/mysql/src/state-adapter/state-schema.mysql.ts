@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const snapshotStatements: string[] = [
   /* sql */ `
@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS {{prefix}}job (
   chain_completed_at            DATETIME(6) NULL,
   attempt                       INT NOT NULL DEFAULT 0,
   consecutive_failures          INT NOT NULL DEFAULT 0,
+  priority                      TINYINT NOT NULL DEFAULT 0,
   chain_deduplication_key       {{name_type}} NULL,
   chain_trace_context           TEXT NULL,
   trace_context                 TEXT NULL,
@@ -33,7 +34,6 @@ CREATE TABLE IF NOT EXISTS {{prefix}}job (
   blockers_remaining            INT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   UNIQUE KEY {{name_prefix}}chain_index_idx (chain_id, chain_index),
-  KEY {{name_prefix}}job_status_idx (type_name, status, status_ts),
   KEY {{name_prefix}}job_idx (type_name, created_at),
   KEY {{name_prefix}}chain_idx (type_name, chain_index, created_at),
   KEY {{name_prefix}}chain_running_idx (type_name, chain_status, created_at),
@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS {{prefix}}job (
   KEY {{name_prefix}}job_attempt_by_idx (attempt_by, status, attempt_at),
   KEY {{name_prefix}}chain_blocking_idx (type_name, blocking, chain_index, created_at),
   KEY {{name_prefix}}job_failing_idx (type_name, consecutive_failures),
+  KEY {{name_prefix}}job_status_idx (type_name, status, priority, status_ts),
   CONSTRAINT {{name_prefix}}job_status_check CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   CONSTRAINT {{name_prefix}}job_chain_status_check CHECK (chain_status IN ('running', 'completed'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{collation}}`,

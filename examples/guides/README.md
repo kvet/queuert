@@ -2,7 +2,7 @@
 
 The runnable code behind the [guides](https://kvet.github.io/queuert/guides/). Each file in `src/` belongs to one docs page, which embeds its regions, and keeps its state in the in-process state adapter, so it runs with no database.
 
-- `src/batched-processors.ts` — [Batched Processors](https://kvet.github.io/queuert/guides/batched-processors/)
+- `src/batching.ts` — [Batching](https://kvet.github.io/queuert/guides/batching/)
 - `src/chain-awaiting.ts` — [Chain Awaiting](https://kvet.github.io/queuert/guides/chain-awaiting/)
 - `src/chain-deletion.ts` — [Chain Deletion](https://kvet.github.io/queuert/guides/chain-deletion/)
 - `src/chain-patterns.ts` — [Chain Patterns](https://kvet.github.io/queuert/guides/chain-patterns/)
@@ -12,8 +12,10 @@ The runnable code behind the [guides](https://kvet.github.io/queuert/guides/). E
 - `src/error-recovery.ts` — [Processing Reliability](https://kvet.github.io/queuert/how-it-works/processing-reliability/)
 - `src/job-blockers.ts` — [Job Blockers](https://kvet.github.io/queuert/guides/job-blockers/)
 - `src/middleware.ts` — [Middleware](https://kvet.github.io/queuert/guides/middleware/)
+- `src/partitioning.ts` — [Partitioning](https://kvet.github.io/queuert/guides/partitioning/)
 - `src/prioritization.ts` — [Prioritization](https://kvet.github.io/queuert/guides/prioritization/)
 - `src/queries.ts` — [Queries](https://kvet.github.io/queuert/guides/queries/)
+- `src/scaling.ts` — [Scaling](https://kvet.github.io/queuert/guides/scaling/)
 - `src/scheduling.ts` — [Scheduling](https://kvet.github.io/queuert/guides/scheduling/)
 - `src/signals.ts` — [Job Processing](https://kvet.github.io/queuert/how-it-works/job-processing/)
 - `src/state-metrics.ts` — [State Metrics](https://kvet.github.io/queuert/guides/state-metrics/)

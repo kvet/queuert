@@ -89,12 +89,15 @@ describe("Redis state adapter migrations", () => {
 
     const error = await stateAdapter
       .withTransaction(async (txCtx) =>
-        stateAdapter.createJobs({ txCtx, jobs: [{ id: jobId, typeName: "task", input: null }] }),
+        stateAdapter.createJobs({
+          txCtx,
+          jobs: [{ id: jobId, typeName: "task", input: null, priority: 0 }],
+        }),
       )
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(SchemaFencedError);
-    expect((error as SchemaFencedError).codeVersion).toBe(2);
+    expect((error as SchemaFencedError).codeVersion).toBe(3);
     expect((error as Error).message).toContain("migrateToLatest()");
     expect(await stateAdapter.getJobs({ jobIds: [jobId] })).toEqual([undefined]);
   });
@@ -113,7 +116,7 @@ describe("Redis state adapter migrations", () => {
       unrecognized: [],
     });
     expect((await setup.client.smembers(`${setup.keyPrefix}migrations`)).toSorted()).toEqual(ALL);
-    expect(await setup.client.smembers(`${setup.keyPrefix}schema-fences`)).toEqual(["2"]);
+    expect(await setup.client.smembers(`${setup.keyPrefix}schema-fences`)).toEqual(["3"]);
     expect(await setup.client.exists(`${setup.keyPrefix}migration-lock`)).toBe(0);
   });
 
@@ -133,7 +136,7 @@ describe("Redis state adapter migrations", () => {
     );
     expect(await persistentKeyspace(setup.client, setup.keyPrefix)).toEqual([
       { key: "migrations", type: "set", content: ALL },
-      { key: "schema-fences", type: "set", content: ["2"] },
+      { key: "schema-fences", type: "set", content: ["3"] },
       { key: "sequence", type: "string", content: null },
       {
         key: "set-versions",
@@ -159,7 +162,9 @@ describe("Redis state adapter migrations", () => {
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "task", input: null }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName: "task", input: null, priority: 0 },
+        ],
       }),
     );
 
@@ -177,9 +182,9 @@ describe("Redis state adapter migrations", () => {
       .withTransaction(async (txCtx) => {
         await stateAdapter.createJobs({
           txCtx,
-          jobs: [{ id: jobId, typeName: "task", input: null }],
+          jobs: [{ id: jobId, typeName: "task", input: null, priority: 0 }],
         });
-        await setup.client.srem(`${setup.keyPrefix}schema-fences`, "2");
+        await setup.client.srem(`${setup.keyPrefix}schema-fences`, "3");
       })
       .catch((caught: unknown) => caught);
 
@@ -193,14 +198,16 @@ describe("Redis state adapter migrations", () => {
     const [chain] = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "task", input: null }],
+        jobs: [
+          { id: stateAdapter.config.generateJobId(), typeName: "task", input: null, priority: 0 },
+        ],
       }),
     );
 
     await expect(
       stateAdapter.withTransaction(async (txCtx) => {
         await stateAdapter.getJobs({ txCtx, jobIds: [chain.head.id], lock: "exclusive" });
-        await setup.client.srem(`${setup.keyPrefix}schema-fences`, "2");
+        await setup.client.srem(`${setup.keyPrefix}schema-fences`, "3");
         await stateAdapter.completeJobs({ txCtx, jobs: [{ jobId: chain.head.id, output: null }] });
       }),
     ).rejects.toThrow(SchemaFencedError);
@@ -221,6 +228,7 @@ describe("Redis state adapter migrations", () => {
           id: stateAdapter.config.generateJobId(),
           typeName,
           input: null,
+          priority: 0,
         })),
       }),
     );
@@ -264,19 +272,19 @@ describe("Redis state adapter migrations", () => {
       await client.hset(`${keyPrefix}job:${jobId}`, "d", JSON.stringify(data));
     }
     await client.del(...(await client.keys(`${keyPrefix}blocking-chains:*`)));
-    await client.srem(`${keyPrefix}migrations`, "002_schema_v2");
-    await client.srem(`${keyPrefix}schema-fences`, "2");
+    await client.srem(`${keyPrefix}migrations`, "002_schema_v2", "003_schema_v3");
+    await client.srem(`${keyPrefix}schema-fences`, "3");
     await client.sadd(`${keyPrefix}schema-fences`, "1");
     expect(await listDependentChains()).toEqual([]);
 
     expect(await stateAdapter.migrateToLatest()).toEqual({
-      applied: ["002_schema_v2"],
+      applied: ["002_schema_v2", "003_schema_v3"],
       skipped: ["001_schema_fence_v1"],
       reverted: [],
       unrecognized: [],
     });
 
-    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["2"]);
+    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["3"]);
     const flags = await Promise.all(
       jobIds.map(
         async (jobId) =>
@@ -330,11 +338,22 @@ describe("Redis state adapter migrations", () => {
 
     const result = await stateAdapter.migrateToLatest();
 
-    expect(result.applied).toEqual(["002_schema_v2"]);
-    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["2"]);
+    expect(result.applied).toEqual(["002_schema_v2", "003_schema_v3"]);
+    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["3"]);
     expect(await stateAdapter.getJobs({ jobIds: ["failed", "waiting"] })).toMatchObject([
-      { consecutiveFailures: 1, lastAttemptError: "card declined", lastRescheduleReason: null },
-      { consecutiveFailures: 0, lastAttemptError: null, lastRescheduleReason: null, input: [] },
+      {
+        consecutiveFailures: 1,
+        lastAttemptError: "card declined",
+        lastRescheduleReason: null,
+        priority: 0,
+      },
+      {
+        consecutiveFailures: 0,
+        lastAttemptError: null,
+        lastRescheduleReason: null,
+        input: [],
+        priority: 0,
+      },
     ]);
     const failingJobs = await stateAdapter.listJobs({
       typeName: "charge-card",
@@ -391,7 +410,10 @@ describe("Redis state adapter migrations", () => {
       },
     });
 
-    expect((await stateAdapter.migrateToLatest()).applied).toEqual(["002_schema_v2"]);
+    expect((await stateAdapter.migrateToLatest()).applied).toEqual([
+      "002_schema_v2",
+      "003_schema_v3",
+    ]);
 
     expect(writeBetween).toBe(false);
     expect(await stateAdapter.getJobs({ jobIds: ["failed"] })).toMatchObject([
@@ -399,7 +421,7 @@ describe("Redis state adapter migrations", () => {
     ]);
   });
 
-  it("leaves the records that hold consecutiveFailures untouched when 002_schema_v2 runs again", async ({
+  it("leaves the records that hold consecutiveFailures untouched when 002_schema_v2 and 003_schema_v3 run again", async ({
     setup,
   }) => {
     const { client, keyPrefix } = setup;
@@ -412,16 +434,204 @@ describe("Redis state adapter migrations", () => {
           id: stateAdapter.config.generateJobId(),
           typeName,
           input: null,
+          priority: 0,
         })),
       }),
     );
     const readVersions = async () =>
       Promise.all(chains.map(async (chain) => client.hget(`${keyPrefix}job:${chain.id}`, "v")));
     const versions = await readVersions();
-    await client.srem(`${keyPrefix}migrations`, "002_schema_v2");
+    await client.srem(`${keyPrefix}migrations`, "002_schema_v2", "003_schema_v3");
 
-    expect((await stateAdapter.migrateToLatest()).applied).toEqual(["002_schema_v2"]);
+    expect((await stateAdapter.migrateToLatest()).applied).toEqual([
+      "002_schema_v2",
+      "003_schema_v3",
+    ]);
 
     expect(await readVersions()).toEqual(versions);
   });
+
+  it("moves the pending set to priority 0, drops the old due set and gives every job priority 0 when upgrading from 002_schema_v2", async ({
+    setup,
+  }) => {
+    const { client, keyPrefix } = setup;
+    await using stateAdapter = setup.createStateAdapter();
+    await stateAdapter.migrateToLatest();
+    const chains = await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.createJobs({
+        txCtx,
+        jobs: ["charge-card", "send-receipt"].map((typeName) => ({
+          id: stateAdapter.config.generateJobId(),
+          typeName,
+          input: null,
+          priority: 0,
+        })),
+      }),
+    );
+    const dueMembers = await client.zrange(`${keyPrefix}due:charge-card:0`, 0, -1, "WITHSCORES");
+    for (const chain of chains) {
+      const { priority, ...data } = JSON.parse(
+        (await client.hget(`${keyPrefix}job:${chain.id}`, "d"))!,
+      );
+      await client.hset(`${keyPrefix}job:${chain.id}`, "d", JSON.stringify(data));
+    }
+    for (const typeName of ["charge-card", "send-receipt"]) {
+      const [id, score] = await client.zrange(`${keyPrefix}due:${typeName}:0`, 0, -1, "WITHSCORES");
+      await client.rename(
+        `${keyPrefix}due:${typeName}:0`,
+        `${keyPrefix}jobs:scheduledAt:pending:${typeName}`,
+      );
+      await client.zadd(`${keyPrefix}due:${typeName}`, score, `0000000000000000|${id}`);
+    }
+    await client.srem(`${keyPrefix}migrations`, "003_schema_v3");
+    await client.srem(`${keyPrefix}schema-fences`, "3");
+    await client.sadd(`${keyPrefix}schema-fences`, "2");
+
+    expect((await stateAdapter.migrateToLatest()).applied).toEqual(["003_schema_v3"]);
+
+    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["3"]);
+    expect((await client.keys(`${keyPrefix}due:*`)).toSorted()).toEqual([
+      `${keyPrefix}due:charge-card:0`,
+      `${keyPrefix}due:send-receipt:0`,
+    ]);
+    expect(await client.keys(`${keyPrefix}jobs:scheduledAt:pending:*`)).toEqual([]);
+    expect(await client.zrange(`${keyPrefix}due:charge-card:0`, 0, -1, "WITHSCORES")).toEqual(
+      dueMembers,
+    );
+    expect(await stateAdapter.getJobs({ jobIds: chains.map((chain) => chain.id) })).toMatchObject([
+      { priority: 0 },
+      { priority: 0 },
+    ]);
+  });
+  it("completes 003_schema_v3 after an interruption that left pending jobs in both places", async ({
+    setup,
+  }) => {
+    const { client, keyPrefix } = setup;
+    await using stateAdapter = setup.createStateAdapter();
+    await stateAdapter.migrateToLatest();
+    const chains = await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.createJobs({
+        txCtx,
+        jobs: [1, 2].map(() => ({
+          id: stateAdapter.config.generateJobId(),
+          typeName: "charge-card",
+          input: null,
+          priority: 0,
+        })),
+      }),
+    );
+    const [first, second] = chains;
+    const [secondMember, secondScore] = await client
+      .zrange(`${keyPrefix}due:charge-card:0`, 0, -1, "WITHSCORES")
+      .then((entries) => entries.slice(2));
+    await client.zrem(`${keyPrefix}due:charge-card:0`, secondMember);
+    await client.zadd(
+      `${keyPrefix}jobs:scheduledAt:pending:charge-card`,
+      secondScore,
+      secondMember,
+    );
+    const { priority, ...data } = JSON.parse(
+      (await client.hget(`${keyPrefix}job:${second.id}`, "d"))!,
+    );
+    await client.hset(`${keyPrefix}job:${second.id}`, "d", JSON.stringify(data));
+    await client.srem(`${keyPrefix}migrations`, "003_schema_v3");
+    await client.srem(`${keyPrefix}schema-fences`, "3");
+
+    expect((await stateAdapter.migrateToLatest()).applied).toEqual(["003_schema_v3"]);
+
+    expect(await client.exists(`${keyPrefix}jobs:scheduledAt:pending:charge-card`)).toBe(0);
+    expect(await client.zrange(`${keyPrefix}due:charge-card:0`, 0, -1)).toEqual(
+      [first.id, second.id].toSorted((a, b) => (a < b ? -1 : 1)),
+    );
+    expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["3"]);
+    expect(await stateAdapter.getJobs({ jobIds: [first.id, second.id] })).toMatchObject([
+      { priority: 0 },
+      { priority: 0 },
+    ]);
+  });
+  describe.each([
+    ["x", "x:0"],
+    ["x:0", "x"],
+  ])(
+    "with job types %s and %s whose old and new due keys share a name",
+    (firstTypeName, secondTypeName) => {
+      const seed = async (setup: {
+        client: Redis;
+        keyPrefix: string;
+        createStateAdapter: (
+          stateProvider?: RedisStateProvider,
+        ) => ReturnType<typeof createRedisStateAdapter>;
+      }) => {
+        const { client, keyPrefix } = setup;
+        await using stateAdapter = setup.createStateAdapter();
+        await stateAdapter.migrateToLatest();
+        const chains = await stateAdapter.withTransaction(async (txCtx) =>
+          stateAdapter.createJobs({
+            txCtx,
+            jobs: [firstTypeName, secondTypeName].map((typeName) => ({
+              id: stateAdapter.config.generateJobId(),
+              typeName,
+              input: null,
+              priority: 0,
+            })),
+          }),
+        );
+        for (const chain of chains) {
+          const { priority, ...data } = JSON.parse(
+            (await client.hget(`${keyPrefix}job:${chain.id}`, "d"))!,
+          );
+          await client.hset(`${keyPrefix}job:${chain.id}`, "d", JSON.stringify(data));
+        }
+        for (const typeName of ["x", "x:0"]) {
+          const [id, score] = await client.zrange(
+            `${keyPrefix}due:${typeName}:0`,
+            0,
+            -1,
+            "WITHSCORES",
+          );
+          await client.rename(
+            `${keyPrefix}due:${typeName}:0`,
+            `${keyPrefix}jobs:scheduledAt:pending:${typeName}`,
+          );
+          await client.zadd(`${keyPrefix}due:${typeName}`, score, `0000000000000000|${id}`);
+        }
+        await client.srem(`${keyPrefix}migrations`, "003_schema_v3");
+        await client.srem(`${keyPrefix}schema-fences`, "3");
+        await client.sadd(`${keyPrefix}schema-fences`, "2");
+        return { [firstTypeName]: chains[0].id, [secondTypeName]: chains[1].id };
+      };
+
+      it("keeps each type's due jobs under its own key", async ({ setup }) => {
+        const { client, keyPrefix } = setup;
+        const jobIds = await seed(setup);
+        await using stateAdapter = setup.createStateAdapter();
+
+        await stateAdapter.migrateToLatest();
+
+        expect(await client.zrange(`${keyPrefix}due:x:0`, 0, -1)).toEqual([jobIds.x]);
+        expect(await client.zrange(`${keyPrefix}due:x:0:0`, 0, -1)).toEqual([jobIds["x:0"]]);
+        expect(await client.exists(`${keyPrefix}due-staged`, `${keyPrefix}due-staging:x`)).toBe(0);
+      });
+
+      it("keeps them apart when the upgrade is interrupted and run again", async ({ setup }) => {
+        const { client, keyPrefix } = setup;
+        const jobIds = await seed(setup);
+        const provider = createIoredisStateProvider({ client });
+        await using interruptedAdapter = setup.createStateAdapter({
+          ...provider,
+          eval: async (script, keys, args) => {
+            if (keys[0] === `${keyPrefix}sequence`) throw new Error("upgrade interrupted");
+            return provider.eval(script, keys, args);
+          },
+        });
+        await expect(interruptedAdapter.migrateToLatest()).rejects.toThrow("upgrade interrupted");
+        await using stateAdapter = setup.createStateAdapter();
+
+        await stateAdapter.migrateToLatest();
+
+        expect(await client.zrange(`${keyPrefix}due:x:0`, 0, -1)).toEqual([jobIds.x]);
+        expect(await client.zrange(`${keyPrefix}due:x:0:0`, 0, -1)).toEqual([jobIds["x:0"]]);
+      });
+    },
+  );
 });

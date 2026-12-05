@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { SchemaFencedError, type StateAdapter, type StateJobInfo } from "queuert-schema-v1";
+import { SchemaFencedError, type StateAdapter, type StateJobInfo } from "queuert-schema-v2";
 
 import { type Check, type ReadJobs, createFailures } from "./verify.ts";
 
@@ -20,6 +20,7 @@ type TrackedJob = {
   attempt: number;
   output: unknown;
   lastAttemptError: string | null;
+  consecutiveFailures: number;
   continuedToId: string | null;
   deleted: boolean;
 };
@@ -28,7 +29,7 @@ const writerTypeNames = ["writer:blocker", "writer:dependent", "writer:step"];
 const stepChainLength = 5;
 
 /**
- * Schema v1 producers and workers writing through the schema v1 state adapter while 002 runs:
+ * 0.19 producers and workers writing through the schema v2 state adapter while 003 runs:
  * each producer transaction creates a blocker chain, a step chain and a dependent blocked by the
  * blocker (every other one also by a seeded gate chain that never completes); workers claim them,
  * continue step chains, reschedule a fifth of first attempts with an error, complete the rest and
@@ -69,6 +70,7 @@ export const startWriters = async ({
       attempt: job.attempt,
       output: job.output,
       lastAttemptError: job.lastAttemptError,
+      consecutiveFailures: job.consecutiveFailures,
       continuedToId: job.continuedToId,
       deleted: previous?.deleted ?? false,
     });
@@ -197,7 +199,7 @@ export const startWriters = async ({
     while (!lifecycle.stopping && !fenced()) {
       const claimed = await timed("claim", async () =>
         stateAdapter.startJobAttempts({
-          typeNames: writerTypeNames,
+          batchLimits: Object.fromEntries(writerTypeNames.map((typeName) => [typeName, 1])),
           workerId: worker.id,
           workerToken: worker.token,
           limit: 10,
@@ -251,7 +253,7 @@ export const startWriters = async ({
     expectedJobCount: () => [...jobs.values()].filter(({ deleted }) => !deleted).length,
     expectedBlockerRowCount: () =>
       [...blockerRows.values()].reduce((sum, chainIds) => sum + chainIds.length, 0),
-    /** Every job the schema v1 writers wrote must read back through the current adapter as it was last committed. */
+    /** Every job the 0.19 writers wrote must read back through the current adapter as it was last committed. */
     verifyReadback: async (readJobs: ReadJobs): Promise<Check[]> => {
       const { compared, fail, checks } = createFailures();
       const blockingChainIds = new Set([...blockerRows.values()].flat());
@@ -279,11 +281,8 @@ export const startWriters = async ({
           compare("attempt", actual.attempt, expected.attempt);
           compare("output", actual.output, expected.output);
           compare("lastAttemptError", actual.lastAttemptError, expected.lastAttemptError);
-          compare(
-            "consecutiveFailures",
-            actual.consecutiveFailures,
-            expected.lastAttemptError === null ? 0 : 1,
-          );
+          compare("consecutiveFailures", actual.consecutiveFailures, expected.consecutiveFailures);
+          compare("priority", actual.priority, 0);
           compare("continuedToId", actual.continuedToId, expected.continuedToId);
           compare("chain.status", actual.chain.status, chainStatuses.get(expected.chainId));
           compare("chain.blocking", actual.chain.blocking, blockingChainIds.has(expected.chainId));

@@ -102,17 +102,27 @@ const members = (): FieldItem[] => [
       <>
         Create chain heads (a deduplicated match comes back marked <code>deduplicated</code>),
         complete a job with its output or continue it with a successor, return jobs to pending, move
-        a blocked job's schedule, and delete chains.
+        a blocked job's schedule, set chains' priorities, and delete chains.
       </>
     ),
-    extra: ["createJobs", "continueJobs", "completeJobs", "rescheduleJobs", "deleteChains"],
+    extra: [
+      "createJobs",
+      "continueJobs",
+      "completeJobs",
+      "rescheduleJobs",
+      "setChainPriorities",
+      "deleteChains",
+    ],
   },
   {
     name: "Claiming work",
     description: (
       <>
         Claim due jobs of the given types for a worker with a live lease, skipping locked rows so no
-        two callers get the same job, and report how long until the next pending job is due.
+        two callers get the same job, and report how long until the next pending job is due. A
+        type's due jobs are claimed by <code>priority</code> from 5 down to -5, then oldest first.
+        Within each priority only jobs due by now are read, and the claim locks only the jobs it
+        returns.
       </>
     ),
     extra: ["startJobAttempts", "getStartAttemptDelayMs"],
@@ -247,7 +257,7 @@ const Page = () => (
     <h2 id="write-fence">Write fence</h2>
     <p>
       Every insert, update or delete of a job, a blocker or a worker is fenced by the adapter's
-      schema version. A breaking migration, such as <code>002_schema_v2</code>, removes the fence of
+      schema version. A breaking migration, such as <code>003_schema_v3</code>, removes the fence of
       older versions, so code older than the schema fails each write with{" "}
       <code>SchemaFencedError</code> and changes nothing, instead of corrupting state. Older workers
       report the error through <code>workerError</code> and keep retrying, so a rolling deployment

@@ -34,7 +34,12 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-count", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-count",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -57,8 +62,18 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-count", input: null },
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-count", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-count",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-count",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -111,7 +126,12 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "chain-range", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-range",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),

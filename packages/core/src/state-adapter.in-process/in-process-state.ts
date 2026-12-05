@@ -2,6 +2,7 @@ import { createLatch } from "@queuert/helpers/latch";
 
 import type { DeduplicationOptions } from "../entities/deduplication.ts";
 import type { OrderDirection, Page, PageParams } from "../entities/pagination.ts";
+import { type ChainPriority, chainPriorityLevels } from "../entities/priority.ts";
 import type { ScheduleOptions } from "../entities/schedule.ts";
 import { resolveStateAdapterConfig } from "../state-adapter/adapter-config.ts";
 import {
@@ -169,6 +170,19 @@ const jobKeys = {
   scheduledAt: (job: StateJobInfo) => job.scheduledAt.getTime(),
   attemptAt: (job: StateJobInfo) => job.attemptAt!.getTime(),
   completedAt: (job: StateJobInfo) => job.completedAt!.getTime(),
+};
+
+const claimOrder = (a: JobSlot, b: JobSlot): number =>
+  b.state!.priority - a.state!.priority ||
+  a.state!.scheduledAt.getTime() - b.state!.scheduledAt.getTime() ||
+  a.seq - b.seq;
+
+const firstDueSlot = (queues: SortedList<JobSlot>[], nowMs: number): JobSlot | undefined => {
+  for (const queue of queues) {
+    const head = firstOfSortedList(queue);
+    if (head !== undefined && head.state!.scheduledAt.getTime() <= nowMs) return head;
+  }
+  return undefined;
 };
 
 const chainKeys = {
@@ -353,8 +367,21 @@ export const createInProcessState = (
   const chainCounts = new Map<string, ChainCounts>();
   let nextSeq = 0;
 
+  const claimBucketKeysByType = new Map<string, string[]>();
+  const claimBucketKeysOf = (typeName: string): string[] =>
+    claimBucketKeysByType.get(typeName) ??
+    claimBucketKeysByType
+      .set(
+        typeName,
+        chainPriorityLevels.map((priority) => `${typeName}\0${priority}`),
+      )
+      .get(typeName)!;
+
   const claimIndex = createSlotIndex<JobSlot, StateJobInfo>({
-    bucketOf: (job) => (job.status === "pending" ? job.typeName : undefined),
+    bucketOf: (job) =>
+      job.status === "pending"
+        ? claimBucketKeysOf(job.typeName)[chainPriorityLevels.indexOf(job.priority)]
+        : undefined,
     keyOf: jobKeys.scheduledAt,
     tie: (a, b) => a.seq - b.seq,
     slots: [],
@@ -651,6 +678,7 @@ export const createInProcessState = (
     chainId: string;
     chainIndex: number;
     input: unknown;
+    priority: ChainPriority;
     schedule: ScheduleOptions | undefined;
     traceContext: string | null | undefined;
     now: Date;
@@ -659,6 +687,7 @@ export const createInProcessState = (
     typeName: params.typeName,
     chainId: params.chainId,
     chainIndex: params.chainIndex,
+    priority: params.priority,
     status: "pending",
     createdAt: params.now,
     input: params.input,
@@ -755,7 +784,16 @@ export const createInProcessState = (
       write(txCtx, (journal) => {
         const now = new Date(clock());
         return jobInputs.map(
-          ({ typeName, id, input, schedule, deduplication, traceContext, chainTraceContext }) => {
+          ({
+            typeName,
+            id,
+            input,
+            schedule,
+            deduplication,
+            priority,
+            traceContext,
+            chainTraceContext,
+          }) => {
             if (deduplication !== undefined) {
               const existing = findDeduplicatedChain(typeName, deduplication);
               if (existing !== undefined) return { ...chainView(existing), deduplicated: true };
@@ -787,6 +825,7 @@ export const createInProcessState = (
               chainId: id,
               chainIndex: 0,
               input,
+              priority,
               schedule,
               traceContext,
               now,
@@ -826,6 +865,7 @@ export const createInProcessState = (
             chainId: chain.id,
             chainIndex,
             input,
+            priority: parent.state.priority,
             schedule,
             traceContext,
             now,
@@ -924,6 +964,18 @@ export const createInProcessState = (
         });
       }),
 
+    setChainPriorities: ({ txCtx, chains: items }) =>
+      write(txCtx, (journal) =>
+        items.map(({ chainId, priority }) => {
+          const chain = chains.get(chainId);
+          if (chain === undefined) return undefined;
+          for (const slot of chain.jobs) {
+            if (slot?.state !== undefined) setJob(journal, slot, { ...slot.state, priority });
+          }
+          return chainView(chain);
+        }),
+      ),
+
     deleteChains: ({ txCtx, chainIds }) =>
       write(txCtx, (journal) => {
         const uniqueChainIds = new Set(chainIds);
@@ -963,26 +1015,32 @@ export const createInProcessState = (
         if (worker === undefined || worker.token !== workerToken || !isLive(worker, nowMs)) {
           return acquired;
         }
-        const queues: { queue: SortedList<JobSlot>; batchLimit: number }[] = [];
-        for (const [typeName, batchLimit] of Object.entries(batchLimits)) {
-          const queue = claimIndex.buckets.get(typeName);
-          if (queue !== undefined) queues.push({ queue, batchLimit });
+        const types: { queues: SortedList<JobSlot>[]; batchLimit: number }[] = [];
+        for (const typeName in batchLimits) {
+          const queues: SortedList<JobSlot>[] = [];
+          for (const key of claimBucketKeysOf(typeName)) {
+            const queue = claimIndex.buckets.get(key);
+            if (queue !== undefined) queues.push(queue);
+          }
+          if (queues.length > 0) types.push({ queues, batchLimit: batchLimits[typeName] });
         }
 
         for (let batches = 0; batches < limit; batches++) {
-          let best: { queue: SortedList<JobSlot>; batchLimit: number; head: JobSlot } | undefined;
-          for (const { queue, batchLimit } of queues) {
-            const head = firstOfSortedList(queue);
-            if (head === undefined || head.state!.scheduledAt.getTime() > nowMs) continue;
-            if (best === undefined || claimIndex.compare(head, best.head) < 0) {
-              best = { queue, batchLimit, head };
+          let best:
+            | { queues: SortedList<JobSlot>[]; batchLimit: number; head: JobSlot }
+            | undefined;
+          for (const { queues, batchLimit } of types) {
+            const head = firstDueSlot(queues, nowMs);
+            if (head === undefined) continue;
+            if (best === undefined || claimOrder(head, best.head) < 0) {
+              best = { queues, batchLimit, head };
             }
           }
           if (best === undefined) break;
 
           for (let taken = 0; taken < best.batchLimit; taken++) {
-            const slot = firstOfSortedList(best.queue);
-            if (slot === undefined || slot.state!.scheduledAt.getTime() > nowMs) break;
+            const slot = firstDueSlot(best.queues, nowMs);
+            if (slot === undefined) break;
             const state = slot.state!;
             const running: StateJobInfo = {
               ...state,
@@ -1007,11 +1065,13 @@ export const createInProcessState = (
       read(txCtx, () => {
         let earliest: number | undefined;
         for (const typeName of typeNames) {
-          const queue = claimIndex.buckets.get(typeName);
-          const first = queue === undefined ? undefined : firstOfSortedList(queue);
-          if (first === undefined) continue;
-          const scheduledAt = first.state!.scheduledAt.getTime();
-          if (earliest === undefined || scheduledAt < earliest) earliest = scheduledAt;
+          for (const key of claimBucketKeysOf(typeName)) {
+            const queue = claimIndex.buckets.get(key);
+            const first = queue === undefined ? undefined : firstOfSortedList(queue);
+            if (first === undefined) continue;
+            const scheduledAt = first.state!.scheduledAt.getTime();
+            if (earliest === undefined || scheduledAt < earliest) earliest = scheduledAt;
+          }
         }
         return earliest === undefined ? null : Math.max(0, earliest - clock());
       }),

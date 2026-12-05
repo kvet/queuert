@@ -7,6 +7,7 @@ export {
   type CompletedChain,
 } from "./entities/chain.ts";
 export { type DeduplicationOptions } from "./entities/deduplication.ts";
+export { chainPriorityLevels, type ChainPriority } from "./entities/priority.ts";
 export { defineJobTypes } from "./job-types/define-job-types.ts";
 export {
   type BaseJobTypeDefinition,

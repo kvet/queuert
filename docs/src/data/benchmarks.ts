@@ -293,12 +293,12 @@ const migrationGroups = (
 export const migrationIdleGroups = migrationGroups("Migration time, idle (s)", migrationBackends);
 
 export const migrationWritersGroups = migrationGroups(
-  "Migration time, with schema v1 writers (s)",
+  "Migration time, with 0.19 writers (s)",
   migrationWriterBackends,
 );
 
 export const migrationStallGroups = migrationGroups(
-  "Longest schema v1 write stall (ms)",
+  "Longest 0.19 write stall (ms)",
   migrationWriterBackends,
 );
 

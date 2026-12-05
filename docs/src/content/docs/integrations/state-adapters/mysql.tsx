@@ -157,7 +157,7 @@ const Page = () => (
       the same transactions as your application's data. One adapter covers both servers; its{" "}
       <code>dialect</code> option selects the server. Workers claim jobs with{" "}
       <code>FOR UPDATE SKIP LOCKED</code>, so several workers can share one database; see{" "}
-      <a href={siteHref("/guides/horizontal-scaling/")}>Horizontal Scaling</a>.
+      <a href={siteHref("/guides/scaling/")}>Scaling</a>.
     </p>
     <ExperimentalAside package="@queuert/mysql" />
 
@@ -451,8 +451,8 @@ const Page = () => (
       <Details summary={<span id="write-fence">Write fence</span>}>
         <p>
           Every insert, update or delete of a job, a blocker or a worker references an empty{" "}
-          <code>{"{prefix}"}schema_fence_v2</code> table, the write fence of the adapter's schema
-          version. A breaking migration, such as <code>002_schema_v2</code>, drops the fence tables
+          <code>{"{prefix}"}schema_fence_v3</code> table, the write fence of the adapter's schema
+          version. A breaking migration, such as <code>003_schema_v3</code>, drops the fence tables
           of older versions, so code older than the schema fails each write with{" "}
           <code>SchemaFencedError</code> and changes nothing. <code>002_schema_v2</code> also
           converts <code>last_attempt_error</code> to plain text, so code older than it fails to

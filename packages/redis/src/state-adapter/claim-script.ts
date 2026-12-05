@@ -1,6 +1,6 @@
 import { FENCE_LUA } from "./redis-transaction.ts";
 import { indexTransitionLua, keyLua } from "./schema-lua.ts";
-import { dueJobIdLua, placeholder, symbolicSchema } from "./state-schema.redis.ts";
+import { placeholder, symbolicSchema } from "./state-schema.redis.ts";
 
 const { keys } = symbolicSchema;
 
@@ -13,7 +13,7 @@ const claimIndexMovesLua = indexTransitionLua({
     "typeName",
     "chainId",
     "chainIndex",
-    "seq",
+    "priority",
     "createdAt",
     "scheduledAt",
     "attemptAt",
@@ -25,6 +25,11 @@ const claimIndexMovesLua = indexTransitionLua({
 
 const keyOf = (build: (field: string) => string, variable: string): string =>
   keyLua(build(placeholder("value")), { value: variable });
+
+const dueKeyLua = keyLua(keys.due(placeholder("typeName"), placeholder("priority")), {
+  typeName: "typeName",
+  priority: "priority",
+});
 
 export const CLAIM_SCRIPT: string = `
 local args = cjson.decode(ARGV[1])
@@ -48,32 +53,51 @@ end
 
 local batches = {}
 for typeName, batchLimit in pairs(args.batchLimits) do
-  local dueKey = ${keyOf(keys.due, "typeName")}
   local typeLimit = args.limit * batchLimit
   local pageSize = typeLimit + args.lockedSlack
   local candidates = {}
-  local offset = 0
-  while #candidates < typeLimit and offset < args.scanCap do
-    local due = redis.call(
-      'ZRANGEBYSCORE', dueKey, '-inf', args.now, 'WITHSCORES', 'LIMIT', offset, pageSize
-    )
-    for index = 1, #due, 2 do
-      local member = due[index]
-      local id = ${dueJobIdLua("member")}
-      if redis.call('EXISTS', ${keyOf(keys.jobLock, "id")}) == 0 then
-        table.insert(candidates, { member = member, id = id, score = tonumber(due[index + 1]) })
-        if #candidates >= typeLimit then
-          break
-        end
-      end
-    end
-    if #due < pageSize * 2 then
+  local scanned = 0
+  local dueKeys = {}
+  for index, priority in ipairs(args.priorityLevels) do
+    dueKeys[index] = ${dueKeyLua}
+  end
+  local pending = redis.call('EXISTS', unpack(dueKeys)) > 0
+  for index, priority in ipairs(args.priorityLevels) do
+    if not pending or #candidates >= typeLimit or scanned >= args.scanCap then
       break
     end
-    offset = offset + pageSize
+    local dueKey = dueKeys[index]
+    local offset = 0
+    while #candidates < typeLimit and scanned < args.scanCap do
+      local due = redis.call(
+        'ZRANGEBYSCORE', dueKey, '-inf', args.now, 'WITHSCORES', 'LIMIT', offset, pageSize
+      )
+      scanned = scanned + #due / 2
+      for index = 1, #due, 2 do
+        local id = due[index]
+        if redis.call('EXISTS', ${keyOf(keys.jobLock, "id")}) == 0 then
+          table.insert(
+            candidates,
+            { id = id, score = tonumber(due[index + 1]), priority = priority }
+          )
+          if #candidates >= typeLimit then
+            break
+          end
+        end
+      end
+      if #due < pageSize * 2 then
+        break
+      end
+      offset = offset + pageSize
+    end
   end
   for first = 1, #candidates, batchLimit do
-    local batch = { member = candidates[first].member, score = candidates[first].score, jobs = {} }
+    local batch = {
+      id = candidates[first].id,
+      score = candidates[first].score,
+      priority = candidates[first].priority,
+      jobs = {},
+    }
     for index = first, math.min(first + batchLimit - 1, #candidates) do
       table.insert(batch.jobs, candidates[index])
     end
@@ -81,10 +105,13 @@ for typeName, batchLimit in pairs(args.batchLimits) do
   end
 end
 table.sort(batches, function(a, b)
+  if a.priority ~= b.priority then
+    return a.priority > b.priority
+  end
   if a.score ~= b.score then
     return a.score < b.score
   end
-  return a.member < b.member
+  return a.id < b.id
 end)
 
 local version = nil

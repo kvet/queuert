@@ -3,7 +3,11 @@ import { createClient, createInProcessStateAdapter, defineJobTypes } from "queue
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDashboard } from "../../api/dashboard.ts";
-import { deleteChainMutation, rescheduleJobMutation } from "./mutations.ts";
+import {
+  deleteChainMutation,
+  rescheduleJobMutation,
+  setChainPriorityMutation,
+} from "./mutations.ts";
 import {
   blockedJobsQuery,
   chainDetailQuery,
@@ -100,5 +104,22 @@ describe("dashboard mutations", () => {
     expect(
       queryClient.getQueryState(blockedJobsQuery({ chainId: blocker.id }).queryKey)?.isInvalidated,
     ).toBe(true);
+  });
+
+  it("writes a chain's new priority into its cached detail and refreshes the rest", async () => {
+    const { blocker } = await serveChains();
+    await queryClient.query(chainDetailQuery(blocker.id));
+    await queryClient.query(jobDetailQuery(blocker.id));
+
+    const chain = await new MutationObserver(queryClient, setChainPriorityMutation()).mutate({
+      id: blocker.id,
+      priority: -2,
+    });
+
+    expect(chain.priority).toBe(-2);
+    expect(queryClient.getQueryData(chainDetailQuery(blocker.id).queryKey)?.chain).toEqual(chain);
+    expect(queryClient.getQueryState(jobDetailQuery(blocker.id).queryKey)?.isInvalidated).toBe(
+      true,
+    );
   });
 });

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { acquireMysql } from "@queuert/testcontainers";
 import { createMigrator, createTemplateApplier } from "@queuert/typed-sql";
 import { type Pool, type RowDataPacket, createPool } from "mysql2/promise";
+import { SchemaFencedError } from "queuert";
 import { it as baseIt, describe, expect } from "vitest";
 
 import { createMysqlMigrationStore } from "../migration-store/migration-store.mysql.ts";
@@ -15,14 +16,14 @@ import {
   createMysql2PoolProvider,
 } from "../state-provider/state-provider.mysql2-pool.ts";
 
-const ALL = ["001_schema_v1", "002_schema_v2"];
+const ALL = ["001_schema_v1", "002_schema_v2", "003_schema_v3"];
 const INSTALLED = { applied: ALL, skipped: [], reverted: [], unrecognized: [] };
 const UP_TO_DATE = { applied: [], skipped: ALL, reverted: [], unrecognized: [] };
 
 type Layout = { schema?: string; tablePrefix?: string };
 
 const SCHEMA_STATEMENT =
-  /^\s*CREATE TABLE IF NOT EXISTS queuert_(job|job_blocker|worker|schema_fence_v1|schema_fence_v2)\b/;
+  /^\s*CREATE TABLE IF NOT EXISTS queuert_(job|job_blocker|worker|schema_fence_v1|schema_fence_v2|schema_fence_v3)\b/;
 
 const schemaShape = async (pool: Pool): Promise<string[]> => {
   const [tables] = await pool.query<RowDataPacket[]>(
@@ -176,6 +177,9 @@ const defineMysqlMigrationSuite = async ({
       expect(jobTable["Create Table"]).toContain(
         "KEY `queuert_job_failing_idx` (`type_name`,`consecutive_failures`)",
       );
+      expect(jobTable["Create Table"]).toContain(
+        "KEY `queuert_job_status_idx` (`type_name`,`status`,`priority`,`status_ts`)",
+      );
     });
 
     it("installs from a snapshot the schema its migration history builds, column order included", async ({
@@ -295,12 +299,17 @@ const defineMysqlMigrationSuite = async ({
       expect(
         await database.createAdapter(recordingStatements(statements)).migrateToLatest(),
       ).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: ["001_schema_v1"],
         reverted: [],
         unrecognized: [],
       });
-      expect(statements.filter((statement) => /^\s*(ALTER|UPDATE)\b/.test(statement))).toEqual([]);
+      expect(
+        statements.filter(
+          (statement) =>
+            /^\s*(ALTER|UPDATE)\b/.test(statement) && !/priority|job_status_v3_idx/.test(statement),
+        ),
+      ).toEqual([]);
       expect(await database.shape()).toEqual(await reference.shape());
     });
 
@@ -326,7 +335,7 @@ const defineMysqlMigrationSuite = async ({
       const adapter = database.createAdapter();
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: ["001_schema_v1"],
         reverted: [],
         unrecognized: [],
@@ -335,12 +344,14 @@ const defineMysqlMigrationSuite = async ({
         jobIds: [failedJobId, pendingJobId],
       });
       expect(failedJob).toMatchObject({
+        priority: 0,
         attempt: 2,
         consecutiveFailures: 1,
         lastAttemptError: 'Error: "boom"\n    at handler',
         lastRescheduleReason: null,
       });
       expect(pendingJob).toMatchObject({
+        priority: 0,
         consecutiveFailures: 0,
         lastAttemptError: null,
         lastRescheduleReason: null,
@@ -381,7 +392,7 @@ const defineMysqlMigrationSuite = async ({
         const adapter = database.createAdapter();
 
         expect(await adapter.migrateToLatest()).toEqual({
-          applied: ["002_schema_v2"],
+          applied: ["002_schema_v2", "003_schema_v3"],
           skipped: ["001_schema_v1"],
           reverted: [],
           unrecognized: [],
@@ -392,6 +403,52 @@ const defineMysqlMigrationSuite = async ({
         expect(await database.shape()).toEqual(await reference.shape());
       },
     );
+
+    it.for([
+      ["builds the new status index", /ADD KEY queuert_job_status_v3_idx/],
+      ["creates the write fence", /CREATE TABLE IF NOT EXISTS queuert_schema_fence_v3/],
+      ["swaps the new status index in", /RENAME KEY queuert_job_status_v3_idx/],
+    ] as const)(
+      "resumes a schema v3 upgrade killed before it %s",
+      async ([, killPoint], { createDatabase }) => {
+        const reference = await createDatabase();
+        await reference.createAdapter().migrateToLatest();
+        const database = await createDatabase();
+        await database.createHistoryMigrator().migrateTo("002_schema_v2");
+        await expect(database.createAdapter(killedAt(killPoint)).migrateToLatest()).rejects.toThrow(
+          "process killed",
+        );
+        expect(await database.createAdapter().migrateToLatest()).toEqual({
+          applied: ["003_schema_v3"],
+          skipped: ["001_schema_v1", "002_schema_v2"],
+          reverted: [],
+          unrecognized: [],
+        });
+        expect(await database.shape()).toEqual(await reference.shape());
+      },
+    );
+
+    it("fences the new version's writes on a schema v2 database until the schema v3 upgrade runs", async ({
+      createDatabase,
+    }) => {
+      const database = await createDatabase();
+      await database.createHistoryMigrator().migrateTo("002_schema_v2");
+      const adapter = database.createAdapter();
+
+      await expect(
+        adapter.withTransaction(async (txCtx) =>
+          adapter.createJobs({
+            txCtx,
+            jobs: [{ id: randomUUID(), typeName: "fenced", input: null, priority: 0 }],
+          }),
+        ),
+      ).rejects.toThrow(SchemaFencedError);
+      await adapter.migrateToLatest();
+      const [fences] = await database.pool.query<RowDataPacket[]>(
+        "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'queuert_schema_fence_%'",
+      );
+      expect(fences.map((row) => row.name)).toEqual(["queuert_schema_fence_v3"]);
+    });
 
     it("lets one of two concurrent migrators install the schema", async ({ createDatabase }) => {
       const database = await createDatabase();
@@ -454,7 +511,7 @@ const defineMysqlMigrationSuite = async ({
       );
 
       expect(await adapter.migrateToLatest()).toEqual({
-        applied: ["002_schema_v2"],
+        applied: ["002_schema_v2", "003_schema_v3"],
         skipped: ["001_schema_v1"],
         reverted: [],
         unrecognized: [],
@@ -462,7 +519,7 @@ const defineMysqlMigrationSuite = async ({
       const [fences] = await pool.query<RowDataPacket[]>(
         "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'queuert_schema_fence_%' ORDER BY table_name",
       );
-      expect(fences.map((row) => row.name)).toEqual(["queuert_schema_fence_v2"]);
+      expect(fences.map((row) => row.name)).toEqual(["queuert_schema_fence_v3"]);
 
       const completed = await adapter.withTransaction(async (txCtx) =>
         adapter.completeJobs({

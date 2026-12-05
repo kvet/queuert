@@ -49,6 +49,7 @@ describe("deduplication lookup", () => {
             typeName: "t",
             input: null,
             deduplication: { key: "k", scope: "running" },
+            priority: 0,
           },
         ],
       }),
@@ -89,6 +90,7 @@ describe("completeJobs", () => {
           id: adapter.config.generateJobId(),
           typeName: "t",
           input: null,
+          priority: 0,
         })),
       }),
     );
@@ -117,8 +119,8 @@ describe("addJobsBlockers", () => {
       adapter.createJobs({
         txCtx,
         jobs: [
-          { id: adapter.config.generateJobId(), typeName: "main", input: null },
-          { id: adapter.config.generateJobId(), typeName: "blocker", input: null },
+          { id: adapter.config.generateJobId(), typeName: "main", input: null, priority: 0 },
+          { id: adapter.config.generateJobId(), typeName: "blocker", input: null, priority: 0 },
         ],
       }),
     );

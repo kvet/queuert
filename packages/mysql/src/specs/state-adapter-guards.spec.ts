@@ -36,6 +36,7 @@ describe("createMysqlStateAdapter guards", () => {
               id: randomUUID(),
               input: null,
               deduplication: { key: "fenced", scope: "any" },
+              priority: 0,
             },
           ],
         }),
@@ -46,7 +47,7 @@ describe("createMysqlStateAdapter guards", () => {
         concurrency: 1,
         leaseMs: 60_000,
       });
-      await pool.query("DROP TABLE queuert_schema_fence_v2");
+      await pool.query("DROP TABLE queuert_schema_fence_v3");
 
       await expect(
         stateAdapter.startJobAttempts({
@@ -66,6 +67,7 @@ describe("createMysqlStateAdapter guards", () => {
                 id: randomUUID(),
                 input: null,
                 deduplication: { key: "fenced", scope: "any" },
+                priority: 0,
               },
             ],
           }),

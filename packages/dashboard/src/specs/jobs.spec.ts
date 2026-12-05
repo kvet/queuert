@@ -241,18 +241,25 @@ describe("job server functions", () => {
         stateAdapter.createJobs({
           txCtx,
           jobs: [
-            { id: stateAdapter.config.generateJobId(), typeName: "send-email", input: null },
+            {
+              id: stateAdapter.config.generateJobId(),
+              typeName: "send-email",
+              input: null,
+              priority: 0,
+            },
             {
               id: stateAdapter.config.generateJobId(),
               typeName: "send-email",
               input: null,
               schedule: { afterMs: 3_600_000 },
+              priority: 0,
             },
             {
               id: stateAdapter.config.generateJobId(),
               typeName: "send-digest",
               input: null,
               schedule: { afterMs: 3_600_000 },
+              priority: 0,
             },
           ],
         }),
@@ -335,6 +342,7 @@ describe("job server functions", () => {
               typeName: "scheduled-type",
               input: null,
               schedule: { afterMs: 60_000 },
+              priority: 0,
             },
           ],
         }),

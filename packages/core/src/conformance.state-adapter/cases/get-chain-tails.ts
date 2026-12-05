@@ -21,11 +21,17 @@ export const getChainTailsGroup: ConformanceGroup<StateAdapterConformanceContext
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "tails-single", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "tails-single",
+                  input: null,
+                  priority: 0,
+                },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "tails-continued",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -82,11 +88,13 @@ export const getChainTailsGroup: ConformanceGroup<StateAdapterConformanceContext
                   id: stateAdapter.config.generateJobId(),
                   typeName: "tails-locked-single",
                   input: null,
+                  priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "tails-locked-continued",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),
@@ -136,7 +144,12 @@ export const getChainTailsGroup: ConformanceGroup<StateAdapterConformanceContext
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "tails-lookup", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "tails-lookup",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),
@@ -168,7 +181,12 @@ export const getChainTailsHeldTransactionLockWaitGroup: ConformanceGroup<StateAd
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "tail-locked", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "tail-locked",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -238,7 +256,12 @@ export const getChainTailsHeldTransactionLockWaitGroup: ConformanceGroup<StateAd
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "head-locked", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "head-locked",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           );
@@ -321,6 +344,7 @@ export const getChainTailsConcurrentTransactionsLockWaitGroup: ConformanceGroup<
                   id: stateAdapter.config.generateJobId(),
                   typeName: "continued-while-waiting",
                   input: null,
+                  priority: 0,
                 },
               ],
             }),

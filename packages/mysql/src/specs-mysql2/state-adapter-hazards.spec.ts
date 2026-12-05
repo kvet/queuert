@@ -54,7 +54,13 @@ const defineMysqlHazardsSuite = async ({
           adapter.createJobs({
             txCtx,
             jobs: [
-              { typeName, id: randomUUID(), input: null, deduplication: { key, scope: "any" } },
+              {
+                typeName,
+                id: randomUUID(),
+                input: null,
+                deduplication: { key, scope: "any" },
+                priority: 0,
+              },
             ],
           }),
         );
@@ -69,6 +75,7 @@ const defineMysqlHazardsSuite = async ({
               id: randomUUID(),
               input: null,
               deduplication: { key: "alpha", scope: "any" },
+              priority: 0,
             },
           ],
         }),
@@ -90,7 +97,12 @@ const defineMysqlHazardsSuite = async ({
       await adapter.withTransaction(async (txCtx) =>
         adapter.createJobs({
           txCtx,
-          jobs: typeNames.map((typeName) => ({ typeName, id: randomUUID(), input: typeName })),
+          jobs: typeNames.map((typeName) => ({
+            typeName,
+            id: randomUUID(),
+            input: typeName,
+            priority: 0,
+          })),
         }),
       );
       const worker = await adapter.startWorker({
@@ -125,6 +137,7 @@ const defineMysqlHazardsSuite = async ({
               id: randomUUID(),
               input: null,
               schedule: { at: scheduledAt },
+              priority: 0,
             },
           ],
         }),
@@ -152,7 +165,7 @@ const defineMysqlHazardsSuite = async ({
       const chains = await adapter.withTransaction(async (txCtx) =>
         adapter.createJobs({
           txCtx,
-          jobs: inputs.map((input) => ({ typeName, id: randomUUID(), input })),
+          jobs: inputs.map((input) => ({ typeName, id: randomUUID(), input, priority: 0 })),
         }),
       );
       const completed = await adapter.withTransaction(async (txCtx) =>

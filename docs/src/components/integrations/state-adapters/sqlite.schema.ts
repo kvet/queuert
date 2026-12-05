@@ -59,6 +59,12 @@ export const sqliteTables: SchemaTable[] = [
         description:
           "Attempts in a row that failed or were reclaimed; 0 after any other outcome or a client reschedule",
       },
+      {
+        name: "priority",
+        type: "INTEGER",
+        description:
+          "Priority of the job's chain, an integer from -5 to 5; higher is claimed first",
+      },
       { name: "last_attempt_at", type: "TEXT", description: "ISO 8601 timestamp" },
       {
         name: "last_attempt_error",
@@ -205,8 +211,8 @@ export const sqliteIndexes: SchemaIndex[] = [
   {
     name: "job_pending_idx",
     table: "job",
-    definition: "(type_name, scheduled_at) WHERE status = 'pending'",
-    purpose: "Job acquisition and pending job listing",
+    definition: "(type_name, priority, scheduled_at) WHERE status = 'pending'",
+    purpose: "Job acquisition by priority, pending job listing, due counts and the next due time",
   },
   {
     name: "job_blocked_idx",

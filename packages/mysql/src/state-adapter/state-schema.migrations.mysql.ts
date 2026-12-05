@@ -275,6 +275,100 @@ WHERE j.status = 'running'
         throw new Error("The Queuert schema cannot be reverted.");
       },
     },
+    {
+      name: "003_schema_v3",
+      type: "non-transactional",
+      up: async () => {
+        const schemaLiteral = schema === undefined ? "DATABASE()" : `'${schema}'`;
+        const countRows = async (query: string): Promise<number> => {
+          const [row] = await execute(
+            undefined,
+            applyTemplate(sql(query, { columns: { count: t.number() } })),
+            [],
+          );
+          return Number(row.count);
+        };
+        const swapStatusIndex = async (): Promise<void> => {
+          if (
+            (await countRows(
+              `SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND index_name = '{{name_prefix}}job_status_v3_idx'`,
+            )) === 0
+          ) {
+            return;
+          }
+          await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `ALTER TABLE {{prefix}}job DROP KEY {{name_prefix}}job_status_idx, RENAME KEY {{name_prefix}}job_status_v3_idx TO {{name_prefix}}job_status_idx, ALGORITHM=INPLACE, LOCK=NONE`,
+              ),
+            ),
+            [],
+          );
+        };
+        if (
+          (await countRows(
+            `SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}schema_fence_v3'`,
+          )) > 0
+        ) {
+          await execute(
+            undefined,
+            applyTemplate(sql(/* sql */ `DROP TABLE IF EXISTS {{prefix}}schema_fence_v2`)),
+            [],
+          );
+          await swapStatusIndex();
+          return;
+        }
+        if (
+          (await countRows(
+            `SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND column_name = 'priority'`,
+          )) === 0
+        ) {
+          await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `ALTER TABLE {{prefix}}job ADD COLUMN priority TINYINT NOT NULL DEFAULT 0 AFTER consecutive_failures, ALGORITHM=INSTANT`,
+              ),
+            ),
+            [],
+          );
+        }
+        if (
+          (await countRows(
+            `SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND index_name IN ('{{name_prefix}}job_status_v3_idx', '{{name_prefix}}job_status_idx') AND column_name = 'priority'`,
+          )) === 0
+        ) {
+          await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `ALTER TABLE {{prefix}}job ADD KEY {{name_prefix}}job_status_v3_idx (type_name, status, priority, status_ts), ALGORITHM=INPLACE, LOCK=NONE`,
+              ),
+            ),
+            [],
+          );
+        }
+        await execute(
+          undefined,
+          applyTemplate(sql(/* sql */ `DROP TABLE IF EXISTS {{prefix}}schema_fence_v2`)),
+          [],
+        );
+        await execute(
+          undefined,
+          applyTemplate(
+            sql(
+              /* sql */ `CREATE TABLE IF NOT EXISTS {{prefix}}schema_fence_v3 (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB`,
+            ),
+          ),
+          [],
+        );
+        await swapStatusIndex();
+      },
+      down: async () => {
+        throw new Error("The Queuert schema cannot be reverted.");
+      },
+    },
   ];
 };
 

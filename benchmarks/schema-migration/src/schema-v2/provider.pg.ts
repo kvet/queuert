@@ -1,6 +1,6 @@
-import type { PgStateProvider } from "@queuert/postgres-schema-v1";
+import type { PgStateProvider } from "@queuert/postgres-schema-v2";
 import type { Pool, PoolClient } from "pg";
-import { type TxHooks, withTxHooks } from "queuert-schema-v1";
+import { type TxHooks, withTxHooks } from "queuert-schema-v2";
 
 export type PgPoolContext = { poolClient: PoolClient; txHooks: TxHooks };
 
@@ -9,13 +9,6 @@ export const createPgPoolStateProvider = ({
   prepareStatements = true,
 }: {
   pool: Pool;
-  /**
-   * When true (default), queries that arrive with an `id` are sent as named
-   * prepared statements (`name = id`), letting pg cache the parsed plan per
-   * connection. The adapter folds template variants into `id`, so it uniquely
-   * identifies the resolved SQL. Set to `false` for transaction-mode poolers
-   * (PgBouncer, Supavisor) where named statements break across pooled sessions.
-   */
   prepareStatements?: boolean;
 }): PgStateProvider<PgPoolContext> => {
   const exec = async (
@@ -37,7 +30,7 @@ export const createPgPoolStateProvider = ({
       withTxHooks(async (txHooks) => {
         const poolClient = await pool.connect();
         try {
-          await poolClient.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+          await poolClient.query("BEGIN");
           const result = await cb({ poolClient, txHooks });
           await poolClient.query("COMMIT");
           return result;
@@ -48,9 +41,9 @@ export const createPgPoolStateProvider = ({
           poolClient.release();
         }
       }),
-    isTransaction: (txCtx) => {
+    getTransaction: (txCtx) => {
       const status = txCtx.poolClient.getTransactionStatus();
-      return status === "T" || status === "E";
+      return status === "T" || status === "E" ? txCtx.txHooks : undefined;
     },
     onTransactionCommit: (txCtx, callback) => {
       txCtx.txHooks.onCommit(callback);
@@ -60,6 +53,9 @@ export const createPgPoolStateProvider = ({
     },
     classifyError: ({ error }) => {
       const driverError = error as { code?: unknown; message?: unknown } | undefined;
+      if (driverError?.code === "40001" || driverError?.code === "40P01")
+        return { kind: "transaction_conflict" };
+      if (driverError?.code === "55P03") return { kind: "lock_not_available" };
       if (driverError?.code !== "42P01") return undefined;
       const tableName = /relation "([^"]+)" does not exist/.exec(String(driverError.message))?.[1];
       return tableName === undefined ? undefined : { kind: "undefined_table", tableName };

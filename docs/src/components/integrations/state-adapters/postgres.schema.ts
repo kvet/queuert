@@ -123,6 +123,12 @@ export const postgresTables: SchemaTable[] = [
         description:
           "Number of the job's job_blocker rows whose blocker chain is not completed; meaningful on blocked jobs",
       },
+      {
+        name: "priority",
+        type: "smallint",
+        description:
+          "Priority of the job's chain, an integer from -5 to 5; higher is claimed first",
+      },
     ],
   },
   {
@@ -231,8 +237,8 @@ export const postgresIndexes: SchemaIndex[] = [
   {
     name: "job_pending_idx",
     table: "job",
-    definition: "(type_name, scheduled_at) WHERE status = 'pending'",
-    purpose: "Job acquisition and pending job listing",
+    definition: "(type_name, priority, scheduled_at) WHERE status = 'pending'",
+    purpose: "Job acquisition by priority, pending job listing, due counts and the next due time",
   },
   {
     name: "job_blocked_idx",

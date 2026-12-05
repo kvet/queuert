@@ -1,87 +1,22 @@
 ---
 title: Prioritization
-description: Reserve worker capacity for urgent workloads by splitting job types across workers.
+description: Run urgent chains first by giving them a higher chain priority.
 sidebar:
   order: 10
 ---
 
-import { Arrow, Diagram, Flow, Group, Node, Rows } from "../../../components/diagram";
+A chain has a priority, an integer from -5 to 5 that defaults to 0. Set it with `priority` on `createChain` and on each `createChains` item. A worker claims a type's due jobs with the highest priority first, and the oldest first within a priority. Every job of the chain carries the priority, so a job created by `continueWith` has the priority of the job it continues. A handler reads it as `job.chainPriority`, and a chain holds it as `chain.priority`. A `createChain` deduplicated to an existing chain returns that chain with its own priority and ignores the new one.
 
-Queuert has no built-in `priority` field. Prioritization is a consequence of **partitioning workloads across workers**: each worker owns a subset of job types, and its capacity (concurrency slots) is reserved for those types only. Give an urgent workload its own worker and it can never wait behind a long or slow one.
+Bulk work such as a backfill goes below the default with a negative priority, and urgent work goes above it. `client.setChainPriority` changes the priority of a chain that already exists, and `client.setChainPriorities` changes several in one call. Both accept a running or completed chain, and a pending job is claimed in its new order from the next claim on. The [dashboard](../../integrations/dashboard/) sets it from a chain's actions menu. A `priority` outside -5 to 5 or a non-integer throws `RangeError`, and `chainPriorityLevels` lists the valid ones, highest first.
 
-<Diagram
-  label="Two workers with separate capacity: the transactional worker's three slots only acquire transactional emails; the marketing worker's single slot only acquires marketing emails"
->
-  <Flow align="stretch">
-    <Rows stack="columns" columns="auto minmax(9rem, auto)">
-      <Flow>
-        <Group title="transactional · concurrency 3">
-          <Flow>
-            <Node>slot</Node>
-            <Node>slot</Node>
-            <Node>slot</Node>
-          </Flow>
-        </Group>
-        <Arrow label="email.transactional" />
-      </Flow>
-      <Flow>
-        <Group title="marketing · concurrency 1">
-          <Node>slot</Node>
-        </Group>
-        <Arrow label="email.marketing" />
-      </Flow>
-    </Rows>
-    <Node sub="filtered by typeName">your database</Node>
-  </Flow>
-</Diagram>
+<ExampleCode example="guides" file="src/prioritization.ts" region="priority" />
 
-## Workloads and capacity
+The worker with one slot processes the reminder at priority 5 first, the newsletter raised to 2 next, the digest at the default 0, and the backfill at -3 last, although the backfill was created before the newsletter and the reminder.
 
-A worker provides a fixed amount of capacity — up to `concurrency` attempt handler calls in flight at once, each one job or one batch of a [batched processor](/queuert/guides/batched-processors/). By default, every job type in its processor registry competes for those same slots. If one worker registers every type, a long-running bulk workload can occupy every slot and stall urgent work behind it.
+:::caution[Priority is strict]
+A steady stream of higher-priority chains starves lower-priority ones: a due job at priority -5 waits for as long as due jobs of higher priority are claimed ahead of it. Keep high priorities for a small share of the work, or give the urgent work a worker of its own, as [Partitioning](../partitioning/) describes.
+:::
 
-The fix is to run multiple workers, each owning a different subset of job types. Customer-facing transactional emails (password resets, 2FA codes) and bulk marketing emails (digests, newsletters) are two workloads in one registry:
+Priority orders due jobs only. It never makes a job run before its `scheduledAt`, and it never stops a job that is already running, so a high-priority chain waits for a free slot like any other. It also orders only the jobs one worker claims: a high-priority job of a type no idle worker registers waits for that type's worker. Priority orders work within a partition; [partitioning](../partitioning/) decides how much capacity each workload gets.
 
-<ExampleCode example="guides" file="src/prioritization.ts" region="job-types" />
-
-The transactional worker gets three slots and registers `email.transactional`; the marketing worker gets one slot and registers `email.marketing`, so its throttled backlog never interferes with the other worker:
-
-<ExampleCode example="guides" file="src/prioritization.ts" region="workers" />
-
-Each worker's acquisition query filters to its own `typeNames`, so the transactional worker never observes the marketing backlog and picks urgent work up the moment it's enqueued. In the example, three transactional emails enqueued after five marketing emails all complete before the first marketing email does.
-
-## Tradeoffs vs. a shared pool
-
-Partitioning reserves capacity: a workload with its own worker always has slots available.
-
-The cost is utilization. Idle slots on one worker cannot drain another worker's backlog. If the reserved workload is bursty and rare, its slots sit unused while other work piles up elsewhere. A single worker with adequate concurrency is simpler and has higher utilization — partition only when a specific workload's latency matters enough to justify reserving capacity for it.
-
-Start with one worker. Split when you have evidence that a specific workload is being delayed by others.
-
-## Interactions
-
-### Chains
-
-A chain's `continueWith` can target any job type, so a single chain can start on one worker and continue on another. The handoff happens through the database. With `alert.dispatch` registered on the transactional worker and `alert.archive` on the marketing worker, the time-sensitive step runs under reserved capacity and the follow-up is deferred to cheaper bulk capacity:
-
-<ExampleCode example="guides" file="src/prioritization.ts" region="handoff" />
-
-### Blockers
-
-[Blockers](../job-blockers/) are cross-chain, so they work regardless of which worker the blocking chain runs on — a bulk job can block on urgent prerequisites, or the reverse. The job type decides which worker eventually picks up the blocked job once its blockers complete.
-
-### Deduplication
-
-[Deduplication](../deduplication/) keys are scoped by chain type. If you model the same logical work as two separate job types, one per workload, submitting the key `sync:user:42` to both `sync.transactional` and `sync.marketing` creates two chains, because the key is namespaced by `typeName`.
-
-Decide which workload a job belongs to before enqueueing, then submit to exactly one type. Don't rely on the dedup key alone to collapse duplicates across workloads.
-
-## One client vs. multiple clients
-
-One `createClient` owns one `jobTypes`. Two ways to split workloads across workers:
-
-- **One client, multiple workers** — the default. Each worker subsets the shared registry via its own `Processors`. Use when workloads share the same database and notify adapter.
-- **Multiple clients** — one client per workload, each with its own registry, adapters, and connection pool. Reach for this when workloads need different infrastructure: separate connection pools to cap each workload's DB load, different notify channels, or notify adapters that scale independently. Clients don't share the in-process default, so clients in one process that should wake each other's workers pass a shared notify adapter.
-
-Start with one client. Split only when a concrete resource constraint forces it.
-
-The runnable code is in [examples/guides/src/prioritization.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/prioritization.ts). Related: [Horizontal scaling](../horizontal-scaling/) and [Feature slices](../slices/).
+The runnable code is in [examples/guides/src/prioritization.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/prioritization.ts). Related: [Partitioning](../partitioning/), [Scaling](../scaling/) and [Scheduling](../scheduling/).

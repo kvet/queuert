@@ -85,7 +85,7 @@ const Page = () => (
       <code>@queuert/postgres</code> supports horizontal scaling with database-level locking (
       <code>FOR UPDATE SKIP LOCKED</code>), writeable CTEs for atomic batch operations, and all
       Queuert features including concurrent multi-worker deployments that share one database; see{" "}
-      <a href={siteHref("/guides/horizontal-scaling/")}>Horizontal Scaling</a>.
+      <a href={siteHref("/guides/scaling/")}>Scaling</a>.
     </p>
 
     <AtAGlance
@@ -376,8 +376,8 @@ const Page = () => (
       <Details summary={<span id="write-fence">Write fence</span>}>
         <p>
           Every insert, update or delete of a job, a blocker or a worker references an empty{" "}
-          <code>{"{prefix}"}schema_fence_v2</code> table, the write fence of the adapter's schema
-          version. A breaking migration, such as <code>002_schema_v2</code>, drops the fence tables
+          <code>{"{prefix}"}schema_fence_v3</code> table, the write fence of the adapter's schema
+          version. A breaking migration, such as <code>003_schema_v3</code>, drops the fence tables
           of older versions, so older code fails each write with <code>SchemaFencedError</code>; see{" "}
           <a href={siteHref("/integrations/state-adapters/#write-fence")}>Write fence</a> for what
           that means for a deployment.

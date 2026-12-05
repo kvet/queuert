@@ -126,6 +126,10 @@ export const JobDetail = () => {
                 Job <strong class="font-semibold text-fg">#{job().chainIndex + 1}</strong> of chain{" "}
                 {chainLink()}
               </span>
+              <span>
+                Priority{" "}
+                <strong class="font-semibold text-fg tabular-nums">{job().chainPriority}</strong>
+              </span>
               <a href={runHref()} class={linkClass}>
                 Open full run ›
               </a>

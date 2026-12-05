@@ -84,7 +84,12 @@ export const stopWorkerGroup: ConformanceGroup<StateAdapterConformanceContext> =
             stateAdapter.createJobs({
               txCtx,
               jobs: [
-                { id: stateAdapter.config.generateJobId(), typeName: "stop-running", input: null },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "stop-running",
+                  input: null,
+                  priority: 0,
+                },
               ],
             }),
           ),

@@ -101,7 +101,7 @@ const captured: CapturedQuery[] = [];
 const stateProvider = {
   ...baseProvider,
   executeSql: async (args: Parameters<typeof baseProvider.executeSql>[0]) => {
-    if (capturing && /^\s*(SELECT|UPDATE|DELETE|INSERT)/i.test(args.sql)) {
+    if (capturing && /^\s*\(?\s*(SELECT|UPDATE|DELETE|INSERT|WITH)/i.test(args.sql)) {
       try {
         const explained = await explain(args.txCtx, args.sql, args.params);
         captured.push({

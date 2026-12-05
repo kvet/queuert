@@ -5,6 +5,7 @@ import type { AnyJobOutcome, AnyJobOutcomeFields } from "../attempt/attempt-hand
 import { type BackoffConfig, calculateBackoffMs } from "../entities/backoff.ts";
 import { type Chain, assertChainsTypeName, mapStateChainToChain } from "../entities/chain.ts";
 import type { DeduplicationOptions } from "../entities/deduplication.ts";
+import { type ChainPriority, assertChainPriority } from "../entities/priority.ts";
 import type { ScheduleOptions } from "../entities/schedule.ts";
 import {
   BlockerReferenceError,
@@ -52,7 +53,7 @@ type CreatedJob = {
 };
 
 type PreparedJob = {
-  entry: AnyNewJob & { deduplication?: DeduplicationOptions };
+  entry: AnyNewJob & { deduplication?: DeduplicationOptions; priority?: ChainPriority };
   id: string;
   encodedInput: unknown;
   jobSpan: JobSpanHandle | undefined;
@@ -359,6 +360,7 @@ export const runCreateChains: SyncAsync<
         `Invalid deduplication scope ${JSON.stringify(scope)}: expected "running" or "any" ("incomplete" was renamed to "running")`,
       );
     }
+    if (chain.priority !== undefined) assertChainPriority(chain.priority);
   }
 
   const prepared = mapItems(chains, (chain) => {
@@ -382,6 +384,7 @@ export const runCreateChains: SyncAsync<
           chainTraceContext: item.jobSpan?.chainTraceContext ?? null,
           traceContext: item.jobSpan?.traceContext ?? null,
           deduplication: item.entry.deduplication,
+          priority: item.entry.priority ?? 0,
         })),
       }),
     );

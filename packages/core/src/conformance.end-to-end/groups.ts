@@ -31,6 +31,7 @@ import {
 } from "./cases/deletion.ts";
 import { notifyResilienceGroup } from "./cases/notify-resilience.ts";
 import { notifyGroup } from "./cases/notify.ts";
+import { priorityConcurrentTransactionsLockWaitGroup, priorityGroup } from "./cases/priority.ts";
 import {
   processErrorHandlingGroup,
   processErrorHandlingPoisonTransactionGroup,
@@ -66,6 +67,7 @@ export const endToEndBaseGroups: ConformanceGroup<StateAdapterConformanceContext
   awaitChainGroup,
   applyJobOutcomesGroup,
   schedulingGroup,
+  priorityGroup,
   validationGroup,
   clientQueriesGroup,
   clientQueriesLockedReadsGroup,
@@ -107,6 +109,7 @@ export const endToEndConcurrentTransactionLockWaitGroups: ConformanceGroup<State
   [
     clientQueriesLockedReadsConcurrentTransactionsLockWaitGroup,
     deletionConcurrentTransactionsLockWaitGroup,
+    priorityConcurrentTransactionsLockWaitGroup,
   ];
 
 export const endToEndSavepointGroups: ConformanceGroup<EndToEndSavepointContext>[] = [

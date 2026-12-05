@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { createRedisStateAdapter } from "@queuert/redis";
-import { createRedisStateAdapter as createLegacyRedisStateAdapter } from "@queuert/redis-schema-v1";
-import { loadStateDump } from "@queuert/redis-schema-v1/conformance-internal";
+import { createRedisStateAdapter as createLegacyRedisStateAdapter } from "@queuert/redis-schema-v2";
+import { loadStateDump } from "@queuert/redis-schema-v2/conformance-internal";
 import { RedisContainer } from "@testcontainers/redis";
 import { createIoredisStateProvider } from "example-redis-state-ioredis/provider";
 import { Redis } from "ioredis";
@@ -18,11 +18,11 @@ import {
   tableSpecs,
   writeMigrationResults,
 } from "./results.ts";
-import { createIoredisStateProvider as createLegacyIoredisStateProvider } from "./schema-v1/provider.ioredis.ts";
+import { createIoredisStateProvider as createLegacyIoredisStateProvider } from "./schema-v2/provider.ioredis.ts";
 import { type Seed, parseScales } from "./seed.ts";
 import { verifyFence, verifySeedReadback } from "./verify.ts";
 
-assertLegacyCore("@queuert/redis-schema-v1");
+assertLegacyCore("@queuert/redis-schema-v2");
 
 const scales = parseScales();
 const log = createLog("Redis", "Redis 8, ioredis");
@@ -45,34 +45,39 @@ const run = async (seed: Seed) => {
   await loadStateDump(legacyProvider, seed.dump, { offsetMs: seed.offsetMs });
   const memory = /used_memory_human:(\S+)/.exec(await client.info("memory"))?.[1];
   report(
-    `  ${scaleLabel(seed.scale)}: loaded as schema v1 in ${seconds(performance.now() - loadStart)}s, ${await client.dbsize()} keys, ${memory}`,
+    `  ${scaleLabel(seed.scale)}: loaded as schema v2 in ${seconds(performance.now() - loadStart)}s, ${await client.dbsize()} keys, ${memory}`,
   );
 
   const base = createIoredisStateProvider({ client });
-  let rewriteStart: number | undefined;
+  const marks: { moveStart?: number; rewriteStart?: number } = {};
   const stateAdapter = createRedisStateAdapter({
     stateProvider: {
       ...base,
       eval: async (script, keys, args) => {
-        if (rewriteStart === undefined && script.includes("ZSCAN"))
-          rewriteStart = performance.now();
+        if (marks.moveStart === undefined && script.includes("SISMEMBER', KEYS[1], '3'")) {
+          marks.moveStart = performance.now();
+        }
+        if (marks.rewriteStart === undefined && script.includes("ZSCAN")) {
+          marks.rewriteStart = performance.now();
+        }
         return base.eval(script, keys, args);
       },
     },
   });
   const start = performance.now();
   const result = await stateAdapter.migrateToLatest();
-  const totalMs = performance.now() - start;
-  if (!result.applied.includes("002_schema_v2") || result.applied.includes("001_schema_fence_v1")) {
+  const end = performance.now();
+  if (result.applied.join() !== "003_schema_v3") {
     throw new Error(`Unexpected migration result: ${JSON.stringify(result)}`);
   }
-  const blockingMs = (rewriteStart ?? start) - start;
+  const moveMs = (marks.rewriteStart ?? end) - (marks.moveStart ?? start);
+  const rewriteMs = end - (marks.rewriteStart ?? end);
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: fence and blocking flags ${seconds(blockingMs)}s, consecutiveFailures rewrite ${seconds(totalMs - blockingMs)}s`,
+    `    migrateToLatest ${seconds(end - start)}s: pending set move ${seconds(moveMs)}s, record rewrite ${seconds(rewriteMs)}s`,
   );
   set(tableSpecs.redisPhases, scaleLabel(seed.scale), {
-    "Blocking flags": seconds(blockingMs),
-    "consecutiveFailures rewrite": seconds(totalMs - blockingMs),
+    "Pending set move": seconds(moveMs),
+    "Record rewrite": seconds(rewriteMs),
   });
 
   const violations =
@@ -82,7 +87,6 @@ const run = async (seed: Seed) => {
         readJobs: async (jobIds) => stateAdapter.getJobs({ jobIds }),
         readBlockers: async (jobIds) => stateAdapter.getJobsBlockers({ jobIds }),
         seed,
-        repairs: { releasesOrphans: false, unblocksStranded: false },
       }),
     ) +
     log.reportChecks(
@@ -99,12 +103,12 @@ const run = async (seed: Seed) => {
           stateAdapter.withTransaction(async (txCtx) =>
             stateAdapter.createJobs({
               txCtx,
-              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null }],
+              jobs: [{ id: randomUUID(), typeName: "fence:current", input: null, priority: 0 }],
             }),
           ),
       }),
     );
-  return { totalMs, violations };
+  return { totalMs: end - start, violations };
 };
 
 log.start();
@@ -122,5 +126,5 @@ client.disconnect();
 await container.stop();
 writeMigrationResults({ backend: "Redis", scales, measured });
 if (violations > 0) {
-  throw new Error(`${violations} invariant checks failed after 002_schema_v2 on Redis`);
+  throw new Error(`${violations} invariant checks failed after 003_schema_v3 on Redis`);
 }

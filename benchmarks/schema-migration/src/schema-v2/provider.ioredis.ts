@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { RedisStateProvider } from "@queuert/redis-schema-v1";
+import type { RedisStateProvider } from "@queuert/redis-schema-v2";
 import type { Redis } from "ioredis";
 
 export const createIoredisStateProvider = ({ client }: { client: Redis }): RedisStateProvider => {

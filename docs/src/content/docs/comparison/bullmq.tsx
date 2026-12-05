@@ -41,10 +41,10 @@ const Page = () => (
     <h2>Queues and chains</h2>
     <ul>
       <li>
-        <strong>Queue concepts</strong> like priority, rate limiting, sandboxed processors, and
-        atomic scripts are central to BullMQ because BullMQ is a high-throughput queue. They're
-        absent from Queuert because Queuert isn't modeling messages through queues — it's modeling
-        chained workflows tied to DB transactions.
+        <strong>Queue concepts</strong> like rate limiting, sandboxed processors, and atomic scripts
+        are central to BullMQ because BullMQ is a high-throughput queue. They're absent from Queuert
+        because Queuert isn't modeling messages through queues — it's modeling chained workflows
+        tied to DB transactions.
       </li>
       <li>
         <strong>Chain concepts</strong> like typed continuations, blocker DAGs, and transactional

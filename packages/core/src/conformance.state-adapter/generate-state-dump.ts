@@ -1,3 +1,4 @@
+import { type ChainPriority, chainPriorityLevels } from "../entities/priority.ts";
 import type { InProcessContext } from "../state-adapter.in-process/in-process-state.ts";
 import {
   createSortedList,
@@ -105,6 +106,13 @@ export const seedConfig = {
   runningTypes: ["seed:running:order", "seed:running:payment"],
   completedTypes: ["seed:completed:order", "seed:completed:payment"],
   pendingPerType: 1500,
+  pendingPriority: 3,
+  pendingPriorityPerType: 150,
+  priorityType: "seed:pending:priority",
+  priorityFutureCount: 1000,
+  priorityFutureMs: 604800000, // 7 * 24 * 60 * 60 * 1000
+  priorityDueLevels: [3, 0, -5],
+  priorityDuePerLevel: 40,
   scheduledCount: 500,
   runningPerType: 250,
   completedPerType: 600,
@@ -239,6 +247,7 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
     typeName: string,
     indexes: number[],
     schedule?: { at: Date },
+    priority: ChainPriority = 0,
   ): StateJobInfo[] =>
     stateAdapter
       .createJobs({
@@ -248,6 +257,7 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
           typeName,
           input: { index },
           ...(schedule === undefined ? {} : { schedule }),
+          priority,
         })),
       })
       .map((result) => result.head);
@@ -309,6 +319,11 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
   for (const typeName of seedConfig.pendingTypes) {
     spreadBatches(seedConfig.pendingPerType * scale, startMs, endMs, (indexes) => {
       transact((txCtx) => createHeads(txCtx, typeName, indexes));
+    });
+    spreadBatches(seedConfig.pendingPriorityPerType * scale, startMs, endMs, (indexes) => {
+      transact((txCtx) =>
+        createHeads(txCtx, typeName, indexes, undefined, seedConfig.pendingPriority),
+      );
     });
   }
 
@@ -417,7 +432,14 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
   const [longChainHead] = transact((txCtx) =>
     stateAdapter.createJobs({
       txCtx,
-      jobs: [{ id: stateAdapter.config.generateJobId(), typeName: "seed:chain", input: { n: 0 } }],
+      jobs: [
+        {
+          id: stateAdapter.config.generateJobId(),
+          typeName: "seed:chain",
+          input: { n: 0 },
+          priority: 0,
+        },
+      ],
     }),
   );
   for (let chainStep = 1; chainStep < chainLength; chainStep++) {
@@ -630,6 +652,7 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
             input: { index },
             ...(deduplication === undefined ? {} : { deduplication }),
             ...(schedule === undefined ? {} : { schedule }),
+            priority: index % 10 === 0 ? chainPriorityLevels[(index / 10) % 11] : 0,
             ...(traced ? { traceContext: traceContext(), chainTraceContext: traceContext() } : {}),
           },
         ],
@@ -656,6 +679,25 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
   for (let index = 0; index < background.chainsPerScale * scale; index++) {
     events.schedule(randomTime(startMs, endMs), () => {
       arriveBackgroundChain(index);
+    });
+  }
+
+  spreadBatches(seedConfig.priorityFutureCount * scale, startMs, endMs, (indexes) => {
+    transact((txCtx) =>
+      createHeads(
+        txCtx,
+        seedConfig.priorityType,
+        indexes,
+        { at: new Date(endMs + seedConfig.priorityFutureMs) },
+        5,
+      ),
+    );
+  });
+  for (const priority of seedConfig.priorityDueLevels) {
+    spreadBatches(seedConfig.priorityDuePerLevel, startMs, endMs, (indexes) => {
+      transact((txCtx) =>
+        createHeads(txCtx, seedConfig.priorityType, indexes, undefined, priority),
+      );
     });
   }
 

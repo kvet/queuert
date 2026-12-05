@@ -21,7 +21,7 @@ it("writes every timestamp from the clock it is given", () => {
   const [chain] = stateAdapter.withTransaction((txCtx) =>
     stateAdapter.createJobs({
       txCtx,
-      jobs: [{ id: "j1", typeName: "a", input: null, schedule: { afterMs: 500 } }],
+      jobs: [{ id: "j1", typeName: "a", input: null, schedule: { afterMs: 500 }, priority: 0 }],
     }),
   );
   expect(chain.head).toMatchObject({
@@ -65,7 +65,7 @@ it("loads a dump shifted by the offset into a state that answers like the origin
     stateAdapter.countJobs({
       filters: [{ typeName: "seed:pending:order", status: "pending", orderBy: "createdAt" }],
     }),
-  ).toEqual([{ count: 1500, hasMore: false }]);
+  ).toEqual([{ count: 1650, hasMore: false }]);
 
   const deduplicated = dump.chains.find(
     (chain) => chain.deduplicationKey !== null && chain.status === "running",
@@ -79,6 +79,7 @@ it("loads a dump shifted by the offset into a state that answers like the origin
           typeName: deduplicated.typeName,
           input: null,
           deduplication: { key: deduplicated.deduplicationKey!, scope: "running" },
+          priority: 0,
         },
       ],
     }),
