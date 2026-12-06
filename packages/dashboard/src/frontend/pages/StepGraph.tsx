@@ -16,15 +16,16 @@ import { TruncatedText } from "../ui/kit.tsx";
 import { type TypeEntry, typeListHref } from "./typeData.ts";
 
 const CARD_WIDTH = 152;
-const CARD_HEIGHT = 84;
-const COLUMN_GAP = 36;
+const CARD_HEIGHT = 62;
+const COLUMN_GAP = 32;
 const PITCH = CARD_WIDTH + COLUMN_GAP;
 const LEFT = 30;
-const TOP = 30;
-const LANE_GAP = 48;
-const ROW_GAP = 44;
-const RIGHT = 40;
-const BOTTOM = 26;
+const TOP = 10;
+const LOOP_TOP = 24;
+const LANE_GAP = 36;
+const ROW_GAP = 24;
+const RIGHT = 32;
+const BOTTOM = 22;
 const CORNER = 8;
 const DUE_AFTER_MS = 60_000;
 
@@ -68,6 +69,24 @@ const rounded = (points: [number, number][]): string =>
     })
     .join(" ");
 
+const StepSchemas = (props: { node: StepGraphLayout["nodes"][number] }) => (
+  <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+    <dt class="text-fg-muted">{props.node.name} input</dt>
+    <dd class="min-w-0">
+      <TruncatedText text={schemaShape(props.node.input)} class="font-mono text-fg" />
+    </dd>
+    <dt class="text-fg-muted">output</dt>
+    <dd class="min-w-0">
+      <Show
+        when={props.node.output !== null}
+        fallback={<span class="font-mono text-fg">none, it continues</span>}
+      >
+        <TruncatedText text={schemaShape(props.node.output!)} class="font-mono text-fg" />
+      </Show>
+    </dd>
+  </dl>
+);
+
 export const StepGraph = (props: {
   layout: StepGraphLayout;
   chainTypeName: string;
@@ -103,7 +122,7 @@ export const StepGraph = (props: {
   const selected = () => props.selected;
   const active = () => hovered() ?? selected();
   const linked = createMemo(() => {
-    const key = active();
+    const key = hovered();
     return key === undefined ? undefined : linkedTo(props.layout, key);
   });
   const dimmed = (key: string) => {
@@ -129,7 +148,7 @@ export const StepGraph = (props: {
     const laneRows = new Set(props.layout.blockers.map((card) => card.row));
     const bandTops: number[] = [];
     const cardTops: number[] = [];
-    let top = TOP;
+    let top = props.layout.nodes.some((node) => node.selfLoop && node.row === 0) ? LOOP_TOP : TOP;
     for (let row = 0; row < props.layout.rows; row += 1) {
       bandTops.push(top);
       cardTops.push(top + (laneRows.has(row) ? CARD_HEIGHT + LANE_GAP : 0));
@@ -298,7 +317,7 @@ export const StepGraph = (props: {
 
   const CardBody = (body: {
     name: string;
-    title: string;
+    title: string | undefined;
     counts: {
       status: (typeof LIVE_STATUSES)[number];
       count: { count: number; hasMore: boolean };
@@ -319,7 +338,7 @@ export const StepGraph = (props: {
       </span>
       <span
         aria-hidden="true"
-        class="mt-1.5 mb-1 flex h-1.5 shrink-0 gap-px overflow-hidden rounded-xs bg-surface-2"
+        class="my-1 flex h-1.5 shrink-0 gap-px overflow-hidden rounded-xs bg-surface-2"
       >
         <For
           each={(["blocked", "pending", "running"] as const).flatMap((status) =>
@@ -329,35 +348,36 @@ export const StepGraph = (props: {
           {(item) => <span class={barClass[item.status]} style={{ flex: `${item.count.count}` }} />}
         </For>
       </span>
-      <span class="truncate text-xs text-fg-muted tabular-nums">
+      <span class="truncate text-xs text-fg-muted tabular-nums" title={body.health?.text}>
+        <For each={body.counts}>
+          {(item, index) => (
+            <>
+              {index() > 0 ? " · " : ""}
+              <span class="font-semibold text-fg">{formatCount(item.count)}</span> {item.status}
+            </>
+          )}
+        </For>
         <Show
-          when={body.counts.length > 0}
-          fallback={<span class="text-fg-subtle">{body.idle}</span>}
+          when={body.health}
+          fallback={
+            <Show when={body.counts.length === 0}>
+              <span class="text-fg-subtle">{body.idle}</span>
+            </Show>
+          }
         >
-          <For each={body.counts}>
-            {(item, index) => (
-              <>
-                {index() > 0 ? " · " : ""}
-                <span class="font-semibold text-fg">{formatCount(item.count)}</span> {item.status}
-              </>
-            )}
-          </For>
+          {(health) => (
+            <>
+              {body.counts.length > 0 ? " · " : ""}
+              <span class={healthClass[health().tone]}>{health().text}</span>
+            </>
+          )}
         </Show>
-      </span>
-      <span
-        class={[
-          "mt-0.5 truncate text-[11.5px]",
-          body.health === undefined ? undefined : healthClass[body.health.tone],
-        ]}
-        title={body.health?.text}
-      >
-        {body.health?.text ?? " "}
       </span>
     </>
   );
 
   const cardClass =
-    "absolute flex flex-col overflow-hidden rounded-xs border bg-surface py-2 pr-2.5 pl-3 text-left transition-opacity outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent";
+    "absolute flex flex-col overflow-hidden rounded-xs border bg-surface py-1.5 pr-2.5 pl-3 text-left transition-opacity outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent";
 
   const describe = (
     name: string,
@@ -449,7 +469,7 @@ export const StepGraph = (props: {
                           : lit()
                             ? "stroke-fg"
                             : "stroke-border-strong",
-                        { "opacity-25": active() !== undefined && !lit() },
+                        { "opacity-25": hovered() !== undefined && !lit() },
                       ]}
                       marker-end={`url(#${id}-${marker()})`}
                     />
@@ -519,7 +539,7 @@ export const StepGraph = (props: {
                       <Show when={node().selfLoop}>
                         <g class={["transition-opacity", fade()]}>
                           <path
-                            d={`M ${position().x + CARD_WIDTH - 40} ${position().y} C ${position().x + CARD_WIDTH - 40} ${position().y - 26} ${position().x + CARD_WIDTH - 2} ${position().y - 26} ${position().x + CARD_WIDTH - 20} ${position().y - 1}`}
+                            d={`M ${position().x + CARD_WIDTH - 40} ${position().y} C ${position().x + CARD_WIDTH - 40} ${position().y - 18} ${position().x + CARD_WIDTH - 2} ${position().y - 18} ${position().x + CARD_WIDTH - 20} ${position().y - 1}`}
                             fill="none"
                             stroke-width={1.5}
                             class={active() === node().name ? "stroke-fg" : "stroke-border-strong"}
@@ -527,7 +547,7 @@ export const StepGraph = (props: {
                           />
                           <text
                             x={position().x + CARD_WIDTH - 2}
-                            y={position().y - 12}
+                            y={position().y - 9}
                             font-size="11"
                             class="fill-fg-subtle font-sans"
                           >
@@ -585,42 +605,66 @@ export const StepGraph = (props: {
                 const counts = () => liveCounts(props.counts?.get(node().name));
                 const health = () => stepHealth(node());
                 const isSelected = () => selected() === node().name;
-                return (
-                  <a
-                    href={appHref(typeListHref("/jobs", node().name))}
-                    class={[
+                const attributes = {
+                  href: appHref(typeListHref("/jobs", node().name)),
+                  get class() {
+                    return [
                       cardClass,
                       isSelected()
                         ? "border-fg ring-1 ring-fg"
-                        : linked()?.has(node().name) === true && active() !== undefined
+                        : linked()?.has(node().name) === true
                           ? "border-fg-muted"
                           : "border-border hover:border-fg-muted",
                       { "opacity-45": dimmed(node().name) },
-                    ]}
-                    style={{
+                    ];
+                  },
+                  get style() {
+                    return {
                       left: `${position().x}px`,
                       top: `${position().y}px`,
                       width: `${CARD_WIDTH}px`,
                       height: `${CARD_HEIGHT}px`,
-                    }}
-                    aria-current={isSelected() ? "true" : undefined}
-                    aria-label={describe(
+                    };
+                  },
+                  get "aria-current"() {
+                    return isSelected() ? ("true" as const) : undefined;
+                  },
+                  get "aria-label"() {
+                    return describe(
                       node().name,
                       counts(),
                       "no jobs right now",
                       health(),
                       "open its jobs",
-                    )}
-                    {...hover(node().name)}
+                    );
+                  },
+                  ...hover(node().name),
+                };
+                const body = (title: string | undefined) => (
+                  <CardBody
+                    name={shortName(node().name)}
+                    title={title}
+                    counts={counts()}
+                    idle="no jobs right now"
+                    health={health()}
+                  />
+                );
+                return (
+                  <Show
+                    when={props.selected === undefined}
+                    fallback={<a {...attributes}>{body(node().name)}</a>}
                   >
-                    <CardBody
-                      name={shortName(node().name)}
-                      title={node().name}
-                      counts={counts()}
-                      idle="no jobs right now"
-                      health={health()}
-                    />
-                  </a>
+                    <Tooltip openDelay={200} placement="bottom-start">
+                      <Tooltip.Trigger as="a" {...attributes}>
+                        {body(undefined)}
+                      </Tooltip.Trigger>
+                      <Tooltip.Portal>
+                        <Tooltip.Content class="z-40 max-w-md rounded-xs border border-border bg-surface px-2 py-1.5 text-xs text-fg shadow-lg">
+                          <StepSchemas node={node()} />
+                        </Tooltip.Content>
+                      </Tooltip.Portal>
+                    </Tooltip>
+                  </Show>
                 );
               }}
             </For>
@@ -757,30 +801,19 @@ export const StepGraph = (props: {
           </div>
         </Show>
       </div>
-      <div class="mt-2 h-8.5 text-xs leading-4">
-        <Show
-          when={props.layout.nodes.find((node) => node.name === active())}
-          fallback={<p class="text-fg-subtle">Hover a step for its input and output</p>}
-        >
-          {(node) => (
-            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              <dt class="text-fg-muted">{shortName(node().name)} input</dt>
-              <dd class="min-w-0">
-                <TruncatedText text={schemaShape(node().input)} class="font-mono text-fg" />
-              </dd>
-              <dt class="text-fg-muted">output</dt>
-              <dd class="min-w-0">
-                <Show
-                  when={node().output !== null}
-                  fallback={<span class="font-mono text-fg">none, it continues</span>}
-                >
-                  <TruncatedText text={schemaShape(node().output!)} class="font-mono text-fg" />
-                </Show>
-              </dd>
-            </dl>
-          )}
-        </Show>
-      </div>
+      <Show
+        when={
+          props.selected === undefined
+            ? undefined
+            : props.layout.nodes.find((node) => node.name === active())
+        }
+      >
+        {(node) => (
+          <div class="mt-2 h-8.5 text-xs leading-4">
+            <StepSchemas node={node()} />
+          </div>
+        )}
+      </Show>
     </>
   );
 };

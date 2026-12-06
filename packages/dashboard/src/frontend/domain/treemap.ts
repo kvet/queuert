@@ -198,51 +198,80 @@ export const layoutRegistryMap = (
   return { domains, tiles, folds, captions: [] };
 };
 
+type Size = { width: number; height: number };
+
 export const layoutFocus = (focus: {
   name: string;
   waitsOn: readonly string[];
   unblocks: readonly string[];
+  sizes: ReadonlyMap<string, Size>;
+  compact: Size;
 }): MapLayout => {
-  const { waitsOn, unblocks } = focus;
+  const { waitsOn, unblocks, sizes, compact } = focus;
+  const sizeOf = (name: string) => sizes.get(name) ?? compact;
   const sides = (waitsOn.length > 0 ? 1 : 0) + (unblocks.length > 0 ? 1 : 0);
-  const sideWidth = sides === 2 ? 300 : 340;
-  const centreWidth = WORLD.width - DOMAIN_GAP * 2 - sides * (sideWidth + FOCUS_GAP);
-  const centreX = DOMAIN_GAP + (waitsOn.length > 0 ? sideWidth + FOCUS_GAP : 0);
+  const sideWidth = Math.min(
+    sides === 2 ? 300 : 340,
+    Math.max(200, ...[...waitsOn, ...unblocks].map((name) => sizeOf(name).width)),
+  );
   const top = DOMAIN_HEADER;
   const height = WORLD.height - top - DOMAIN_GAP;
+  const slotWidth = WORLD.width - DOMAIN_GAP * 2 - sides * (sideWidth + FOCUS_GAP);
+  const own = sizeOf(focus.name);
+  const centreWidth = Math.min(slotWidth, Math.max(Math.min(260, slotWidth), own.width));
+  const groupWidth = centreWidth + sides * (sideWidth + FOCUS_GAP);
+  const left = DOMAIN_GAP + (WORLD.width - DOMAIN_GAP * 2 - groupWidth) / 2;
+  const slotX = left + (waitsOn.length > 0 ? sideWidth + FOCUS_GAP : 0);
+  const centreHeight = Math.min(height, Math.max(compact.height, own.height));
   const tiles = new Map<string, Rect>([
-    [focus.name, { x: centreX, y: top, width: centreWidth, height }],
+    [
+      focus.name,
+      {
+        x: slotX,
+        y: top + (height - centreHeight) / 2,
+        width: centreWidth,
+        height: centreHeight,
+      },
+    ],
   ]);
-  const stack = (names: readonly string[], x: number) => {
-    const perColumn = Math.max(
-      1,
-      Math.floor((height + TILE_GAP * 4) / (MIN_TILE.height + TILE_GAP * 4)),
-    );
-    const columns = Math.ceil(names.length / perColumn);
-    const rows = Math.ceil(names.length / columns);
-    const width = (sideWidth - (columns - 1) * TILE_GAP * 4) / columns;
-    const tileHeight = Math.min(160, (height - (rows - 1) * TILE_GAP * 4) / rows);
-    const originY = top + (height - (rows * tileHeight + (rows - 1) * TILE_GAP * 4)) / 2;
-    names.forEach((name, index) => {
-      tiles.set(name, {
-        x: x + Math.floor(index / rows) * (width + TILE_GAP * 4),
-        y: originY + (index % rows) * (tileHeight + TILE_GAP * 4),
-        width,
-        height: tileHeight,
-      });
+  const folds: MapLayout["folds"] = [];
+  const gap = TILE_GAP * 4;
+  const captions: MapLayout["captions"] = [];
+  const stack = (names: readonly string[], x: number, label: string) => {
+    if (names.length === 0) return;
+    const natural = names.map((name) => Math.max(compact.height, sizeOf(name).height));
+    const naturalTotal = natural.reduce((sum, value) => sum + value, 0) + (names.length - 1) * gap;
+    const perColumn = Math.max(1, Math.floor((height + gap) / (compact.height + gap)));
+    const columns = naturalTotal <= height ? 1 : names.length <= perColumn ? 1 : 2;
+    const capacity = naturalTotal <= height ? names.length : perColumn * columns;
+    const kept = names.length <= capacity ? names : names.slice(0, capacity - 1);
+    const folded = names.length <= capacity ? [] : names.slice(capacity - 1);
+    const heights = [
+      ...(naturalTotal <= height ? natural : kept.map(() => compact.height)),
+      ...(folded.length > 0 ? [compact.height] : []),
+    ];
+    const rows = Math.ceil(heights.length / columns);
+    const width = (sideWidth - (columns - 1) * gap) / columns;
+    const columnHeight = (column: number) =>
+      heights
+        .slice(column * rows, (column + 1) * rows)
+        .reduce((sum, value, index) => sum + value + (index > 0 ? gap : 0), 0);
+    heights.forEach((tileHeight, index) => {
+      const column = Math.floor(index / rows);
+      const row = index % rows;
+      const y =
+        top +
+        (height - columnHeight(column)) / 2 +
+        heights
+          .slice(column * rows, column * rows + row)
+          .reduce((sum, value) => sum + value + gap, 0);
+      const rect = { x: x + column * (width + gap), y, width, height: tileHeight };
+      if (index === 0) captions.push({ label, x, y: Math.max(13, y - 7) });
+      if (index < kept.length) tiles.set(kept[index], rect);
+      else folds.push({ domain: "", rect, names: folded });
     });
   };
-  stack(waitsOn, DOMAIN_GAP);
-  stack(unblocks, centreX + centreWidth + FOCUS_GAP);
-  return {
-    domains: [],
-    tiles,
-    folds: [],
-    captions: [
-      ...(waitsOn.length > 0 ? [{ label: "Waits on", x: DOMAIN_GAP, y: 13 }] : []),
-      ...(unblocks.length > 0
-        ? [{ label: "Unblocks", x: centreX + centreWidth + FOCUS_GAP, y: 13 }]
-        : []),
-    ],
-  };
+  stack(waitsOn, left, "Waits on");
+  stack(unblocks, slotX + centreWidth + FOCUS_GAP, "Unblocks");
+  return { domains: [], tiles, folds, captions };
 };

@@ -1,15 +1,23 @@
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
 import { useSearchParams } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
-import { For, Match, Show, Switch, createMemo } from "solid-js";
+import { type Component, For, Match, Show, Switch, createMemo } from "solid-js";
 
 import { TypeRow } from "../rows/TypeRow.tsx";
-import { chainTypesQuery, jobTypesQuery, registryQuery } from "../state/queries.ts";
+import {
+  chainTypesQuery,
+  chainTypesSummaryQuery,
+  jobTypesQuery,
+  jobTypesSummaryQuery,
+  registryQuery,
+} from "../state/queries.ts";
 import { EmptyState, QueryBoundary, SkeletonCard, buttonClass } from "../ui/kit.tsx";
 import { FilterBar, HealthFilter, StatusFilter } from "./filters.tsx";
+import { ChainStatusRow, JobStatusRow, StatusPanel } from "./statusRows.tsx";
 import {
   type TypeEntry,
   type TypeHealth,
+  type TypesSummary,
   narrowToHealth,
   narrowToStatuses,
   typeListHref,
@@ -20,8 +28,10 @@ export type TypeKind = {
   title: string;
   base: "/chains" | "/jobs";
   query: typeof chainTypesQuery;
+  summaryQuery: typeof chainTypesSummaryQuery;
   statuses: AnyStatus[];
   healths: (TypeHealth | "no-live-workers")[];
+  StatusRow: Component<{ unlabelled?: boolean; summary: TypesSummary<AnyStatus> }>;
 };
 
 export const chainKind: TypeKind = {
@@ -29,8 +39,10 @@ export const chainKind: TypeKind = {
   title: "Chain types",
   base: "/chains",
   query: chainTypesQuery,
+  summaryQuery: chainTypesSummaryQuery,
   statuses: CHAIN_STATUSES,
   healths: ["overdue"],
+  StatusRow: ChainStatusRow,
 };
 
 export const jobKind: TypeKind = {
@@ -38,8 +50,10 @@ export const jobKind: TypeKind = {
   title: "Job types",
   base: "/jobs",
   query: jobTypesQuery,
+  summaryQuery: jobTypesSummaryQuery,
   statuses: JOB_STATUSES,
   healths: ["failing", "no-live-workers"],
+  StatusRow: JobStatusRow,
 };
 
 const TypeList = (props: {
@@ -101,34 +115,34 @@ const TypesPage = (props: { kind: TypeKind }) => {
   const health = () => props.kind.healths.find((option) => option === searchParams.health);
 
   const types = useQuery(() => props.kind.query());
+  const summary = useQuery(() => props.kind.summaryQuery());
   const registry = useQuery(() => registryQuery());
 
-  const healthCounts = createMemo(() => {
-    if (!types.isSuccess) return props.kind.healths.map((option) => ({ health: option }));
-    const all = types.data;
+  const healthCounts = () => {
+    if (!summary.isSuccess) return props.kind.healths.map((option) => ({ health: option }));
+    const current = summary.data;
     return props.kind.healths
-      .filter(
-        (option) =>
-          option === "no-live-workers" ||
-          all.some((entry) => entry.health.some((healthCount) => healthCount.health === option)),
-      )
+      .filter((option) => option === "no-live-workers" || current.health[option].present)
       .map((option) => ({
         health: option,
-        count: { count: narrowToHealth(all, option).length, hasMore: false },
+        count: {
+          count:
+            option === "no-live-workers" ? current.strandedTypes : current.health[option].types,
+          hasMore: false,
+        },
       }));
-  });
+  };
 
-  const typeCounts = createMemo(() => {
-    if (!types.isSuccess) return undefined;
-    const all = types.data;
+  const typeCounts = () => {
+    if (!summary.isSuccess) return undefined;
     return {
-      all: { count: all.length, hasMore: false },
-      byStatus: props.kind.statuses.map((option) => ({
-        status: option,
-        count: { count: narrowToStatuses(all, [option]).length, hasMore: false },
+      all: { count: summary.data.typeCount, hasMore: false },
+      byStatus: summary.data.byStatus.map((statusTotal) => ({
+        status: statusTotal.status,
+        count: { count: statusTotal.types, hasMore: false },
       })),
     };
-  });
+  };
 
   const visible = createMemo(() => {
     const selectedStatus = status();
@@ -151,6 +165,11 @@ const TypesPage = (props: { kind: TypeKind }) => {
           </span>
         </h1>
       </div>
+      <QueryBoundary thing={`${props.kind.noun} status`} fallback={<SkeletonCard count={1} />}>
+        <StatusPanel class="mb-6">
+          <props.kind.StatusRow unlabelled summary={summary.data} />
+        </StatusPanel>
+      </QueryBoundary>
       <Show when={registry.isSuccess && registry.data.hasTypeScriptOnlySlices}>
         <p class="mb-4 text-sm text-fg-muted">
           Some job types are declared only in TypeScript, so a type shows here once it has rows.

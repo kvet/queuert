@@ -86,6 +86,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Install Chromium for dashboard browser specs
+        run: pnpm --filter @queuert/dashboard exec playwright install --with-deps chromium-headless-shell
+
       - name: Test
         run: pnpm test:ci
 

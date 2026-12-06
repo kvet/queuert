@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { narrowToHealth, narrowToStatuses, needsAttention, registryNames } from "./typeData.ts";
+import {
+  narrowToHealth,
+  narrowToStatuses,
+  needsAttention,
+  registryNames,
+  summarizeTypes,
+} from "./typeData.ts";
 
 const count = (value: number) => ({ count: value, hasMore: false });
 
@@ -175,5 +181,51 @@ describe("registryNames", () => {
 
     expect(idle).toEqual([]);
     expect(notInRegistry("legacy.import")).toBe(false);
+  });
+});
+
+describe("summarizeTypes", () => {
+  it("adds up statuses, health, due jobs and stranded types across all types", () => {
+    const summary = summarizeTypes(
+      [
+        {
+          typeName: "greet",
+          counts: [
+            { status: "pending" as const, count: count(2) },
+            { status: "running" as const, count: count(1) },
+          ],
+          health: [{ health: "failing" as const, count: count(3) }],
+          due: { count: count(2), oldestAgeMs: 4000 },
+          workers: { live: 0, expired: 0, stranded: true },
+        },
+        {
+          typeName: "count-step",
+          counts: [
+            { status: "pending" as const, count: { count: 10_000, hasMore: true } },
+            { status: "running" as const, count: count(0) },
+          ],
+          health: [{ health: "failing" as const, count: count(0) }],
+          due: { count: count(1), oldestAgeMs: 9000 },
+        },
+        { typeName: "idle", counts: [], health: [] },
+      ],
+      ["pending", "running"],
+    );
+
+    expect(summary).toEqual({
+      typeCount: 3,
+      total: { count: 10_003, hasMore: true },
+      byStatus: [
+        { status: "pending", count: { count: 10_002, hasMore: true }, types: 2 },
+        { status: "running", count: count(1), types: 1 },
+      ],
+      health: {
+        failing: { present: true, types: 1, count: count(3) },
+        overdue: { present: false, types: 0, count: count(0) },
+      },
+      strandedTypes: 1,
+      due: count(3),
+      oldestDueAgeMs: 9000,
+    });
   });
 });

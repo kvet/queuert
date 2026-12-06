@@ -5,17 +5,19 @@ import { Show } from "solid-js";
 import { formatCount } from "../domain/counts.ts";
 import { loadedItems } from "../domain/pages.ts";
 import { WorkerRow } from "../rows/WorkerRow.tsx";
-import { jobTypeNamesQuery, workerListQuery } from "../state/queries.ts";
-import { EmptyState, buttonClass } from "../ui/kit.tsx";
+import { jobTypeNamesQuery, workerCountsQuery, workerListQuery } from "../state/queries.ts";
+import { EmptyState, QueryBoundary, SkeletonCard, buttonClass } from "../ui/kit.tsx";
 import { Select } from "../ui/Select.tsx";
 import { FilterBar } from "./filters.tsx";
 import { PagedListBody } from "./listParts.tsx";
+import { StatusPanel, WorkerStatusRow } from "./statusRows.tsx";
 
 export const WorkerList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const typeName = () => (searchParams.typeName ?? "") as string;
 
   const typeNames = useQuery(() => jobTypeNamesQuery());
+  const workerCounts = useQuery(() => workerCountsQuery());
   const workers = useInfiniteQuery(() => workerListQuery({ typeName: typeName() || undefined }));
   const workerCount = () =>
     workers.isSuccess
@@ -30,6 +32,11 @@ export const WorkerList = () => {
           <span class="text-sm font-normal text-fg-muted tabular-nums">{workerCount()}</span>
         </h1>
       </div>
+      <QueryBoundary thing="worker status" fallback={<SkeletonCard count={1} />}>
+        <StatusPanel class="mb-6">
+          <WorkerStatusRow unlabelled counts={workerCounts.data} />
+        </StatusPanel>
+      </QueryBoundary>
       <FilterBar>
         <Select
           label="Job type"

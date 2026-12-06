@@ -6,22 +6,31 @@ import { appHref } from "../base.ts";
 import { formatCount } from "../domain/counts.ts";
 import { schemaShape } from "../domain/jsonSchema.ts";
 import {
+  LABEL_CHAR,
+  TILE_HEADER,
+  TYPE_CHAR,
+  arrowHead,
+  chipRect,
+  dependencyRoute,
+  fitMiddle,
+  placeSteps,
+  stepBox,
+  stepEdgeRoute,
+  tileContentSize,
+} from "../domain/mapSteps.ts";
+import {
   FIT_VIEW,
   MAX_ZOOM,
   MINIMAP_ZOOM,
   type MapView,
   breadcrumbAt,
-  chipRect,
-  dependencyArc,
   fitLabel,
   interpolateView,
   intersects,
   layerSteps,
   panBy,
-  placeSteps,
   projectRect,
   relatedTo,
-  stepEdgePath,
   tileDetail,
   viewFromParams,
   viewToParams,
@@ -49,6 +58,15 @@ const causeLabels: Record<Cause, string> = {
 };
 
 const MINIMAP_WIDTH = 180;
+const DOUBLE_CLICK_MS = 400;
+const DOUBLE_CLICK_DISTANCE = 6;
+const DRAG_THRESHOLD = 6;
+const OPEN_LINK_WIDTH = 46;
+const TITLE_CHAR = 6.9;
+const FOCUS_MAX_HEIGHT = 640;
+const FOCUS_CHROME = 56;
+
+const fitWidth = (name: string) => Math.min(name.length, 48) * TITLE_CHAR;
 
 let cachedLayout: { key: string; layout: MapLayout } | undefined;
 
@@ -76,15 +94,26 @@ export const RegistryMap = () => {
   let frameRequest = 0;
   let commitTimer: ReturnType<typeof setTimeout> | undefined;
   let suppressClick = false;
-  let clickedTile: string | undefined;
+  let lastTileClick: { name: string; x: number; y: number; time: number } | undefined;
   const pointers = new Map<number, { x: number; y: number }>();
   let drag: { x: number; y: number; view: MapView; moved: boolean } | undefined;
   let pinch: { distance: number; centre: { x: number; y: number }; view: MapView } | undefined;
   let gestureView: MapView | undefined;
 
   const narrow = () => width() > 0 && width() < 640;
-  const height = () => Math.min(640, Math.max(320, width() * 0.6));
+  const height = () => focusHeight() ?? Math.min(640, Math.max(320, width() * 0.6));
   const area = () => ({ width: width(), height: height() });
+
+  const openChainType = (name: string) => {
+    navigate(appHref(typeListHref("/chains", name)));
+  };
+  const openJobType = (name: string) => {
+    navigate(appHref(typeListHref("/jobs", name)));
+  };
+  const clickTile = (name: string, event: MouseEvent) => {
+    lastTileClick = { name, x: event.clientX, y: event.clientY, time: event.timeStamp };
+    pin(name);
+  };
 
   const show = (next: MapView) => {
     liveView = next;
@@ -182,6 +211,21 @@ export const RegistryMap = () => {
       else if (openedDomain() !== undefined) openDomain(undefined);
       else animateTo(FIT_VIEW);
     };
+    const onClickCapture = (event: MouseEvent) => {
+      const last = lastTileClick;
+      if (suppressClick || last === undefined) return;
+      if (
+        event.timeStamp - last.time > DOUBLE_CLICK_MS ||
+        Math.hypot(event.clientX - last.x, event.clientY - last.y) > DOUBLE_CLICK_DISTANCE
+      ) {
+        return;
+      }
+      event.stopPropagation();
+      event.preventDefault();
+      lastTileClick = undefined;
+      openChainType(last.name);
+    };
+    document.addEventListener("click", onClickCapture, { capture: true });
     document.addEventListener("keydown", onKeyDown);
     container.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("gesturestart", onGestureStart);
@@ -189,6 +233,7 @@ export const RegistryMap = () => {
     container.addEventListener("gestureend", onGestureEnd);
     return () => {
       observer.disconnect();
+      document.removeEventListener("click", onClickCapture, { capture: true });
       document.removeEventListener("keydown", onKeyDown);
       container.removeEventListener("wheel", onWheel);
       container.removeEventListener("gesturestart", onGestureStart);
@@ -201,6 +246,7 @@ export const RegistryMap = () => {
 
   const query = () => (typeof searchParams.q === "string" ? searchParams.q : "");
   const allDependencies = () => searchParams.deps === "all";
+  const types = () => searchParams.types === "1";
   const showing = (): "all" | "problems" | Cause =>
     searchParams.problems === "1"
       ? "problems"
@@ -274,6 +320,7 @@ export const RegistryMap = () => {
                     ? member.slice(chain.domain.length + 1)
                     : member,
                 next: descriptions().get(member)?.continueWith ?? [],
+                loops: (descriptions().get(member)?.continueWith ?? []).includes(member),
                 input: `in  ${schemaShape(descriptions().get(member)?.input ?? true)}`,
                 output: `out ${(descriptions().get(member)?.output ?? null) === null ? "continues" : schemaShape(descriptions().get(member)!.output!)}`,
                 state: failing ? ("failing" as const) : blocked ? ("blocked" as const) : undefined,
@@ -286,23 +333,16 @@ export const RegistryMap = () => {
           running: chainEntry?.counts.find((count) => count.status === "running")?.count,
           steps,
           layers: layerSteps(steps),
-          typesWidth: Math.max(
-            0,
-            ...steps.map(
-              (step) =>
-                Math.max(
-                  step.label.length * 6.4,
-                  step.input.length * 5.8,
-                  step.output.length * 5.8,
-                ) + 12,
-            ),
-          ),
+          boxes: { compact: stepBox(steps, false), typed: stepBox(steps, true) },
           matches:
             query() === "" ||
             [chain.name, ...members].some((name) => scoreTypeName(name, query()) !== undefined),
         };
       });
   });
+
+  const boxOf = (chainType: ReturnType<typeof chainTypes>[number]) =>
+    types() ? chainType.boxes.typed : chainType.boxes.compact;
 
   const byName = createMemo(
     () => new Map(chainTypes().map((chainType) => [chainType.chain.name, chainType])),
@@ -353,6 +393,56 @@ export const RegistryMap = () => {
     return { chainType, waitsOn, unblocks };
   });
 
+  const focusNatural = createMemo(() => {
+    const target = focusTarget();
+    if (target === undefined || width() === 0) return undefined;
+    const sides = (target.waitsOn.length > 0 ? 1 : 0) + (target.unblocks.length > 0 ? 1 : 0);
+    const scaleX = width() / WORLD.width;
+    const naturalSize = (name: string, maxWidth: number) => {
+      const chainType = byName().get(name);
+      const content =
+        chainType === undefined ||
+        !chainType.chain.described ||
+        (chainType.steps.length <= 1 && !types())
+          ? { width: 0, height: TILE_HEADER.meta }
+          : tileContentSize(chainType.layers.columns, boxOf(chainType), maxWidth);
+      return {
+        width: Math.max(content.width, Math.min(maxWidth, fitWidth(name) + OPEN_LINK_WIDTH + 16)),
+        height: content.height,
+      };
+    };
+    const centreMax = (WORLD.width - 8 - sides * 360) * scaleX;
+    const sideMax = 300 * scaleX;
+    return new Map([
+      [target.chainType.chain.name, naturalSize(target.chainType.chain.name, centreMax)],
+      ...[...target.waitsOn, ...target.unblocks].map(
+        (name) => [name, naturalSize(name, sideMax)] as const,
+      ),
+    ]);
+  });
+
+  const focusHeight = createMemo(() => {
+    const target = focusTarget();
+    const natural = focusNatural();
+    if (target === undefined || natural === undefined) return undefined;
+    const stackHeight = (heights: number[]) =>
+      heights.reduce((sum, height, index) => sum + height + (index > 0 ? 8 : 0), 0);
+    const sideHeight = (names: readonly string[]) => {
+      const full = stackHeight(
+        names.map((name) => Math.max(TILE_HEADER.meta, natural.get(name)?.height ?? 0)),
+      );
+      return full + FOCUS_CHROME <= FOCUS_MAX_HEIGHT
+        ? full
+        : stackHeight(names.map(() => TILE_HEADER.meta));
+    };
+    const needed = Math.max(
+      natural.get(target.chainType.chain.name)?.height ?? TILE_HEADER.meta,
+      sideHeight(target.waitsOn),
+      sideHeight(target.unblocks),
+    );
+    return Math.min(FOCUS_MAX_HEIGHT, Math.max(240, Math.ceil(needed + FOCUS_CHROME)));
+  });
+
   const layoutInput = createMemo(
     ():
       | { key: string; focus: Parameters<typeof layoutFocus>[0] }
@@ -362,12 +452,29 @@ export const RegistryMap = () => {
       if (current === undefined) return undefined;
       const target = focusTarget();
       if (target !== undefined) {
+        const size = area();
+        const natural = focusNatural();
+        if (size.width === 0 || natural === undefined) return undefined;
+        const scaleX = size.width / WORLD.width;
+        const scaleY = size.height / WORLD.height;
+        const toWorld = (px: { width: number; height: number }) => ({
+          width: Math.ceil(px.width / scaleX),
+          height: Math.ceil(px.height / scaleY),
+        });
         const focus = {
           name: target.chainType.chain.name,
           waitsOn: target.waitsOn,
           unblocks: target.unblocks,
+          sizes: new Map([...natural].map(([name, px]) => [name, toWorld(px)] as const)),
+          compact: {
+            width: Math.ceil(200 / scaleX),
+            height: Math.ceil(TILE_HEADER.meta / scaleY),
+          },
         };
-        return { key: JSON.stringify(focus), focus };
+        return {
+          key: JSON.stringify({ ...focus, sizes: [...focus.sizes] }),
+          focus,
+        };
       }
       const items = shown().map(({ chain }) => ({
         name: chain.name,
@@ -448,7 +555,6 @@ export const RegistryMap = () => {
     const name = focused();
     return name === undefined ? undefined : { label: name, names: new Set([name]) };
   });
-  const showAll = () => allDependencies();
 
   const related = createMemo(() => {
     const current = focus();
@@ -467,6 +573,38 @@ export const RegistryMap = () => {
           : base;
   };
 
+  const focusedMetaOf = (chainType: ReturnType<typeof chainTypes>[number]) => {
+    const { chain } = chainType;
+    const counts = (chainEntries().get(chain.name)?.counts ?? [])
+      .filter((count) => count.count.count > 0)
+      .map((count) => `${formatCount(count.count)} ${count.status}`);
+    const failingStep = chainType.steps.find((step) => step.state === "failing")?.label;
+    const state = health(chainType);
+    const healthText =
+      state === "attention"
+        ? chainType.causes.has("failing")
+          ? failingStep === undefined
+            ? "failing"
+            : `failing in ${failingStep}`
+          : "no live workers"
+        : state === "overdue"
+          ? "overdue"
+          : state === "waits"
+            ? "waits on a failing chain type"
+            : undefined;
+    const byInput = chain.waitsByInput.map(
+      (wait) => stepLabel(wait.jobType, chain.name) ?? "entry",
+    );
+    return [
+      counts.length > 0 ? counts.join(" · ") : "no chains yet",
+      ...(healthText === undefined ? [] : [healthText]),
+      ...(byInput.length > 0
+        ? [`waits on chains by input in ${[...new Set(byInput)].join(", ")}`]
+        : []),
+      ...(chain.described ? [] : ["steps not described"]),
+    ].join(" · ");
+  };
+
   const frame = createMemo(() => {
     const map = layout();
     const size = area();
@@ -481,15 +619,28 @@ export const RegistryMap = () => {
       const rect = projectRect(current, size, world);
       if (!intersects(rect, size)) return [];
       const { chain } = chainType;
-      const placed = chain.described
-        ? placeSteps(chainType.layers.columns, rect, chainType.typesWidth)
-        : undefined;
+      const shown = tileDetail(rect);
+      const drawsSteps = chain.described && (chainType.steps.length > 1 || types());
+      const withMeta =
+        drawsSteps && shown.meta
+          ? placeSteps(chainType.layers.columns, rect, boxOf(chainType), TILE_HEADER.meta)
+          : undefined;
+      const steps =
+        withMeta ??
+        (drawsSteps && shown.name
+          ? placeSteps(chainType.layers.columns, rect, boxOf(chainType), TILE_HEADER.name)
+          : undefined);
+      const detail = {
+        name: shown.name,
+        meta: shown.meta && (withMeta !== undefined || steps === undefined),
+      };
       return [
         {
           chainType,
           rect,
-          detail: tileDetail(rect),
-          steps: chainType.steps.length > 1 || placed?.types === true ? placed : undefined,
+          detail,
+          steps,
+          open: detail.name && rect.width >= 150,
           state: health(chainType),
           label:
             headed.has(chain.domain) &&
@@ -497,7 +648,10 @@ export const RegistryMap = () => {
             chain.name.length > chain.domain.length + 1
               ? chain.name.slice(chain.domain.length + 1)
               : chain.name,
-          meta: metaOf(chainType),
+          meta:
+            focusTarget()?.chainType.chain.name === chain.name
+              ? focusedMetaOf(chainType)
+              : metaOf(chainType),
         },
       ];
     });
@@ -525,93 +679,76 @@ export const RegistryMap = () => {
       current.tiles.map((tile) => [tile.chainType.chain.name, tile.steps?.nodes]),
     );
     const names = focus()?.names;
-    const arcs: { key: string; path: string; faint: boolean; x: number; y: number }[] = [];
+    const arcs: {
+      key: string;
+      path: string;
+      head: string;
+      faint: boolean;
+      x: number;
+      y: number;
+    }[] = [];
     const chips: { key: string; label: string; rect: Rect; target: string }[] = [];
-    const incoming = new Map<
-      string,
-      {
-        x: number;
-        y: number;
-        side: "left" | "right" | "top" | "bottom";
-        waiting: string;
-        from: string[];
-      }
-    >();
+    const incoming = new Map<string, { x: number; y: number; waiting: string; from: string[] }>();
     const outgoing = new Map<string, { tile: Rect; to: { name: string; step: string }[] }>();
     for (const dependency of dependencies()) {
       const touches =
         names !== undefined && (names.has(dependency.from) || names.has(dependency.to));
-      if (!showAll() && !touches) continue;
+      if (!allDependencies() && !touches) continue;
       const fromWorld = current.map.tiles.get(dependency.from);
       const toWorld = current.map.tiles.get(dependency.to);
       if (fromWorld === undefined || toWorld === undefined) continue;
       const fromTile = projectRect(current.view, current.size, fromWorld);
-      const arc = dependencyArc(
+      const route = dependencyRoute(
         fromTile,
         {
           tile: projectRect(current.view, current.size, toWorld),
-          node: nodes.get(dependency.to)?.get(dependency.step),
+          step: nodes.get(dependency.to)?.get(dependency.step),
         },
         current.size,
-        focusTarget() === undefined ? "top" : "side",
       );
-      if (arc === undefined) continue;
+      if (route === undefined) continue;
       arcs.push({
         key: dependency.key,
-        path: arc.path,
+        path: route.path,
+        head: arrowHead(route.tip, route.angle, 6),
         faint: names !== undefined && !touches,
-        x: arc.source.x,
-        y: arc.source.y,
+        x: route.source.x,
+        y: route.source.y,
       });
-      if (arc.target.inView && !arc.source.inView) {
-        const spot = `${dependency.to}:${dependency.step}:${arc.target.side}`;
+      if (route.target.inView && !route.source.inView) {
+        const spot = `${dependency.to}:${dependency.step}`;
         const entry = incoming.get(spot) ?? {
-          x: arc.target.x,
-          y: arc.target.y,
-          side: arc.target.side,
+          x: route.target.x,
+          y: route.target.y,
           waiting: dependency.to,
           from: [],
         };
         if (!entry.from.includes(dependency.from)) entry.from.push(dependency.from);
         incoming.set(spot, entry);
       }
-      if (arc.source.inView && !arc.target.inView) {
+      if (route.source.inView && !route.target.inView) {
         const entry = outgoing.get(dependency.from) ?? { tile: fromTile, to: [] };
         entry.to.push({ name: dependency.to, step: dependency.step });
         outgoing.set(dependency.from, entry);
       }
     }
+    const chipLabel = (prefix: string, name: string) => `${prefix} ${fitMiddle(name, 220, 6.4)}`;
     for (const [spot, entry] of incoming) {
       const label =
-        entry.from.length === 1 ? `← ${entry.from[0]}` : `← ${entry.from.length} chain types`;
-      const offset = (label.length * 6.4 + 12) / 2 + 6;
+        entry.from.length === 1
+          ? chipLabel("←", entry.from[0])
+          : `← ${entry.from.length} chain types`;
       chips.push({
         key: `${spot}<`,
         label,
-        rect: chipRect(
-          {
-            x:
-              entry.side === "left"
-                ? entry.x - offset
-                : entry.side === "right"
-                  ? entry.x + offset
-                  : entry.x,
-            y: entry.side === "bottom" ? entry.y + 18 : entry.y - 18,
-          },
-          label,
-          current.size,
-        ),
+        rect: chipRect({ x: entry.x, y: entry.y - 18 }, label, current.size),
         target: entry.from.length === 1 ? entry.from[0] : entry.waiting,
       });
     }
     for (const [from, entry] of outgoing) {
       const targets = [...new Set(entry.to.map((to) => to.name))];
-      const step =
-        entry.to.length === 1 ? stepLabel(entry.to[0].step, entry.to[0].name) : undefined;
       const label =
-        targets.length === 1
-          ? `→ ${targets[0]}${step === undefined ? "" : ` · ${step}`}`
-          : `→ ${targets.length} chain types`;
+        targets.length === 1 ? chipLabel("→", targets[0]) : `→ ${targets.length} chain types`;
       chips.push({
         key: `${from}>`,
         label,
@@ -641,11 +778,6 @@ export const RegistryMap = () => {
   const zoomBy = (factor: number) => {
     animateTo(zoomAt(liveView, factor, { x: 0.5, y: 0.5 }, maxZoom()));
   };
-
-  const selection = createMemo(() => {
-    const name = focusTarget()?.chainType.chain.name ?? hovered() ?? focused();
-    return name === undefined ? undefined : byName().get(name);
-  });
 
   const emptyMessage = () =>
     query() === "" && showing() === "problems"
@@ -724,7 +856,7 @@ export const RegistryMap = () => {
       </div>
 
       <div class="mb-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-        <nav aria-label="Map position" class="min-w-0 truncate font-mono">
+        <nav aria-label="Map position" class="min-w-0 flex-[1_1_0%] truncate font-mono">
           <Show
             when={view().zoom > 1.01 || pinned() !== undefined || openedDomain() !== undefined}
             fallback={
@@ -764,16 +896,31 @@ export const RegistryMap = () => {
             </Show>
           </Show>
           <Show when={crumbs().chainType}>
-            {(chainType) => <span class="text-fg">{` › ${chainType()}`}</span>}
+            {(chainType) => (
+              <span class="text-fg" title={chainType()}>
+                {` › ${fitMiddle(chainType(), 420, 6.6)}`}
+              </span>
+            )}
           </Show>
         </nav>
-        <span class="flex-1" />
         <Show when={!narrow()}>
-          <span class="hidden text-fg-subtle lg:inline">
-            Pinch or ⌘/Ctrl + scroll to zoom · drag to pan · click a domain to open it · click a
-            chain type to focus it, double-click to open its chains
+          <span class="hidden shrink-0 text-fg-subtle xl:inline">
+            ⌘/Ctrl + scroll to zoom · drag to pan · click to focus · double-click to open
           </span>
-          <label class="inline-flex cursor-pointer items-center gap-1.5 select-none">
+          <label class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 select-none">
+            <input
+              type="checkbox"
+              checked={types()}
+              onChange={(event) => {
+                setSearchParams(
+                  { types: event.currentTarget.checked ? "1" : undefined },
+                  { replace: true },
+                );
+              }}
+            />
+            Types
+          </label>
+          <label class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 select-none">
             <input
               type="checkbox"
               checked={allDependencies()}
@@ -786,7 +933,7 @@ export const RegistryMap = () => {
             />
             All dependencies
           </label>
-          <span class="inline-flex gap-2">
+          <span class="inline-flex shrink-0 gap-2">
             <button
               type="button"
               aria-label="Zoom out"
@@ -849,11 +996,9 @@ export const RegistryMap = () => {
                       {(name) => {
                         const chainType = () => byName().get(name)!;
                         return (
-                          <button
-                            type="button"
-                            aria-pressed={pinned() === name ? "true" : "false"}
+                          <div
                             class={[
-                              "flex w-full min-w-0 items-baseline gap-2 border-b border-l-[3px] border-b-border px-2 py-1.5 text-left",
+                              "flex w-full min-w-0 items-baseline gap-2 border-b border-l-[3px] border-b-border pr-2",
                               health(chainType()) === "attention"
                                 ? "border-l-error-dot"
                                 : health(chainType()) === "overdue"
@@ -863,17 +1008,32 @@ export const RegistryMap = () => {
                                     : "border-l-transparent",
                               pinned() === name ? "bg-surface-2" : "bg-surface",
                             ]}
-                            onClick={() => {
-                              pin(pinned() === name ? undefined : name);
-                            }}
                           >
-                            <span class="min-w-0 flex-1 truncate font-mono text-xs text-fg">
-                              {name}
-                            </span>
-                            <span class="shrink-0 text-[11px] text-fg-muted">
-                              {metaOf(chainType())}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              aria-current={pinned() === name ? "true" : undefined}
+                              class="flex min-w-0 flex-1 items-baseline gap-2 py-1.5 pl-2 text-left"
+                              onClick={() => {
+                                pin(name);
+                              }}
+                            >
+                              <span class="min-w-0 flex-1 truncate font-mono text-xs text-fg">
+                                {name}
+                              </span>
+                              <span class="shrink-0 text-[11px] text-fg-muted">
+                                {pinned() === name
+                                  ? focusedMetaOf(chainType())
+                                  : metaOf(chainType())}
+                              </span>
+                            </button>
+                            <a
+                              href={appHref(typeListHref("/chains", name))}
+                              aria-label={`Open ${name}`}
+                              class="shrink-0 text-xs text-accent-fg hover:underline"
+                            >
+                              open ›
+                            </a>
+                          </div>
                         );
                       }}
                     </For>
@@ -897,13 +1057,10 @@ export const RegistryMap = () => {
           ref={(element) => {
             container = element;
           }}
-          onClick={(event) => {
-            if (suppressClick || event.detail > 1) return;
-            clickedTile = undefined;
-            pin(undefined);
-          }}
-          onDblClick={() => {
-            if (clickedTile !== undefined) navigate(appHref(typeListHref("/chains", clickedTile)));
+          onClick={() => {
+            if (suppressClick) return;
+            if (pinned() !== undefined) pin(undefined);
+            else if (openedDomain() !== undefined) openDomain(undefined);
           }}
           onPointerDown={(event) => {
             suppressClick = false;
@@ -942,6 +1099,7 @@ export const RegistryMap = () => {
               const centre = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
               cancelAnimationFrame(frameRequest);
               suppressClick = true;
+              lastTileClick = undefined;
               show(
                 panBy(
                   zoomAt(
@@ -961,8 +1119,9 @@ export const RegistryMap = () => {
             if (drag === undefined || drag.view.zoom <= 1.01) return;
             const deltaX = event.clientX - drag.x;
             const deltaY = event.clientY - drag.y;
-            if (!drag.moved && Math.abs(deltaX) + Math.abs(deltaY) > 3) {
+            if (!drag.moved && Math.abs(deltaX) + Math.abs(deltaY) > DRAG_THRESHOLD) {
               drag.moved = true;
+              lastTileClick = undefined;
               suppressClick = true;
               setDragging(true);
               setHovered(undefined);
@@ -1001,31 +1160,6 @@ export const RegistryMap = () => {
                 height={current().size.height}
                 aria-label="Map of chain types"
               >
-                <defs>
-                  <marker
-                    id="registry-map-dependency"
-                    viewBox="0 0 8 8"
-                    refX="7"
-                    refY="4"
-                    markerWidth="7"
-                    markerHeight="7"
-                    orient="auto"
-                  >
-                    <path d="M0,0 L8,4 L0,8 z" class="fill-status-blocked-dot" />
-                  </marker>
-                  <marker
-                    id="registry-map-continuation"
-                    viewBox="0 0 8 8"
-                    refX="7"
-                    refY="4"
-                    markerWidth="5"
-                    markerHeight="5"
-                    orient="auto"
-                  >
-                    <path d="M0,0 L8,4 L0,8 z" class="fill-border-strong" />
-                  </marker>
-                </defs>
-
                 <For each={current().tiles} keyed={(tile) => tile.chainType.chain.name}>
                   {(tile) => {
                     const name = () => tile().chainType.chain.name;
@@ -1035,10 +1169,11 @@ export const RegistryMap = () => {
                     };
                     return (
                       <g
+                        data-tile={name()}
                         role="button"
                         tabindex="0"
                         aria-label={`${name()}, ${tile().meta}`}
-                        aria-pressed={pinned() === name() ? "true" : "false"}
+                        aria-current={pinned() === name() ? "true" : undefined}
                         class={["cursor-pointer outline-none", dimmed() ? "opacity-30" : undefined]}
                         onPointerEnter={(event) => {
                           if (event.pointerType === "mouse" && drag?.moved !== true) {
@@ -1056,14 +1191,14 @@ export const RegistryMap = () => {
                         }}
                         onClick={(event) => {
                           event.stopPropagation();
-                          if (suppressClick || event.detail > 1) return;
-                          clickedTile = name();
-                          pin(pinned() === name() ? undefined : name());
+                          if (suppressClick) return;
+                          clickTile(name(), event);
                         }}
                         onKeyDown={(event) => {
                           if (event.key !== "Enter" && event.key !== " ") return;
                           event.preventDefault();
-                          pin(pinned() === name() ? undefined : name());
+                          if (pinned() === name()) openChainType(name());
+                          else pin(name());
                         }}
                       >
                         <title>
@@ -1106,83 +1241,151 @@ export const RegistryMap = () => {
                           )}
                         </Show>
                         <Show when={tile().steps}>
-                          {(placed) => (
-                            <g class="pointer-events-none">
-                              <For each={tile().chainType.layers.edges}>
-                                {(edge) => (
-                                  <path
-                                    d={stepEdgePath(
-                                      edge.kind,
-                                      placed().nodes.get(edge.from)!,
-                                      placed().nodes.get(edge.to)!,
-                                    )}
-                                    class="fill-none stroke-border-strong"
-                                    stroke-width="1.2"
-                                    marker-end="url(#registry-map-continuation)"
-                                  />
-                                )}
-                              </For>
-                              <For each={tile().chainType.steps}>
-                                {(step) => {
-                                  const node = () => placed().nodes.get(step.name)!;
-                                  return (
-                                    <>
-                                      <rect
-                                        x={node().x}
-                                        y={node().y}
-                                        width={node().width}
-                                        height={node().height}
-                                        rx="2"
-                                        stroke-width={step.state === undefined ? 1 : 1.5}
+                          {(placed) => {
+                            const linked = () => pinned() === name();
+                            return (
+                              <g class={linked() ? undefined : "pointer-events-none"}>
+                                <For each={tile().chainType.layers.edges}>
+                                  {(edge) => (
+                                    <Show when={stepEdgeRoute(placed(), edge.from, edge.to)}>
+                                      {(route) => (
+                                        <g data-edge="step" class="pointer-events-none">
+                                          <path
+                                            d={route().path}
+                                            class="fill-none stroke-border-strong"
+                                            stroke-width="1.2"
+                                          />
+                                          <polygon
+                                            points={arrowHead(
+                                              route().tip,
+                                              route().angle,
+                                              4.5 * placed().scale,
+                                            )}
+                                            class="fill-border-strong"
+                                          />
+                                        </g>
+                                      )}
+                                    </Show>
+                                  )}
+                                </For>
+                                <For each={tile().chainType.steps}>
+                                  {(step) => {
+                                    const node = () => placed().nodes.get(step.name)!.rect;
+                                    const scale = () => placed().scale;
+                                    const labelRoom = () =>
+                                      node().width - 10 * scale() - (step.loops ? 12 * scale() : 0);
+                                    return (
+                                      <g
+                                        data-step={step.name}
+                                        role={linked() ? "link" : undefined}
+                                        tabindex={linked() ? "0" : undefined}
+                                        aria-label={linked() ? `Jobs of ${step.name}` : undefined}
                                         class={
-                                          step.state === "failing"
-                                            ? "fill-error-bg stroke-error-dot"
-                                            : step.state === "blocked"
-                                              ? "fill-status-blocked-bg stroke-status-blocked-dot"
-                                              : "fill-surface-2 stroke-border-strong"
+                                          linked()
+                                            ? "group/step cursor-pointer outline-none"
+                                            : undefined
                                         }
-                                      />
-                                      <Show
-                                        when={placed().labels && tile().chainType.steps.length > 1}
+                                        onClick={(event) => {
+                                          if (!linked()) return;
+                                          event.stopPropagation();
+                                          if (!suppressClick) openJobType(step.name);
+                                        }}
+                                        onKeyDown={(event) => {
+                                          if (!linked() || event.key !== "Enter") return;
+                                          event.preventDefault();
+                                          openJobType(step.name);
+                                        }}
                                       >
-                                        <text
-                                          class="fill-fg font-mono text-[10.5px]"
-                                          x={node().x + 5}
-                                          y={
-                                            placed().types
-                                              ? node().y + 14
-                                              : node().y + node().height / 2 + 3.5
-                                          }
-                                        >
-                                          {fitLabel(step.label, node().width - 8, 6.4)}
-                                        </text>
-                                      </Show>
-                                      <Show when={placed().types}>
-                                        <text
-                                          class="fill-fg-muted font-mono text-[9.5px]"
-                                          x={node().x + 5}
-                                          y={
-                                            node().y + (tile().chainType.steps.length > 1 ? 29 : 21)
-                                          }
-                                        >
-                                          {fitLabel(step.input, node().width - 8, 5.8)}
-                                        </text>
-                                        <text
-                                          class="fill-fg-muted font-mono text-[9.5px]"
-                                          x={node().x + 5}
-                                          y={
-                                            node().y + (tile().chainType.steps.length > 1 ? 43 : 35)
-                                          }
-                                        >
-                                          {fitLabel(step.output, node().width - 8, 5.8)}
-                                        </text>
-                                      </Show>
-                                    </>
-                                  );
-                                }}
-                              </For>
-                            </g>
-                          )}
+                                        <Show when={linked()}>
+                                          <title>{`${step.name}\n${step.input}\n${step.output}`}</title>
+                                        </Show>
+                                        <rect
+                                          x={node().x}
+                                          y={node().y}
+                                          width={node().width}
+                                          height={node().height}
+                                          rx="2"
+                                          stroke-width={step.state === undefined ? 1 : 1.5}
+                                          class={[
+                                            step.state === "failing"
+                                              ? "fill-error-bg stroke-error-dot"
+                                              : step.state === "blocked"
+                                                ? "fill-status-blocked-bg stroke-status-blocked-dot"
+                                                : "fill-surface-2 stroke-border-strong",
+                                            linked()
+                                              ? "group-hover/step:stroke-fg group-focus-visible/step:stroke-accent"
+                                              : undefined,
+                                          ]}
+                                        />
+                                        <Show when={node().height >= 11 && labelRoom() > 12}>
+                                          <text
+                                            class={[
+                                              "fill-fg font-mono",
+                                              linked() ? "group-hover/step:underline" : undefined,
+                                            ]}
+                                            style={{ "font-size": `${10 * scale()}px` }}
+                                            x={node().x + 5 * scale()}
+                                            y={
+                                              types()
+                                                ? node().y + 12 * scale()
+                                                : node().y + node().height / 2 + 3.4 * scale()
+                                            }
+                                          >
+                                            {fitMiddle(
+                                              step.label,
+                                              labelRoom(),
+                                              LABEL_CHAR * scale(),
+                                            )}
+                                          </text>
+                                        </Show>
+                                        <Show when={step.loops && node().height >= 11}>
+                                          <text
+                                            class="fill-fg-muted"
+                                            style={{ "font-size": `${10 * scale()}px` }}
+                                            text-anchor="end"
+                                            x={node().x + node().width - 4 * scale()}
+                                            y={
+                                              types()
+                                                ? node().y + 12 * scale()
+                                                : node().y + node().height / 2 + 3.4 * scale()
+                                            }
+                                          >
+                                            ↻
+                                          </text>
+                                        </Show>
+                                        <Show when={types() && node().height >= 30}>
+                                          <text
+                                            class="fill-fg-muted font-mono"
+                                            style={{ "font-size": `${9 * scale()}px` }}
+                                            x={node().x + 5 * scale()}
+                                            y={node().y + 25 * scale()}
+                                          >
+                                            {fitLabel(
+                                              step.input,
+                                              node().width - 10 * scale(),
+                                              TYPE_CHAR * scale(),
+                                            )}
+                                          </text>
+                                          <text
+                                            class="fill-fg-muted font-mono"
+                                            style={{ "font-size": `${9 * scale()}px` }}
+                                            x={node().x + 5 * scale()}
+                                            y={node().y + 36 * scale()}
+                                          >
+                                            {fitLabel(
+                                              step.output,
+                                              node().width - 10 * scale(),
+                                              TYPE_CHAR * scale(),
+                                            )}
+                                          </text>
+                                        </Show>
+                                      </g>
+                                    );
+                                  }}
+                                </For>
+                              </g>
+                            );
+                          }}
                         </Show>
                       </g>
                     );
@@ -1194,16 +1397,23 @@ export const RegistryMap = () => {
                     <g
                       role="button"
                       tabindex="0"
-                      aria-label={`${fold().names.length} more chain types in ${fold().domain || "other"}`}
-                      class="cursor-pointer outline-none"
+                      aria-label={
+                        focusTarget() === undefined
+                          ? `${fold().names.length} more chain types in ${fold().domain || "other"}`
+                          : `${fold().names.length} more chain types`
+                      }
+                      class={
+                        focusTarget() === undefined ? "cursor-pointer outline-none" : "outline-none"
+                      }
                       onClick={(event) => {
                         event.stopPropagation();
-                        if (!suppressClick) openDomain(fold().domain);
+                        if (!suppressClick && focusTarget() === undefined)
+                          openDomain(fold().domain);
                       }}
                       onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
                         event.preventDefault();
-                        openDomain(fold().domain);
+                        if (focusTarget() === undefined) openDomain(fold().domain);
                       }}
                     >
                       <title>{fold().names.join("\n")}</title>
@@ -1244,14 +1454,14 @@ export const RegistryMap = () => {
                 <g class="pointer-events-none">
                   <For each={overlay().arcs} keyed={(arc) => arc.key}>
                     {(arc) => (
-                      <g class={arc().faint ? "opacity-45" : undefined}>
+                      <g data-edge="dependency" class={arc().faint ? "opacity-45" : undefined}>
                         <path
                           d={arc().path}
                           class="fill-none stroke-status-blocked-dot"
                           stroke-width="1.6"
                           stroke-dasharray="5 3"
-                          marker-end="url(#registry-map-dependency)"
                         />
+                        <polygon points={arc().head} class="fill-status-blocked-dot" />
                         <circle cx={arc().x} cy={arc().y} r="3" class="fill-status-blocked-dot" />
                       </g>
                     )}
@@ -1273,11 +1483,39 @@ export const RegistryMap = () => {
                       >
                         <Show when={tile().detail.name}>
                           <text
+                            data-title={tile().chainType.chain.name}
                             class="fill-fg stroke-surface font-mono text-[11.5px] font-medium"
                             x={tile().rect.x + 8}
                             y={tile().rect.y + 14}
                           >
-                            {fitLabel(tile().label, tile().rect.width - 14, 6.9)}
+                            {fitMiddle(
+                              tile().label,
+                              tile().rect.width - 16 - (tile().open ? OPEN_LINK_WIDTH : 0),
+                              TITLE_CHAR,
+                            )}
+                          </text>
+                        </Show>
+                        <Show when={tile().open}>
+                          <text
+                            role="link"
+                            tabindex="0"
+                            aria-label={`Open ${tile().chainType.chain.name}`}
+                            data-open={tile().chainType.chain.name}
+                            class="pointer-events-auto cursor-pointer fill-accent-fg stroke-surface text-[10.5px] outline-none hover:underline focus-visible:underline"
+                            text-anchor="end"
+                            x={tile().rect.x + tile().rect.width - 8}
+                            y={tile().rect.y + 14}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (!suppressClick) openChainType(tile().chainType.chain.name);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Enter") return;
+                              event.preventDefault();
+                              openChainType(tile().chainType.chain.name);
+                            }}
+                          >
+                            open ›
                           </text>
                         </Show>
                         <Show when={tile().detail.meta}>
@@ -1295,7 +1533,7 @@ export const RegistryMap = () => {
                             x={tile().rect.x + 8}
                             y={tile().rect.y + 29}
                           >
-                            {fitLabel(tile().meta, tile().rect.width - 14, 5.9)}
+                            {fitLabel(tile().meta, tile().rect.width - 16, 5.9)}
                           </text>
                         </Show>
                       </g>
@@ -1531,169 +1769,18 @@ export const RegistryMap = () => {
           <span class="h-2.5 w-4 rounded-[2px] border-[1.5px] border-error-dot bg-error-bg" />
           failing step
         </span>
-        <span class="ml-auto font-mono whitespace-nowrap text-fg-subtle tabular-nums">
+        <span class="ml-auto max-w-full min-w-0 truncate font-mono text-fg-subtle tabular-nums">
           {`${view().zoom.toFixed(1)}× · ${
-            showAll()
+            allDependencies()
               ? "every dependency in view"
               : focus() !== undefined
                 ? (related()?.size ?? 0) > focus()!.names.size
-                  ? `dependencies of ${focus()!.label}`
-                  : `${focus()!.label} has no dependencies`
+                  ? `dependencies of ${fitMiddle(focus()!.label, 360, 6.4)}`
+                  : `${fitMiddle(focus()!.label, 360, 6.4)} has no dependencies`
                 : "hover a tile for its dependencies"
           }`}
         </span>
       </div>
-
-      <Show
-        when={selection()}
-        fallback={
-          shown().length > 0 && (
-            <p class="mt-4 border-t border-border pt-4 text-xs text-fg-subtle">
-              {narrow()
-                ? "Tap a chain type for its health and dependencies."
-                : "Hover a chain type for its health and dependencies, click it to focus it, double-click to open its chains."}
-            </p>
-          )
-        }
-      >
-        {(chainType) => {
-          const chain = () => chainType().chain;
-          const failingStep = () =>
-            chainType().steps.find((step) => step.state === "failing")?.label;
-          return (
-            <div class="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <div class="min-w-0">
-                <p class="truncate font-mono text-sm font-medium">{chain().name}</p>
-                <p class="mt-1 text-xs">
-                  <Show when={chain().described} fallback={<span>names only</span>}>
-                    <span>
-                      {chain().jobTypes.length === 1
-                        ? "1 step"
-                        : `${chain().jobTypes.length} steps`}
-                    </span>
-                  </Show>
-                  {" · "}
-                  <Show
-                    when={health(chainType())}
-                    fallback={<span class="text-fg-subtle">healthy</span>}
-                  >
-                    {(status) => (
-                      <span
-                        class={
-                          status() === "attention"
-                            ? "text-error-fg"
-                            : status() === "overdue"
-                              ? "text-status-pending-fg"
-                              : "text-status-blocked-fg"
-                        }
-                      >
-                        {status() === "attention"
-                          ? chainType().causes.has("failing")
-                            ? failingStep() === undefined
-                              ? "failing"
-                              : `failing in ${failingStep()}`
-                            : "no live workers"
-                          : status() === "overdue"
-                            ? "overdue"
-                            : "waits on a failing chain type"}
-                      </span>
-                    )}
-                  </Show>
-                </p>
-                <div class="mt-2 flex flex-wrap gap-1.5">
-                  <For
-                    each={(chainEntries().get(chain().name)?.counts ?? []).filter(
-                      (count) => count.count.count > 0,
-                    )}
-                  >
-                    {(count) => (
-                      <Chip status={count.status} class="tabular-nums">
-                        <span class="font-medium text-fg">{formatCount(count.count)}</span>
-                        {count.status}
-                      </Chip>
-                    )}
-                  </For>
-                </div>
-                <Show when={!chain().described}>
-                  <p class="mt-2 text-xs text-fg-muted">
-                    Steps are not described for this chain type.
-                  </p>
-                </Show>
-              </div>
-              <div class="min-w-0">
-                <p class="mb-1 font-mono text-xs text-fg-muted uppercase">Waits on</p>
-                <Show
-                  when={chain().waitsOn.length > 0 || chain().waitsByInput.length > 0}
-                  fallback={<p class="text-xs text-fg-subtle">nothing</p>}
-                >
-                  <div class="flex flex-wrap gap-1">
-                    <For each={chain().waitsOn}>
-                      {(wait) => (
-                        <button
-                          type="button"
-                          disabled={!byName().has(wait.chainType)}
-                          class="inline-flex max-w-full items-center gap-1 rounded-xs border border-dashed border-status-blocked-dot px-1.5 py-0.5 font-mono text-xs text-status-blocked-fg hover:enabled:bg-status-blocked-bg"
-                          onClick={() => {
-                            pin(wait.chainType);
-                          }}
-                        >
-                          <span class="truncate">{wait.chainType}</span>
-                          <Show when={stepLabel(wait.jobType, chain().name)}>
-                            {(step) => <span class="shrink-0 text-fg-subtle">→ {step()}</span>}
-                          </Show>
-                        </button>
-                      )}
-                    </For>
-                    <For each={chain().waitsByInput}>
-                      {(wait) => (
-                        <span class="inline-flex items-center gap-1 rounded-xs border border-dashed border-border px-1.5 py-0.5 font-mono text-xs text-fg-muted">
-                          by input
-                          <Show when={stepLabel(wait.jobType, chain().name)}>
-                            {(step) => <span class="text-fg-subtle">→ {step()}</span>}
-                          </Show>
-                        </span>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-              </div>
-              <div class="min-w-0">
-                <p class="mb-1 font-mono text-xs text-fg-muted uppercase">Unblocks</p>
-                <Show
-                  when={chain().unblocks.length > 0}
-                  fallback={<p class="text-xs text-fg-subtle">nothing</p>}
-                >
-                  <div class="flex flex-wrap gap-1">
-                    <For each={chain().unblocks}>
-                      {(unblock) => (
-                        <button
-                          type="button"
-                          disabled={!byName().has(unblock.chainType)}
-                          class="inline-flex max-w-full items-center gap-1 rounded-xs border border-dashed border-status-blocked-dot px-1.5 py-0.5 font-mono text-xs text-status-blocked-fg hover:enabled:bg-status-blocked-bg"
-                          onClick={() => {
-                            pin(unblock.chainType);
-                          }}
-                        >
-                          <span class="truncate">{unblock.chainType}</span>
-                          <Show when={stepLabel(unblock.jobType, unblock.chainType)}>
-                            {(step) => <span class="shrink-0 text-fg-subtle">→ {step()}</span>}
-                          </Show>
-                        </button>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-              </div>
-              <a
-                href={appHref(typeListHref("/chains", chain().name))}
-                class="text-xs whitespace-nowrap text-accent-fg hover:underline"
-              >
-                Open chain type ›
-              </a>
-            </div>
-          );
-        }}
-      </Show>
 
       <Show when={notInRegistry().length > 0}>
         <div class="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border pt-3 text-xs text-fg-muted">

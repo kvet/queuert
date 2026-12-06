@@ -2,7 +2,7 @@ import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
 import type { JobTypeDescription, JobTypesDescription } from "queuert";
 
 import { serverFns } from "../api.ts";
-import type { CappedCount } from "../domain/counts.ts";
+import { type CappedCount, sumCounts } from "../domain/counts.ts";
 import { isNotInRegistry } from "../domain/registryGraph.ts";
 import { type TypeWorkers, isStrandedType } from "../domain/workers.ts";
 
@@ -156,3 +156,49 @@ export const typeListHref = (
   filter?: { status?: string; health?: TypeHealth },
 ): string =>
   `${base}?typeName=${encodeURIComponent(typeName)}${filter?.status ? `&status=${filter.status}` : ""}${filter?.health ? `&health=${filter.health}` : ""}`;
+
+export type TypesSummary<TStatus extends string> = {
+  typeCount: number;
+  total: CappedCount;
+  byStatus: { status: TStatus; count: CappedCount; types: number }[];
+  health: Record<TypeHealth, { present: boolean; types: number; count: CappedCount }>;
+  strandedTypes: number;
+  due: CappedCount;
+  oldestDueAgeMs: number;
+};
+
+export const summarizeTypes = <TStatus extends string>(
+  entries: TypeEntry<TStatus>[],
+  statuses: readonly TStatus[],
+): TypesSummary<TStatus> => {
+  const byStatus = statuses.map((status) => {
+    const counts = entries.flatMap((entry) =>
+      entry.counts.filter((statusCount) => statusCount.status === status),
+    );
+    return {
+      status,
+      count: sumCounts(counts.map((statusCount) => statusCount.count)),
+      types: counts.filter((statusCount) => statusCount.count.count > 0).length,
+    };
+  });
+  const healthOf = (health: TypeHealth) => {
+    const counts = entries.flatMap((entry) =>
+      entry.health.filter((healthCount) => healthCount.health === health),
+    );
+    const affected = counts.filter((healthCount) => healthCount.count.count > 0);
+    return {
+      present: counts.length > 0,
+      types: affected.length,
+      count: sumCounts(affected.map((healthCount) => healthCount.count)),
+    };
+  };
+  return {
+    typeCount: entries.length,
+    total: sumCounts(byStatus.map((statusTotal) => statusTotal.count)),
+    byStatus,
+    health: { failing: healthOf("failing"), overdue: healthOf("overdue") },
+    strandedTypes: entries.filter((entry) => entry.workers?.stranded === true).length,
+    due: sumCounts(entries.flatMap((entry) => (entry.due ? [entry.due.count] : []))),
+    oldestDueAgeMs: Math.max(0, ...entries.map((entry) => entry.due?.oldestAgeMs ?? 0)),
+  };
+};

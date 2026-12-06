@@ -15,6 +15,8 @@ const SWITCH_ABOVE = 2;
 const chainHref = (chainTypeName: string) =>
   `/chains?typeName=${encodeURIComponent(chainTypeName)}`;
 
+const mapHref = (chainTypeName: string) => `/?sel=${encodeURIComponent(chainTypeName)}`;
+
 const DescribeNote = (props: { what: string; typeName: string }) => {
   const { graph } = useRegistryGraph();
   return (
@@ -135,25 +137,30 @@ export const ChainTypeHeader = (props: { typeName: string }) => {
             class="mb-6"
             bodyClass="px-3 pt-4 pb-3"
             actions={
-              <Show
-                when={waitedOnBy().length > 0}
-                fallback={<span class="text-fg-muted">nothing waits on {props.typeName}</span>}
-              >
-                <span class="text-fg-muted" title={waitedOnBy().join("\n")}>
-                  waited on by{" "}
-                  <For each={waitedOnBy().slice(0, 2)}>
-                    {(name, index) => (
-                      <>
-                        {index() > 0 ? ", " : ""}
-                        <a href={appHref(chainHref(name))} class={`font-mono ${linkClass}`}>
-                          {name}
-                        </a>
-                      </>
-                    )}
-                  </For>
-                  <Show when={waitedOnBy().length > 2}> and {waitedOnBy().length - 2} more</Show>
-                </span>
-              </Show>
+              <>
+                <Show
+                  when={waitedOnBy().length > 0}
+                  fallback={<span class="text-fg-muted">nothing waits on it</span>}
+                >
+                  <span class="text-fg-muted" title={waitedOnBy().join("\n")}>
+                    waited on by{" "}
+                    <For each={waitedOnBy().slice(0, 2)}>
+                      {(name, index) => (
+                        <>
+                          {index() > 0 ? ", " : ""}
+                          <a href={appHref(chainHref(name))} class={`font-mono ${linkClass}`}>
+                            {name}
+                          </a>
+                        </>
+                      )}
+                    </For>
+                    <Show when={waitedOnBy().length > 2}> and {waitedOnBy().length - 2} more</Show>
+                  </span>
+                </Show>
+                <a href={appHref(mapHref(props.typeName))} class={`ml-2 shrink-0 ${linkClass}`}>
+                  On map ›
+                </a>
+              </>
             }
           >
             <ChainSteps chainTypeName={props.typeName} />
@@ -175,7 +182,9 @@ export const ChainTypeHeader = (props: { typeName: string }) => {
                 <span class="mr-1.5 inline-block w-4.5 border-t-[1.5px] border-dashed border-status-blocked-dot align-[3px]" />
                 waits on another chain type
               </span>
-              <span class="ml-auto">Click a step for its jobs · a chain type for its page</span>
+              <span class="ml-auto">
+                Hover a step for its input and output · click it for its jobs
+              </span>
             </div>
           </Box>
         </Show>
@@ -207,7 +216,14 @@ export const JobTypeHeader = (props: { typeName: string }) => {
                 <Box
                   title={
                     <>
-                      In <span class="font-mono tracking-normal normal-case">{chainTypeName}</span>
+                      In{" "}
+                      <a
+                        href={appHref(chainHref(chainTypeName))}
+                        title={`Open ${chainTypeName}`}
+                        class="font-mono tracking-normal text-accent-fg normal-case hover:underline"
+                      >
+                        {chainTypeName}
+                      </a>
                     </>
                   }
                   bodyClass="px-3 pt-4 pb-3"
@@ -226,8 +242,14 @@ export const JobTypeHeader = (props: { typeName: string }) => {
                           onChange={setPicked}
                         />
                       </Show>
-                      <a href={appHref(chainHref(chainTypeName))} class={linkClass}>
-                        chain type ›
+                      <a href={appHref(chainHref(chainTypeName))} class={`shrink-0 ${linkClass}`}>
+                        Chain type ›
+                      </a>
+                      <a
+                        href={appHref(mapHref(chainTypeName))}
+                        class={`ml-2 shrink-0 ${linkClass}`}
+                      >
+                        On map ›
                       </a>
                     </>
                   }

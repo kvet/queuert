@@ -1,10 +1,11 @@
-import { Box } from "@queuert/ui/components";
+import { Box, Chip } from "@queuert/ui/components";
 import { shortId } from "@queuert/ui/lib";
 import { useParams } from "@solidjs/router";
 import { useInfiniteQuery, useQuery } from "@tanstack/solid-query";
-import { For, Show } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 
 import { appHref } from "../base.ts";
+import { summarizeTypeNames } from "../domain/typeNames.ts";
 import { decodeWorkerId } from "../domain/workers.ts";
 import { JobRow } from "../rows/JobRow.tsx";
 import { PageHeader } from "../shell/PageHeader.tsx";
@@ -16,10 +17,90 @@ import {
   NotFoundState,
   QueryBoundary,
   SkeletonCard,
-  linkClass,
+  buttonClass,
 } from "../ui/kit.tsx";
 import { Time } from "../ui/Time.tsx";
 import { VirtualList } from "./listParts.tsx";
+
+const COLLAPSED_TYPE_LIMIT = 24;
+const TYPE_FILTER_THRESHOLD = 12;
+
+const JobTypeList = (props: { typeNames: string[] }) => {
+  const [query, setQuery] = createSignal("");
+  const [expanded, setExpanded] = createSignal(false);
+  const filtering = () => query().trim() !== "";
+  const summary = createMemo(() =>
+    summarizeTypeNames(props.typeNames, {
+      query: query(),
+      limit: expanded() || filtering() ? Infinity : COLLAPSED_TYPE_LIMIT,
+    }),
+  );
+
+  return (
+    <Box
+      title={`Job types · ${props.typeNames.length.toLocaleString()}`}
+      class="mt-6"
+      actions={
+        <Show when={props.typeNames.length > TYPE_FILTER_THRESHOLD}>
+          <input
+            type="search"
+            autocomplete="off"
+            class="h-6 w-44 rounded-xs border border-border bg-surface px-2 font-mono text-xs placeholder:text-fg-subtle"
+            placeholder="Filter job types"
+            aria-label="Filter job types"
+            value={query()}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+          />
+        </Show>
+      }
+    >
+      <Show
+        when={summary().matched > 0}
+        fallback={<p class="text-sm text-fg-muted">No job types match “{query().trim()}”</p>}
+      >
+        <ul class="flex flex-wrap gap-1.5">
+          <For each={summary().shown}>
+            {(typeName) => (
+              <li class="max-w-full">
+                <Chip
+                  mono
+                  href={appHref(`/jobs?typeName=${encodeURIComponent(typeName)}&status=running`)}
+                  title={`${typeName}: running jobs`}
+                >
+                  <span class="truncate">{typeName}</span>
+                </Chip>
+              </li>
+            )}
+          </For>
+          <Show when={summary().hidden > 0}>
+            <li>
+              <button
+                type="button"
+                class={buttonClass.toggle}
+                aria-expanded="false"
+                onClick={() => setExpanded(true)}
+              >
+                +{summary().hidden.toLocaleString()} more
+              </button>
+            </li>
+          </Show>
+          <Show when={expanded() && !filtering()}>
+            <li>
+              <button
+                type="button"
+                class={buttonClass.toggle}
+                aria-expanded="true"
+                onClick={() => setExpanded(false)}
+              >
+                Show fewer
+              </button>
+            </li>
+          </Show>
+        </ul>
+      </Show>
+    </Box>
+  );
+};
 
 export const WorkerDetail = () => {
   const params = useParams<{ id: string }>();
@@ -67,30 +148,20 @@ export const WorkerDetail = () => {
               This worker lost its lease.
             </p>
           </Show>
-          <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-            <Fact label="Started">
-              <Time date={detail.data.startedAt} />
+          <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <Fact label="Running" hint="Running jobs out of the worker's concurrency">
+              <span class="tabular-nums">
+                {detail.data.runningJobCount} / {detail.data.concurrency}
+              </span>
             </Fact>
             <Fact label="Lease until">
               <Time date={detail.data.leaseUntil} />
             </Fact>
-            <Fact label="Concurrency">{detail.data.concurrency}</Fact>
-            <Fact label="Running jobs">{detail.data.runningJobCount}</Fact>
-            <Fact label="Job types" wide>
-              <span class="flex flex-wrap gap-x-3 gap-y-1">
-                <For each={detail.data.typeNames}>
-                  {(typeName) => (
-                    <a
-                      href={appHref(
-                        `/jobs?typeName=${encodeURIComponent(typeName)}&status=running`,
-                      )}
-                      class={[linkClass, "font-mono text-xs"]}
-                    >
-                      {typeName}
-                    </a>
-                  )}
-                </For>
-              </span>
+            <Fact label="Started">
+              <Time date={detail.data.startedAt} />
+            </Fact>
+            <Fact label="Job types">
+              <span class="tabular-nums">{detail.data.typeNames.length.toLocaleString()}</span>
             </Fact>
           </dl>
         </div>
@@ -107,6 +178,10 @@ export const WorkerDetail = () => {
             </VirtualList>
           </Box>
         </Show>
+      </QueryBoundary>
+
+      <QueryBoundary thing="this worker's job types" fallback={null} notFound={null}>
+        <JobTypeList typeNames={detail.data.typeNames} />
       </QueryBoundary>
     </div>
   );

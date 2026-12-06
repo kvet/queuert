@@ -5,6 +5,7 @@ import { toLocalPath } from "./base.ts";
 import { FindDialog, handleFindShortcut } from "./shell/FindDialog.tsx";
 import { TopBar } from "./shell/TopBar.tsx";
 import { recordLocation } from "./state/navigation.ts";
+import { autoRefresh } from "./state/refresh.ts";
 
 export const App = (props: ParentProps) => {
   const location = useLocation();
@@ -19,8 +20,10 @@ export const App = (props: ParentProps) => {
 
   onSettled(() => {
     document.addEventListener("keydown", handleFindShortcut);
+    const stopAutoRefresh = autoRefresh.syncAcrossTabs();
     return () => {
       document.removeEventListener("keydown", handleFindShortcut);
+      stopAutoRefresh();
     };
   });
 

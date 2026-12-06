@@ -120,11 +120,15 @@ describe("layoutRegistryMap", () => {
 });
 
 describe("layoutFocus", () => {
+  const compact = { width: 200, height: 40 };
+
   it("puts the chain types it waits on to the left, the focused one in the middle and those it unblocks to the right", () => {
     const layout = layoutFocus({
       name: "orders.process",
       waitsOn: ["payments.capture", "inventory.reserve"],
       unblocks: ["reports.nightly"],
+      sizes: new Map([["orders.process", { width: 420, height: 160 }]]),
+      compact,
     });
     const centre = layout.tiles.get("orders.process")!;
     const capture = layout.tiles.get("payments.capture")!;
@@ -140,15 +144,59 @@ describe("layoutFocus", () => {
     expect(layout.captions.map((caption) => caption.label)).toEqual(["Waits on", "Unblocks"]);
   });
 
-  it("gives a chain type with no dependencies the whole map", () => {
-    const layout = layoutFocus({ name: "orders.process", waitsOn: [], unblocks: [] });
+  it("sizes the focused chain type to its steps and centres the group", () => {
+    const layout = layoutFocus({
+      name: "orders.process",
+      waitsOn: [],
+      unblocks: [],
+      sizes: new Map([["orders.process", { width: 420, height: 160 }]]),
+      compact,
+    });
 
     const tile = layout.tiles.get("orders.process")!;
 
-    expect(tile.width).toBeGreaterThan(WORLD.width * 0.95);
-    expect(tile.x).toBeGreaterThan(0);
-    expect(tile.x + tile.width).toBeLessThan(WORLD.width);
-    expect(tile.y + tile.height).toBeLessThan(WORLD.height);
+    expect(tile.width).toBe(420);
+    expect(tile.height).toBe(160);
+    expect(tile.x + tile.width / 2).toBeCloseTo(WORLD.width / 2, 0);
+    expect(tile.y + tile.height / 2).toBeCloseTo((WORLD.height + 20 - 4) / 2, 0);
     expect(layout.captions).toEqual([]);
+  });
+
+  it("puts each side's caption just above its first tile", () => {
+    const layout = layoutFocus({
+      name: "orders.process",
+      waitsOn: ["payments.capture"],
+      unblocks: [],
+      sizes: new Map(),
+      compact,
+    });
+
+    const capture = layout.tiles.get("payments.capture")!;
+
+    expect(layout.captions).toEqual([{ label: "Waits on", x: capture.x, y: capture.y - 7 }]);
+  });
+
+  it("stacks many neighbours as headers in two columns and folds the rest into one tile", () => {
+    const unblocks = Array.from({ length: 60 }, (_, index) => `consumers.c-${index}`);
+    const layout = layoutFocus({
+      name: "hub.source",
+      waitsOn: [],
+      unblocks,
+      sizes: new Map(unblocks.map((name) => [name, { width: 260, height: 120 }])),
+      compact,
+    });
+
+    const placed = unblocks.filter((name) => layout.tiles.has(name));
+    const columns = new Set(placed.map((name) => layout.tiles.get(name)!.x));
+
+    expect(columns.size).toBe(2);
+    expect(placed.every((name) => layout.tiles.get(name)!.height === compact.height)).toBe(true);
+    expect(layout.folds).toHaveLength(1);
+    expect(layout.folds[0].names).toEqual(unblocks.slice(placed.length));
+    expect(
+      [...layout.tiles.values(), layout.folds[0].rect].every(
+        (rect) => rect.y >= 0 && rect.y + rect.height <= WORLD.height,
+      ),
+    ).toBe(true);
   });
 });

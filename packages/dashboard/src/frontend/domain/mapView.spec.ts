@@ -4,17 +4,13 @@ import {
   FIT_VIEW,
   MAX_ZOOM,
   breadcrumbAt,
-  chipRect,
   clampView,
-  dependencyArc,
   fitLabel,
   interpolateView,
   layerSteps,
   panBy,
-  placeSteps,
   projectRect,
   relatedTo,
-  stepEdgePath,
   tileDetail,
   viewFromParams,
   viewToParams,
@@ -182,11 +178,11 @@ describe("layerSteps", () => {
 
     expect(layers.columns).toEqual([["capture"], ["authorize"], ["confirm-3ds", "settle"]]);
     expect(layers.edges).toEqual([
-      { from: "capture", to: "authorize", kind: "forward" },
-      { from: "authorize", to: "confirm-3ds", kind: "forward" },
-      { from: "authorize", to: "settle", kind: "forward" },
-      { from: "confirm-3ds", to: "authorize", kind: "back" },
-      { from: "settle", to: "settle", kind: "self" },
+      { from: "capture", to: "authorize" },
+      { from: "authorize", to: "confirm-3ds" },
+      { from: "authorize", to: "settle" },
+      { from: "confirm-3ds", to: "authorize" },
+      { from: "settle", to: "settle" },
     ]);
   });
 
@@ -204,169 +200,6 @@ describe("layerSteps", () => {
     expect(layerSteps([{ name: "route", next: ["elsewhere"] }])).toEqual({
       columns: [["route"]],
       edges: [],
-    });
-  });
-});
-
-describe("placeSteps", () => {
-  const columns = [["process"], ["review", "cancel"], ["ship"]];
-
-  it("draws nothing while the tile is too small for the steps", () => {
-    expect(placeSteps(columns, { x: 0, y: 0, width: 80, height: 60 })).toBeUndefined();
-  });
-
-  it("places every step inside the tile, columns left to right, with labels once they fit", () => {
-    const tile = { x: 100, y: 50, width: 600, height: 240 };
-    const placed = placeSteps(columns, tile)!;
-
-    expect(placed.labels).toBe(true);
-    for (const node of placed.nodes.values()) {
-      expect(node.x).toBeGreaterThanOrEqual(tile.x);
-      expect(node.y).toBeGreaterThanOrEqual(tile.y);
-      expect(node.x + node.width).toBeLessThanOrEqual(tile.x + tile.width);
-      expect(node.y + node.height).toBeLessThanOrEqual(tile.y + tile.height);
-    }
-    expect(placed.nodes.get("process")!.x).toBeLessThan(placed.nodes.get("review")!.x);
-    expect(placed.nodes.get("review")!.x).toBe(placed.nodes.get("cancel")!.x);
-    expect(placed.nodes.get("review")!.y).toBeLessThan(placed.nodes.get("cancel")!.y);
-  });
-
-  it("draws nodes without labels in between", () => {
-    expect(placeSteps(columns, { x: 0, y: 0, width: 140, height: 90 })?.labels).toBe(false);
-  });
-
-  it("widens nodes to fit their input and output types when the tile has room", () => {
-    const tile = { x: 0, y: 0, width: 1600, height: 300 };
-
-    expect(placeSteps(columns, tile)!.nodes.get("process")!.width).toBe(220);
-    expect(placeSteps(columns, tile, 380)!.nodes.get("process")!.width).toBe(380);
-    expect(
-      placeSteps(columns, { x: 0, y: 0, width: 900, height: 120 }, 380)!.nodes.get("process")!
-        .width,
-    ).toBeLessThan(380);
-  });
-
-  it("wraps a long strip into bands when the tile is too narrow for one row, keeping each band in order", () => {
-    const strip = Array.from({ length: 10 }, (_, index) => [`step-${index}`]);
-    const tile = { x: 0, y: 0, width: 760, height: 760 };
-    const placed = placeSteps(strip, tile)!;
-    const nodes = strip.map(([name]) => placed.nodes.get(name)!);
-    const bands = [...new Set(nodes.map((node) => node.y))];
-
-    expect(bands.length).toBeGreaterThan(1);
-    expect(placed.types).toBe(true);
-    expect(nodes[1].x).toBeGreaterThan(nodes[0].x);
-    for (const node of nodes) {
-      expect(node.x + node.width).toBeLessThanOrEqual(tile.width);
-      expect(node.y + node.height).toBeLessThanOrEqual(tile.height);
-    }
-    const wide = placeSteps(strip, { x: 0, y: 0, width: 2400, height: 120 })!;
-    expect(wide.nodes.get("step-9")!.y).toBe(wide.nodes.get("step-0")!.y);
-  });
-});
-
-describe("stepEdgePath", () => {
-  const from = { x: 0, y: 20, width: 40, height: 10 };
-  const to = { x: 60, y: 40, width: 40, height: 10 };
-
-  it("joins a continuation from the right edge to the left edge of the next step", () => {
-    expect(stepEdgePath("forward", from, to)).toBe("M40,25 C50,25 50,45 59,45");
-  });
-
-  it("loops a continuation back under the steps and a self-continuation over the step", () => {
-    expect(stepEdgePath("back", to, from)).toBe("M80,50 C80,64 20,44 20,30");
-    expect(stepEdgePath("self", from, from)).toBe("M24,20 c0,-9 12,-9 12,0");
-  });
-
-  it("drops a continuation that wraps to the next band from the bottom of the step to the top of the next", () => {
-    expect(stepEdgePath("forward", to, { x: 0, y: 80, width: 40, height: 10 })).toBe(
-      "M80,50 C80,68 20,62 20,79",
-    );
-  });
-});
-
-describe("dependencyArc", () => {
-  const blocker = { x: 10, y: 10, width: 100, height: 60 };
-  const waiting = { x: 400, y: 200, width: 200, height: 120 };
-
-  it("leaves the blocker tile's top edge above its name and lands on the waiting tile's top edge", () => {
-    const arc = dependencyArc(blocker, { tile: waiting, node: undefined }, size)!;
-
-    expect(arc.source).toEqual({ x: 22, y: 10, inView: true });
-    expect(arc.target).toEqual({ x: 500, y: 200, inView: true, side: "top" });
-    expect(arc.path.startsWith("M22,10 C22,")).toBe(true);
-    expect(arc.path.endsWith("500,199")).toBe(true);
-  });
-
-  it("enters a waiting step from the side facing the blocker", () => {
-    const step = { x: 420, y: 260, width: 40, height: 12 };
-
-    expect(dependencyArc(blocker, { tile: waiting, node: step }, size)!.target).toMatchObject({
-      x: 420,
-      y: 266,
-      side: "left",
-    });
-    expect(
-      dependencyArc({ x: 700, y: 10, width: 100, height: 60 }, { tile: waiting, node: step }, size)!
-        .target,
-    ).toMatchObject({ x: 460, y: 266, side: "right" });
-  });
-
-  it("enters a waiting step from below when the blocker sits below it", () => {
-    const step = { x: 420, y: 260, width: 40, height: 12 };
-    const arc = dependencyArc(
-      { x: 380, y: 400, width: 100, height: 60 },
-      { tile: waiting, node: step },
-      size,
-    )!;
-
-    expect(arc.target).toMatchObject({ x: 440, y: 272, side: "bottom" });
-    expect(arc.path.endsWith("440,273")).toBe(true);
-  });
-
-  it("leaves the blocker's side facing the waiting tile when asked to", () => {
-    const arc = dependencyArc(blocker, { tile: waiting, node: undefined }, size, "side")!;
-
-    expect(arc.source).toEqual({ x: 110, y: 34, inView: true });
-    expect(arc.path.startsWith("M110,34 C")).toBe(true);
-    expect(
-      dependencyArc(
-        { x: 700, y: 10, width: 100, height: 60 },
-        { tile: waiting, node: undefined },
-        size,
-        "side",
-      )!.source.x,
-    ).toBe(700);
-  });
-
-  it("marks the end that is off-screen and skips an arc with both ends off-screen", () => {
-    const offscreen = { x: 2000, y: 100, width: 50, height: 50 };
-
-    expect(dependencyArc(offscreen, { tile: waiting, node: undefined }, size)?.source.inView).toBe(
-      false,
-    );
-    expect(
-      dependencyArc(offscreen, { tile: { ...offscreen, y: -500 }, node: undefined }, size),
-    ).toBeUndefined();
-  });
-});
-
-describe("chipRect", () => {
-  it("centres the chip on its anchor and keeps it inside the viewport", () => {
-    const label = "← payments.capture";
-    const width = label.length * 6.4 + 12;
-
-    expect(chipRect({ x: 600, y: 300 }, label, size)).toEqual({
-      x: 600 - width / 2,
-      y: 291,
-      width,
-      height: 18,
-    });
-    expect(chipRect({ x: 1199, y: -40 }, label, size)).toEqual({
-      x: size.width - width - 4,
-      y: 4,
-      width,
-      height: 18,
     });
   });
 });

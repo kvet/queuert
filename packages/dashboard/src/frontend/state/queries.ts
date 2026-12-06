@@ -1,8 +1,9 @@
+import { CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
 import { QueryClient, infiniteQueryOptions, queryOptions } from "@tanstack/solid-query";
 import type { Page } from "queuert";
 
 import { PAGE_SIZE, isNotFound, serverFns } from "../api.ts";
-import { loadChainTypes, loadJobTypes } from "../pages/typeData.ts";
+import { loadChainTypes, loadJobTypes, summarizeTypes } from "../pages/typeData.ts";
 
 export const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +28,7 @@ export const registryQuery = () =>
     queryKey: ["registry"],
     queryFn: async ({ signal }) => serverFns.getRegistry({ signal }),
     staleTime: 600_000,
+    refetchInterval: false,
   });
 
 export const chainTypesQuery = () =>
@@ -41,6 +43,18 @@ export const jobTypesQuery = () =>
     queryKey: ["jobs", "types"],
     queryFn: async ({ signal }) =>
       loadJobTypes(signal, await queryClient.query(registryQuery()).catch(() => undefined)),
+  });
+
+export const chainTypesSummaryQuery = () =>
+  queryOptions({
+    ...chainTypesQuery(),
+    select: (entries) => summarizeTypes(entries, CHAIN_STATUSES),
+  });
+
+export const jobTypesSummaryQuery = () =>
+  queryOptions({
+    ...jobTypesQuery(),
+    select: (entries) => summarizeTypes(entries, JOB_STATUSES),
   });
 
 export const workerCountsQuery = () =>

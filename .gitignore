@@ -45,3 +45,5 @@ docs/src/content/docs/api/
 
 # prerelease bundles
 .prerelease/
+
+.vitest/

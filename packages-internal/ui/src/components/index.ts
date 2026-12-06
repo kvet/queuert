@@ -16,6 +16,7 @@ export {
   LogoIcon,
   MenuIcon,
   MoreIcon,
+  RefreshIcon,
   SearchIcon,
   WarningIcon,
   type IconProps,

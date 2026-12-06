@@ -4,7 +4,6 @@ export type MapView = { zoom: number; x: number; y: number };
 
 export const MAX_ZOOM = 60;
 export const MINIMAP_ZOOM = 1.2;
-const BAND_GAP = 18;
 
 export const FIT_VIEW: MapView = { zoom: 1, x: WORLD.width / 2, y: WORLD.height / 2 };
 
@@ -132,7 +131,7 @@ export const layerSteps = (
   steps: readonly { name: string; next: readonly string[] }[],
 ): {
   columns: string[][];
-  edges: { from: string; to: string; kind: "forward" | "back" | "self" }[];
+  edges: { from: string; to: string }[];
 } => {
   const next = new Map(steps.map((step) => [step.name, step.next]));
   const state = new Map<string, "visiting" | "done">();
@@ -165,86 +164,9 @@ export const layerSteps = (
     edges: steps.flatMap((step) =>
       step.next
         .filter((target) => next.has(target))
-        .map((target) => ({
-          from: step.name,
-          to: target,
-          kind:
-            target === step.name
-              ? ("self" as const)
-              : back.has(`${step.name}>${target}`)
-                ? ("back" as const)
-                : ("forward" as const),
-        })),
+        .map((target) => ({ from: step.name, to: target })),
     ),
   };
-};
-
-export const placeSteps = (
-  columns: readonly (readonly string[])[],
-  tile: Rect,
-  typesWidth = 220,
-): { nodes: Map<string, Rect>; labels: boolean; types: boolean } | undefined => {
-  if (columns.length === 0) return undefined;
-  const area = { x: tile.x + 10, y: tile.y + 40, width: tile.width - 20, height: tile.height - 48 };
-  const rows = Math.max(...columns.map((column) => column.length));
-  const gapX = Math.max(14, Math.min(40, area.width * 0.05));
-  let layout = { perBand: columns.length, bands: 1, widthRoom: 0, heightRoom: 0, scale: -1 };
-  for (let perBand = columns.length; perBand >= 1; perBand--) {
-    const bands = Math.ceil(columns.length / perBand);
-    const widthRoom = (area.width - (perBand - 1) * gapX) / perBand;
-    const heightRoom =
-      (area.height - bands * (rows - 1) * 8 - (bands - 1) * BAND_GAP) / (bands * rows);
-    const scale = Math.min(1, widthRoom / typesWidth, heightRoom / 52);
-    if (scale > layout.scale + 1e-6) layout = { perBand, bands, widthRoom, heightRoom, scale };
-  }
-  const types = layout.widthRoom >= 120 && layout.heightRoom >= 52;
-  const nodeWidth = Math.min(types ? Math.max(220, typesWidth) : 150, layout.widthRoom);
-  const nodeHeight = Math.min(types ? 52 : 26, layout.heightRoom);
-  if (nodeWidth < 14 || nodeHeight < 7 || area.height <= 10) return undefined;
-  const perBand = layout.perBand;
-  const totalWidth = perBand * nodeWidth + (perBand - 1) * gapX;
-  const bandHeight = rows * nodeHeight + (rows - 1) * 8;
-  const totalHeight = layout.bands * bandHeight + (layout.bands - 1) * BAND_GAP;
-  const originX = area.x + (area.width - totalWidth) / 2;
-  const originY = area.y + (area.height - totalHeight) / 2;
-  const nodes = new Map<string, Rect>();
-  columns.forEach((column, columnIndex) => {
-    const columnHeight = column.length * nodeHeight + (column.length - 1) * 8;
-    const bandY = originY + Math.floor(columnIndex / perBand) * (bandHeight + BAND_GAP);
-    column.forEach((name, rowIndex) => {
-      nodes.set(name, {
-        x: originX + (columnIndex % perBand) * (nodeWidth + gapX),
-        y: bandY + (bandHeight - columnHeight) / 2 + rowIndex * (nodeHeight + 8),
-        width: nodeWidth,
-        height: nodeHeight,
-      });
-    });
-  });
-  return { nodes, labels: nodeWidth >= 46 && nodeHeight >= 15, types };
-};
-
-export const stepEdgePath = (kind: "forward" | "back" | "self", from: Rect, to: Rect): string => {
-  if (kind === "self") {
-    return `M${from.x + from.width * 0.6},${from.y} c0,-9 ${from.width * 0.3},-9 ${from.width * 0.3},0`;
-  }
-  if (kind === "back") {
-    const fromX = from.x + from.width / 2;
-    const toX = to.x + to.width / 2;
-    const fromY = from.y + from.height;
-    const toY = to.y + to.height;
-    return `M${fromX},${fromY} C${fromX},${fromY + 14} ${toX},${toY + 14} ${toX},${toY}`;
-  }
-  const fromX = from.x + from.width;
-  if (to.x < fromX && to.y >= from.y + from.height) {
-    const startX = from.x + from.width / 2;
-    const startY = from.y + from.height;
-    const endX = to.x + to.width / 2;
-    return `M${startX},${startY} C${startX},${startY + BAND_GAP} ${endX},${to.y - BAND_GAP} ${endX},${to.y - 1}`;
-  }
-  const fromY = from.y + from.height / 2;
-  const toY = to.y + to.height / 2;
-  const middle = (fromX + to.x) / 2;
-  return `M${fromX},${fromY} C${middle},${fromY} ${middle},${toY} ${to.x - 1},${toY}`;
 };
 
 export const relatedTo = (
@@ -257,92 +179,4 @@ export const relatedTo = (
     if (names.has(dependency.to)) related.add(dependency.from);
   }
   return related;
-};
-
-export const dependencyArc = (
-  source: Rect,
-  target: { tile: Rect; node: Rect | undefined },
-  size: { width: number; height: number },
-  leave: "top" | "side" = "top",
-):
-  | {
-      path: string;
-      source: { x: number; y: number; inView: boolean };
-      target: { x: number; y: number; inView: boolean; side: "left" | "right" | "top" | "bottom" };
-    }
-  | undefined => {
-  const towards = target.node ?? target.tile;
-  const rightward = source.x + source.width <= towards.x + towards.width / 2;
-  const from =
-    leave === "top"
-      ? {
-          x: source.x + Math.min(12, source.width / 2),
-          y: source.y,
-          inView: intersects(source, size),
-        }
-      : {
-          x: rightward ? source.x + source.width : source.x,
-          y: source.y + Math.min(source.height / 2, 24),
-          inView: intersects(source, size),
-        };
-  const node = target.node;
-  const side: "left" | "right" | "top" | "bottom" =
-    node === undefined || leave === "side"
-      ? "top"
-      : from.y >= node.y + node.height
-        ? "bottom"
-        : from.x <= node.x + node.width / 2
-          ? "left"
-          : "right";
-  const landing = node ?? target.tile;
-  const to = {
-    x:
-      side === "top" || side === "bottom"
-        ? landing.x + landing.width / 2
-        : side === "left"
-          ? landing.x
-          : landing.x + landing.width,
-    y:
-      side === "top"
-        ? landing.y
-        : side === "bottom"
-          ? landing.y + landing.height
-          : landing.y + landing.height / 2,
-    inView: intersects(landing, size),
-    side,
-  };
-  if (!from.inView && !to.inView) return undefined;
-  const lift = Math.min(80, Math.abs(to.y - from.y) * 0.3 + 30);
-  const reach = Math.min(80, Math.abs(to.x - from.x) * 0.4 + 24);
-  const end =
-    side === "top"
-      ? `${to.x},${to.y - lift} ${to.x},${to.y - 1}`
-      : side === "bottom"
-        ? `${to.x},${to.y + lift} ${to.x},${to.y + 1}`
-        : side === "left"
-          ? `${to.x - reach},${to.y} ${to.x - 1},${to.y}`
-          : `${to.x + reach},${to.y} ${to.x + 1},${to.y}`;
-  const start =
-    leave === "top"
-      ? `${from.x},${from.y - lift}`
-      : `${rightward ? from.x + reach : from.x - reach},${from.y}`;
-  return {
-    path: `M${from.x},${from.y} C${start} ${end}`,
-    source: from,
-    target: to,
-  };
-};
-
-export const chipRect = (
-  anchor: { x: number; y: number },
-  label: string,
-  size: { width: number; height: number },
-): Rect => {
-  const width = label.length * 6.4 + 12;
-  return {
-    x: Math.max(4, Math.min(size.width - width - 4, anchor.x - width / 2)),
-    y: Math.max(4, Math.min(size.height - 22, anchor.y - 9)),
-    width,
-    height: 18,
-  };
 };

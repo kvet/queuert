@@ -157,22 +157,29 @@ const Page = () => (
     <p>
       The top bar shows the dashboard's version next to the logo, which opens the home page, and
       holds the navigation (Chains, Jobs, Workers), <strong>Find by ID or type</strong> (
-      <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>), a theme switch (System, Light, Dark) and a link to these
-      docs. Every filter lives in the URL, so any view can be bookmarked or shared.
+      <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>), an <strong>Auto-refresh</strong> toggle, a refresh button
+      (↻), a theme switch (System, Light, Dark) and a link to these docs. Every filter lives in the
+      URL, so any view can be bookmarked or shared.
+    </p>
+    <p>
+      While Auto-refresh is on, the dashboard reloads the data on screen every 5 seconds, and skips
+      the reloads while its tab is hidden. It is on by default, and the browser keeps the choice
+      across visits and open tabs. The refresh button reloads the data on screen at once, without
+      reloading the page, and spins until the reload finishes.
     </p>
 
     <h3>Home page</h3>
     <DashboardDemo view="overview" title="Dashboard home page" />
     <p>
-      The home page (<code>/</code>), opened by the logo. The status panel shows a bar per kind with
-      the totals of every status across all types: running and completed chains; blocked, pending,
-      running and completed jobs; and a Workers row with the number of live and expired workers and
-      a bar of the live workers' running jobs over their summed concurrency. Under each bar, chips
-      show what needs attention, and only when it is non-zero: overdue chains and the number of
-      chain types with any; due jobs (pending jobs whose scheduled time has passed) with the oldest
-      one's wait, failing jobs and the number of job types with any, and the number of job types
-      with due jobs and no live worker; and the workers that lost their lease. Each chip links to
-      the types or workers it counts.
+      The home page (<code>/</code>), opened by the logo. The status panel shows a row per kind with
+      a bar of the totals of every status across all types: running and completed chains; blocked,
+      pending, running and completed jobs; and a Workers row with the number of live and expired
+      workers and a bar of the live workers' running jobs over their summed concurrency. Next to the
+      totals, chips show what needs attention, and only when it is non-zero: overdue chains and the
+      number of chain types with any; due jobs (pending jobs whose scheduled time has passed) with
+      the oldest one's wait, failing jobs and the number of job types with any, and the number of
+      job types with due jobs and no live worker; and the workers that lost their lease. Each chip
+      links to the types or workers it counts.
     </p>
     <p>
       Counts stop at the state adapter's{" "}
@@ -194,40 +201,8 @@ const Page = () => (
       at that size, the lightest ones fold into a <strong>+N types</strong> tile that opens the
       domain. A tile's left edge carries its health: red when one of its job types is failing or has
       due jobs and no live worker, amber when it has overdue chains, and violet when it waits on a
-      chain type that is red. Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at the pointer,
-      up to where the smallest tile fills the map, dragging pans, and the <strong>+</strong>,{" "}
-      <strong>−</strong> and <strong>Fit</strong> buttons zoom from the center. Zooming only
-      magnifies, and details appear as tiles grow: the name, then its running count and health, then
-      its steps as a small graph that wraps into rows when one row would leave them too small, red
-      where a job type is failing or has due jobs and no live worker and violet where it has blocked
-      jobs, and, larger still, each step's input and output types; a chain type of one step shows it
-      only once there is room for its types, without repeating its name. Dependencies are dashed
-      violet arcs from a dot on the top edge of the chain type a step waits on, above its name, into
-      the side of that step facing it, or its bottom when the chain type sits below it, or onto the
-      waiting tile's top edge while its steps are hidden: the step waits for a whole chain of that
-      type, whichever step ends it. The hovered or focused tile draws its arcs and dims the
-      unrelated tiles, and hovering a domain's name does the same for all its chain types; with{" "}
-      <strong>All dependencies</strong>, every arc in view is drawn, and an arc whose other end is
-      off screen ends in a chip that opens the chain type there; when several such arcs meet at one
-      step or leave one tile, they share a chip that counts them and opens the tile whose panel
-      lists them. Clicking a domain's name, or its <strong>+N types</strong> tile, opens the domain:
-      the map lays out only its chain types. Clicking a tile, or <kbd>Enter</kbd> on a focused one,
-      opens its chain type: the map lays out only that chain type, with its steps and their input
-      and output types, the chain types it waits on to its left and those it unblocks to its right,
-      each with arcs from its side into the top of the step that waits. Clicking one of them opens
-      it in turn, and clicking empty map, the breadcrumb or <kbd>Esc</kbd> goes back a level, to the
-      domain or to all chain types; <kbd>Esc</kbd> on the full map resets the view. Double-clicking
-      a tile opens the chain type's chains. The filter box and the <strong>All</strong>,{" "}
-      <strong>Problems</strong>, failing, no live workers and overdue choice lay out only the chain
-      types that match, the title counts them, an empty result says so, as{" "}
-      <em>Nothing needs attention</em> does under <strong>Problems</strong>, and changing either
-      goes back to all matching chain types. A breadcrumb follows the view, a minimap shows it once
-      zoomed, and the zoom, position, open domain and open chain type are kept in the URL. Under the
-      map, the open chain type, or else the hovered or focused one, shows its counts, its health and
-      the chain types it waits on and unblocks, each a link that opens it, and{" "}
-      <strong>Open chain type</strong>. On a narrow screen the map is a list of chain types grouped
-      by domain, and an open chain type lists what it waits on and unblocks around it. Sizes, steps
-      and dependencies come from the registry's runtime description (see{" "}
+      chain type that is red. Sizes, steps and dependencies come from the registry's runtime
+      description (see{" "}
       <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
         runtime description
       </a>
@@ -237,26 +212,69 @@ const Page = () => (
       <em>Not in registry</em> chips rather than drawn, unless some job types are declared only in
       TypeScript.
     </p>
+    <p>
+      Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at the pointer, up to where the smallest
+      tile fills the map, dragging pans, and the <strong>+</strong>, <strong>−</strong> and{" "}
+      <strong>Fit</strong> buttons zoom from the center. Zooming only magnifies, and details appear
+      as tiles grow: the name, with an <strong>open ›</strong> link once the tile is wide enough,
+      then its running count and health, then its steps as compact boxes from the top left that wrap
+      into rows when one row would not fit, red where a job type is failing or has due jobs and no
+      live worker and violet where it has blocked jobs, with ↻ on a step that continues with itself.
+      The <strong>Types</strong> checkbox adds each step's input and output types and shows the step
+      of a one-step chain type, which is otherwise left out. Long names are cut in the middle,
+      keeping both ends.
+    </p>
+    <p>
+      Dependencies are dashed violet arcs from a dot on the edge of the chain type a step waits on
+      that faces it, into that step: the facing side of a step in the first or last column, else the
+      top of a step in the first row, else its left side, or the waiting tile's edge while its steps
+      are hidden. The step waits for a whole chain of that type, whichever step ends it. The hovered
+      or keyboard-focused tile draws its arcs and dims the unrelated tiles, and hovering a domain's
+      name does the same for all its chain types; with <strong>All dependencies</strong>, every arc
+      in view is drawn, and an arc whose other end is off screen ends in a chip that focuses the
+      chain type there; when several such arcs meet at one step or leave one tile, they share a chip
+      that counts them and focuses the tile, which shows them around it.
+    </p>
+    <p>
+      Clicking a domain's name, or its <strong>+N types</strong> tile, opens the domain: the map
+      lays out only its chain types. Clicking a tile, or <kbd>Enter</kbd> on it, focuses its chain
+      type: the map lays out only that chain type, sized to its steps, with the chain types it waits
+      on to its left and those it unblocks to its right, each with arcs into the step that waits;
+      its header shows its counts and health, and each of its steps links to that job type's jobs.
+      Clicking one of the chain types around it focuses it in turn, and clicking empty map, the
+      breadcrumb or <kbd>Esc</kbd> goes back a level, to the domain or to all chain types;{" "}
+      <kbd>Esc</kbd> on the full map resets the view. Double-clicking a tile, its{" "}
+      <strong>open ›</strong> link, or <kbd>Enter</kbd> on the focused chain type opens the chain
+      type's chains. The filter box and the <strong>All</strong>, <strong>Problems</strong>,
+      failing, no live workers and overdue choice lay out only the chain types that match, the title
+      counts them, an empty result says so, as <em>Nothing needs attention</em> does under{" "}
+      <strong>Problems</strong>, and changing either goes back to all matching chain types. A
+      breadcrumb follows the view, a minimap shows it once zoomed, and the zoom, position, open
+      domain, focused chain type and <strong>Types</strong> are kept in the URL. On a narrow screen
+      the map is a list of chain types grouped by domain, each with an <strong>open ›</strong> link
+      to its chains, and a focused chain type lists what it waits on and unblocks around it.
+    </p>
 
     <h3>Chain and job types</h3>
     <DashboardDemo view="chain-types" title="Dashboard chain types" />
     <DashboardDemo view="job-types" title="Dashboard job types" />
     <p>
-      <code>/chains/types</code> and <code>/jobs/types</code> list the types by name, one row each:
-      the name and a chip for each status with a non-zero count, which links to the list filtered by
-      that status. A count with a trailing <code>+</code> (e.g. <code>10,000+</code>) is capped.
-      Next to a job type's name, a chip counts the live and expired workers that process the type
-      and links to the worker list filtered by it. A type with due jobs and no live worker gets a
-      warning chip instead, and a type with no workers and no due jobs gets no chip. The same status
-      filter as the lists (All plus each status, with the number of types that have anything in it)
-      narrows the page to the types with chains or jobs in that status and shows only that status's
-      chip. A job type with due jobs gets a chip with their count and the oldest one's wait, linking
-      to its pending jobs, oldest first. Failing counts on job types and overdue counts on chain
-      types get their own chips, linking to the list filtered by them, and a Health filter (All,
-      plus Failing on job types or Overdue on chain types when the health definitions or their{" "}
-      <code>healthDefault</code> measure a type for it, and No live workers on job types) narrows
-      the page to the types with any, or to the job types with due jobs and no live worker. The
-      filter is left out when it has nothing to offer.
+      <code>/chains/types</code> and <code>/jobs/types</code> open with the home page's row for
+      their kind, without its label and with the overall total first, followed by its chips. Below
+      it they list the types by name, one row each: the name and a chip for each status with a
+      non-zero count, which links to the list filtered by that status. A count with a trailing{" "}
+      <code>+</code> (e.g. <code>10,000+</code>) is capped. Next to a job type's name, a chip counts
+      the live and expired workers that process the type and links to the worker list filtered by
+      it. A type with due jobs and no live worker gets a warning chip instead, and a type with no
+      workers and no due jobs gets no chip. The same status filter as the lists (All plus each
+      status, with the number of types that have anything in it) narrows the page to the types with
+      chains or jobs in that status and shows only that status's chip. A job type with due jobs gets
+      a chip with their count and the oldest one's wait, linking to its pending jobs, oldest first.
+      Failing counts on job types and overdue counts on chain types get their own chips, linking to
+      the list filtered by them, and a Health filter (All, plus Failing on job types or Overdue on
+      chain types when the health definitions or their <code>healthDefault</code> measure a type for
+      it, and No live workers on job types) narrows the page to the types with any, or to the job
+      types with due jobs and no live worker. The filter is left out when it has nothing to offer.
     </p>
     <p>
       When the registry knows its type names, the job type list also shows the declared job types
@@ -293,13 +311,15 @@ const Page = () => (
       position that accepts chains by input gets a card for <em>any chain type</em> whose input
       fits, showing the shape it accepts, and a job type with more than four cards shows the first
       three and a <em>+N more</em> card that shows the rest. Hovering or focusing a card lights its
-      edges; a job type opens its job list and a chain type its chain list. Steps wider than the
-      panel scroll sideways, with an arrow button on each edge that has more. The panel's corner
-      names the chain types that wait on this one. For job types the registry does not describe, a
-      note in place of the steps links to the runtime description. Below the steps, a line shows the
-      input and output schemas of the hovered or focused step, or else of the job list's own job
-      type, as TypeScript-like shapes, with <em>none, it continues</em> for a job type that declares
-      no output.
+      edges and dims the cards not linked to it; a job type opens its job list and a chain type its
+      chain list. Steps wider than the panel scroll sideways, with an arrow button on each edge that
+      has more. The panel's corner names the chain types that wait on this one, or says nothing
+      does, and <strong>On map ›</strong> opens the chain type on the home page's map. For job types
+      the registry does not describe, a note in place of the steps links to the runtime description.
+      Hovering or focusing a step shows its input and output schemas in a tooltip as TypeScript-like
+      shapes, with <em>none, it continues</em> for a job type that declares no output; in a job
+      list, a line below the steps shows them instead, for the hovered step or else the list's own
+      job type.
     </p>
 
     <h3>Chain detail</h3>
@@ -367,10 +387,11 @@ const Page = () => (
     </p>
     <p>
       When the registry describes its job types, the list opens with where the job type sits: the{" "}
-      <strong>Steps</strong> of each chain type that uses it, with this job type outlined and the
-      job types and chain types it is not linked to dimmed, or, for a job type the registry does not
-      describe, a note linking to the runtime description. When more than two chain types use it,
-      the Steps show one at a time, with a <strong>Show in chain type</strong> select to switch.
+      <strong>Steps</strong> of each chain type that uses it, with this job type outlined, or, for a
+      job type the registry does not describe, a note linking to the runtime description. Each Steps
+      title links to the chain type's chains, and <strong>Chain type ›</strong> and{" "}
+      <strong>On map ›</strong> sit in its corner. When more than two chain types use it, the Steps
+      show one at a time, with a <strong>Show in chain type</strong> select to switch.
     </p>
 
     <h3>Job detail</h3>
@@ -390,22 +411,26 @@ const Page = () => (
     <h3>Worker list</h3>
     <DashboardDemo view="workers-list" title="Dashboard worker list" />
     <p>
-      <code>/workers</code> lists every worker, newest first, including a worker whose lease is gone
-      and that was not reclaimed yet. A job type select narrows the list to the workers that process
-      that type. Each row shows the worker's ID, how many jobs it runs out of its concurrency, when
-      it started, and its job types, with a warning icon once its lease is lost. More rows load as
-      you scroll.
+      <code>/workers</code> opens with the home page's Workers row, without its label: how busy the
+      live workers are, the live and expired counts and a chip when a worker lost its lease. Below
+      it, it lists every worker, newest first, including a worker whose lease is gone and that was
+      not reclaimed yet. A job type select narrows the list to the workers that process that type.
+      Each row shows the worker's ID, how many jobs it runs out of its concurrency, when it started,
+      and its first three job types by name with the number of the others, with a warning icon once
+      its lease is lost. More rows load as you scroll.
     </p>
 
     <h3>Worker detail</h3>
     <DashboardDemo view="worker-detail" title="Dashboard worker detail" />
     <p>
-      Shows one worker: its ID, start time, lease end, concurrency, running job count, and its job
-      types, each linking to that type's running jobs. A worker that lost its lease gets a notice.{" "}
-      <strong>Running jobs</strong> lists the jobs running under the worker, loading more as you
-      scroll. A worker is removed when it stops or when its lease is reclaimed and no history is
-      kept, so a worker with no row shows as not found, still listing the jobs left running under it
-      until a reclaim takes them.
+      Shows one worker: its ID, its running job count out of its concurrency, lease end, start time
+      and number of job types. A worker that lost its lease gets a notice.{" "}
+      <strong>Running jobs</strong> follows, listing the jobs running under the worker and loading
+      more as you scroll. <strong>Job types</strong> comes last, one chip per type in name order,
+      each linking to that type's running jobs: the first 24 show with a button for the rest, and a
+      worker with more than 12 gets a filter that narrows them by name. A worker is removed when it
+      stops or when its lease is reclaimed and no history is kept, so a worker with no row shows as
+      not found, still listing the jobs left running under it until a reclaim takes them.
     </p>
 
     <h3>Find by ID or type</h3>
