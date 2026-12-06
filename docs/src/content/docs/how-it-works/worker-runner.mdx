@@ -66,7 +66,7 @@ The worker runner runs a single coordinating loop:
 3. **Wait.** Listen for notification, poll timeout, or slot completion.
 4. **Repeat.**
 
-If an iteration throws, the worker runner emits `workerError` and sleeps per `recoveryBackoffConfig` before the next one. Failed registrations back off per `recoveryBackoffConfig` too. The delay grows with each failed registration in a row, and resets once the worker registers.
+If an iteration throws, the worker runner emits `workerError` and sleeps per `recoveryBackoffConfig` before the next one. The delay grows with each failed iteration in a row, and resets once an iteration completes or starts a job. Failed registrations back off per `recoveryBackoffConfig` too. The delay grows with each failed registration in a row, and resets once the worker registers.
 
 The worker runner stops claiming once it is stopping or its worker's lease is lost.
 

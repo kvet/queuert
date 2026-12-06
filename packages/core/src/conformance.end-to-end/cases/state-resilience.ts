@@ -268,6 +268,78 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
       }),
     },
     {
+      name: "resets the recovery backoff once an iteration completes without starting a job",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes<{
+          test: { entry: true; input: null; output: null };
+        }>();
+
+        let failuresLeft = 2;
+        const idleIteration = Promise.withResolvers<void>();
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const workerClient = createClient({
+          stateAdapter: {
+            ...stateAdapter,
+            startJobAttempts: (params) =>
+              runInModeOf(
+                stateAdapter,
+                syncAsync(function* () {
+                  if (failuresLeft > 0) {
+                    failuresLeft--;
+                    throw new Error("startJobAttempts failed");
+                  }
+                  const jobs = yield* step(stateAdapter.startJobAttempts(params));
+                  if (jobs.length === 0) {
+                    idleIteration.resolve();
+                  }
+                  return jobs;
+                }),
+              ),
+          },
+          notifyAdapter,
+          jobTypes,
+        });
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client: workerClient,
+            pollIntervalMs: 100,
+            recoveryBackoffConfig: { initialDelayMs: 1, multiplier: 100, maxDelayMs: 60_000 },
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                test: {
+                  attemptHandler: async ({ applyJobOutcome }) => {
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        yield* wait(workerRunner.start());
+        yield* wait(idleIteration.promise);
+
+        failuresLeft = 1;
+        const chain = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChain({ ...txCtx, typeName: "test", input: null }),
+          ),
+        );
+        const completedChain = yield* wait(
+          client.awaitChain({ chain, pollIntervalMs: 100, timeoutMs: 2000 }),
+        );
+        assert.equal(completedChain.status, "completed");
+      }),
+    },
+    {
       name: "aborts the attempts of a worker that lost its lease and completes them once it registers again under the same id",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));

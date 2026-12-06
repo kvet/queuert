@@ -522,6 +522,7 @@ export const runWorker = async ({
           failures = 0;
         }
         await reclaimOrWait();
+        failures = 0;
       } catch (error) {
         finishedJobsReclaimDue = true;
         observabilityHelper.workerError({ workerId }, error);
