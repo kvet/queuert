@@ -58,7 +58,7 @@ repeat
   end
 until cursor == '0'
 redis.call('ZADD', prefix .. 'due:provision-account:0', 0, 'ghost')
-redis.call('ZADD', prefix .. 'jobs:createdAt:all:ghost-type', 1, 'ghost')
+redis.call('ZADD', prefix .. 'jobs:createdAt:pending:ghost-type', 1, 'ghost')
 redis.call('HSET', prefix .. 'job-type-names', 'ghost-type', 3)
 redis.call('SADD', prefix .. 'blocked-by:ghost-chain', 'ghost')
 redis.call('HSET', prefix .. 'set-versions', prefix .. 'blocked-by:ghost-chain', 1)

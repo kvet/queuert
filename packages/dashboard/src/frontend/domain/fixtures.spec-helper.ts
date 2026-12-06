@@ -68,6 +68,7 @@ export const runningChain = (id: string): UnknownChain => ({
   input: null,
   priority: 0,
   createdAt: new Date(0),
+  dueSince: new Date(0),
   overdueAt: null,
   status: "running",
 });

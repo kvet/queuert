@@ -85,6 +85,7 @@ export const rewriteJobPriorities = async ({
     stateProvider,
     schema,
     assertLockHeld,
+    setOf: (typeName) => schema.keys.jobs("createdAt", "all", typeName),
     rewrite: ({ seq: _seq, ...decoded }) =>
       "priority" in decoded ? undefined : { record: { ...decoded, priority: 0 }, zadds: [] },
   });

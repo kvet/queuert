@@ -546,7 +546,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
-      name: "raises stale past scheduledAt to current time when unblocking",
+      name: "raises stale past scheduledAt to current time when unblocking, leaving the chain's dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -618,6 +618,8 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         const unblockedAt = result[0].job.scheduledAt.getTime();
         assert.ok(unblockedAt - past.getTime() > 30 * 60 * 1000);
         assert.ok(Math.abs(unblockedAt - Date.now()) < 60 * 1000);
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [mainChain.id] }));
+        assert.equal(storedChain!.dueSince.getTime(), mainChain.dueSince.getTime());
       }),
     },
     {

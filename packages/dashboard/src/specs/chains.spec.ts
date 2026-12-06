@@ -322,7 +322,7 @@ describe("chain server functions", () => {
   });
 
   describe("health definitions", () => {
-    it("lists and counts overdue chains and labels them by their definitions", async () => {
+    it("lists and counts overdue chains by their dueSince and labels them by their definitions", async () => {
       const { call, stateAdapter } = await createTestDashboard(undefined, {
         flaky: { chainOverdueMs: 0 },
         steady: { chainOverdueMs: 60_000 },
@@ -330,6 +330,20 @@ describe("chain server functions", () => {
       const first = await createJob(stateAdapter, "flaky", null);
       const second = await createJob(stateAdapter, "flaky", null);
       await createJob(stateAdapter, "steady", null);
+      const [deferred] = await stateAdapter.withTransaction(async (txCtx) =>
+        stateAdapter.createJobs({
+          txCtx,
+          jobs: [
+            {
+              id: stateAdapter.config.generateJobId(),
+              typeName: "flaky",
+              input: null,
+              schedule: { afterMs: 3_600_000 },
+              priority: 0,
+            },
+          ],
+        }),
+      );
 
       const overduePage = await parseBody(
         await call("listChains", { typeName: "flaky", health: "overdue" }),
@@ -337,7 +351,11 @@ describe("chain server functions", () => {
       expect(overduePage.items.map((chain: { id: string }) => chain.id).toSorted()).toEqual(
         [first.id, second.id].toSorted(),
       );
-      expect(overduePage.items[0].overdueAt).toEqual(overduePage.items[0].createdAt);
+      expect(overduePage.items[0].overdueAt).toEqual(overduePage.items[0].dueSince);
+      const deferredChain = (
+        await parseBody(await call("listChains", { typeName: "flaky" }))
+      ).items.find((chain: { id: string }) => chain.id === deferred.id);
+      expect(deferredChain.overdueAt).toEqual(deferred.head.scheduledAt);
       const steadyPage = await parseBody(await call("listChains", { typeName: "steady" }));
       expect(steadyPage.items[0].overdueAt.getTime()).toBe(
         steadyPage.items[0].createdAt.getTime() + 60_000,
@@ -353,7 +371,7 @@ describe("chain server functions", () => {
       expect(counts).toEqual([
         {
           typeName: "flaky",
-          running: { count: 2, hasMore: false },
+          running: { count: 3, hasMore: false },
           completed: { count: 0, hasMore: false },
           overdue: { count: 2, hasMore: false },
         },

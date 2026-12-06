@@ -274,9 +274,10 @@ const Page = () => (
       bar holds the status filter (All, Running, Completed, each with its count), the Health filter
       (All, plus Overdue where the health definitions define it), and, on the right, a role select
       that narrows the list to blocking chains (ones a job references as a blocker) or to
-      non-blocking chains, next to the sort options, which depend on the selected status. Each row
-      shows the status, chain ID and time, how long it has been overdue for an overdue chain, and
-      one-line input and output previews below. More rows load as you scroll.
+      non-blocking chains, next to the sort options, which depend on the selected status and Health
+      filter, with Overdue sorting by due time. Each row shows the status, chain ID and time, how
+      long it has been overdue for an overdue chain, and one-line input and output previews below.
+      More rows load as you scroll.
     </p>
     <p>
       When the registry describes its job types, the list opens with the chain type's{" "}

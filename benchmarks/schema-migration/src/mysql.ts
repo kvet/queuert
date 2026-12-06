@@ -127,7 +127,14 @@ const sqlChecks = async (
         WHERE table_schema = '${database}' AND table_name IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
         AS \`fence is not version 3 alone\`,
       3 - (SELECT COUNT(*) FROM ${database}.queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
-        AS \`migration not recorded\`
+        AS \`migration not recorded\`,
+      (SELECT COUNT(*) FROM ${database}.queuert_job WHERE chain_index = 0 AND chain_status = 'running'
+        AND chain_due_since IS NULL)
+        AS \`running chain has no due_since\`,
+      (SELECT COUNT(*) FROM ${database}.queuert_job j WHERE j.chain_index = 0 AND j.chain_status = 'running'
+        AND NOT j.chain_due_since <=> j.created_at
+        AND EXISTS (SELECT 1 FROM ${database}.queuert_job_blocker jb WHERE jb.job_id = j.id))
+        AS \`running chain with blockers has a due_since other than its creation\`
   `)) as unknown as [[Record<string, string | number>]];
   const schema = await describeSchema(admin, database);
   const added = schema.filter((line) => !freshSchema.includes(line));
@@ -254,9 +261,12 @@ const run = async (seed: Seed, template: string, withWriters: boolean) => {
   const fenceStart = statement(/DROP TABLE IF EXISTS \S*schema_fence_v2/).start;
   const fenceEnd = statement(/CREATE TABLE IF NOT EXISTS \S*schema_fence_v3/).end;
   const indexSwap = statement(/RENAME KEY/);
+  const dueIndex = statement(/ADD KEY \S*chain_due_idx/);
+  const backfill = statements.filter(({ sql }) => /chain_due_since = CASE/.test(sql));
+  const backfillMs = backfill.reduce((total, { start: from, end }) => total + end - from, 0);
   const row = `${backend}, ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: add column ${seconds(addColumn.end - addColumn.start)}s, index build ${seconds(indexBuild.end - indexBuild.start)}s, fence ${seconds(fenceEnd - fenceStart)}s, index swap ${seconds(indexSwap.end - indexSwap.start)}s`,
+    `    migrateToLatest ${seconds(totalMs)}s: add column ${seconds(addColumn.end - addColumn.start)}s, index build ${seconds(indexBuild.end - indexBuild.start)}s, fence ${seconds(fenceEnd - fenceStart)}s, index swap ${seconds(indexSwap.end - indexSwap.start)}s, due index ${seconds(dueIndex.end - dueIndex.start)}s, backfill ${seconds(backfillMs)}s`,
   );
   for (const { sql, start: from, end } of statements.filter(
     ({ start: from, end }) => end - from >= 50,
@@ -270,6 +280,8 @@ const run = async (seed: Seed, template: string, withWriters: boolean) => {
     "Index build": seconds(indexBuild.end - indexBuild.start),
     Fence: seconds(fenceEnd - fenceStart),
     "Index swap": seconds(indexSwap.end - indexSwap.start),
+    "Due index": seconds(dueIndex.end - dueIndex.start),
+    Backfill: seconds(backfillMs),
   });
 
   let stallMs: number | undefined;

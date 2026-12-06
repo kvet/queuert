@@ -160,12 +160,19 @@ export const tableSpecs = {
   },
   postgresPhases: {
     title: "PostgreSQL phases",
-    columns: ["Fence (ms)", "Index build (s)", "Index drop (ms)", "Rename (ms)"],
+    columns: [
+      "Fence (ms)",
+      "Index build (s)",
+      "Index drop (ms)",
+      "Rename (ms)",
+      "Due index (s)",
+      "Backfill (s)",
+    ],
     rows: perScale(["", ", 0.19 writers"]),
   },
   mysqlPhases: {
     title: "MySQL and MariaDB phases (s)",
-    columns: ["Add column", "Index build", "Fence", "Index swap"],
+    columns: ["Add column", "Index build", "Fence", "Index swap", "Due index", "Backfill"],
     rows: perDialect,
   },
   mysqlWrites: {

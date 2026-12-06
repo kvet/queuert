@@ -36,6 +36,7 @@ const jobColumns = {
   last_attempt_at: TIMESTAMP,
   attempt_at: TIMESTAMP,
   chain_completed_at: TIMESTAMP,
+  chain_due_since: TIMESTAMP,
   blocking: "TINYINT",
   blockers_remaining: "INT",
 };

@@ -17,6 +17,7 @@ import {
   type StateJob,
   type StateJobFilter,
   type StateJobInfo,
+  type StateJobStatus,
   type StateWorkerInfo,
   createTxHooks,
 } from "queuert";
@@ -57,6 +58,7 @@ type DbJob = StateJobInfo & {
   chainStatus: StateChainStatus | null;
   chainCompletedAt: Date | null;
   deduplicationKey: string | null;
+  chainDueSince: Date | null;
   chainTraceContext: string | null;
   blocking: boolean;
   blockers: BlockerEntry[];
@@ -64,7 +66,13 @@ type DbJob = StateJobInfo & {
 
 export type StoredJob = Omit<
   DbJob,
-  "createdAt" | "scheduledAt" | "completedAt" | "lastAttemptAt" | "attemptAt" | "chainCompletedAt"
+  | "createdAt"
+  | "scheduledAt"
+  | "completedAt"
+  | "lastAttemptAt"
+  | "attemptAt"
+  | "chainCompletedAt"
+  | "chainDueSince"
 > & {
   createdAt: number;
   scheduledAt: number;
@@ -72,6 +80,7 @@ export type StoredJob = Omit<
   lastAttemptAt: number | null;
   attemptAt: number | null;
   chainCompletedAt: number | null;
+  chainDueSince: number | null;
 };
 
 type DbWorker = Omit<StateWorkerInfo, "expired">;
@@ -91,6 +100,7 @@ const serializeJob = (job: DbJob): StoredJob => ({
   lastAttemptAt: toTime(job.lastAttemptAt),
   attemptAt: toTime(job.attemptAt),
   chainCompletedAt: toTime(job.chainCompletedAt),
+  chainDueSince: toTime(job.chainDueSince),
 });
 
 const deserializeJob = (stored: StoredJob): DbJob => ({
@@ -113,6 +123,7 @@ const deserializeJob = (stored: StoredJob): DbJob => ({
   lastAttemptAt: toDate(stored.lastAttemptAt ?? null),
   attemptAt: toDate(stored.attemptAt ?? null),
   chainCompletedAt: toDate(stored.chainCompletedAt ?? null),
+  chainDueSince: toDate(stored.chainDueSince ?? null),
   blocking: stored.blocking ?? false,
   blockers: Array.isArray(stored.blockers)
     ? stored.blockers.map((blocker) => ({ ...blocker }))
@@ -163,6 +174,7 @@ const chainInfo = (head: DbJob): StateChainInfo => ({
   status: head.chainStatus!,
   deduplicationKey: head.deduplicationKey,
   createdAt: head.createdAt,
+  dueSince: head.chainDueSince ?? head.createdAt,
   completedAt: head.chainCompletedAt,
   traceContext: head.chainTraceContext,
   blocking: head.blocking,
@@ -553,6 +565,9 @@ export const createRedisStateAdapter = ({
     if (batch.length > 0) yield* await flush();
   };
 
+  const jobStatuses: StateJobStatus[] = ["blocked", "pending", "running", "completed"];
+  const chainStatuses: StateChainStatus[] = ["running", "completed"];
+
   const jobFilterRange = ({
     typeName,
     minConsecutiveFailures,
@@ -566,7 +581,9 @@ export const createRedisStateAdapter = ({
         ? [keys.failingJobs(typeName)]
         : status === "pending" && orderBy === "scheduledAt"
           ? chainPriorityLevels.map((priority) => keys.due(typeName, priority))
-          : [keys.jobs(orderBy, status ?? "all", typeName)],
+          : (status === undefined ? jobStatuses : [status]).map((jobStatus) =>
+              keys.jobs(orderBy, jobStatus, typeName),
+            ),
     min: from?.getTime() ?? -Infinity,
     max: to?.getTime() ?? Infinity,
     scanned:
@@ -613,30 +630,34 @@ export const createRedisStateAdapter = ({
     to,
     status,
     orderBy,
-  }: StateChainFilter) => ({
-    key: (blocking === true ? keys.blockingChains : keys.chains)(
-      orderBy,
-      status ?? "all",
-      typeName,
-    ),
-    min: from?.getTime() ?? -Infinity,
-    max: to?.getTime() ?? Infinity,
-    scanned: blocking === false,
-  });
+  }: StateChainFilter) => {
+    const blockingSet = blocking === true && orderBy !== "dueSince";
+    return {
+      keys: (status === undefined ? chainStatuses : [status]).map((chainStatus) =>
+        (blockingSet ? keys.blockingChains : keys.chains)(orderBy, chainStatus, typeName),
+      ),
+      min: from?.getTime() ?? -Infinity,
+      max: to?.getTime() ?? Infinity,
+      scanned: blocking !== undefined && !blockingSet,
+    };
+  };
 
   const matchingChainMembers = (
     tx: RedisStoreTransaction,
     filter: StateChainFilter,
     { direction, after, limit }: { direction: OrderDirection; after?: ZsetMember; limit: number },
   ): AsyncGenerator<ZsetMember> => {
-    const { key, min, max, scanned } = chainFilterRange(filter);
-    const scan = tx.zscan(key, {
-      direction,
-      min,
-      max,
-      after,
-      batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
-    });
+    const { keys: rangeKeys, min, max, scanned } = chainFilterRange(filter);
+    const scans = rangeKeys.map((key) =>
+      tx.zscan(key, {
+        direction,
+        min,
+        max,
+        after,
+        batchSize: scanned ? Math.max(scanBatchSize(limit), 200) : scanBatchSize(limit),
+      }),
+    );
+    const scan = scans.length === 1 ? scans[0] : mergeScans(scans, direction);
     return scanned
       ? filterBatches(scan, async (batch) =>
           (
@@ -644,7 +665,7 @@ export const createRedisStateAdapter = ({
               keys.blockerReferences,
               batch.map(({ member }) => member),
             )
-          ).map((references) => references <= 0),
+          ).map((references) => references > 0 === filter.blocking),
         )
       : scan;
   };
@@ -801,36 +822,40 @@ export const createRedisStateAdapter = ({
     chainTraceContext?: string | null;
     traceContext?: string | null;
     now: Date;
-  }): DbJob => ({
-    id: params.id,
-    typeName: params.typeName,
-    chainId: params.chainId,
-    chainIndex: params.chainIndex,
-    priority: params.priority,
-    chainStatus: params.chainIndex === 0 ? "running" : null,
-    chainCompletedAt: null,
-    continuedToId: null,
-    input: params.input,
-    output: null,
-    status: "pending",
-    createdAt: params.now,
-    scheduledAt: resolveScheduledAt(params.schedule, params.now),
-    completedAt: null,
-    completedBy: null,
-    attempt: 0,
-    consecutiveFailures: 0,
-    lastAttemptAt: null,
-    lastAttemptError: null,
-    lastRescheduleReason: null,
-    attemptBy: null,
-    attemptToken: null,
-    attemptAt: null,
-    deduplicationKey: params.deduplicationKey,
-    chainTraceContext: params.chainTraceContext ?? null,
-    traceContext: params.traceContext ?? null,
-    blocking: false,
-    blockers: [],
-  });
+  }): DbJob => {
+    const scheduledAt = resolveScheduledAt(params.schedule, params.now);
+    return {
+      id: params.id,
+      typeName: params.typeName,
+      chainId: params.chainId,
+      chainIndex: params.chainIndex,
+      priority: params.priority,
+      chainStatus: params.chainIndex === 0 ? "running" : null,
+      chainCompletedAt: null,
+      chainDueSince: params.chainIndex === 0 ? scheduledAt : null,
+      continuedToId: null,
+      input: params.input,
+      output: null,
+      status: "pending",
+      createdAt: params.now,
+      scheduledAt,
+      completedAt: null,
+      completedBy: null,
+      attempt: 0,
+      consecutiveFailures: 0,
+      lastAttemptAt: null,
+      lastAttemptError: null,
+      lastRescheduleReason: null,
+      attemptBy: null,
+      attemptToken: null,
+      attemptAt: null,
+      deduplicationKey: params.deduplicationKey,
+      chainTraceContext: params.chainTraceContext ?? null,
+      traceContext: params.traceContext ?? null,
+      blocking: false,
+      blockers: [],
+    };
+  };
 
   const writeWorker = (
     tx: RedisStoreTransaction,
@@ -1091,7 +1116,11 @@ export const createRedisStateAdapter = ({
             lastRescheduleReason: null,
           };
           writeJob(tx, parent, completed);
-          completedJobs.push(completed);
+          if (jobInput.schedule !== undefined) {
+            const head = (await loadJob(tx, parent.chainId))!;
+            writeJob(tx, head, { ...head, chainDueSince: continuation.scheduledAt });
+          }
+          completedJobs.push((await loadJob(tx, parent.id))!);
           continuations.push(jobInfo(continuation));
         }
         const views = await jobViews(tx, completedJobs);
@@ -1190,7 +1219,11 @@ export const createRedisStateAdapter = ({
             attemptToken: null,
           };
           writeJob(tx, job, updated);
-          resultById.set(jobId, updated);
+          if (!failed) {
+            const head = (await loadJob(tx, job.chainId))!;
+            writeJob(tx, head, { ...head, chainDueSince: updated.scheduledAt });
+          }
+          resultById.set(jobId, await loadJob(tx, jobId));
         }
         const rescheduled = [...resultById.values()].filter((job) => job !== undefined);
         const views = new Map(
@@ -1630,7 +1663,13 @@ export const createRedisStateAdapter = ({
     countChains: async ({ txCtx, filters }) =>
       withRead(txCtx, async (tx) => {
         const ranges = filters.map(chainFilterRange);
-        const counts = await tx.zcountMany(ranges.filter((range) => !range.scanned));
+        const counts = await tx.zcountMany(
+          ranges
+            .filter((range) => !range.scanned)
+            .flatMap(({ keys: rangeKeys, min, max }) =>
+              rangeKeys.map((key) => ({ key, min, max })),
+            ),
+        );
         let countIndex = 0;
         const results: StateCount[] = [];
         for (const [index, range] of ranges.entries()) {
@@ -1646,7 +1685,9 @@ export const createRedisStateAdapter = ({
                       countCap + 1,
                     )
                   ).length
-                : counts[countIndex++],
+                : counts
+                    .slice(countIndex, (countIndex += range.keys.length))
+                    .reduce((total, count) => total + count, 0),
               countCap,
             ),
           );

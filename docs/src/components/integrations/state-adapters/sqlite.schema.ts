@@ -97,6 +97,13 @@ export const sqliteTables: SchemaTable[] = [
         description: "ISO 8601 timestamp — the chain's completion",
       },
       {
+        name: "chain_due_since",
+        type: "TEXT",
+        head: true,
+        description:
+          "ISO 8601 timestamp — when the chain is due; a failed attempt's backoff leaves it unchanged",
+      },
+      {
         name: "chain_deduplication_key",
         type: "TEXT",
         head: true,
@@ -262,6 +269,12 @@ export const sqliteIndexes: SchemaIndex[] = [
     definition:
       "(type_name, chain_completed_at) WHERE chain_index = 0 AND chain_status = 'completed'",
     purpose: "Completed chain listing",
+  },
+  {
+    name: "chain_due_idx",
+    table: "job",
+    definition: "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status = 'running'",
+    purpose: "Overdue chain listing and counts",
   },
   {
     name: "chain_blocking_idx",

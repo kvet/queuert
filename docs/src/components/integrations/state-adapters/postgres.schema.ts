@@ -99,6 +99,12 @@ export const postgresTables: SchemaTable[] = [
         description: "When the chain completed (null until completed)",
       },
       {
+        name: "chain_due_since",
+        type: "timestamptz",
+        head: true,
+        description: "When the chain is due; a failed attempt's backoff leaves it unchanged",
+      },
+      {
         name: "chain_deduplication_key",
         type: "text",
         head: true,
@@ -281,6 +287,12 @@ export const postgresIndexes: SchemaIndex[] = [
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'running'",
     purpose: "Running chain listing",
+  },
+  {
+    name: "chain_due_idx",
+    table: "job",
+    definition: "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status = 'running'",
+    purpose: "Overdue chain listing and counts",
   },
   {
     name: "chain_completed_idx",

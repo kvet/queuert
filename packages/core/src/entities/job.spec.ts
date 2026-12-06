@@ -11,6 +11,7 @@ const chainInfo = {
   status: "running" as const,
   deduplicationKey: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
+  dueSince: new Date("2026-01-01T00:00:00Z"),
   completedAt: null,
   traceContext: null,
   blocking: false,

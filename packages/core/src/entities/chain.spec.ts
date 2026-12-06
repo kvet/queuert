@@ -36,6 +36,7 @@ const chainInfo: StateChainInfo = {
   status: "running",
   deduplicationKey: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
+  dueSince: new Date("2026-01-01T00:05:00Z"),
   completedAt: null,
   traceContext: null,
   blocking: false,
@@ -49,6 +50,7 @@ describe("mapStateChainToChain", () => {
     const chain = mapOne({ ...chainInfo, head: headJob, tail: undefined });
 
     expect(chain.status).toBe("running");
+    expect(chain.dueSince).toEqual(chainInfo.dueSince);
     expect("output" in chain).toBe(false);
     expect("completedAt" in chain).toBe(false);
   });

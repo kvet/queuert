@@ -108,11 +108,13 @@ export const listChains: ServerFn<
             status: data.status,
             orderBy: orderByFor(data.orderBy, ["completedAt", "createdAt"]),
           } as const)
-        : ({
-            status: overdueTo === undefined ? data.status : ("running" as const),
-            orderBy: orderByFor(data.orderBy, ["createdAt"]),
-            to: overdueTo === undefined ? undefined : new Date(overdueTo),
-          } as const);
+        : overdueTo === undefined
+          ? ({ status: data.status, orderBy: orderByFor(data.orderBy, ["createdAt"]) } as const)
+          : ({
+              status: "running",
+              orderBy: orderByFor(data.orderBy, ["dueSince"]),
+              to: new Date(overdueTo),
+            } as const);
 
     const result = await client.listChains({
       typeName: data.typeName,
@@ -296,7 +298,14 @@ export const countChains: ServerFn<
           { typeName, status: "completed" as const },
           ...(chainOverdueMs === undefined
             ? []
-            : [{ typeName, status: "running" as const, to: new Date(now - chainOverdueMs) }]),
+            : [
+                {
+                  typeName,
+                  status: "running" as const,
+                  orderBy: "dueSince" as const,
+                  to: new Date(now - chainOverdueMs),
+                },
+              ]),
         ],
         overdue: chainOverdueMs !== undefined,
       };

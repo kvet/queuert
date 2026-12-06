@@ -61,6 +61,7 @@ export type IndexCoverageCaseKey =
   | "listChains/running/blocking"
   | "listChains/running/cursor"
   | "listChains/running/overdue"
+  | "listChains/running/overdueBlocking"
   // listChains > completed
   | "listChains/completed/default"
   | "listChains/completed/nonBlocking"
@@ -243,7 +244,7 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   filters: [...sentinels.pending.typeNames, "seed:bg:0"].map((typeName) => ({
                     typeName,
                     status: "running" as const,
-                    orderBy: "createdAt" as const,
+                    orderBy: "dueSince" as const,
                     to,
                   })),
                 }),
@@ -286,7 +287,7 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   filters: seedBatchTypeNames.map((typeName) => ({
                     typeName,
                     status: "running" as const,
-                    orderBy: "createdAt" as const,
+                    orderBy: "dueSince" as const,
                     to,
                   })),
                 }),
@@ -1205,10 +1206,31 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
             syncAsync(function* () {
               yield* step(
                 stateAdapter.listChains({
-                  orderBy: "createdAt",
+                  orderBy: "dueSince",
                   orderDirection: "desc",
                   status: "running",
                   typeName: "seed:bg:0",
+                  to: new Date(Date.now() - 24 * 60 * 60 * 1000),
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/running/overdueBlocking",
+        label: "+ overdue, blocking",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "dueSince",
+                  orderDirection: "desc",
+                  status: "running",
+                  typeName: "seed:bg:0",
+                  blocking: true,
                   to: new Date(Date.now() - 24 * 60 * 60 * 1000),
                   page: { limit: 20 },
                 }),

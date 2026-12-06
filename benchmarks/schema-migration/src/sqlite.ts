@@ -89,7 +89,10 @@ const sqlChecks = (
           + (SELECT count(*) FROM sqlite_master WHERE name IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
           AS "fence is not version 3 alone",
         3 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
-          AS "migration not recorded"`,
+          AS "migration not recorded",
+        (SELECT count(*) FROM queuert_job WHERE chain_index = 0 AND chain_status = 'running'
+          AND chain_due_since IS NOT CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXISTS (SELECT 1 FROM queuert_job_blocker jb WHERE jb.job_id = queuert_job.id) THEN scheduled_at ELSE created_at END)
+          AS "running chain due_since differs from its head's due time"`,
     )
     .get() as Record<string, number>;
   const schema = describeSchema(db);

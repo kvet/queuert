@@ -335,7 +335,7 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "a reschedule reason reaches the next attempt and restarts failure backoff",
+      name: "a reschedule reason reaches the next attempt, restarts failure backoff and moves the chain's dueSince, which failures leave",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -350,6 +350,7 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
           lastAttemptError: string | null;
           lastRescheduleReason: string | null;
           delayMs: number;
+          chainDueSince: number;
         }[] = [];
         const workerRunner = yield* resource(
           createWorkerRunner({
@@ -371,6 +372,9 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
                         job.lastAttemptAt === null
                           ? 0
                           : job.scheduledAt.getTime() - job.lastAttemptAt.getTime(),
+                      chainDueSince: (await client.getChain({
+                        id: job.chainId,
+                      }))!.dueSince.getTime(),
                     });
                     switch (seen.length) {
                       case 3:
@@ -419,6 +423,12 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.ok(seen[4].lastAttemptError?.includes("failure 4"));
         assert.equal(seen[4].lastRescheduleReason, null);
         assert.ok(seen[4].delayMs < 1_000);
+        assert.deepEqual(
+          seen.slice(0, 3).map(({ chainDueSince }) => chainDueSince),
+          [chain.dueSince.getTime(), chain.dueSince.getTime(), chain.dueSince.getTime()],
+        );
+        assert.ok(seen[3].chainDueSince > chain.dueSince.getTime());
+        assert.equal(seen[4].chainDueSince, seen[3].chainDueSince);
       }),
     },
     {

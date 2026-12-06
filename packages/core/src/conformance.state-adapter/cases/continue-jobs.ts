@@ -146,6 +146,15 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         const diff = continued!.continuation.scheduledAt.getTime() - before;
         assert.ok(diff >= thirtyDaysMs - 1000);
         assert.ok(diff < thirtyDaysMs + 1000);
+        assert.equal(
+          continued!.chain.dueSince.getTime(),
+          continued!.continuation.scheduledAt.getTime(),
+        );
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [headChain.id] }));
+        assert.equal(
+          storedChain!.dueSince.getTime(),
+          continued!.continuation.scheduledAt.getTime(),
+        );
       }),
     },
     {
@@ -684,7 +693,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "extends a chain across multiple sequential continuations",
+      name: "extends a chain across multiple sequential continuations, moving its dueSince only for a scheduled one",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -724,6 +733,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         const { continuation: cont1 } = continuedCont1!;
         assert.equal(cont1.chainId, headChain.head.chainId);
         assert.equal(cont1.chainIndex, 1);
+        assert.equal(continuedCont1!.chain.dueSince.getTime(), headChain.dueSince.getTime());
 
         const [continuedCont2] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
@@ -735,6 +745,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
                   typeName: "t3",
                   continueFromId: cont1.id,
                   input: null,
+                  schedule: { afterMs: 60_000 },
                 },
               ],
             }),
@@ -744,6 +755,9 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(cont2.chainId, headChain.head.chainId);
         assert.equal(cont2.chainIndex, 2);
         assert.notEqual(cont2.id, cont1.id);
+        assert.equal(continuedCont2!.chain.dueSince.getTime(), cont2.scheduledAt.getTime());
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [headChain.id] }));
+        assert.equal(storedChain!.dueSince.getTime(), cont2.scheduledAt.getTime());
       }),
     },
     {

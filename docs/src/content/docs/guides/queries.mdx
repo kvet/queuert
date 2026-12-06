@@ -49,11 +49,11 @@ Discover which chain and job types exist in the data, and count chains and jobs.
 
 ## Failing and overdue
 
-`listJobs` and `countJobs` take `minConsecutiveFailures`, matching jobs whose [`consecutiveFailures`](../error-handling/#failing) are at or above it, ordered by `createdAt`. A chain that runs past its expected duration is a running chain created before a cutoff, so it takes `status: "running"` and `to`:
+`listJobs` and `countJobs` take `minConsecutiveFailures`, matching jobs whose [`consecutiveFailures`](../error-handling/#failing) are at or above it, ordered by `createdAt`. A chain that runs past its expected duration is a running chain whose [`dueSince`](../health/#overdue) is before a cutoff, so it takes `status: "running"`, `orderBy: "dueSince"` and `to`:
 
 <ExampleCode example="guides" file="src/queries.ts" region="failing-and-overdue" />
 
-`minConsecutiveFailures` must be a positive integer. The thresholds are not stored: both filters are worked out from `consecutiveFailures` and `createdAt` at query time.
+`minConsecutiveFailures` must be a positive integer. The thresholds are not stored: both filters are worked out from `consecutiveFailures` and `dueSince` at query time.
 
 ## Chain jobs
 

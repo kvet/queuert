@@ -147,7 +147,7 @@ const chainMatches = (
   chain.typeName === typeName &&
   (status === undefined || chain.status === status) &&
   (blocking === undefined || chain.blocking === blocking) &&
-  inRange(orderBy === "completedAt" ? chain.completedAt : chain.createdAt, from, to);
+  inRange(chain[orderBy], from, to);
 
 const jobMatches = (
   { typeName, status, minConsecutiveFailures, orderBy, from, to }: StateJobFilter,
@@ -303,18 +303,20 @@ export const createMemoryStateAdapter = (
           if (existing) return { ...toChain(state, existing), deduplicated: true };
 
           if (state.jobs.has(job.id)) throw new Error(`Job ${job.id} already exists`);
+          const head = newJob({ ...job, chainId: job.id, chainIndex: 0 }, now);
           const chain: StateChainInfo = {
             id: job.id,
             typeName: job.typeName,
             status: "running",
             deduplicationKey: job.deduplication?.key ?? null,
             createdAt: now,
+            dueSince: head.scheduledAt,
             completedAt: null,
             traceContext: job.chainTraceContext ?? null,
             blocking: false,
           };
           state.chains.set(chain.id, chain);
-          state.jobs.set(job.id, newJob({ ...job, chainId: job.id, chainIndex: 0 }, now));
+          state.jobs.set(job.id, head);
           return { ...toChain(state, chain), deduplicated: false };
         });
       }),
@@ -342,6 +344,9 @@ export const createMemoryStateAdapter = (
             now,
           );
           state.jobs.set(continuation.id, continuation);
+          if (job.schedule !== undefined) {
+            state.chains.get(parent.chainId)!.dueSince = continuation.scheduledAt;
+          }
 
           parent.status = "completed";
           parent.completedAt = now;
@@ -395,6 +400,7 @@ export const createMemoryStateAdapter = (
             job.lastAttemptError = error ?? null;
           }
           job.scheduledAt = resolveScheduledAt(schedule, now);
+          if (!failed) state.chains.get(job.chainId)!.dueSince = job.scheduledAt;
           clearAttempt(job);
           return toJob(state, job);
         });
@@ -626,13 +632,7 @@ export const createMemoryStateAdapter = (
         const chains = [...state.chains.values()]
           .filter((chain) => chainMatches(filter, chain))
           .map((chain) => toChain(state, chain));
-        return paginate(
-          chains,
-          (chain) =>
-            (filter.orderBy === "completedAt" ? chain.completedAt : chain.createdAt)!.getTime(),
-          orderDirection,
-          page,
-        );
+        return paginate(chains, (chain) => chain[filter.orderBy]!.getTime(), orderDirection, page);
       }),
 
     listJobs: async ({ txCtx, orderDirection, page, ...filter }) =>

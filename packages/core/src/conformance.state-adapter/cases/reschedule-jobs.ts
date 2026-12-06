@@ -9,7 +9,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
   name: "rescheduleJobs",
   cases: [
     {
-      name: "sets scheduledAt to now on a pending job",
+      name: "postpones a pending job or sets its scheduledAt to now and moves its chain's dueSince along, which a later failure of the chain's tail leaves",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -33,6 +33,19 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
 
         assert.ok(Math.abs(createdChain.head.scheduledAt.getTime() - futureDate.getTime()) < 1000);
 
+        const laterDate = new Date(futureDate.getTime() + 60_000);
+        const [postponed] = yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [{ jobId: createdChain.head.id, schedule: { at: laterDate } }],
+          }),
+        );
+        assert.equal(postponed!.chain.dueSince.getTime(), postponed!.scheduledAt.getTime());
+        assert.ok(postponed!.chain.dueSince.getTime() > futureDate.getTime());
+        const [postponedChain] = yield* step(
+          stateAdapter.getChains({ chainIds: [createdChain.id] }),
+        );
+        assert.equal(postponedChain!.dueSince.getTime(), postponed!.scheduledAt.getTime());
+
         const before = Date.now();
         const triggered = yield* step(
           stateAdapter.rescheduleJobs({
@@ -45,6 +58,76 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(triggered[0]!.attemptAt, null);
         assert.ok(triggered[0]!.scheduledAt.getTime() >= before - 1000);
         assert.ok(triggered[0]!.scheduledAt.getTime() <= Date.now() + 1000);
+        assert.equal(triggered[0]!.chain.dueSince.getTime(), triggered[0]!.scheduledAt.getTime());
+
+        const [continued] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "trigger-test-next",
+                  continueFromId: createdChain.head.id,
+                  input: null,
+                  schedule: { at: futureDate },
+                },
+              ],
+            }),
+          ),
+        );
+        const [triggeredContinuation] = yield* step(
+          stateAdapter.rescheduleJobs({ jobs: [{ jobId: continued!.continuation.id }] }),
+        );
+        assert.ok(triggeredContinuation!.scheduledAt.getTime() < futureDate.getTime());
+        assert.equal(
+          triggeredContinuation!.chain.dueSince.getTime(),
+          triggeredContinuation!.scheduledAt.getTime(),
+        );
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [createdChain.id] }));
+        assert.equal(storedChain!.dueSince.getTime(), triggeredContinuation!.scheduledAt.getTime());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["trigger-test-next"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [attempt] = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "trigger-test-next": 1 },
+            limit: 1,
+          }),
+        );
+        assert.equal(attempt.id, continued!.continuation.id);
+        const [failedContinuation] = yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [
+              {
+                jobId: attempt.id,
+                schedule: { afterMs: 60_000 },
+                error: "failed",
+                attemptToken: attempt.attemptToken!,
+              },
+            ],
+          }),
+        );
+        assert.equal(failedContinuation!.consecutiveFailures, 1);
+        assert.equal(
+          failedContinuation!.chain.dueSince.getTime(),
+          triggeredContinuation!.scheduledAt.getTime(),
+        );
+        const [storedFailedChain] = yield* step(
+          stateAdapter.getChains({ chainIds: [createdChain.id] }),
+        );
+        assert.equal(
+          storedFailedChain!.dueSince.getTime(),
+          triggeredContinuation!.scheduledAt.getTime(),
+        );
       }),
     },
     {
@@ -331,7 +414,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
       }),
     },
     {
-      name: "clears a running attempt and records the error",
+      name: "clears a running attempt and records the error, leaving its chain's dueSince while another chain rescheduled in the same call moves",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -343,7 +426,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             leaseMs: 60_000,
           }),
         );
-        const [createdChain] = yield* step(
+        const [createdChain, otherChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -351,6 +434,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-fail-test",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "resched-fail-other",
                   input: null,
                   priority: 0,
                 },
@@ -369,7 +458,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         );
 
         const before = Date.now();
-        const [failed] = yield* step(
+        const [failed, moved] = yield* step(
           stateAdapter.rescheduleJobs({
             jobs: [
               {
@@ -378,6 +467,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                 error: "transient failure",
                 attemptToken: claimed.attemptToken!,
               },
+              { jobId: otherChain.head.id, schedule: { afterMs: 5000 } },
             ],
           }),
         );
@@ -392,6 +482,13 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(failed!.consecutiveFailures, 1);
         assert.ok(failed!.lastAttemptAt instanceof Date);
         assert.ok(failed!.scheduledAt.getTime() >= before + 4000);
+        assert.equal(failed!.chain.dueSince.getTime(), createdChain.dueSince.getTime());
+        assert.equal(moved!.chain.dueSince.getTime(), moved!.scheduledAt.getTime());
+        const [storedFailed, storedMoved] = yield* step(
+          stateAdapter.getChains({ chainIds: [createdChain.id, otherChain.id] }),
+        );
+        assert.equal(storedFailed!.dueSince.getTime(), createdChain.dueSince.getTime());
+        assert.equal(storedMoved!.dueSince.getTime(), moved!.scheduledAt.getTime());
       }),
     },
     {
@@ -510,6 +607,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(failedTwice!.consecutiveFailures, 2);
         assert.equal(failedTwice!.lastAttemptError, "second");
         assert.equal(failedTwice!.lastRescheduleReason, null);
+        assert.equal(failedTwice!.chain.dueSince.getTime(), createdChain.dueSince.getTime());
 
         const [thirdAttempt] = yield* step(
           stateAdapter.startJobAttempts({
@@ -527,6 +625,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(requested!.consecutiveFailures, 0);
         assert.equal(requested!.lastAttemptError, null);
         assert.equal(requested!.lastRescheduleReason, "waiting");
+        assert.equal(requested!.chain.dueSince.getTime(), requested!.scheduledAt.getTime());
         const handlerAttemptAt = requested!.lastAttemptAt;
         assert.ok(handlerAttemptAt instanceof Date);
 
@@ -544,6 +643,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
           }),
         );
         assert.equal(failedAgain!.consecutiveFailures, 1);
+        assert.equal(failedAgain!.chain.dueSince.getTime(), requested!.scheduledAt.getTime());
 
         const [clientWithReason] = yield* step(
           stateAdapter.rescheduleJobs({ jobs: [{ jobId, reason: "manual" }] }),
@@ -563,10 +663,14 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(clientWithoutReason!.consecutiveFailures, 0);
         assert.equal(clientWithoutReason!.lastAttemptError, "third");
         assert.equal(clientWithoutReason!.lastRescheduleReason, null);
+        assert.equal(
+          clientWithoutReason!.chain.dueSince.getTime(),
+          clientWithoutReason!.scheduledAt.getTime(),
+        );
       }),
     },
     {
-      name: "leaves attempt bookkeeping untouched when there is no attempt to clear",
+      name: "leaves attempt bookkeeping untouched when there is no attempt to clear, and moves the chain's dueSince despite an error",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -603,6 +707,9 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(rescheduled!.consecutiveFailures, 0);
         assert.equal(rescheduled!.lastAttemptAt, null);
         assert.ok(rescheduled!.scheduledAt.getTime() > Date.now() + 4000);
+        assert.equal(rescheduled!.chain.dueSince.getTime(), rescheduled!.scheduledAt.getTime());
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [createdChain.id] }));
+        assert.equal(storedChain!.dueSince.getTime(), rescheduled!.scheduledAt.getTime());
       }),
     },
     {
@@ -773,7 +880,7 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
       }),
     },
     {
-      name: "reschedules a blocked job",
+      name: "reschedules a blocked job and moves its chain's dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -832,6 +939,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(rescheduled[0]!.consecutiveFailures, 0);
         assert.equal(rescheduled[0]!.lastAttemptAt, null);
         assert.ok(Math.abs(rescheduled[0]!.scheduledAt.getTime() - futureDate.getTime()) < 1000);
+        assert.equal(
+          rescheduled[0]!.chain.dueSince.getTime(),
+          rescheduled[0]!.scheduledAt.getTime(),
+        );
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [blockedChain.id] }));
+        assert.equal(storedChain!.dueSince.getTime(), rescheduled[0]!.scheduledAt.getTime());
       }),
     },
     {

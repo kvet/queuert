@@ -195,6 +195,21 @@ CREATE INDEX {{table_prefix}}job_pending_idx
 ON {{table_prefix}}job (type_name, priority, scheduled_at)
 WHERE status = 'pending'`),
       sql(/* sql */ `
+ALTER TABLE {{table_prefix}}job ADD COLUMN chain_due_since TEXT`),
+      sql(/* sql */ `
+UPDATE {{table_prefix}}job
+SET chain_due_since = CASE
+  WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXISTS (
+    SELECT 1 FROM {{table_prefix}}job_blocker jb WHERE jb.job_id = {{table_prefix}}job.id
+  ) THEN scheduled_at
+  ELSE created_at
+END
+WHERE chain_index = 0 AND chain_status = 'running'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_due_idx
+ON {{table_prefix}}job (type_name, chain_due_since)
+WHERE chain_index = 0 AND chain_status = 'running'`),
+      sql(/* sql */ `
 DROP TABLE {{table_prefix}}schema_fence_v2`),
       sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v3 (id INTEGER PRIMARY KEY)`),

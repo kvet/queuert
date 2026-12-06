@@ -302,15 +302,6 @@ export const migrationStallGroups = migrationGroups(
   migrationWriterBackends,
 );
 
-/** A row of a schema migration table as column → value, for the page's per-backend details. */
-export const migrationRow = (title: string, label: string): Record<string, number> => {
-  const table = resultsTable("schema-migration", title);
-  const columns = table.columns.slice(1);
-  return Object.fromEntries(
-    columns.map((column, index) => [column, valuesOf(table, label, columns)[index]]),
-  );
-};
-
 export const benchmarkEnvironment = (
   suite: string,
 ): { label: string; value: string; note?: string }[] =>

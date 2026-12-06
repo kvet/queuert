@@ -92,15 +92,10 @@ export const redisIndexKeys = (): FieldItem[] => [
     description: "The jobs of a chain scored by chain index: chain listings and the chain's tail.",
   },
   {
-    name: "jobs:createdAt:all:<typeName>",
-    chips: ["zset", "job_idx"],
-    description: "Every job of a type by creation time: job listings without a status filter.",
-  },
-  {
     name: "jobs:createdAt:<status>:<typeName>",
     chips: ["zset"],
     description:
-      "The jobs of a type in one status by creation time: per-status counts and listings.",
+      "The jobs of a type in one status by creation time: per-status counts and listings, merged across the statuses when no status is given.",
   },
   {
     name: "due:<typeName>:<priority>",
@@ -134,14 +129,10 @@ export const redisIndexKeys = (): FieldItem[] => [
     description: "The number of jobs of each type: the job type names in use.",
   },
   {
-    name: "chains:createdAt:all:<typeName>",
-    chips: ["zset", "chain_idx"],
-    description: "Chain heads by creation time: chain listings without a status filter.",
-  },
-  {
     name: "chains:createdAt:<status>:<typeName>",
     chips: ["zset", "chain_running_idx"],
-    description: "Chain heads in one status by creation time: per-status counts and listings.",
+    description:
+      "Chain heads in one status by creation time: per-status counts and listings, merged across both statuses when no status is given.",
   },
   {
     name: "chains:completedAt:completed:<typeName>",
@@ -149,10 +140,15 @@ export const redisIndexKeys = (): FieldItem[] => [
     description: "Completed chain heads by completion time.",
   },
   {
-    name: "blocking-chains:createdAt:all:<typeName>, blocking-chains:createdAt:<status>:<typeName>",
+    name: "chains:dueSince:running:<typeName>",
+    chips: ["zset", "chain_due_idx"],
+    description: "Running chain heads by the chain's due time: overdue listings and counts.",
+  },
+  {
+    name: "blocking-chains:createdAt:<status>:<typeName>",
     chips: ["zset", "chain_blocking_idx"],
     description:
-      "Chain heads a job references as a blocker, by creation time, all of them and per status: chain listings filtered to chains that block others.",
+      "Chain heads in one status a job references as a blocker, by creation time: chain listings by creation time filtered to chains that block others.",
   },
   {
     name: "blocking-chains:completedAt:completed:<typeName>",
@@ -185,7 +181,7 @@ export const redisIndexKeys = (): FieldItem[] => [
     name: "blocker-references",
     chips: ["hash"],
     description:
-      "The number of jobs each chain blocks: chain listings of chains that block none, and the 002_schema_v2 backfill.",
+      "The number of jobs each chain blocks: chain listings filtered by blocking that no blocking-chains set serves, and the 002_schema_v2 backfill.",
   },
   {
     name: "workers, workers-of-type:<typeName>",

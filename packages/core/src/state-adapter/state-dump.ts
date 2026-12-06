@@ -28,6 +28,7 @@ export type DumpJobRow = Omit<
   chainStatus: StateChainStatus | null;
   chainCompletedAt: number | null;
   chainDeduplicationKey: string | null;
+  chainDueSince: number | null;
   chainTraceContext: string | null;
   blocking: boolean;
 };
@@ -57,6 +58,7 @@ export const shiftStateJob = (job: StateJobInfo, offsetMs: number): StateJobInfo
 export const shiftStateChain = (chain: StateChainInfo, offsetMs: number): StateChainInfo => ({
   ...chain,
   createdAt: shiftDate(chain.createdAt, offsetMs),
+  dueSince: shiftDate(chain.dueSince, offsetMs),
   completedAt: shiftNullableDate(chain.completedAt, offsetMs),
 });
 
@@ -95,6 +97,7 @@ export const createDumpRowMapper = (
         chainStatus: chain?.status ?? null,
         chainCompletedAt: shiftTime(chain?.completedAt ?? null, offsetMs),
         chainDeduplicationKey: chain?.deduplicationKey ?? null,
+        chainDueSince: shiftTime(chain?.dueSince ?? null, offsetMs),
         chainTraceContext: chain?.traceContext ?? null,
         blocking: chain?.blocking ?? false,
       };
@@ -149,6 +152,7 @@ export const createSqlDumpRowMapper = (
         last_attempt_at: timestamp(row.lastAttemptAt),
         attempt_at: timestamp(row.attemptAt),
         chain_completed_at: timestamp(row.chainCompletedAt),
+        chain_due_since: timestamp(row.chainDueSince),
         blocking: row.blocking,
       };
     },

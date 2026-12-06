@@ -303,9 +303,9 @@ const Page = () => (
           Every key starts with <code>keyPrefix</code>, left out below. Records hold the state, and
           every other key is an index the adapter derives from them, so the layout reads like the{" "}
           <a href={siteHref("/integrations/state-adapters/postgres/#schema")}>PostgreSQL schema</a>:
-          a <code>job</code> record per job, a <code>worker</code> record per worker, and an index
-          per PostgreSQL index, named after it where one matches. The adapter's job lock, commit and
-          claim markers expire on their own.
+          a <code>job</code> record per job, a <code>worker</code> record per worker, and indexes
+          that serve what the PostgreSQL indexes serve, each named after the PostgreSQL index it
+          matches. The adapter's job lock, commit and claim markers expire on their own.
         </p>
         <FieldList title="records" items={redisRecordKeys()} />
       </Details>

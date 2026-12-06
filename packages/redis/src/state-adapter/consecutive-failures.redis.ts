@@ -15,6 +15,7 @@ export const rewriteConsecutiveFailures = async ({
     stateProvider,
     schema,
     assertLockHeld,
+    setOf: (typeName) => schema.keys.jobs("createdAt", "all", typeName),
     rewrite: (decoded) => {
       if ("consecutiveFailures" in decoded) return undefined;
       const job = {

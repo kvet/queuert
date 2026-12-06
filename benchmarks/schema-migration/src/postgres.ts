@@ -148,7 +148,13 @@ const createRecordingProvider = (pool: Pool) => {
 const phasesOf = (transactions: Transaction[]) => {
   const transactionWith = (pattern: RegExp) =>
     transactions.findLast(({ statements }) => statements.some(({ sql }) => pattern.test(sql)))!;
-  const indexBuild = transactionWith(/CREATE INDEX CONCURRENTLY/);
+  const indexBuild = transactionWith(
+    /CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*job_pending_v3_idx/,
+  );
+  const dueIndex = transactionWith(/CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_due_idx/);
+  const backfill = transactions.filter(({ statements }) =>
+    statements.some(({ sql }) => /SET chain_due_since/.test(sql)),
+  );
   const fence = transactionWith(/schema_fence_v3/);
   const indexDrop = transactionWith(/DROP INDEX CONCURRENTLY IF EXISTS/);
   const rename = transactionWith(/RENAME TO/);
@@ -159,6 +165,8 @@ const phasesOf = (transactions: Transaction[]) => {
     fenceAt: fence.end,
     indexDropMs: indexDrop.end - indexDrop.start,
     renameMs: rename.end - rename.start,
+    dueIndexMs: dueIndex.end - dueIndex.start,
+    backfillMs: backfill.length === 0 ? 0 : backfill.at(-1)!.end - backfill[0].start,
   };
 };
 
@@ -178,7 +186,10 @@ const sqlChecks = async (
           + (SELECT count(*) FROM pg_class WHERE relname IN ('queuert_schema_fence_v1', 'queuert_schema_fence_v2'))
           AS "fence is not version 3 alone",
         3 - (SELECT count(*) FROM queuert_migration WHERE name IN ('001_schema_v1', '002_schema_v2', '003_schema_v3'))
-          AS "migration not recorded"
+          AS "migration not recorded",
+        (SELECT count(*) FROM queuert_job WHERE chain_index = 0 AND chain_status = 'running'
+          AND chain_due_since IS DISTINCT FROM CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXISTS (SELECT 1 FROM queuert_job_blocker jb WHERE jb.job_id = queuert_job.id) THEN scheduled_at ELSE created_at END)
+          AS "running chain due_since differs from its head's due time"
     `)
   ).rows;
   const schema = await describeSchema(pool);
@@ -272,13 +283,15 @@ const run = async (seed: Seed, template: string, withWriters: boolean) => {
 
   const phases = phasesOf(transactions.filter(({ start: from }) => from >= attemptStart));
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: fence ${millis(phases.fenceMs)}ms, index build ${seconds(phases.indexEnd - phases.indexStart)}s, index drop ${millis(phases.indexDropMs)}ms, rename ${millis(phases.renameMs)}ms`,
+    `    migrateToLatest ${seconds(totalMs)}s: fence ${millis(phases.fenceMs)}ms, index build ${seconds(phases.indexEnd - phases.indexStart)}s, index drop ${millis(phases.indexDropMs)}ms, rename ${millis(phases.renameMs)}ms, due index ${seconds(phases.dueIndexMs)}s, backfill ${seconds(phases.backfillMs)}s`,
   );
   set(tableSpecs.postgresPhases, label, {
     "Fence (ms)": millis(phases.fenceMs),
     "Index build (s)": seconds(phases.indexEnd - phases.indexStart),
     "Index drop (ms)": millis(phases.indexDropMs),
     "Rename (ms)": millis(phases.renameMs),
+    "Due index (s)": seconds(phases.dueIndexMs),
+    "Backfill (s)": seconds(phases.backfillMs),
   });
 
   let stallMs: number | undefined;

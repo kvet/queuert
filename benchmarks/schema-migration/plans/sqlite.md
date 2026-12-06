@@ -16,6 +16,14 @@ SCAN queuert_write_lock
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
 ```
 
+3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+
+```
+SCAN queuert_job USING INDEX queuert_chain_running_idx
+CORRELATED SCALAR SUBQUERY 1
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
 ## Scale 10
 
 1. `UPDATE queuert_write_lock SET id = id WHERE 0`
@@ -30,6 +38,14 @@ SCAN queuert_write_lock
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
 ```
 
+3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+
+```
+SCAN queuert_job USING INDEX queuert_chain_running_idx
+CORRELATED SCALAR SUBQUERY 1
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+```
+
 ## Scale 100
 
 1. `UPDATE queuert_write_lock SET id = id WHERE 0`
@@ -42,4 +58,12 @@ SCAN queuert_write_lock
 
 ```
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
+```
+
+3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+
+```
+SCAN queuert_job USING INDEX queuert_chain_running_idx
+CORRELATED SCALAR SUBQUERY 1
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```

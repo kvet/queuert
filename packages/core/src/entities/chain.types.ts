@@ -32,6 +32,13 @@ export type ChainFields<TJobId, TChainTypeName, TInput> = {
   input: TInput;
   /** Chain priority, an integer from -5 to 5; due jobs with a higher one are claimed first. */
   priority: ChainPriority;
+  /**
+   * When the chain is due: the head's `scheduledAt` at creation, moved to the new `scheduledAt` by
+   * a `continueWith` with a `schedule` or a reschedule outcome. A failed or reclaimed attempt's
+   * backoff, a `continueWith` without a `schedule` and blockers leave it unchanged. Health
+   * definitions measure `chainOverdueMs` from it.
+   */
+  dueSince: Date;
   createdAt: Date;
 };
 
@@ -80,6 +87,6 @@ export type ChainFilter<
   to?: Date;
 } & (
   | { status?: undefined; orderBy?: "createdAt" }
-  | { status: "running"; orderBy?: "createdAt" }
+  | { status: "running"; orderBy?: "createdAt" | "dueSince" }
   | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
 );

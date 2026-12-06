@@ -39,7 +39,7 @@ export type StateChainFilter = {
   to?: Date;
 } & (
   | { status?: undefined; orderBy: "createdAt" }
-  | { status: "running"; orderBy: "createdAt" }
+  | { status: "running"; orderBy: "createdAt" | "dueSince" }
   | { status: "completed"; orderBy: "createdAt" | "completedAt" }
 );
 
@@ -112,6 +112,13 @@ export type StateChainInfo = {
   deduplicationKey: string | null;
   /** When the chain was created. */
   createdAt: Date;
+  /**
+   * When the chain is due: the head's `scheduledAt` at creation, and the `scheduledAt` a
+   * `continueJobs` with a `schedule` or a `rescheduleJobs` that is not a failure writes. A failed or
+   * reclaimed attempt's backoff, a `continueJobs` without a `schedule` and blockers leave it
+   * unchanged.
+   */
+  dueSince: Date;
   /** When the chain completed, or `null` while running. */
   completedAt: Date | null;
   /** Serialized trace context of the chain, for observability adapters. */
@@ -328,7 +335,12 @@ export type StateAdapter<
     }[];
   }) => ModeResult<TMode, (StateChain & { deduplicated: boolean })[]>;
 
-  /** Completes each `continueFromId` and inserts its successor with the predecessor's `priority`, recording `workerId` as `completedBy`; `undefined` on a miss, a taken id or chain position throws, and so does a call that names the same `continueFromId` twice. */
+  /**
+   * Completes each `continueFromId` and inserts its successor with the predecessor's `priority`,
+   * recording `workerId` as `completedBy`; `undefined` on a miss, a taken id or chain position
+   * throws, and so does a call that names the same `continueFromId` twice. A successor given a
+   * `schedule` sets its chain's `dueSince` to its `scheduledAt`.
+   */
   continueJobs: (params: {
     txCtx: TTxContext;
     jobs: {
@@ -362,9 +374,10 @@ export type StateAdapter<
    * Returns jobs to pending, clearing any running attempt, or moves a blocked job's `scheduledAt`;
    * `undefined` on a miss. A running job given an `error` counts a failure: `consecutiveFailures`
    * goes up by 1, `lastAttemptError` holds the error and `lastRescheduleReason` is cleared. Every
-   * other reschedule sets `consecutiveFailures` to 0 and `lastRescheduleReason` to `reason` or
-   * `null`. Ending a running attempt sets `lastAttemptAt`, and `lastAttemptError` to `null` when no
-   * `error` is given; rescheduling a job that is not running leaves both untouched.
+   * other reschedule sets `consecutiveFailures` to 0, `lastRescheduleReason` to `reason` or `null`
+   * and the chain's `dueSince` to the job's new `scheduledAt`. Ending a running attempt sets
+   * `lastAttemptAt`, and `lastAttemptError` to `null` when no `error` is given; rescheduling a job
+   * that is not running leaves both untouched.
    */
   rescheduleJobs: (
     params: {

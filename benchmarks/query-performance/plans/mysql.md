@@ -1868,7 +1868,19 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on j using PRIMARY (id = d.job_id)
 ```
 
-3. `getJobs`
+3. `moveRescheduledChainsDueSince`
+
+```
+-> Update h (buffered)
+    -> Nested loop inner join
+        -> Nested loop inner join
+            -> Filter: (d.id is not null)
+                -> Materialize table function
+            -> Single-row index lookup on j using PRIMARY (id = d.id)
+        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+```
+
+4. `getJobs`
 
 ```
 -> Nested loop inner join
@@ -1900,7 +1912,19 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Single-row index lookup on j using PRIMARY (id = d.job_id)
 ```
 
-3. `getJobs`
+3. `moveRescheduledChainsDueSince`
+
+```
+-> Update h (buffered)
+    -> Nested loop inner join
+        -> Nested loop inner join
+            -> Filter: (d.id is not null)
+                -> Materialize table function
+            -> Single-row index lookup on j using PRIMARY (id = d.id)
+        -> Single-row index lookup on h using PRIMARY (id = j.chain_id)
+```
+
+4. `getJobs`
 
 ```
 -> Nested loop inner join
@@ -2130,29 +2154,29 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:order') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:pending:order' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:order') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:pending:order' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #4 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:payment') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:pending:payment' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:payment') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:pending:payment' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #6 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:notify') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:pending:notify' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:pending:notify') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:pending:notify' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #8 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 ```
 
 ## countChains/batch100
@@ -2774,701 +2798,701 @@ Plans of every statement each query-performance case runs, at scale 100, without
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:retried') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:retried' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:retried') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:retried' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #4 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #6 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:1') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:1' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:1') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:1' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #8 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:2') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:2' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:2') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:2' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #10 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:3') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:3' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:3') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:3' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #12 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:4') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:4' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:4') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:4' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #14 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:5') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:5' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:5') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:5' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #16 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:6') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:6' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:6') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:6' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #18 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:7') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:7' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:7') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:7' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #20 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:8') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:8' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:8') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:8' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #22 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:9') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:9' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:9') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:9' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #24 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:10') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:10' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:10') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:10' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #26 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:11') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:11' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:11') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:11' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #28 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:12') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:12' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:12') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:12' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #30 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:13') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:13' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:13') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:13' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #32 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:14') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:14' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:14') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:14' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #34 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:15') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:15' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:15') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:15' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #36 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:16') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:16' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:16') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:16' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #38 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:17') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:17' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:17') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:17' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #40 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:18') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:18' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:18') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:18' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #42 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:19') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:19' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:19') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:19' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #44 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:0') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:0' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:0') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:0' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #46 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:1') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:1' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:1') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:1' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #48 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:2') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:2' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:2') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:2' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #50 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:3') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:3' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:3') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:3' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #52 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:4') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:4' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:4') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:4' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #54 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:5') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:5' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:5') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:5' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #56 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:6') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:6' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:6') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:6' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #58 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:7') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:7' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:7') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:7' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #60 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:8') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:8' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:8') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:8' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #62 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:9') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:9' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:9') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:9' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #64 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:10') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:10' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:10') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:10' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #66 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:11') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:11' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:11') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:11' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #68 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:12') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:12' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:12') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:12' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #70 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:13') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:13' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:13') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:13' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #72 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:14') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:14' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:14') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:14' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #74 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:15') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:15' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:15') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:15' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #76 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:16') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:16' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:16') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:16' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #78 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:17') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:17' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:17') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:17' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #80 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:18') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:18' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:18') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:18' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #82 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:19') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:19' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:19') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:19' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #84 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:20') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:20' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:20') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:20' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #86 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:21') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:21' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:21') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:21' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #88 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:22') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:22' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:22') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:22' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #90 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:23') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:23' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:23') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:23' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #92 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:24') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:24' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:24') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:24' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #94 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:25') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:25' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:25') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:25' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #96 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:26') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:26' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:26') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:26' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #98 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:27') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:27' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:27') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:27' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #100 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:28') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:28' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:28') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:28' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #102 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:29') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:29' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:29') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:29' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #104 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:30') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:30' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:30') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:30' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #106 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:31') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:31' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:31') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:31' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #108 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:32') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:32' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:32') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:32' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #110 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:33') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:33' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:33') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:33' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #112 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:34') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:34' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:34') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:34' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #114 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:35') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:35' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:35') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:35' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #116 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:36') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:36' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:36') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:36' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #118 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:37') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:37' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:37') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:37' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #120 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:38') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:38' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:38') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:38' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #122 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:39') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:39' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:39') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:39' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #124 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:40') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:40' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:40') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:40' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #126 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:41') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:41' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:41') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:41' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #128 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:42') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:42' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:42') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:42' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #130 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:43') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:43' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:43') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:43' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #132 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:44') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:44' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:44') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:44' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #134 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:45') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:45' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:45') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:45' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #136 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:46') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:46' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:46') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:46' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #138 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:47') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:47' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:47') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:47' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #140 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:48') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:48' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:48') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:48' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #142 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:49') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:49' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:49') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:49' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #144 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:50') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:50' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:50') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:50' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #146 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:51') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:51' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:51') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:51' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #148 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:52') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:52' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:52') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:52' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #150 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:53') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:53' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:53') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:53' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #152 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:54') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:54' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:54') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:54' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #154 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:55') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:55' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:55') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:55' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #156 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:56') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:56' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:56') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:56' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #158 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:57') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:57' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:57') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:57' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #160 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:58') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:58' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:58') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:58' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #162 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:59') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:59' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:59') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:59' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #164 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:60') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:60' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:60') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:60' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #166 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:61') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:61' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:61') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:61' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #168 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:62') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:62' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:62') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:62' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #170 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:63') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:63' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:63') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:63' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #172 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:64') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:64' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:64') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:64' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #174 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:65') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:65' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:65') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:65' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #176 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:66') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:66' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:66') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:66' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #178 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:67') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:67' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:67') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:67' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #180 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:68') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:68' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:68') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:68' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #182 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:69') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:69' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:69') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:69' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #184 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:70') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:70' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:70') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:70' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #186 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:71') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:71' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:71') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:71' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #188 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:72') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:72' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:72') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:72' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #190 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:73') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:73' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:73') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:73' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #192 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:74') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:74' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:74') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:74' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #194 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:75') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:75' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:75') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:75' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #196 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:76') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:76' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:76') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:76' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #198 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:77') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:77' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:77') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:77' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 -> Select #200 (subquery in projection; run only once)
     -> Aggregate: count(0)
         -> Table scan on capped
             -> Materialize
                 -> Limit: 10001 row(s)
-                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:78') and (h.created_at < TIMESTAMP'<timestamp>'))
-                        -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'idx:type:78' AND chain_status = 'running' AND created_at < '<timestamp>')
+                    -> Filter: ((h.chain_status = 'running') and (h.type_name = 'idx:type:78') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                        -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'idx:type:78' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>')
 ```
 
 ## countJobs/default
@@ -6806,7 +6830,7 @@ Plans of every statement each query-performance case runs, at scale 100, without
 1. `dynamic`
 
 ```
--> Sort row IDs: h.created_at DESC, h.id DESC
+-> Sort row IDs: h.chain_due_since DESC, h.id DESC
     -> Table scan on <temporary>
         -> Temporary table
             -> Nested loop left join
@@ -6814,8 +6838,33 @@ Plans of every statement each query-performance case runs, at scale 100, without
                     -> Table scan on page
                         -> Materialize
                             -> Limit: 21 row(s)
-                                -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.created_at < TIMESTAMP'<timestamp>'))
-                                    -> Covering index range scan on h using queuert_chain_running_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND created_at < '<timestamp>') (reverse)
+                                -> Filter: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
+                                    -> Covering index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>') (reverse)
+                    -> Single-row index lookup on h using PRIMARY (id = `page`.id)
+                -> Filter: (t.id = (select #3))
+                    -> Single-row index lookup on t using PRIMARY (id = (select #3))
+                    -> Select #3 (subquery in condition; dependent)
+                        -> Limit: 1 row(s)
+                            -> Sort: tail_lookup.chain_index DESC, limit input to 1 row(s) per chunk
+                                -> Filter: (tail_lookup.chain_index > 0)
+                                    -> Covering index lookup on tail_lookup using queuert_chain_index_idx (chain_id = h.id)
+```
+
+## listChains/running/overdueBlocking
+
+1. `dynamic`
+
+```
+-> Sort row IDs: h.chain_due_since DESC, h.id DESC
+    -> Table scan on <temporary>
+        -> Temporary table
+            -> Nested loop left join
+                -> Nested loop inner join
+                    -> Table scan on page
+                        -> Materialize
+                            -> Limit: 21 row(s)
+                                -> Filter: (h.blocking = true)
+                                    -> Index range scan on h using queuert_chain_due_idx over (type_name = 'seed:bg:0' AND chain_status = 'running' AND NULL < chain_due_since < '<timestamp>') (reverse), with index condition: ((h.chain_status = 'running') and (h.type_name = 'seed:bg:0') and (h.chain_due_since < TIMESTAMP'<timestamp>'))
                     -> Single-row index lookup on h using PRIMARY (id = `page`.id)
                 -> Filter: (t.id = (select #3))
                     -> Single-row index lookup on t using PRIMARY (id = (select #3))

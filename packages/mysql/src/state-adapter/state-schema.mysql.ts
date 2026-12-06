@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS {{prefix}}job (
   last_attempt_at               DATETIME(6) NULL,
   attempt_at                    DATETIME(6) NULL,
   chain_completed_at            DATETIME(6) NULL,
+  chain_due_since               DATETIME(6) NULL,
   attempt                       INT NOT NULL DEFAULT 0,
   consecutive_failures          INT NOT NULL DEFAULT 0,
   priority                      TINYINT NOT NULL DEFAULT 0,
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS {{prefix}}job (
   KEY {{name_prefix}}chain_blocking_idx (type_name, blocking, chain_index, created_at),
   KEY {{name_prefix}}job_failing_idx (type_name, consecutive_failures),
   KEY {{name_prefix}}job_status_idx (type_name, status, priority, status_ts),
+  KEY {{name_prefix}}chain_due_idx (type_name, chain_status, chain_due_since),
   CONSTRAINT {{name_prefix}}job_status_check CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   CONSTRAINT {{name_prefix}}job_chain_status_check CHECK (chain_status IN ('running', 'completed'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={{collation}}`,

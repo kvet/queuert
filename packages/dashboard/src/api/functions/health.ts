@@ -12,7 +12,7 @@ export const withJobHealth = <TJob extends { typeName: string; consecutiveFailur
   };
 };
 
-export const withChainHealth = <TChain extends { typeName: string; createdAt: Date }>(
+export const withChainHealth = <TChain extends { typeName: string; dueSince: Date }>(
   healthDefinitions: HealthDefinitions | undefined,
   chain: TChain,
 ): TChain & { overdueAt: Date | null } => {
@@ -20,6 +20,6 @@ export const withChainHealth = <TChain extends { typeName: string; createdAt: Da
   return {
     ...chain,
     overdueAt:
-      chainOverdueMs === undefined ? null : new Date(chain.createdAt.getTime() + chainOverdueMs),
+      chainOverdueMs === undefined ? null : new Date(chain.dueSince.getTime() + chainOverdueMs),
   };
 };

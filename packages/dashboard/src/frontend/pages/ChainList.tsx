@@ -39,13 +39,15 @@ const ChainListForType = (props: { typeName: string }) => {
     searchParams.orderDirection === "asc" ? "asc" : "desc";
 
   const orderByOptions = createMemo(
-    (): readonly { value: "createdAt" | "completedAt"; label: string }[] =>
+    (): readonly { value: "createdAt" | "completedAt" | "dueSince"; label: string }[] =>
       status() === "completed"
         ? [
             { value: "completedAt", label: "Completed" },
             { value: "createdAt", label: "Created" },
           ]
-        : [{ value: "createdAt", label: "Created" }],
+        : health() === "overdue"
+          ? [{ value: "dueSince", label: "Due" }]
+          : [{ value: "createdAt", label: "Created" }],
   );
   const effectiveOrderBy = createMemo(() => {
     const options = orderByOptions();

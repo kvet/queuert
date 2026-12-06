@@ -87,6 +87,13 @@ const migrateThroughHistory = async (
   }).migrateToLatest();
 };
 
+const sortedDefinitions = (sql: string): string => {
+  const start = sql.indexOf("(");
+  const end = sql.lastIndexOf(")");
+  const definitions = sql.slice(start + 1, end).split(/,(?![^(]*\))/);
+  return `${sql.slice(0, start + 1)}${definitions.toSorted().join(",")}${sql.slice(end)}`;
+};
+
 const schemaStructure = async (provider: Provider, tablePrefix: string) => {
   const unprefixed = (name: string): string => name.replace(tablePrefix, "");
   const entries = (
@@ -100,14 +107,18 @@ const schemaStructure = async (provider: Provider, tablePrefix: string) => {
       type: entry.type,
       name: unprefixed(entry.name),
       tableName: unprefixed(entry.tbl_name),
-      sql:
+      sql: ((sql) => (sql !== null && entry.type === "table" ? sortedDefinitions(sql) : sql))(
         entry.sql
           ?.replaceAll(tablePrefix, "")
           .replace(/\s+/g, " ")
           .replace(/\s*([(),])\s*/g, "$1") ?? null,
+      ),
       columns:
         entry.type === "table"
-          ? await query(provider, `SELECT * FROM pragma_table_xinfo('${entry.name}')`)
+          ? await query(
+              provider,
+              `SELECT name, type, "notnull", dflt_value, pk, hidden FROM pragma_table_xinfo('${entry.name}') ORDER BY name`,
+            )
           : [],
       indexes:
         entry.type === "table"
@@ -120,7 +131,10 @@ const schemaStructure = async (provider: Provider, tablePrefix: string) => {
           : [],
       indexColumns:
         entry.type === "index"
-          ? await query(provider, `SELECT * FROM pragma_index_xinfo('${entry.name}')`)
+          ? await query(
+              provider,
+              `SELECT seqno, name, "desc", coll, "key" FROM pragma_index_xinfo('${entry.name}')`,
+            )
           : [],
     })),
   );
@@ -182,6 +196,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           "queuert_chain_blocking_idx",
           "queuert_chain_completed_idx",
           "queuert_chain_deduplication_idx",
+          "queuert_chain_due_idx",
           "queuert_chain_idx",
           "queuert_chain_index_idx",
           "queuert_chain_running_idx",
@@ -268,7 +283,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
 
   describe("upgrading from 001_schema_v1", () => {
     it(
-      "flags the chains that blocker rows reference and replaces the write fence",
+      "flags the chains that blocker rows reference, dates each running chain's dueSince from its unstarted, never blocked head's schedule or else its creation, and replaces the write fence",
       { timeout: 60_000 },
       async ({ database: { provider, adapter } }) => {
         await migrateThroughHistory(provider, "queuert_", [INSTALL]);
@@ -292,6 +307,25 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
            VALUES ('${dependentId}', '${blockerChainId}', 0),
                   ('${dependentId}', '${continuedBlockerChainId}', 1)`,
         );
+        const [deferredId, startedId, completedId, unblockedId] = [
+          randomUUID(),
+          randomUUID(),
+          randomUUID(),
+          randomUUID(),
+        ];
+        await execute(
+          provider,
+          `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, created_at, scheduled_at)
+           VALUES ('${deferredId}', 'due', '${deferredId}', 0, 'pending', 'running', 0, '2026-01-01 00:00:00.000', '2026-01-01 01:00:00.000'),
+                  ('${startedId}', 'due', '${startedId}', 0, 'pending', 'running', 1, '2026-01-01 00:00:00.000', '2026-01-01 01:00:00.000'),
+                  ('${completedId}', 'due', '${completedId}', 0, 'completed', 'completed', 1, '2026-01-01 00:00:00.000', '2026-01-01 00:00:00.000'),
+                  ('${unblockedId}', 'due', '${unblockedId}', 0, 'pending', 'running', 0, '2026-01-01 00:00:00.000', '2026-01-01 00:30:00.000')`,
+        );
+        await execute(
+          provider,
+          `INSERT INTO queuert_job_blocker (job_id, blocked_by_chain_id, "index")
+           VALUES ('${unblockedId}', '${completedId}', 0)`,
+        );
 
         expect(await adapter.migrateToLatest()).toEqual({
           applied: ["002_schema_v2", "003_schema_v3"],
@@ -299,6 +333,15 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           reverted: [],
           unrecognized: [],
         });
+        const [deferredChain, startedChain, completedChain, unblockedChain] =
+          await adapter.getChains({
+            chainIds: [deferredId, startedId, completedId, unblockedId],
+          });
+        expect(deferredChain!.dueSince).toEqual(new Date("2026-01-01T01:00:00.000Z"));
+        expect(startedChain!.dueSince).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+        expect(completedChain!.dueSince).toEqual(completedChain!.createdAt);
+        expect(unblockedChain!.head.scheduledAt).toEqual(new Date("2026-01-01T00:30:00.000Z"));
+        expect(unblockedChain!.dueSince).toEqual(new Date("2026-01-01T00:00:00.000Z"));
         expect(
           await names(
             provider,
@@ -334,7 +377,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
             provider,
             "SELECT id AS name FROM queuert_job WHERE blocking = 1 ORDER BY id",
           ),
-        ).toEqual([blockerChainId, continuedBlockerChainId].toSorted());
+        ).toEqual([blockerChainId, continuedBlockerChainId, completedId].toSorted());
       },
     );
 

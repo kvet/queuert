@@ -161,11 +161,17 @@ const failingShipJobs = await client.listJobs({
 const overdueOrders = await client.listChains({
   typeName: "process-order",
   status: "running",
+  orderBy: "dueSince",
   to: new Date(Date.now() - 60 * 60 * 1000),
 });
 const [overdueOrderCount] = await client.countChains({
   filters: [
-    { typeName: "process-order", status: "running", to: new Date(Date.now() - 60 * 60 * 1000) },
+    {
+      typeName: "process-order",
+      status: "running",
+      orderBy: "dueSince",
+      to: new Date(Date.now() - 60 * 60 * 1000),
+    },
   ],
 });
 // #endregion

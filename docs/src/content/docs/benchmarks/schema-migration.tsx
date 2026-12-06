@@ -10,7 +10,6 @@ import {
   benchmarkServers,
   benchmarkSourceUrl,
   migrationIdleGroups,
-  migrationRow,
   migrationScales,
   migrationStallGroups,
   migrationWritersGroups,
@@ -56,7 +55,7 @@ const dataset = (): FieldItem[] => [
   },
   {
     name: "Pending jobs",
-    description: `${count(largestScale.values.Pending)} pending jobs, each read back at priority 0 after the migration.`,
+    description: `${count(largestScale.values.Pending)} pending jobs.`,
   },
   {
     name: "Blocked jobs",
@@ -76,7 +75,7 @@ const checks = (): FieldItem[] => [
   {
     name: "Read back",
     description:
-      "Every job and its blockers read through the schema v3 adapter equal the schema v2 rows, and every job has priority 0.",
+      "Every job and its blockers read through the schema v3 adapter equal the schema v2 rows, and every field the migration adds holds the value its backfill derives from them.",
   },
   {
     name: "Writes during the migration",
@@ -94,38 +93,15 @@ const checks = (): FieldItem[] => [
   },
 ];
 
-const postgresDetails = (): KeyValueItem[] => {
-  const idle = migrationRow("PostgreSQL phases", largestScale.label);
-  const loaded = migrationRow("PostgreSQL phases", `${largestScale.label}, 0.19 writers`);
-  return [
-    {
-      label: "Fence",
-      value: `${idle["Fence (ms)"]} ms idle, ${loaded["Fence (ms)"]} ms under writers`,
-      note: "Adding the priority column and swapping the write fence in one transaction, so 0.19 is fenced before its prepared statements meet the new column.",
-    },
-    {
-      label: "Index build",
-      value: `${idle["Index build (s)"]} s idle, ${loaded["Index build (s)"]} s under writers`,
-      note: "CREATE INDEX CONCURRENTLY after the fence, while claims use the old index.",
-    },
-    {
-      label: "Index drop",
-      value: `${idle["Index drop (ms)"]} ms idle, ${loaded["Index drop (ms)"]} ms under writers`,
-      note: `Dropping the old index concurrently; renaming the new one then takes ${loaded["Rename (ms)"]} ms under writers.`,
-    },
-  ];
-};
-
 const Page = () => (
   <>
     <p>
       Upgrading from 0.19 runs the breaking <code>003_schema_v3</code> migration on the schema v2
       database 0.19 left. This benchmark creates schema v2 and its data with the published 0.19.0
       packages, runs <code>migrateToLatest</code> of the current packages on it, and then checks
-      every row. On MySQL and MariaDB the migration adds the priority column and builds the new
-      index online while 0.19 keeps writing, then fences 0.19 and swaps the new index in. On
-      PostgreSQL it adds the column and fences 0.19 in one transaction, then builds the new index
-      online and swaps it in.
+      every row. Where the database allows it, the migration builds its indexes online and fills its
+      new columns in batches, fences 0.19 only for the steps that need it, and after the fence
+      completes the rows 0.19 wrote meanwhile.
     </p>
     <StackFilter backends={["postgres", "sqlite", "mysql", "mariadb", "redis"]} />
     <KeyValueList title="Test setup" items={setup()} />
@@ -151,7 +127,7 @@ const Page = () => (
     </For>
     <h2 id="under-writes">Under 0.19 writes</h2>
     <p>
-      On MySQL and MariaDB 0.19 writers keep writing while the new index is built and stop at the
+      On MySQL and MariaDB 0.19 writers keep writing while the new indexes are built and stop at the
       fence. On PostgreSQL they stop at the fence that opens the migration. SQLite runs the
       migration in one transaction and Redis fences 0.19 before it starts, so neither runs writers.
       The stall is the longest a 0.19 write waited before the fence.
@@ -169,10 +145,6 @@ const Page = () => (
       decimals={1}
       series={[largestScale.label]}
       groups={seriesOf(migrationStallGroups, largest)}
-    />
-    <KeyValueList
-      title={`PostgreSQL at ${largestScale.label.toLowerCase()}`}
-      items={postgresDetails()}
     />
     <h2 id="checks">Checks</h2>
     <p>Each run fails unless every check holds after the migration.</p>

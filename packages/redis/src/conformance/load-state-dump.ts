@@ -76,6 +76,7 @@ const toStoredJob = (row: DumpJobRow, blockers: StateJobBlockerInfo[]): StoredJo
   traceContext: row.traceContext,
   chainStatus: row.chainStatus,
   chainCompletedAt: row.chainCompletedAt,
+  chainDueSince: row.chainDueSince,
   deduplicationKey: row.chainDeduplicationKey,
   chainTraceContext: row.chainTraceContext,
   blocking: row.blocking,

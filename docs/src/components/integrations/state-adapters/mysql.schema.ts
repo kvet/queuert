@@ -95,6 +95,12 @@ export const mysqlTables: SchemaTable[] = [
         description: "UTC — when the chain completed",
       },
       {
+        name: "chain_due_since",
+        type: "DATETIME(6)",
+        head: true,
+        description: "UTC — when the chain is due; a failed attempt's backoff leaves it unchanged",
+      },
+      {
         name: "chain_deduplication_key",
         type: "VARCHAR(255)",
         head: true,
@@ -250,6 +256,12 @@ export const mysqlIndexes: SchemaIndex[] = [
     table: "job",
     definition: "(type_name, chain_status, chain_completed_at)",
     purpose: "Completed chain listing",
+  },
+  {
+    name: "chain_due_idx",
+    table: "job",
+    definition: "(type_name, chain_status, chain_due_since)",
+    purpose: "Overdue chain listing and counts",
   },
   {
     name: "chain_blocking_idx",

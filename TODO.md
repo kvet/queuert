@@ -6,7 +6,6 @@
   - [TASK] Recurrence and `StateRecurrencePolicyAdapter`; built-in cleanup and state metrics on it (`design/builtin-cleanup.md`, `design/builtin-state-metrics.md`)
   - [TASK] Idempotency (throttle folded in), debounce and rerun, each with its policy state adapter
   - [TASK] Concurrency and pacing, acting when attempts start; a reschedule into the future releases a held permit; `ConcurrencySelfDeadlockError`; contention benchmark
-  - [TASK] Overdue anchored on a `due_at` that backoff leaves alone instead of the chain's `createdAt`
   - [TASK] Public `definePolicyKind`, registered on the client
   - [TASK] Dashboard views for chain keys, concurrency and recurrences, with policy name discovery
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?

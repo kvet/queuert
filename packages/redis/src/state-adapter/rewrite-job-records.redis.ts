@@ -41,43 +41,46 @@ return 1
 export const listJobTypeNames = async ({
   stateProvider,
   schema,
+  typeNames = schema.keys.jobTypeNames,
 }: {
   stateProvider: RedisStateProvider;
   schema: RedisSchema;
+  typeNames?: string;
 }): Promise<string[]> =>
-  (await stateProvider.eval(
-    "return redis.call('HKEYS', KEYS[1])",
-    [schema.keys.jobTypeNames],
-    [],
-  )) as string[];
+  (await stateProvider.eval("return redis.call('HKEYS', KEYS[1])", [typeNames], [])) as string[];
 
 /**
  * Rewrites every job record in batches of 500, each written in one script that skips records
- * changed since they were scanned. `rewrite` returns the next record and the index entries to add,
- * or `undefined` to leave the record as it is.
+ * changed since they were scanned. The records are read from `setOf` each type name in the
+ * `typeNames` hash. `rewrite` returns the next record and the index entries to add, or `undefined`
+ * to leave the record as it is.
  */
 export const rewriteJobRecords = async ({
   stateProvider,
   schema,
   assertLockHeld,
+  typeNames = schema.keys.jobTypeNames,
+  setOf,
   rewrite,
 }: {
   stateProvider: RedisStateProvider;
   schema: RedisSchema;
   assertLockHeld: () => void;
+  typeNames?: string;
+  setOf: (typeName: string) => string;
   rewrite: (
     record: Record<string, unknown>,
   ) => { record: Record<string, unknown>; zadds: [string, number, string][] } | undefined;
 }): Promise<void> => {
   const { keys } = schema;
-  for (const typeName of await listJobTypeNames({ stateProvider, schema })) {
+  for (const typeName of await listJobTypeNames({ stateProvider, schema, typeNames })) {
     let cursor = "0";
     do {
       assertLockHeld();
       const [next, ...fields] = (await stateProvider.eval(
         SCAN_JOBS_SCRIPT,
         [keys.sequence],
-        [keys.jobs("createdAt", "all", typeName), cursor, "500", keys.job("")],
+        [setOf(typeName), cursor, "500", keys.job("")],
       )) as (string | null)[];
       cursor = next!;
       const writes: string[] = [];

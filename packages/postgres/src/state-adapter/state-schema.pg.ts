@@ -20,10 +20,12 @@ CREATE TABLE {{schema}}.{{table_prefix}}job (
   last_attempt_at               timestamptz,
   attempt_at                    timestamptz,
   chain_completed_at            timestamptz,
+  chain_due_since               timestamptz,
 
   chain_index                   integer NOT NULL,
   attempt                       integer NOT NULL DEFAULT 0,
   consecutive_failures          integer NOT NULL DEFAULT 0,
+  blockers_remaining            integer NOT NULL DEFAULT 0,
 
   id                            {{job_id_type}} PRIMARY KEY,
   chain_id                      {{job_id_type}} NOT NULL,
@@ -46,9 +48,8 @@ CREATE TABLE {{schema}}.{{table_prefix}}job (
   completed_by                  {{worker_id_type}},
   attempt_token                 uuid,
 
-  blocking                      boolean NOT NULL DEFAULT false,
-  blockers_remaining            integer NOT NULL DEFAULT 0,
-  priority                      smallint NOT NULL DEFAULT 0
+  priority                      smallint NOT NULL DEFAULT 0,
+  blocking                      boolean NOT NULL DEFAULT false
 ) WITH (
   fillfactor = 75,
   autovacuum_vacuum_cost_delay = 0,
@@ -95,6 +96,10 @@ WHERE chain_index = 0`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_running_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'running'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_due_idx
+ON {{schema}}.{{table_prefix}}job (type_name, chain_due_since)
 WHERE chain_index = 0 AND chain_status = 'running'`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_completed_idx

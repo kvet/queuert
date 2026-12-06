@@ -275,7 +275,7 @@ export const jobTypes = createZodJobTypes({
 export const healthDefinitions = createHealthDefinitions({
   jobTypes,
   definitions: {
-    "sync-to-crm": { minConsecutiveFailures: 2 },
+    "sync-to-crm": { minConsecutiveFailures: 2, chainOverdueMs: 1_000 },
     "render-invoice-pdf": { chainOverdueMs: 1_000 },
   },
 });
@@ -806,7 +806,8 @@ export const populateScenarios = async ({
   );
 
   // Scenario 10: Failures in a row — two failed attempts, the next one an hour ahead; the job is
-  // failing from the second
+  // failing from the second, and the backoff leaves the chain's dueSince unchanged, so it is overdue a second
+  // after it starts
   const failingChain = transaction((ctx) =>
     client.createChain({ ...ctx, typeName: "sync-to-crm", input: { accountId: "acct-42" } }),
   );
@@ -814,8 +815,8 @@ export const populateScenarios = async ({
     await sleep(10);
   }
 
-  // Scenario 11: Reschedule reason — the handler asks to come back in an hour; the chain is overdue
-  // a second after it starts
+  // Scenario 11: Reschedule reason — the handler asks to come back in an hour, which moves the
+  // chain's dueSince, so it is not overdue
   const rescheduledChain = transaction((ctx) =>
     client.createChain({ ...ctx, typeName: "render-invoice-pdf", input: { invoiceId: "INV-7" } }),
   );

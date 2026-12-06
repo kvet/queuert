@@ -29,13 +29,15 @@ export const DataLine = (props: { input: unknown; output?: unknown }) => (
 
 export const ChainRow = (props: {
   chain: UnknownChain;
-  sortKey: "createdAt" | "completedAt";
+  sortKey: "createdAt" | "completedAt" | "dueSince";
   showType?: boolean;
 }) => {
   const sortTime = () =>
     props.sortKey === "completedAt" && props.chain.status === "completed"
       ? props.chain.completedAt
-      : props.chain.createdAt;
+      : props.sortKey === "dueSince"
+        ? props.chain.dueSince
+        : props.chain.createdAt;
   const overdueAt = () =>
     props.chain.status === "running" &&
     props.chain.overdueAt !== null &&

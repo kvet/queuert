@@ -11,9 +11,13 @@ CREATE TABLE {{table_prefix}}job (
   last_attempt_at               TEXT,
   attempt_at                    TEXT,
   chain_completed_at            TEXT,
+  chain_due_since               TEXT,
 
   chain_index                   INTEGER NOT NULL,
   attempt                       INTEGER NOT NULL DEFAULT 0,
+  consecutive_failures          INTEGER NOT NULL DEFAULT 0,
+  priority                      INTEGER NOT NULL DEFAULT 0,
+  blocking                      INTEGER NOT NULL DEFAULT 0,
 
   id                            {{job_id_type}} PRIMARY KEY,
   chain_id                      {{job_id_type}} NOT NULL,
@@ -30,13 +34,10 @@ CREATE TABLE {{table_prefix}}job (
   chain_trace_context           TEXT,
   trace_context                 TEXT,
   last_attempt_error            TEXT,
+  last_reschedule_reason        TEXT,
   input                         TEXT,
   output                        TEXT,
-  attempt_token                 TEXT,
-  blocking                      INTEGER NOT NULL DEFAULT 0,
-  last_reschedule_reason        TEXT,
-  consecutive_failures          INTEGER NOT NULL DEFAULT 0,
-  priority                      INTEGER NOT NULL DEFAULT 0
+  attempt_token                 TEXT
 )`),
   sql(/* sql */ `
 CREATE UNIQUE INDEX {{table_prefix}}chain_index_idx
@@ -112,6 +113,10 @@ WHERE consecutive_failures > 0`),
 CREATE INDEX {{table_prefix}}job_pending_idx
 ON {{table_prefix}}job (type_name, priority, scheduled_at)
 WHERE status = 'pending'`),
+  sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_due_idx
+ON {{table_prefix}}job (type_name, chain_due_since)
+WHERE chain_index = 0 AND chain_status = 'running'`),
   sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v${SCHEMA_VERSION} (id INTEGER PRIMARY KEY)`),
 ];

@@ -117,7 +117,7 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
-      name: "countChains bounds the orderBy timestamp by from and to",
+      name: "countChains bounds the orderBy timestamp by from and to, and a completed chain leaves the running dueSince count and list",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -130,6 +130,22 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   id: stateAdapter.config.generateJobId(),
                   typeName: "chain-range",
                   input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        const [deferredChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-due-range",
+                  input: null,
+                  schedule: { afterMs: 60_000 },
                   priority: 0,
                 },
               ],
@@ -152,6 +168,24 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                 orderBy: "createdAt",
                 from: new Date(chain.createdAt.getTime() + 1),
               },
+              {
+                typeName: "chain-due-range",
+                status: "running",
+                orderBy: "createdAt",
+                to: deferredChain.createdAt,
+              },
+              {
+                typeName: "chain-due-range",
+                status: "running",
+                orderBy: "dueSince",
+                to: deferredChain.createdAt,
+              },
+              {
+                typeName: "chain-due-range",
+                status: "running",
+                orderBy: "dueSince",
+                to: deferredChain.dueSince,
+              },
             ],
           }),
         );
@@ -160,7 +194,50 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           count: Math.min(count, stateAdapter.config.countCap),
           hasMore: count > stateAdapter.config.countCap,
         });
-        assert.deepEqual(result, [capped(0), capped(1), capped(0)]);
+        assert.deepEqual(result, [
+          capped(0),
+          capped(1),
+          capped(0),
+          capped(1),
+          capped(0),
+          capped(1),
+        ]);
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.completeJobs({
+              txCtx,
+              jobs: [{ jobId: deferredChain.head.id, output: null }],
+            }),
+          ),
+        );
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countChains({
+              filters: [
+                {
+                  typeName: "chain-due-range",
+                  status: "running",
+                  orderBy: "dueSince",
+                  to: deferredChain.dueSince,
+                },
+              ],
+            }),
+          ),
+          [capped(0)],
+        );
+        assert.deepEqual(
+          (yield* step(
+            stateAdapter.listChains({
+              typeName: "chain-due-range",
+              status: "running",
+              orderBy: "dueSince",
+              orderDirection: "asc",
+              page: { limit: 10 },
+            }),
+          )).items,
+          [],
+        );
       }),
     },
   ],

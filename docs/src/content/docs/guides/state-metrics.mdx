@@ -41,7 +41,7 @@ Key patterns used:
 
 - **Batched counts** — `countJobs`, `countChains` and `countWorkers` take one filter per job or chain type and return the counts in input order, one round trip per question
 - **Due work** — pending jobs with `orderBy: "scheduledAt"` and `to: now` are due and not picked up; a reschedule moves `scheduledAt` forward, so a rescheduled job is not waiting
-- **Failing and overdue from the definitions** — `healthDefinitions[typeName]` returns a type's thresholds with the `healthDefault` filling the ones it leaves out; `minConsecutiveFailures` on the job filters, and `status: "running"` with `to` on `createdAt` for overdue chains
+- **Failing and overdue from the definitions** — `healthDefinitions[typeName]` returns a type's thresholds with the `healthDefault` filling the ones it leaves out; `minConsecutiveFailures` on the job filters, and `status: "running"` with `orderBy: "dueSince"` and `to` for overdue chains
 - **Capacity** — `listWorkers({ expired: false })` pages through the live workers, sums their `concurrency`, and counts their running jobs with `countWorkerJobs`; utilization divides the two, so jobs still held by an expired worker don't count as load
 
 Counts stop at the state adapter's `countCap` (10,000 by default), so a snapshot count is a lower bound once it reaches it.

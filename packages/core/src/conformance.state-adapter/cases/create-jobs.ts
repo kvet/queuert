@@ -761,6 +761,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const afterMsDiff = afterMsChain.head.scheduledAt.getTime() - before;
         assert.ok(afterMsDiff >= 4900);
         assert.ok(afterMsDiff < 6000);
+        assert.equal(afterMsChain.dueSince.getTime(), afterMsChain.head.scheduledAt.getTime());
 
         const futureDate = new Date(Date.now() + 60_000);
         const [atChain] = yield* step(
@@ -781,6 +782,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         );
 
         assert.ok(Math.abs(atChain.head.scheduledAt.getTime() - futureDate.getTime()) < 1000);
+        assert.equal(atChain.dueSince.getTime(), atChain.head.scheduledAt.getTime());
       }),
     },
     {

@@ -16,6 +16,7 @@ export type IndexedJob = {
   attemptAt: number | null;
   attemptBy: string | null;
   chainCompletedAt: number | null;
+  chainDueSince: number | null;
   consecutiveFailures: number;
   blocking: boolean;
   blockers: { blockedByChainId: string }[];
@@ -159,13 +160,6 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     score: "chainIndex",
   },
   {
-    name: "job_idx",
-    type: "zset",
-    key: (job) => keys.jobs("createdAt", "all", job.typeName),
-    member: (job) => job.id,
-    score: "createdAt",
-  },
-  {
     name: "job_status_idx",
     type: "zset",
     key: (job) => keys.jobs("createdAt", job.status, job.typeName),
@@ -227,14 +221,6 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     member: (job) => job.typeName,
   },
   {
-    name: "chain_idx",
-    type: "zset",
-    where: { chainIndex: 0 },
-    key: (job) => keys.chains("createdAt", "all", job.typeName),
-    member: (job) => job.id,
-    score: "createdAt",
-  },
-  {
     name: "chain_status_idx",
     type: "zset",
     where: { chainIndex: 0 },
@@ -251,14 +237,6 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     score: "chainCompletedAt",
   },
   {
-    name: "chain_blocking_idx",
-    type: "zset",
-    where: { chainIndex: 0, blocking: true },
-    key: (job) => keys.blockingChains("createdAt", "all", job.typeName),
-    member: (job) => job.id,
-    score: "createdAt",
-  },
-  {
     name: "chain_status_blocking_idx",
     type: "zset",
     where: { chainIndex: 0, blocking: true },
@@ -273,6 +251,14 @@ const createJobIndexes = (keys: RedisKeys): IndexDefinition<IndexedJob>[] => [
     key: (job) => keys.blockingChains("completedAt", "completed", job.typeName),
     member: (job) => job.id,
     score: "chainCompletedAt",
+  },
+  {
+    name: "chain_due_idx",
+    type: "zset",
+    where: { chainIndex: 0, chainStatus: "running" },
+    key: (job) => keys.chains("dueSince", "running", job.typeName),
+    member: (job) => job.id,
+    score: "chainDueSince",
   },
   {
     name: "chain_type_name_count",

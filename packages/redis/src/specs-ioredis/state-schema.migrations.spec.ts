@@ -340,6 +340,12 @@ describe("Redis state adapter migrations", () => {
 
     expect(result.applied).toEqual(["002_schema_v2", "003_schema_v3"]);
     expect(await client.smembers(`${keyPrefix}schema-fences`)).toEqual(["3"]);
+    expect(
+      await client.exists(
+        `${keyPrefix}jobs:createdAt:all:charge-card`,
+        `${keyPrefix}chains:createdAt:all:charge-card`,
+      ),
+    ).toBe(0);
     expect(await stateAdapter.getJobs({ jobIds: ["failed", "waiting"] })).toMatchObject([
       {
         consecutiveFailures: 1,
@@ -451,7 +457,7 @@ describe("Redis state adapter migrations", () => {
     expect(await readVersions()).toEqual(versions);
   });
 
-  it("moves the pending set to priority 0, drops the old due set and gives every job priority 0 when upgrading from 002_schema_v2", async ({
+  it("moves the pending set to priority 0, drops the old due set, gives every job priority 0 and dates the running chains' dueSince from an unstarted, never blocked head's schedule or else its creation when upgrading from 002_schema_v2", async ({
     setup,
   }) => {
     const { client, keyPrefix } = setup;
@@ -460,7 +466,7 @@ describe("Redis state adapter migrations", () => {
     const chains = await stateAdapter.withTransaction(async (txCtx) =>
       stateAdapter.createJobs({
         txCtx,
-        jobs: ["charge-card", "send-receipt"].map((typeName) => ({
+        jobs: ["charge-card", "send-receipt", "unblocked"].map((typeName) => ({
           id: stateAdapter.config.generateJobId(),
           typeName,
           input: null,
@@ -470,12 +476,41 @@ describe("Redis state adapter migrations", () => {
     );
     const dueMembers = await client.zrange(`${keyPrefix}due:charge-card:0`, 0, -1, "WITHSCORES");
     for (const chain of chains) {
-      const { priority, ...data } = JSON.parse(
+      const { priority, chainDueSince, ...data } = JSON.parse(
         (await client.hget(`${keyPrefix}job:${chain.id}`, "d"))!,
       );
-      await client.hset(`${keyPrefix}job:${chain.id}`, "d", JSON.stringify(data));
+      await client.zadd(
+        `${keyPrefix}jobs:createdAt:all:${data.typeName}`,
+        data.createdAt,
+        chain.id,
+      );
+      await client.hset(
+        `${keyPrefix}job:${chain.id}`,
+        "d",
+        JSON.stringify(
+          chain === chains[1]
+            ? { ...data, chainStatus: "completed" }
+            : chain === chains[2]
+              ? { ...data, scheduledAt: data.createdAt + 60_000 }
+              : data,
+        ),
+      );
     }
-    for (const typeName of ["charge-card", "send-receipt"]) {
+    const opaque = await client.hget(`${keyPrefix}job:${chains[2].id}`, "u");
+    await client.hset(
+      `${keyPrefix}job:${chains[2].id}`,
+      "u",
+      JSON.stringify({
+        ...JSON.parse(opaque ?? "{}"),
+        blockers: [{ blockedByChainId: chains[1].id, index: 0, traceContext: null }],
+      }),
+    );
+    await client.del(
+      `${keyPrefix}chains:dueSince:running:charge-card`,
+      `${keyPrefix}chains:dueSince:running:send-receipt`,
+      `${keyPrefix}chains:dueSince:running:unblocked`,
+    );
+    for (const typeName of ["charge-card", "send-receipt", "unblocked"]) {
       const [id, score] = await client.zrange(`${keyPrefix}due:${typeName}:0`, 0, -1, "WITHSCORES");
       await client.rename(
         `${keyPrefix}due:${typeName}:0`,
@@ -493,6 +528,7 @@ describe("Redis state adapter migrations", () => {
     expect((await client.keys(`${keyPrefix}due:*`)).toSorted()).toEqual([
       `${keyPrefix}due:charge-card:0`,
       `${keyPrefix}due:send-receipt:0`,
+      `${keyPrefix}due:unblocked:0`,
     ]);
     expect(await client.keys(`${keyPrefix}jobs:scheduledAt:pending:*`)).toEqual([]);
     expect(await client.zrange(`${keyPrefix}due:charge-card:0`, 0, -1, "WITHSCORES")).toEqual(
@@ -501,6 +537,17 @@ describe("Redis state adapter migrations", () => {
     expect(await stateAdapter.getJobs({ jobIds: chains.map((chain) => chain.id) })).toMatchObject([
       { priority: 0 },
       { priority: 0 },
+      { priority: 0 },
+    ]);
+    const [running, completed, unblocked] = await stateAdapter.getChains({
+      chainIds: chains.map((chain) => chain.id),
+    });
+    expect(running!.dueSince).toEqual(running!.head.scheduledAt);
+    expect(completed!.dueSince).toEqual(completed!.createdAt);
+    expect(unblocked!.dueSince).toEqual(unblocked!.createdAt);
+    expect(unblocked!.dueSince).not.toEqual(unblocked!.head.scheduledAt);
+    expect(await client.zrange(`${keyPrefix}chains:dueSince:running:charge-card`, 0, -1)).toEqual([
+      chains[0].id,
     ]);
   });
   it("completes 003_schema_v3 after an interruption that left pending jobs in both places", async ({
@@ -534,6 +581,13 @@ describe("Redis state adapter migrations", () => {
       (await client.hget(`${keyPrefix}job:${second.id}`, "d"))!,
     );
     await client.hset(`${keyPrefix}job:${second.id}`, "d", JSON.stringify(data));
+    await client.zadd(
+      `${keyPrefix}jobs:createdAt:all:charge-card`,
+      first.createdAt.getTime(),
+      first.id,
+      second.createdAt.getTime(),
+      second.id,
+    );
     await client.srem(`${keyPrefix}migrations`, "003_schema_v3");
     await client.srem(`${keyPrefix}schema-fences`, "3");
 

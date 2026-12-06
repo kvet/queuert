@@ -1277,18 +1277,11 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains paginates running chains with cursor",
+      name: "listChains paginates running chains with cursor, by createdAt and by dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
-        const worker = yield* step(
-          stateAdapter.startWorker({
-            workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["task"],
-            concurrency: 1,
-            leaseMs: 60_000,
-          }),
-        );
+        const base = Date.now() + 60_000;
         const chainIds: string[] = [];
         for (let i = 0; i < 4; i++) {
           const [stateChain] = yield* step(
@@ -1301,6 +1294,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                     typeName: "task",
                     input: null,
                     priority: 0,
+                    schedule: { at: new Date(base + (3 - i) * 60_000) },
                   },
                 ],
               }),
@@ -1308,17 +1302,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
           );
           chainIds.push(stateChain.head.id);
           yield* wait(sleep(5));
-        }
-
-        for (let i = 0; i < 4; i++) {
-          yield* step(
-            stateAdapter.startJobAttempts({
-              workerId: worker.id,
-              workerToken: worker.token,
-              batchLimits: { task: 1 },
-              limit: 1,
-            }),
-          );
         }
 
         const page1 = yield* step(
@@ -1330,9 +1313,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             page: { limit: 2 },
           }),
         );
-        assert.equal(page1.items.length, 2);
         assert.notEqual(page1.nextCursor, null);
-
         const page2 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
@@ -1342,14 +1323,76 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             page: { limit: 2, cursor: page1.nextCursor! },
           }),
         );
-        assert.equal(page2.items.length, 2);
         assert.equal(page2.nextCursor, null);
+        assert.deepEqual(
+          [...page1.items, ...page2.items].map(({ head }) => head.id),
+          chainIds.toReversed(),
+        );
 
-        const allIds = [
-          ...page1.items.map(({ head }) => head.id),
-          ...page2.items.map(({ head }) => head.id),
-        ];
-        assert.equal(new Set(allIds).size, 4);
+        const duePage1 = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "running",
+            orderBy: "dueSince",
+            orderDirection: "asc",
+            page: { limit: 2 },
+          }),
+        );
+        assert.notEqual(duePage1.nextCursor, null);
+        const duePage2 = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "running",
+            orderBy: "dueSince",
+            orderDirection: "asc",
+            page: { limit: 2, cursor: duePage1.nextCursor! },
+          }),
+        );
+        assert.equal(duePage2.nextCursor, null);
+        assert.deepEqual(
+          [...duePage1.items, ...duePage2.items].map(({ head }) => head.id),
+          chainIds.toReversed(),
+        );
+
+        const dueDescPage1 = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "running",
+            orderBy: "dueSince",
+            orderDirection: "desc",
+            page: { limit: 3 },
+          }),
+        );
+        const dueDescPage2 = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "running",
+            orderBy: "dueSince",
+            orderDirection: "desc",
+            page: { limit: 3, cursor: dueDescPage1.nextCursor! },
+          }),
+        );
+        assert.equal(dueDescPage2.nextCursor, null);
+        assert.deepEqual(
+          [...dueDescPage1.items, ...dueDescPage2.items].map(({ head }) => head.id),
+          chainIds,
+        );
+
+        const dueRange = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "running",
+            orderBy: "dueSince",
+            orderDirection: "asc",
+            from: new Date(base + 30_000),
+            to: new Date(base + 150_000),
+            page: { limit: 10 },
+          }),
+        );
+        assert.deepEqual(
+          dueRange.items.map(({ head }) => head.id),
+          [chainIds[2], chainIds[1]],
+        );
       }),
     },
     {

@@ -80,6 +80,7 @@ const DB_JOB_COLUMNS = [
   "attempt_token",
   "chain_status",
   "chain_completed_at",
+  "chain_due_since",
   "chain_deduplication_key",
   "chain_trace_context",
   "trace_context",
@@ -92,6 +93,7 @@ const DB_CHAIN_COLUMNS = [
   "chain_status",
   "created_at",
   "chain_completed_at",
+  "chain_due_since",
   "chain_deduplication_key",
   "chain_trace_context",
   "blocking",
@@ -106,7 +108,14 @@ const DB_TEXT_CAST_COLUMNS = new Set<string>([
   "last_attempt_at",
   "attempt_at",
   "chain_completed_at",
+  "chain_due_since",
 ]);
+
+const chainOrderColumns = {
+  createdAt: "created_at",
+  completedAt: "chain_completed_at",
+  dueSince: "chain_due_since",
+} as const;
 
 const COLLATIONS = { mysql: "utf8mb4_0900_bin", mariadb: "utf8mb4_nopad_bin" } as const;
 
@@ -240,6 +249,7 @@ const mapDbHeadToStateChainInfo = (row: Row, prefix: string): StateChainInfo => 
   status: row[`${prefix}chain_status`] as StateChainStatus,
   deduplicationKey: (row[`${prefix}chain_deduplication_key`] as string | null) ?? null,
   createdAt: parseTimestamp(row[`${prefix}created_at`]),
+  dueSince: parseTimestamp(row[`${prefix}chain_due_since`] ?? row[`${prefix}created_at`]),
   completedAt: parseNullableTimestamp(row[`${prefix}chain_completed_at`]),
   traceContext: (row[`${prefix}chain_trace_context`] as string | null) ?? null,
   blocking: toBoolean(row[`${prefix}blocking`]),
@@ -443,6 +453,7 @@ export const createMysqlStateAdapter = <
     attempt_token: t["uuid?"](),
     chain_status: t["string?"](),
     chain_completed_at: t["string?"](),
+    chain_due_since: t["string?"](),
     chain_deduplication_key: t["string?"](),
     chain_trace_context: t["string?"](),
     trace_context: t["string?"](),
@@ -579,7 +590,7 @@ export const createMysqlStateAdapter = <
       limit: number;
     },
   ) => {
-    const orderColumn = orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+    const orderColumn = chainOrderColumns[orderBy];
     const conditions = [
       "h.type_name = ?",
       status === undefined ? "h.chain_index = 0" : `h.chain_status = '${status}'`,
@@ -608,15 +619,17 @@ export const createMysqlStateAdapter = <
     params.push(limit);
     paramTypes.push(t.number());
     const pageIndex =
-      blocking === true
-        ? "chain_blocking_idx"
-        : orderColumn === "created_at"
-          ? status === undefined
-            ? "chain_idx"
-            : "chain_running_idx"
-          : status === "completed"
-            ? "chain_completed_idx"
-            : undefined;
+      orderColumn === "chain_due_since"
+        ? "chain_due_idx"
+        : blocking === true
+          ? "chain_blocking_idx"
+          : orderColumn === "created_at"
+            ? status === undefined
+              ? "chain_idx"
+              : "chain_running_idx"
+            : status === "completed"
+              ? "chain_completed_idx"
+              : undefined;
     const direction = orderDirection === "desc" ? "DESC" : "ASC";
     const order =
       orderDirection === undefined
@@ -1316,8 +1329,8 @@ ${tailJoin("h", "t")}`,
           prepared(
             "createJobs",
             `
-INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, priority, chain_deduplication_key, scheduled_at, chain_trace_context, trace_context)
-SELECT d.id, d.type_name, d.id, 0, 'running', JSON_EXTRACT(d.input, '$'), d.priority, d.deduplication_key, ${scheduleExpression("d")}, d.chain_trace_context, d.trace_context
+INSERT INTO {{prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, priority, chain_deduplication_key, scheduled_at, chain_due_since, chain_trace_context, trace_context)
+SELECT d.id, d.type_name, d.id, 0, 'running', JSON_EXTRACT(d.input, '$'), d.priority, d.deduplication_key, ${scheduleExpression("d")}, ${scheduleExpression("d")}, d.chain_trace_context, d.trace_context
 FROM JSON_TABLE(?, '$[*]' COLUMNS (
   id {{job_id_type}} PATH '$.id',
   type_name {{name_type}} PATH '$.type_name',
@@ -1443,6 +1456,30 @@ WHERE {{fence_guard}}`,
         ),
         [continuations],
       );
+      const scheduled = jobs.filter((job) => job.schedule !== undefined);
+      if (scheduled.length > 0) {
+        await execute(
+          txCtx,
+          prepared(
+            "moveContinuedChainsDueSince",
+            `
+UPDATE JSON_TABLE(?, '$[*]' COLUMNS (id {{job_id_type}} PATH '$.id', continue_from_id {{job_id_type}} PATH '$.continue_from_id')) d
+STRAIGHT_JOIN {{prefix}}job c FORCE INDEX (PRIMARY) ON c.id = d.continue_from_id AND c.continued_to_id = d.id
+STRAIGHT_JOIN {{prefix}}job n FORCE INDEX (PRIMARY) ON n.id = d.id
+STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = n.chain_id
+SET h.chain_due_since = n.scheduled_at
+WHERE {{fence_guard}}`,
+            { params: [t.string()] },
+          ),
+          [
+            JSON.stringify(
+              scheduled
+                .map((job) => ({ id: job.id, continue_from_id: job.continueFromId }))
+                .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+            ),
+          ],
+        );
+      }
       const rows = await execute(
         txCtx,
         prepared(
@@ -1622,6 +1659,25 @@ WHERE {{fence_guard}}`,
             ),
           ],
         );
+        const dueIds = writable
+          .filter((job) => job.error === undefined || locked.get(job.jobId)!.status !== "running")
+          .map((job) => job.jobId);
+        if (dueIds.length > 0) {
+          await execute(
+            txCtx,
+            prepared(
+              "moveRescheduledChainsDueSince",
+              `
+UPDATE JSON_TABLE(?, '$[*]' COLUMNS (id {{job_id_type}} PATH '$')) d
+STRAIGHT_JOIN {{prefix}}job j FORCE INDEX (PRIMARY) ON j.id = d.id
+STRAIGHT_JOIN {{prefix}}job h FORCE INDEX (PRIMARY) ON h.id = j.chain_id
+SET h.chain_due_since = j.scheduled_at
+WHERE {{fence_guard}}`,
+              { params: [t.string()] },
+            ),
+            [sortedIdsParam(dueIds)],
+          );
+        }
         const rescheduled = await readStateJobs(
           txCtx,
           writable.map((job) => job.jobId),

@@ -39,7 +39,7 @@ The continuation job is created in the same transaction that completes the curre
 
 ## Storage
 
-There is no separate chain table. A chain's own facts (type name, status, deduplication key, trace context, completion time, whether other jobs depend on it) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
+There is no separate chain table. A chain's own facts (type name, status, deduplication key, trace context, due time, completion time, whether other jobs depend on it) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
 
 ## Status
 

@@ -278,7 +278,7 @@ WHERE j.status = 'running'
     {
       name: "003_schema_v3",
       type: "non-transactional",
-      up: async () => {
+      up: async ({ assertLockHeld }) => {
         const schemaLiteral = schema === undefined ? "DATABASE()" : `'${schema}'`;
         const countRows = async (query: string): Promise<number> => {
           const [row] = await execute(
@@ -306,6 +306,62 @@ WHERE j.status = 'running'
             [],
           );
         };
+        const backfillChainDueSinceOfType = async (typeName: string): Promise<void> => {
+          const [pending] = await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `
+SELECT COUNT(*) AS count FROM (
+  SELECT 1 FROM {{prefix}}job
+  WHERE type_name = ? AND chain_status = 'running' AND chain_index = 0 AND chain_due_since IS NULL
+  LIMIT 1
+) d`,
+                { params: [t.string()], columns: { count: t.number() } },
+              ),
+            ),
+            [typeName],
+          );
+          if (Number(pending.count) === 0) return;
+          assertLockHeld();
+          await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `
+UPDATE {{prefix}}job j
+SET j.chain_due_since = CASE
+  WHEN j.status IN ('pending', 'blocked') AND j.attempt = 0 AND NOT EXISTS (
+    SELECT 1 FROM {{prefix}}job_blocker jb WHERE jb.job_id = j.id
+  ) THEN j.scheduled_at
+  ELSE j.created_at
+END
+WHERE j.type_name = ? AND j.chain_status = 'running' AND j.chain_index = 0 AND j.chain_due_since IS NULL
+ORDER BY j.id
+LIMIT 1000`,
+                { params: [t.string()] },
+              ),
+            ),
+            [typeName],
+          );
+          await backfillChainDueSinceOfType(typeName);
+        };
+        const backfillChainDueSince = async (): Promise<void> => {
+          const typeNames = await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `
+SELECT DISTINCT type_name FROM {{prefix}}job`,
+                { columns: { type_name: t.string() } },
+              ),
+            ),
+            [],
+          );
+          for (const { type_name } of typeNames) {
+            await backfillChainDueSinceOfType(String(type_name));
+          }
+        };
         if (
           (await countRows(
             `SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}schema_fence_v3'`,
@@ -317,22 +373,28 @@ WHERE j.status = 'running'
             [],
           );
           await swapStatusIndex();
+          await backfillChainDueSince();
           return;
         }
-        if (
-          (await countRows(
-            `SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND column_name = 'priority'`,
-          )) === 0
-        ) {
-          await execute(
-            undefined,
-            applyTemplate(
-              sql(
-                /* sql */ `ALTER TABLE {{prefix}}job ADD COLUMN priority TINYINT NOT NULL DEFAULT 0 AFTER consecutive_failures, ALGORITHM=INSTANT`,
+        for (const [columnName, definition] of [
+          ["priority", "TINYINT NOT NULL DEFAULT 0 AFTER consecutive_failures"],
+          ["chain_due_since", "DATETIME(6) NULL AFTER chain_completed_at"],
+        ]) {
+          if (
+            (await countRows(
+              `SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND column_name = '${columnName}'`,
+            )) === 0
+          ) {
+            await execute(
+              undefined,
+              applyTemplate(
+                sql(
+                  `ALTER TABLE {{prefix}}job ADD COLUMN ${columnName} ${definition}, ALGORITHM=INSTANT`,
+                ),
               ),
-            ),
-            [],
-          );
+              [],
+            );
+          }
         }
         if (
           (await countRows(
@@ -344,6 +406,21 @@ WHERE j.status = 'running'
             applyTemplate(
               sql(
                 /* sql */ `ALTER TABLE {{prefix}}job ADD KEY {{name_prefix}}job_status_v3_idx (type_name, status, priority, status_ts), ALGORITHM=INPLACE, LOCK=NONE`,
+              ),
+            ),
+            [],
+          );
+        }
+        if (
+          (await countRows(
+            `SELECT COUNT(*) AS count FROM information_schema.statistics WHERE table_schema = ${schemaLiteral} AND table_name = '{{name_prefix}}job' AND index_name = '{{name_prefix}}chain_due_idx'`,
+          )) === 0
+        ) {
+          await execute(
+            undefined,
+            applyTemplate(
+              sql(
+                /* sql */ `ALTER TABLE {{prefix}}job ADD KEY {{name_prefix}}chain_due_idx (type_name, chain_status, chain_due_since), ALGORITHM=INPLACE, LOCK=NONE`,
               ),
             ),
             [],
@@ -364,6 +441,7 @@ WHERE j.status = 'running'
           [],
         );
         await swapStatusIndex();
+        await backfillChainDueSince();
       },
       down: async () => {
         throw new Error("The Queuert schema cannot be reverted.");

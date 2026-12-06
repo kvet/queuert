@@ -2,6 +2,7 @@ import { type Migration, type MigrationResult, createMigrator } from "@queuert/t
 
 import { createRedisMigrationStore } from "../migration-store/migration-store.redis.ts";
 import type { RedisStateProvider } from "../state-provider/state-provider.redis.ts";
+import { backfillChainDueSince } from "./chain-due.redis.ts";
 import { rewriteConsecutiveFailures } from "./consecutive-failures.redis.ts";
 import {
   clearDueStaged,
@@ -9,6 +10,7 @@ import {
   rewriteJobPriorities,
 } from "./job-priority.redis.ts";
 import type { RedisStoreContext } from "./redis-transaction.ts";
+import { listJobTypeNames } from "./rewrite-job-records.redis.ts";
 import {
   type IndexedJob,
   type RedisSchema,
@@ -88,11 +90,22 @@ export const createRedisSchemaMigrations = ({
         if (!fenced) {
           await movePendingToDefaultPriority({ stateProvider, schema, assertLockHeld });
           await rewriteJobPriorities({ stateProvider, schema, assertLockHeld });
+          await backfillChainDueSince({ stateProvider, schema, assertLockHeld });
           await withTransaction(async ({ transaction }) => {
             transaction.sadd(keys.schemaFences, "3");
           });
         }
         await clearDueStaged({ stateProvider, schema });
+        for (const typeName of await listJobTypeNames({ stateProvider, schema })) {
+          assertLockHeld();
+          for (const key of [
+            keys.jobs("createdAt", "all", typeName),
+            keys.chains("createdAt", "all", typeName),
+            keys.blockingChains("createdAt", "all", typeName),
+          ]) {
+            await stateProvider.eval("return redis.call('UNLINK', KEYS[1])", [key], []);
+          }
+        }
       },
       down: async () => {
         throw new Error("The Queuert schema cannot be reverted.");

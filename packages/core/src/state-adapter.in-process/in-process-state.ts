@@ -187,6 +187,7 @@ const firstDueSlot = (queues: SortedList<JobSlot>[], nowMs: number): JobSlot | u
 
 const chainKeys = {
   createdAt: (chain: ChainState) => chain.info.createdAt.getTime(),
+  dueSince: (chain: ChainState) => chain.info.dueSince.getTime(),
   completedAt: (chain: ChainState) => chain.info.completedAt!.getTime(),
 };
 
@@ -814,6 +815,7 @@ export const createInProcessState = (
               status: "running",
               deduplicationKey: deduplication?.key ?? null,
               createdAt: now,
+              dueSince: resolveScheduledAt(schedule, now),
               completedAt: null,
               traceContext: chainTraceContext ?? null,
               blocking: false,
@@ -871,6 +873,11 @@ export const createInProcessState = (
             now,
           });
           setJob(journal, createJobSlot(chain, id), continuation);
+          if (schedule !== undefined) {
+            setChain(journal, chain, {
+              info: { ...chain.state!.info, dueSince: continuation.scheduledAt },
+            });
+          }
           const completed: StateJobInfo = {
             ...parent.state,
             status: "completed",
@@ -957,6 +964,11 @@ export const createInProcessState = (
               attemptToken: null,
             };
             setJob(journal, slot!, rescheduled);
+            if (!failed) {
+              setChain(journal, slot!.chain, {
+                info: { ...slot!.chain.state!.info, dueSince: rescheduled.scheduledAt },
+              });
+            }
             result = jobView(slot!);
           }
           resultById.set(jobId, result);

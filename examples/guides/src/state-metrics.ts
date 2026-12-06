@@ -153,6 +153,7 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
       filters: overdueChainTypes.map((typeName) => ({
         typeName,
         status: "running",
+        orderBy: "dueSince",
         to: new Date(now.getTime() - healthDefinitions[typeName].chainOverdueMs!),
       })),
     }),
@@ -372,6 +373,6 @@ assert.deepEqual(pointsOf("queuert.state.job.failing"), [
   { attributes: emailType, value: 1 },
 ]);
 assert.deepEqual(pointsOf("queuert.state.chain.overdue"), [
-  { attributes: { "queuert.chain.type": "send-welcome-email" }, value: 2 },
+  { attributes: { "queuert.chain.type": "send-welcome-email" }, value: 1 },
 ]);
 assert.deepEqual(pointsOf("queuert.state.worker.utilization"), [{ attributes: {}, value: 1 }]);

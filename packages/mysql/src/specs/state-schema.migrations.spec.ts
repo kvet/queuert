@@ -307,7 +307,8 @@ const defineMysqlMigrationSuite = async ({
       expect(
         statements.filter(
           (statement) =>
-            /^\s*(ALTER|UPDATE)\b/.test(statement) && !/priority|job_status_v3_idx/.test(statement),
+            /^\s*(ALTER|UPDATE)\b/.test(statement) &&
+            !/priority|chain_due|job_status_v3_idx/.test(statement),
         ),
       ).toEqual([]);
       expect(await database.shape()).toEqual(await reference.shape());
@@ -405,9 +406,12 @@ const defineMysqlMigrationSuite = async ({
     );
 
     it.for([
+      ["adds the dueSince column", /ADD COLUMN chain_due_since/],
       ["builds the new status index", /ADD KEY queuert_job_status_v3_idx/],
+      ["adds the dueSince index", /ADD KEY queuert_chain_due_idx/],
       ["creates the write fence", /CREATE TABLE IF NOT EXISTS queuert_schema_fence_v3/],
       ["swaps the new status index in", /RENAME KEY queuert_job_status_v3_idx/],
+      ["dates the running chains' dueSince", /chain_due_since = CASE/],
     ] as const)(
       "resumes a schema v3 upgrade killed before it %s",
       async ([, killPoint], { createDatabase }) => {
@@ -415,6 +419,11 @@ const defineMysqlMigrationSuite = async ({
         await reference.createAdapter().migrateToLatest();
         const database = await createDatabase();
         await database.createHistoryMigrator().migrateTo("002_schema_v2");
+        const chainId = randomUUID();
+        await database.pool.query(
+          `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, scheduled_at)
+           VALUES ('${chainId}', 'running', '${chainId}', 0, 'pending', 'running', UTC_TIMESTAMP(6))`,
+        );
         await expect(database.createAdapter(killedAt(killPoint)).migrateToLatest()).rejects.toThrow(
           "process killed",
         );
@@ -427,6 +436,31 @@ const defineMysqlMigrationSuite = async ({
         expect(await database.shape()).toEqual(await reference.shape());
       },
     );
+
+    it("dates a running chain's dueSince from the schedule a 0.19 writer gave its head before the fence", async ({
+      createDatabase,
+    }) => {
+      const database = await createDatabase();
+      await database.createHistoryMigrator().migrateTo("002_schema_v2");
+      const chainId = randomUUID();
+      await database.pool.query(
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, created_at, scheduled_at)
+         VALUES ('${chainId}', 'due', '${chainId}', 0, 'pending', 'running', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`,
+      );
+      await expect(
+        database
+          .createAdapter(killedAt(/DROP TABLE IF EXISTS queuert_schema_fence_v2/))
+          .migrateToLatest(),
+      ).rejects.toThrow("process killed");
+      await database.pool.query(
+        `UPDATE queuert_job SET scheduled_at = '2026-01-01 02:00:00' WHERE id = '${chainId}'`,
+      );
+
+      await database.createAdapter().migrateToLatest();
+
+      const [chain] = await database.createAdapter().getChains({ chainIds: [chainId] });
+      expect(chain!.dueSince).toEqual(new Date("2026-01-01T02:00:00.000Z"));
+    });
 
     it("fences the new version's writes on a schema v2 database until the schema v3 upgrade runs", async ({
       createDatabase,
@@ -483,7 +517,7 @@ const defineMysqlMigrationSuite = async ({
       expect(await database.shape()).toEqual(await reference.shape());
     });
 
-    it("upgrades a 001_schema_v1 database, flagging the chains that blocker rows reference and replacing its write fence", async ({
+    it("upgrades a 001_schema_v1 database, flagging the chains that blocker rows reference, dating each running chain's dueSince from its unstarted, never blocked head's schedule or else its creation, and replacing its write fence", async ({
       createDatabase,
     }) => {
       const database = await createDatabase();
@@ -509,6 +543,23 @@ const defineMysqlMigrationSuite = async ({
          VALUES ('${dependentId}', '${blockerChainId}', 0),
                 ('${dependentId}', '${continuedBlockerChainId}', 1)`,
       );
+      const [deferredId, startedId, completedId, unblockedId] = [
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+      ];
+      await pool.query(
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, created_at, scheduled_at)
+         VALUES ('${deferredId}', 'due', '${deferredId}', 0, 'pending', 'running', 0, '2026-01-01 00:00:00', '2026-01-01 01:00:00'),
+                ('${startedId}', 'due', '${startedId}', 0, 'pending', 'running', 1, '2026-01-01 00:00:00', '2026-01-01 01:00:00'),
+                ('${completedId}', 'due', '${completedId}', 0, 'completed', 'completed', 1, '2026-01-01 00:00:00', '2026-01-01 01:00:00'),
+                ('${unblockedId}', 'due', '${unblockedId}', 0, 'blocked', 'running', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`,
+      );
+      await pool.query(
+        `INSERT INTO queuert_job_blocker (job_id, blocked_by_chain_id, \`index\`)
+         VALUES ('${unblockedId}', '${completedId}', 0)`,
+      );
 
       expect(await adapter.migrateToLatest()).toEqual({
         applied: ["002_schema_v2", "003_schema_v3"],
@@ -516,6 +567,16 @@ const defineMysqlMigrationSuite = async ({
         reverted: [],
         unrecognized: [],
       });
+      const [deferredChain, startedChain, completedChain, unblockedChain, dependentChain] =
+        await adapter.getChains({
+          chainIds: [deferredId, startedId, completedId, unblockedId, dependentId],
+        });
+      expect(deferredChain!.dueSince).toEqual(new Date("2026-01-01T01:00:00.000Z"));
+      expect(startedChain!.dueSince).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+      expect(completedChain!.dueSince).toEqual(completedChain!.createdAt);
+      expect(unblockedChain!.head.status).toBe("pending");
+      expect(unblockedChain!.dueSince).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+      expect(dependentChain!.dueSince).toEqual(dependentChain!.createdAt);
       const [fences] = await pool.query<RowDataPacket[]>(
         "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'queuert_schema_fence_%' ORDER BY table_name",
       );

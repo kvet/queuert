@@ -78,7 +78,7 @@ A chain has a priority, set at create with `priority` and changed with `client.s
 
 ### Gates
 
-A job is `blocked` while it has a blocker chain not completed or a closed gate. A gate is closed by a kind when an attempt starts, or by a custom kind at create or `continueWith`, and opened by a kind in a later transaction; the next claim after the last gate opens runs the job. A job parked on a gate keeps its attempt count, and its `due_at` stays where it was, so overdue still counts the wait. Concurrency parks jobs on gates; a custom kind can use them for "wait for an approval" or "wait for a quota refill".
+A job is `blocked` while it has a blocker chain not completed or a closed gate. A gate is closed by a kind when an attempt starts, or by a custom kind at create or `continueWith`, and opened by a kind in a later transaction; the next claim after the last gate opens runs the job. A job parked on a gate keeps its attempt count, and the chain's `dueSince` stays where it was, so overdue still counts the wait. Concurrency parks jobs on gates; a custom kind can use them for "wait for an approval" or "wait for a quota refill".
 
 ### Markers
 
@@ -210,7 +210,7 @@ Policy names have no discovery today; the views need a `listPolicyNamespaces` ad
 
 ## Overdue
 
-A running chain is overdue `chainOverdueMs` after its current job was due, not after its `createdAt`: a schedule, a reschedule, a debounce delay, a pacing turn or a recurrence's due time is an intended wait, while blockers, a gate, a worker and retries are not. Jobs gain a `due_at` set by `schedule`, reschedule and kinds, which backoff leaves alone.
+A running chain is overdue `chainOverdueMs` after its current job was due, not after its `createdAt`: a schedule, a reschedule, a debounce delay, a pacing turn or a recurrence's due time is an intended wait, while blockers, a gate, a worker and retries are not. Chains carry a `dueSince` that `schedule`, reschedule and kinds set and backoff leaves alone.
 
 ## Self-deadlock
 
@@ -218,7 +218,7 @@ A chain holding a `per: "chain"` permit that continues into a job blocked on a c
 
 ## Storage
 
-- Job rows: `chain_key` (renamed from `chain_deduplication_key`), `priority`, `gates`, `due_at` and `policies`, the marker.
+- Job rows: `chain_key` (renamed from `chain_deduplication_key`), `priority`, `gates`, `chain_due_since` on the head and `policies`, the marker.
 - One table set per built-in kind, behind its policy state adapter interface, created by `migrate` on every adapter.
 - The adapters' deduplication branch is replaced by the unique index and a conflict read of the holder.
 

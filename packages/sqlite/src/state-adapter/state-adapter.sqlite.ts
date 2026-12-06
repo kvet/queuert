@@ -64,6 +64,7 @@ const jobColumns = [
   "last_attempt_at",
   "attempt_at",
   "chain_completed_at",
+  "chain_due_since",
   "chain_index",
   "attempt",
   "consecutive_failures",
@@ -99,6 +100,7 @@ const chainColumnsSelect = (alias: string): string =>
     `${alias}.chain_status AS c_status`,
     `${alias}.created_at AS c_created_at`,
     `${alias}.chain_completed_at AS c_completed_at`,
+    `${alias}.chain_due_since AS c_due_since`,
     `${alias}.chain_deduplication_key AS c_deduplication_key`,
     `${alias}.chain_trace_context AS c_trace_context`,
     `${alias}.blocking AS c_blocking`,
@@ -117,6 +119,9 @@ const chainColumnsReturning = (rowRef: string): string =>
     .map(
       ([column, alias]) =>
         `(SELECT h.${column} FROM {{table_prefix}}job h WHERE h.id = ${rowRef}.chain_id) AS ${alias}`,
+    )
+    .concat(
+      `CASE WHEN ${rowRef}.id = ${rowRef}.chain_id THEN ${rowRef}.chain_due_since ELSE (SELECT h.chain_due_since FROM {{table_prefix}}job h WHERE h.id = ${rowRef}.chain_id) END AS c_due_since`,
     )
     .join(", ");
 
@@ -174,6 +179,7 @@ const dbJobColumns = {
   chain_status: t["string?"](),
   chain_completed_at: t["string?"](),
   chain_deduplication_key: t["string?"](),
+  chain_due_since: t["string?"](),
   chain_trace_context: t["string?"](),
   trace_context: t["string?"](),
   blocking: t.number(),
@@ -186,6 +192,7 @@ const dbChainColumns = {
   c_created_at: t["string?"](),
   c_completed_at: t["string?"](),
   c_deduplication_key: t["string?"](),
+  c_due_since: t["string?"](),
   c_trace_context: t["string?"](),
   c_blocking: t["number?"](),
 } as const;
@@ -225,6 +232,7 @@ const dbChainRowColumns = {
   tail_chain_status: t["string?"](),
   tail_chain_completed_at: t["string?"](),
   tail_chain_deduplication_key: t["string?"](),
+  tail_chain_due_since: t["string?"](),
   tail_chain_trace_context: t["string?"](),
   tail_trace_context: t["string?"](),
   tail_blocking: t["number?"](),
@@ -265,6 +273,12 @@ const pendingLevels = `pending_levels(type_name, batch_limit, priority) AS (
 const FENCE_GUARD = "NOT EXISTS (SELECT 1 FROM {{fence_table}} WHERE 1 = 0)";
 
 const isoToSqlite = (iso: string): string => iso.replace("T", " ").replace("Z", "");
+
+const chainOrderColumns = {
+  createdAt: "created_at",
+  completedAt: "chain_completed_at",
+  dueSince: "chain_due_since",
+} as const;
 
 const jobOrderColumns = {
   createdAt: "created_at",
@@ -316,7 +330,7 @@ const chainFilterConditions = (
   { typeName, blocking, status, orderBy, from, to }: StateChainFilter,
   cursorCondition?: { sql: string; params: unknown[]; paramTypes: DataType[] },
 ): { sql: string; params: unknown[]; paramTypes: DataType[] } => {
-  const column = orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+  const column = chainOrderColumns[orderBy];
   const conditions: string[] = ["head_job.chain_index = 0"];
   const params: unknown[] = [];
   const paramTypes: DataType[] = [];
@@ -389,6 +403,7 @@ const mapDbHeadToStateChain = (head: DbJob): StateChainInfo => ({
   status: head.chain_status as StateChainStatus,
   deduplicationKey: head.chain_deduplication_key,
   createdAt: sqliteDate(head.created_at),
+  dueSince: sqliteDate(head.chain_due_since ?? head.created_at),
   completedAt: head.chain_completed_at ? sqliteDate(head.chain_completed_at) : null,
   traceContext: head.chain_trace_context,
   blocking: head.blocking === 1,
@@ -400,6 +415,7 @@ const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo
   status: row.c_status as StateChainStatus,
   deduplicationKey: row.c_deduplication_key,
   createdAt: sqliteDate(row.c_created_at!),
+  dueSince: sqliteDate(row.c_due_since ?? row.c_created_at!),
   completedAt: row.c_completed_at ? sqliteDate(row.c_completed_at) : null,
   traceContext: row.c_trace_context,
   blocking: row.c_blocking === 1,
@@ -937,7 +953,7 @@ WITH input_data AS (
     json_extract(je.value, '$.trace_context')           AS trace_context
   FROM json_each(?) AS je
 )
-INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_trace_context, trace_context)
+INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
 SELECT
   d.new_id,
   d.type_name,
@@ -947,6 +963,17 @@ SELECT
   d.input,
   d.chain_deduplication_key,
   d.priority,
+  MAX(
+    COALESCE(
+      d.scheduled_at_input,
+      CASE WHEN d.schedule_after_ms_input IS NOT NULL
+        THEN datetime('now', 'subsec', '+' || (d.schedule_after_ms_input / 1000.0) || ' seconds')
+        ELSE NULL
+      END,
+      datetime('now', 'subsec')
+    ),
+    datetime('now', 'subsec')
+  ),
   MAX(
     COALESCE(
       d.scheduled_at_input,
@@ -1059,6 +1086,31 @@ RETURNING *
             [payload],
           ),
         );
+
+        const insertedIds = new Set(insertedRows.map((row) => row.id));
+        const scheduledIds = jobs
+          .filter((job) => job.schedule !== undefined && insertedIds.has(job.id))
+          .map((job) => job.id as string);
+        if (scheduledIds.length > 0) {
+          yield* step(
+            execute(
+              txCtx,
+              prepared(
+                "moveContinuedChainsDueSince",
+                `
+UPDATE {{table_prefix}}job
+SET chain_due_since = c.scheduled_at
+FROM {{table_prefix}}job AS c
+WHERE c.id IN (SELECT value FROM json_each(?))
+  AND {{table_prefix}}job.id = c.chain_id
+  AND ${FENCE_GUARD}
+`,
+                { params: [t.string()], columns: {} },
+              ),
+              [JSON.stringify(scheduledIds)],
+            ),
+          );
+        }
 
         const completedRows = yield* step(
           execute(
@@ -1240,6 +1292,13 @@ SET status = CASE WHEN {{table_prefix}}job.status = 'running' THEN 'pending' ELS
   consecutive_failures = CASE WHEN {{table_prefix}}job.status = 'running' AND d.error IS NOT NULL THEN {{table_prefix}}job.consecutive_failures + 1 ELSE 0 END,
   last_attempt_error = CASE WHEN {{table_prefix}}job.status = 'running' THEN d.error ELSE last_attempt_error END,
   last_reschedule_reason = CASE WHEN {{table_prefix}}job.status = 'running' AND d.error IS NOT NULL THEN NULL ELSE d.reason END,
+  chain_due_since = CASE WHEN {{table_prefix}}job.id = {{table_prefix}}job.chain_id AND NOT ({{table_prefix}}job.status = 'running' AND d.error IS NOT NULL)
+    THEN MAX(
+      COALESCE(d.at,
+        CASE WHEN d.after_ms IS NOT NULL THEN datetime('now', 'subsec', '+' || (d.after_ms / 1000.0) || ' seconds') ELSE NULL END,
+        datetime('now', 'subsec')),
+      datetime('now', 'subsec'))
+    ELSE {{table_prefix}}job.chain_due_since END,
   attempt_at = NULL,
   attempt_by = NULL,
   attempt_token = NULL
@@ -1258,10 +1317,46 @@ RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}
             [payload],
           ),
         );
+        const dueIds = rows
+          .filter((row) => row.consecutive_failures === 0 && row.id !== row.chain_id)
+          .map((row) => row.id);
+        const movedHeads =
+          dueIds.length === 0
+            ? []
+            : yield* step(
+                execute(
+                  txCtx,
+                  prepared(
+                    "moveRescheduledChainsDueSince",
+                    `
+UPDATE {{table_prefix}}job
+SET chain_due_since = j.scheduled_at
+FROM {{table_prefix}}job AS j
+WHERE j.id IN (SELECT value FROM json_each(?))
+  AND {{table_prefix}}job.id = j.chain_id
+  AND ${FENCE_GUARD}
+RETURNING {{table_prefix}}job.id, {{table_prefix}}job.chain_due_since
+`,
+                    {
+                      params: [t.string()],
+                      columns: { id: t.string(), chain_due_since: t["string?"]() },
+                    },
+                  ),
+                  [JSON.stringify(dueIds)],
+                ),
+              );
+        const movedDueSinceByChainId = new Map(
+          movedHeads.map((head) => [head.id, head.chain_due_since]),
+        );
         const rowById = new Map(rows.map((row) => [row.id, row]));
         return jobs.map((job) => {
           const row = rowById.get(job.jobId);
-          return row ? mapDbJobRowToStateJob(row) : undefined;
+          return row
+            ? mapDbJobRowToStateJob({
+                ...row,
+                c_due_since: movedDueSinceByChainId.get(row.chain_id) ?? row.c_due_since,
+              })
+            : undefined;
         });
       }),
     ),
@@ -2062,7 +2157,7 @@ SELECT type_name FROM types WHERE type_name IS NOT NULL
 
     listChains: pick(
       syncAsync(function* ({ txCtx, orderDirection, page, ...filter }) {
-        const orderColumn = filter.orderBy === "completedAt" ? "chain_completed_at" : "created_at";
+        const orderColumn = chainOrderColumns[filter.orderBy];
         const cursor = page.cursor
           ? decodeTimestampWithIdCursor(page.cursor, filter.orderBy)
           : null;
