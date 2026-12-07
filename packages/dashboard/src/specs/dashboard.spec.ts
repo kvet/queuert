@@ -130,7 +130,7 @@ describe("createDashboard mounting", () => {
 });
 
 describe.each(["sync", "async"] as const)("createDashboard over a %s state adapter", (mode) => {
-  it("reads, reschedules and deletes chains", async () => {
+  it("reads, reschedules, sets the priority of and deletes chains", async () => {
     const stateAdapter = createInProcessStateAdapter({ mode });
     const client = createClient({
       stateAdapter,
@@ -172,6 +172,9 @@ describe.each(["sync", "async"] as const)("createDashboard over a %s state adapt
     expect((await client.getJob({ id: blocker.id }))!.scheduledAt.getTime()).toBeLessThanOrEqual(
       Date.now(),
     );
+
+    expect((await call("setChainPriority", { id: blocker.id, priority: 3 })).status).toBe(200);
+    expect((await client.getChain({ id: blocker.id }))!.priority).toBe(3);
 
     const refused = await parseBody(await call("deleteChain", { id: blocker.id }));
     expect(await refused.deleted).toEqual({ outcome: "blocked" });

@@ -71,6 +71,7 @@ import {
   registerTxEffects,
   registerTxEffectsAfterError,
 } from "../tx-effects/tx-effects.ts";
+import { type Helpers, createHelpers, registerHelpers } from "./helpers.ts";
 import {
   jobOutcomeKeys,
   parseJobOutcome,
@@ -78,9 +79,6 @@ import {
   runCreateChains,
   runDeleteChains,
 } from "./implementation.ts";
-import { type Helpers, createHelpers, runInMode } from "./setup-helpers.ts";
-
-export const helpersSymbol: unique symbol = Symbol("queuert.helpers");
 
 type LockableReadTxContext<TStateAdapter extends StateAdapter<any, any, any, Mode>> =
   | ({ lock?: undefined } & Partial<GetStateAdapterTxContext<TStateAdapter>>)
@@ -204,8 +202,6 @@ export type Client<
   TWorkerId = GetStateAdapterWorkerId<TStateAdapter>,
   TMode extends Mode = ModeOf<TStateAdapter>,
 > = {
-  readonly [helpersSymbol]: Helpers;
-
   // `awaitChain` leads on purpose: TypeScript compares members in declaration order
   // when it measures `Client`'s variance (once per program, on the first inference
   // or assignment between two `Client` instantiations), and this member settles the
@@ -854,14 +850,11 @@ export const createClient = <
   const reportedDescriptionFailures = new Set<string>();
 
   const client: Client<TJobTypeDefinitions, TStateAdapter> = {
-    [helpersSymbol]: helpers,
-
     createChain: <TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions>>(
       options: NewChain<TJobId, TJobTypeDefinitions, TChainTypeName> &
         GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { input, id, typeName, deduplication, priority, schedule, blockers, ...rest } =
             options;
@@ -885,8 +878,7 @@ export const createClient = <
         items: TChains;
       } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { items, ...rest } = options;
           const txCtx = requireTxCtx(helpers.stateAdapter, rest, "createChains");
@@ -906,8 +898,7 @@ export const createClient = <
         id: TJobId;
       } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { id, ...rest } = options;
           const deleted = yield* step(
@@ -928,8 +919,7 @@ export const createClient = <
         ids: TJobId[];
       } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { ids, ...rest } = options;
           const txCtx = requireTxCtx(helpers.stateAdapter, rest, "deleteChains");
@@ -956,8 +946,7 @@ export const createClient = <
         priority: ChainPriority;
       } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { id, typeName, priority, ...rest } = options;
           try {
@@ -982,8 +971,7 @@ export const createClient = <
         items: { id: TJobId; typeName?: TChainTypeName; priority: ChainPriority }[];
       } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             items,
@@ -1041,8 +1029,7 @@ export const createClient = <
       > &
         GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { job, output, continueWith, reschedule, reason, fail, ...txCtxFields } =
             options as { job: JobRef<TJobId, TJobTypeName> } & AnyJobOutcomeFields;
@@ -1074,8 +1061,7 @@ export const createClient = <
     >(
       options: { items: TItems } & GetStateAdapterTxContext<TStateAdapter>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { items, ...rest } = options;
           const txCtx = requireTxCtx(helpers.stateAdapter, rest, "applyJobOutcomes");
@@ -1329,8 +1315,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { id, typeName, ...rest } = options;
           try {
@@ -1358,8 +1343,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { ids, typeName, lock, ...rest } = options;
 
@@ -1415,8 +1399,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { id, typeName, ...rest } = options;
           try {
@@ -1443,8 +1426,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { ids, typeName, lock, ...rest } = options;
 
@@ -1498,8 +1480,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { chainId, chainTypeName, ...rest } = options;
           try {
@@ -1527,8 +1508,7 @@ export const createClient = <
         lock?: "exclusive";
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { chainIds, chainTypeName, lock, ...rest } = options;
 
@@ -1585,8 +1565,7 @@ export const createClient = <
       id,
       ...rest
     }: { id: TWorkerId } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const [worker] = yield* step(
             client.getWorkers<TJobTypeName>({
@@ -1604,8 +1583,7 @@ export const createClient = <
       ids,
       ...rest
     }: { ids: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           if (ids.length === 0) {
             return [] as (Worker<TWorkerId, TJobTypeName> | undefined)[];
@@ -1630,8 +1608,7 @@ export const createClient = <
     >(
       options?: Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const txCtx = options ? normalizeTxCtx(options as Record<string, unknown>) : undefined;
           const names = yield* step(helpers.stateAdapter.getChainTypeNames({ txCtx }));
@@ -1644,8 +1621,7 @@ export const createClient = <
     >(
       options?: Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const txCtx = options ? normalizeTxCtx(options as Record<string, unknown>) : undefined;
           const names = yield* step(helpers.stateAdapter.getJobTypeNames({ txCtx }));
@@ -1671,8 +1647,7 @@ export const createClient = <
     },
 
     countChains: ({ filters, ...rest }) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const stateFilters = filters.map(toStateChainFilter);
           if (stateFilters.length === 0) return [];
@@ -1686,8 +1661,7 @@ export const createClient = <
       ),
 
     countJobs: ({ filters, ...rest }) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const stateFilters = filters.map(toStateJobFilter);
           if (stateFilters.length === 0) return [];
@@ -1701,8 +1675,7 @@ export const createClient = <
       ),
 
     countWorkers: ({ filters, ...rest }) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           if (filters.length === 0) return [];
           return yield* step(
@@ -1712,8 +1685,7 @@ export const createClient = <
       ),
 
     countWorkerJobs: ({ filters, ...rest }) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           if (filters.length === 0) return [];
           return yield* step(
@@ -1732,8 +1704,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             typeName,
@@ -1785,8 +1756,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             typeName,
@@ -1835,8 +1805,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             chainId,
@@ -1900,8 +1869,7 @@ export const createClient = <
         typeName?: TJobTypeName;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { jobId, typeName, ...rest } = options;
           const txCtx = normalizeTxCtx(rest);
@@ -1950,8 +1918,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             chainId,
@@ -2005,8 +1972,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const {
             typeName,
@@ -2045,8 +2011,7 @@ export const createClient = <
         limit?: number;
       } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
     ) =>
-      runInMode(
-        helpers,
+      helpers.runInMode(
         syncAsync(function* () {
           const { workerId, orderDirection = "asc", cursor, limit = 50, ...rest } = options;
           const stateJobPage = yield* step(
@@ -2072,5 +2037,6 @@ export const createClient = <
         }),
       ),
   };
+  registerHelpers(client, helpers);
   return client;
 };

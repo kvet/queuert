@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { createHelpers } from "../client/setup-helpers.ts";
+import { createHelpers } from "../client/helpers.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { createInProcessNotifyAdapter } from "../notify-adapter.in-process/notify-adapter.in-process.ts";
 import { requireTxHooks } from "../state-adapter.in-process/in-process-state.ts";

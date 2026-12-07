@@ -1,6 +1,6 @@
 import { createLatch } from "@queuert/helpers/latch";
 
-import type { Helpers } from "../client/setup-helpers.ts";
+import type { Helpers } from "../client/helpers.ts";
 import type { StateJob } from "../state-adapter/state-adapter.ts";
 
 export type AttemptOwnership = {

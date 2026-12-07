@@ -8,7 +8,7 @@ import {
   type HealthDefinitions,
   type Page,
 } from "queuert";
-import { helpersSymbol } from "queuert/internal";
+import { getHelpers } from "queuert/internal";
 import * as v from "valibot";
 
 import type { UnknownChain, UnknownJob } from "../../shared/types.ts";
@@ -204,9 +204,9 @@ export const listBlockedJobs: ServerFn<
   });
 
 const deleteChainInTransaction = syncAsync(function* (
+  txCtx: object,
   client: Client<any, any>,
   chainId: string,
-  txCtx: object,
 ) {
   return yield* step(client.deleteChains({ ...txCtx, ids: [chainId] }));
 });
@@ -215,13 +215,11 @@ const deleteChainNow = async (
   client: Client<any, any>,
   chainId: string,
 ): Promise<DeleteChainOutcome> => {
-  const helpers = client[helpersSymbol];
   try {
-    // oxlint-disable-next-line typescript/promise-function-async -- runs in the client's mode: a sync state adapter rejects an async callback
-    const deleted = await helpers.stateAdapter.withTransaction((txCtx) =>
-      helpers.sync
-        ? deleteChainInTransaction.sync(client, chainId, txCtx)
-        : deleteChainInTransaction.async(client, chainId, txCtx),
+    const deleted = await getHelpers(client).runInTransaction(
+      deleteChainInTransaction,
+      client,
+      chainId,
     );
     return { outcome: "deleted", count: deleted.length };
   } catch (err) {
@@ -240,10 +238,10 @@ export const deleteChain: ServerFn<{ id: string }, { deleted: Promise<DeleteChai
     });
 
 const setChainPriorityInTransaction = syncAsync(function* (
+  txCtx: object,
   client: Client<any, any>,
   chainId: string,
   priority: number,
-  txCtx: object,
 ) {
   return yield* step(client.setChainPriority({ ...txCtx, id: chainId, priority }));
 });
@@ -257,13 +255,12 @@ export const setChainPriority: ServerFn<{ id: string; priority: number }, Unknow
       }),
     )
     .handler(async ({ data, client, healthDefinitions }) => {
-      const helpers = client[helpersSymbol];
       try {
-        // oxlint-disable-next-line typescript/promise-function-async -- runs in the client's mode: a sync state adapter rejects an async callback
-        const chain = await helpers.stateAdapter.withTransaction((txCtx) =>
-          helpers.sync
-            ? setChainPriorityInTransaction.sync(client, data.id, data.priority, txCtx)
-            : setChainPriorityInTransaction.async(client, data.id, data.priority, txCtx),
+        const chain = await getHelpers(client).runInTransaction(
+          setChainPriorityInTransaction,
+          client,
+          data.id,
+          data.priority,
         );
         return withChainHealth(healthDefinitions, chain);
       } catch (err) {

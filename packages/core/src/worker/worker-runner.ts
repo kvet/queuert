@@ -8,7 +8,8 @@ import type {
   AttemptMiddleware,
   IsAttemptMiddlewareSubsequence,
 } from "../attempt-middleware/attempt-middleware.ts";
-import { type Client, helpersSymbol } from "../client/client.ts";
+import type { Client } from "../client/client.ts";
+import { getHelpers } from "../client/helpers.ts";
 import {
   type BackoffConfig,
   backoffConfigViolations,
@@ -295,7 +296,7 @@ export const createWorkerRunner = <
       `createWorkerRunner: invalid configuration:\n${configViolations.map((v) => `  - ${v}`).join("\n")}`,
     );
   }
-  const helpers = client[helpersSymbol];
+  const helpers = getHelpers(client);
   const workerId = resolveWorkerId(helpers.stateAdapter.config, workerIdOption);
 
   const started = createResettableLatch(

@@ -11,6 +11,7 @@ import {
   type AnyAttemptMiddleware,
   runHandlerMiddlewareChain,
 } from "../attempt-middleware/attempt-middleware.ts";
+import type { Helpers } from "../client/helpers.ts";
 import {
   type OutcomeJob,
   batchJobOutcomeKeys,
@@ -18,7 +19,6 @@ import {
   parseJobOutcome,
   runApplyJobOutcomes,
 } from "../client/implementation.ts";
-import { type Helpers, runInMode } from "../client/setup-helpers.ts";
 import { type BackoffConfig, calculateBackoffMs } from "../entities/backoff.ts";
 import { mapStateChainToChain } from "../entities/chain.ts";
 import { type AnyJob, mapStateJobToJob } from "../entities/job.ts";
@@ -291,10 +291,10 @@ const createAttemptWrites = (
   });
 
   return {
-    applyJobOutcomes: (options) => runInMode(helpers, applyJobOutcomes, options),
-    applyJobOutcome: (options) => runInMode(helpers, applyJobOutcome, options),
-    fenceJobs: (options) => runInMode(helpers, fenceJobs, options),
-    fenceJob: (options) => runInMode(helpers, fenceJob, options),
+    applyJobOutcomes: (options) => helpers.runInMode(applyJobOutcomes, options),
+    applyJobOutcome: (options) => helpers.runInMode(applyJobOutcome, options),
+    fenceJobs: (options) => helpers.runInMode(fenceJobs, options),
+    fenceJob: (options) => helpers.runInMode(fenceJob, options),
     close: () => {
       closed.trip();
     },

@@ -1,4 +1,4 @@
-import type { MaybePromise, SyncAsync, ModeResult, Mode } from "@queuert/sync-async";
+import type { SyncAsync, ModeResult, Mode } from "@queuert/sync-async";
 
 import type { JobTypes } from "../job-types/job-types.ts";
 import { wrapJobTypesWithLogging } from "../job-types/job-types.wrapper.logging.ts";
@@ -18,11 +18,6 @@ import type { StateAdapter, BaseTxContext } from "../state-adapter/state-adapter
 import { wrapStateAdapterWithLogging } from "../state-adapter/state-adapter.wrapper.logging.ts";
 import type { TxEffectsByTransaction } from "../tx-effects/tx-effects.ts";
 
-/**
- * A state adapter of either mode, seen through the operations both modes share.
- *
- * @typeParam TMode - The mode of the state adapter, when the caller knows it
- */
 export type Helpers<TMode extends Mode = Mode> = {
   sync: TMode extends "sync" ? true : false;
   stateAdapter: StateAdapter<any, any, any, Mode>;
@@ -30,23 +25,15 @@ export type Helpers<TMode extends Mode = Mode> = {
   observabilityHelper: ObservabilityHelper;
   jobTypes: JobTypes;
   txEffects: TxEffectsByTransaction;
+  runInMode: <TArgs extends unknown[], TResult>(
+    fn: SyncAsync<TArgs, TResult>,
+    ...args: TArgs
+  ) => ModeResult<TMode, TResult>;
+  runInTransaction: <TArgs extends unknown[], TResult>(
+    fn: SyncAsync<[BaseTxContext, ...TArgs], TResult>,
+    ...args: TArgs
+  ) => ModeResult<TMode, TResult>;
 };
-
-export const runInMode = <TMode extends Mode, TArgs extends unknown[], TResult>(
-  helpers: Helpers<TMode>,
-  fn: SyncAsync<TArgs, TResult>,
-  ...args: TArgs
-): ModeResult<TMode, TResult> =>
-  (helpers.sync ? fn.sync(...args) : fn.async(...args)) as ModeResult<TMode, TResult>;
-
-export const withHelpersTransaction = <TArgs extends unknown[], TResult>(
-  helpers: Helpers,
-  fn: SyncAsync<[BaseTxContext, ...TArgs], TResult>,
-  ...args: TArgs
-): MaybePromise<TResult> =>
-  helpers.stateAdapter.withTransaction((txCtx: BaseTxContext) =>
-    runInMode(helpers, fn, txCtx, ...args),
-  );
 
 export const createHelpers = ({
   stateAdapter: stateAdapterOption,
@@ -78,6 +65,8 @@ export const createHelpers = ({
     stateAdapter: stateAdapterOption,
     observabilityHelper,
   });
+  const runInMode: Helpers["runInMode"] = (fn, ...args) =>
+    sync ? fn.sync(...args) : fn.async(...args);
   return {
     sync,
     stateAdapter,
@@ -94,5 +83,22 @@ export const createHelpers = ({
       observabilityHelper,
     }),
     txEffects: new WeakMap(),
+    runInMode,
+    runInTransaction: (fn, ...args) =>
+      stateAdapter.withTransaction((txCtx: BaseTxContext) => runInMode(fn, txCtx, ...args)),
   };
+};
+
+const helpersByClient = new WeakMap<object, Helpers>();
+
+export const registerHelpers = (client: object, helpers: Helpers): void => {
+  helpersByClient.set(client, helpers);
+};
+
+export const getHelpers = (client: object): Helpers => {
+  const helpers = helpersByClient.get(client);
+  if (helpers === undefined) {
+    throw new Error("Expected a client returned by createClient, not a copy or a wrapper");
+  }
+  return helpers;
 };

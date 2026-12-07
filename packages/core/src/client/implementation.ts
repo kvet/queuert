@@ -40,7 +40,7 @@ import {
   registerTxEffects,
   registerTxEffectsAfterError,
 } from "../tx-effects/tx-effects.ts";
-import type { Helpers } from "./setup-helpers.ts";
+import type { Helpers } from "./helpers.ts";
 
 type BlockerSpan = { blockerChain: StateChain; blockerSpan: BlockerSpanHandle | undefined };
 

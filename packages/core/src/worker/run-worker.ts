@@ -7,7 +7,7 @@ import { step, syncAsync } from "@queuert/sync-async";
 import type { AnyAttemptMiddleware } from "../attempt-middleware/attempt-middleware.ts";
 import { runAttempt } from "../attempt/attempt-handler.ts";
 import type { AnyAttemptHandler } from "../attempt/attempt-handler.types.ts";
-import { type Helpers, withHelpersTransaction } from "../client/setup-helpers.ts";
+import type { Helpers } from "../client/helpers.ts";
 import { type BackoffConfig, calculateBackoffMs } from "../entities/backoff.ts";
 import {
   JobAttemptReclaimedError,
@@ -219,8 +219,7 @@ const registerWorker = async (
   },
 ): Promise<{ workerToken: string; reclaimedJobs: ReclaimedJob[] }> => {
   const { stateAdapter } = helpers;
-  return withHelpersTransaction(
-    helpers,
+  return helpers.runInTransaction(
     syncAsync(function* (txCtx: BaseTxContext) {
       const existing = yield* lockWorker.steps(helpers, { txCtx, workerId });
       if (existing !== undefined && !existing.expired && existing.token !== previousWorkerToken) {
@@ -267,8 +266,7 @@ const reclaimExpiredWorker = async (
   });
   if (candidates.length === 0) return false;
   const candidate = candidates[Math.floor(Math.random() * candidates.length)];
-  return withHelpersTransaction(
-    helpers,
+  return helpers.runInTransaction(
     syncAsync(function* (txCtx: BaseTxContext) {
       const worker = yield* lockWorker.steps(helpers, { txCtx, workerId: candidate.id });
       if (worker === undefined || !worker.expired) return false;
@@ -301,8 +299,7 @@ const stopOwnWorker = async (
   },
 ): Promise<boolean> => {
   const { stateAdapter } = helpers;
-  return withHelpersTransaction(
-    helpers,
+  return helpers.runInTransaction(
     syncAsync(function* (txCtx: BaseTxContext) {
       if ((yield* step(stateAdapter.stopWorker({ txCtx, workerId, workerToken }))) === undefined)
         return false;
@@ -441,8 +438,7 @@ export const runWorker = async ({
   };
 
   const reclaimFinishedJobs = async () => {
-    const ownsWorker = await withHelpersTransaction(
-      helpers,
+    const ownsWorker = await helpers.runInTransaction(
       syncAsync(function* (txCtx: BaseTxContext) {
         if ((yield* lockWorker.steps(helpers, { txCtx, workerId }))?.token !== workerToken)
           return false;

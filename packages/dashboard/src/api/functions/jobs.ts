@@ -2,7 +2,7 @@ import { RpcError } from "@queuert/rpc";
 import type { ServerFn } from "@queuert/rpc/server";
 import { step, syncAsync } from "@queuert/sync-async";
 import type { Client, Page } from "queuert";
-import { helpersSymbol } from "queuert/internal";
+import { getHelpers } from "queuert/internal";
 import * as v from "valibot";
 
 import type { UnknownChain, UnknownJob } from "../../shared/types.ts";
@@ -202,9 +202,9 @@ export const getJobDetail: ServerFn<
   });
 
 const rescheduleLockedJob = syncAsync(function* (
+  txCtx: object,
   client: Client<any, any>,
   jobId: string,
-  txCtx: object,
 ) {
   const job = yield* step(client.getJob({ ...txCtx, id: jobId, lock: "exclusive" }));
   if (job === undefined) throw jobNotFound();
@@ -217,14 +217,8 @@ const rescheduleLockedJob = syncAsync(function* (
 export const rescheduleJob: ServerFn<{ id: string }, UnknownJob> = createServerFn()
   .inputValidator(v.strictObject({ id }))
   .handler(async ({ data, client, healthDefinitions }) => {
-    const helpers = client[helpersSymbol];
     try {
-      // oxlint-disable-next-line typescript/promise-function-async -- runs in the client's mode: a sync state adapter rejects an async callback
-      const job = await helpers.stateAdapter.withTransaction((txCtx) =>
-        helpers.sync
-          ? rescheduleLockedJob.sync(client, data.id, txCtx)
-          : rescheduleLockedJob.async(client, data.id, txCtx),
-      );
+      const job = await getHelpers(client).runInTransaction(rescheduleLockedJob, client, data.id);
       return withJobHealth(healthDefinitions, job);
     } catch (err) {
       if (err instanceof RpcError) throw err;

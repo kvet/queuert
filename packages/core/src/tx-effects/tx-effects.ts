@@ -1,6 +1,6 @@
 import { type MaybePromise, all, step, syncAsync } from "@queuert/sync-async";
 
-import { type Helpers, runInMode } from "../client/setup-helpers.ts";
+import type { Helpers } from "../client/helpers.ts";
 import type { BaseTxContext } from "../state-adapter/state-adapter.ts";
 
 type TxNotifications = {
@@ -111,7 +111,7 @@ const wakeAfterRollback = syncAsync(function* (
   if (lockedPendingJobs.length === 0) return;
   helpers.stateAdapter.onTransactionCommit(txCtx, state.commit);
   helpers.stateAdapter.onTransactionRollback(txCtx, () =>
-    runInMode(helpers, wakeAfterRollback, helpers, txCtx, key, state, call),
+    helpers.runInMode(wakeAfterRollback, helpers, txCtx, key, state, call),
   );
   yield* step(
     helpers.notifyHelper.notifyJobsScheduled(lockedPendingJobs.map(({ typeName }) => typeName)),
@@ -143,7 +143,7 @@ const createTxState = (helpers: Helpers, key: object): TxState => {
   const state: TxState = {
     calls: new Set(),
     lockedPendingJobs: new Map(),
-    commit: () => runInMode(helpers, commitTransaction, helpers, key, state),
+    commit: () => helpers.runInMode(commitTransaction, helpers, key, state),
   };
   helpers.txEffects.set(key, state);
   return state;
@@ -157,7 +157,7 @@ const register = (helpers: Helpers, txCtx: BaseTxContext, key: object, call: TxC
   }
   helpers.stateAdapter.onTransactionCommit(txCtx, state.commit);
   helpers.stateAdapter.onTransactionRollback(txCtx, () =>
-    runInMode(helpers, rollBackCall, helpers, txCtx, key, state, call),
+    helpers.runInMode(rollBackCall, helpers, txCtx, key, state, call),
   );
 };
 

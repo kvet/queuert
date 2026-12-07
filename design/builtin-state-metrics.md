@@ -19,7 +19,7 @@ Policy (how often, which types) lives on the recurrence, and mechanics (where ga
 
 ### Export location
 
-`@queuert/otel` already peers on `@opentelemetry/api` and owns the `queuert.*` metric names, so the built-in lives there and `queuert` keeps no OpenTelemetry dependency. It is exported from the package's index: it needs nothing the package does not already peer on, since the user passes the `MeterProvider`, so a subpath would only add an import path to remember. It reads the client's state adapter through `helpersSymbol` from `queuert/internal`, to open the transaction that completes a run.
+`@queuert/otel` already peers on `@opentelemetry/api` and owns the `queuert.*` metric names, so the built-in lives there and `queuert` keeps no OpenTelemetry dependency. It is exported from the package's index: it needs nothing the package does not already peer on, since the user passes the `MeterProvider`, so a subpath would only add an import path to remember. It opens the transaction that completes a run through `getHelpers(client).runInTransaction` from `queuert/internal`.
 
 ### Job types
 

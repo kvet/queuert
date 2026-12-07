@@ -1,4 +1,4 @@
-export { helpersSymbol } from "./client/client.ts";
+export { getHelpers } from "./client/helpers.ts";
 export { retryConfigViolations, withRetry } from "./entities/retry.ts";
 export { resolveStateAdapterConfig } from "./state-adapter/adapter-config.ts";
 export {
