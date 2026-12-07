@@ -1,6 +1,6 @@
 # Built-in cleanup
 
-Ready-made cleanup as a slice plus two scheduling functions, so users delete completed chains without hand-writing the paginate-delete loop, and manage recurring cleanup schedules, including per-type retention, without touching recurrences directly.
+Ready-made cleanup as a slice, so users delete completed chains without hand-writing the paginate-delete loop. Its schedules are series of a recurring chain type, managed with the client's recurrence methods like any other series, including per-type retention.
 
 ## Problem
 
@@ -8,22 +8,18 @@ Every production deployment needs to delete completed chains, and the loop is id
 
 ## Solution
 
-Four exports, from `queuert`:
+Two exports, from `queuert`:
 
 1. **`createCleanupJobTypes()`**: the job type slice, mounted on the client via array merge.
-2. **`createCleanupProcessors({ client, batchSize?, attemptMiddleware? })`**: the processor slice, mounted on the worker runner via array merge. Policy-free: execution mechanics only.
-3. **`scheduleCleanup({ ...txCtx, client, name, typeNames?, retentionMs, intervalMs })`**: create or update a named, recurring cleanup schedule.
-4. **`unscheduleCleanup({ ...txCtx, client, name })`**: delete one schedule.
+2. **`createCleanupProcessors({ client, batchSize?, attemptMiddleware? })`**: the processor slice, mounted on the worker runner via array merge. Execution mechanics only.
 
-Policy (what to sweep, how long to keep, how often) lives on the **schedule**, addressed by `name`; mechanics (batch size, middleware) live on the **processor**. The job type name, its input type and its definitions are not exported: the functions absorb every place a user would have needed them.
-
-A schedule is a series of the built-in `__queuert/cleanup` recurrence ([chain-policies.md](chain-policies.md), "Recurrence"), keyed by `name`. Recurrences supply what a hand-written schedule would have to build: one occurrence at a time, the next one created by the completing transaction, and an upsert that writes nothing when unchanged.
+A schedule is a series of the recurring chain type `queuert/cleanup` ([chain-policies/recurrence.md](chain-policies/recurrence.md)), keyed by a name; this is slice 2 of [chain policies](chain-policies/README.md). Policy (what to sweep, how long to keep, how often) lives on the **series**, set with `client.setRecurrence`; mechanics (batch size, middleware) live on the **processor**. There are no cleanup-specific scheduling functions: `setRecurrence`, `deleteRecurrence`, `pauseRecurrence`, `resumeRecurrence`, `getRecurrence`, `listRecurrences` and `listRecurrenceOccurrences` manage cleanup as they manage any series, from code or the dashboard, including the history of its runs. Recurrences supply what a hand-written schedule would have to build: one occurrence at a time, the next one created by the completing transaction, and a `setRecurrence` that writes nothing when unchanged.
 
 ### Job types
 
-`createCleanupJobTypes()` is a `createJobTypes` registry of one entry type, `__queuert/cleanup`, with input `{ name, typeNames: string[] | null, retentionMs }` and output `null`. `createJobTypes` (not `defineJobTypes`) so the built-in supplies its own runtime validation and merges with both no-op and validated user registries. Its input encoder rejects an empty `name`, a `typeNames` that is not an array of strings, and a `retentionMs` that is not a non-negative integer, so `scheduleCleanup` throws `JobTypeValidationError` for them. The type has no continuation and takes no blockers.
+`createCleanupJobTypes()` is a `createJobTypes` registry of one entry type, `queuert/cleanup`, declared `recurrence: { key }` with the default `overlap: "skip"`, with input `{ typeNames: string[] | null, retentionMs }` and output `null`. `createJobTypes` (not `defineJobTypes`) so the built-in supplies its own runtime validation and merges with both no-op and validated user registries. Its input encoder rejects a `typeNames` that is not an array of strings and a `retentionMs` that is not a non-negative integer, so `setRecurrence` throws `JobTypeValidationError` for them. The type has no continuation and takes no blockers.
 
-The registry passes `describeJobType`, so `client.describeJobTypes()` and the dashboard show `__queuert/cleanup` like a validated user type: `entry: true`, an input JSON Schema with a non-empty string `name`, a `typeNames` that is `null` or an array of strings and a non-negative integer `retentionMs`, an output schema of `{ type: "null" }`, no continuation references and no blocker positions. The schema is written by hand next to the encoder, since the built-in has no schema library.
+The registry passes `describeJobType`, so `client.describeJobTypes()` and the dashboard show `queuert/cleanup` like a validated user type: `entry: true`, an input JSON Schema with a `typeNames` that is `null` or an array of strings and a non-negative integer `retentionMs`, an output schema of `{ type: "null" }`, no continuation references and no blocker positions. The schema is written by hand next to the encoder, since the built-in has no schema library.
 
 ### Processors
 
@@ -37,57 +33,39 @@ createCleanupProcessors({ client, batchSize?, attemptMiddleware? });
 
 No retention, interval or type names here: those are per schedule, not per worker.
 
-### Named schedules
+### Schedules
 
-`name` is required, with no default: it is the identity of a persisted schedule that `scheduleCleanup` upserts and `unscheduleCleanup` deletes by, so a silent default would let two unrelated call sites (an app boot, a library that also schedules cleanup) address the same schedule and clobber each other's config. Multiple names give multiple independent schedules, which is how per-type retention is expressed:
+A schedule is addressed by its series key, a name. The key is required, as for every keyed recurring type, so two unrelated call sites (an app boot, a library that also schedules cleanup) never share a schedule by accident. Several names give independent schedules, which is how per-type retention is expressed:
 
 ```ts
-await scheduleCleanup({
+await client.setRecurrence({
   ...txCtx,
-  client,
-  name: "emails",
-  typeNames: ["send-welcome-email"],
-  retentionMs: DAY,
-  intervalMs: HOUR,
+  typeName: "queuert/cleanup",
+  key: "emails",
+  schedule: { everyMs: HOUR },
+  input: { typeNames: ["send-welcome-email"], retentionMs: DAY },
 });
-await scheduleCleanup({
+await client.setRecurrence({
   ...txCtx,
-  client,
-  name: "invoices",
-  typeNames: ["render-invoice-pdf"],
-  retentionMs: 30 * DAY,
-  intervalMs: 6 * HOUR,
+  typeName: "queuert/cleanup",
+  key: "invoices",
+  schedule: { cron: "0 3 * * *", timeZone: "Europe/Berlin" },
+  input: { typeNames: ["render-invoice-pdf"], retentionMs: 30 * DAY },
 });
 ```
 
-`typeNames` is typed `readonly JobTypeEntryNames<TJobTypeDefinitions>[]`, inferred from the client, so it autocompletes to the client's own entry types and rejects anything else at compile time, with no runtime registry introspection. Omitting it sweeps every chain type present in the data (`client.getChainTypeNames()`), including the completed occurrences of `__queuert/cleanup` and the types no longer in the registry.
+`typeNames` is `string[]`: the built-in type can't know the client's chain types, and cleanup also sweeps types no longer in the registry, so a name that matches no chains deletes nothing. `null` sweeps every chain type present in the data (`client.getChainTypeNames()`), including the completed occurrences of `queuert/cleanup` and the types no longer in the registry.
 
-### `scheduleCleanup` and `unscheduleCleanup`
+`setRecurrence` runs at every application boot, and an unchanged schedule writes nothing, so a service redeploying faster than its interval never pushes the next run out. A changed retention or type list updates the unstarted occurrence's input; a changed schedule moves it; an occurrence already running finishes with the input it started with. `deleteRecurrence` deletes the series and its unstarted occurrence; an occurrence already running finishes, and its completion finds no series to refill. Rescheduling its unstarted occurrence to now runs a schedule now, as the dashboard's run-now does, and `pauseRecurrence` stops it without losing its settings.
 
-```ts
-cleanupRecurrence.key(name).upsert({
-  ...txCtx,
-  client,
-  typeName: "__queuert/cleanup",
-  input: { name, typeNames: typeNames ?? null, retentionMs },
-  rule: { everyMs: intervalMs },
-});
-```
+### Sweeping idempotency keys
 
-`scheduleCleanup` is the recurrence key's `upsert`, and returns its `{ changed }`. It runs at every application boot, and an unchanged schedule writes nothing, so a service redeploying faster than `intervalMs` never pushes the next run out. A changed retention or type list updates the unstarted occurrence's input; a changed interval moves it to the new rule's next due time; an occurrence already running finishes with the input it started with. Concurrent boots serialize on the series' record. An invalid `intervalMs` throws `InvalidRecurrenceRuleError` from the rule check.
-
-`unscheduleCleanup` is the recurrence key's `delete`, and returns whether the schedule existed. It deletes the series and its unstarted occurrence. An occurrence already running finishes, and its completion finds no series to refill, so nothing follows it.
-
-Both return in the client's mode, and both need the transaction context, as the recurrence operations do.
-
-### Sweeping policy state
-
-`createCleanupProcessors({ client, policies })` takes the idempotency and pacing policies whose expired state each run deletes after the chains, in batches of `batchSize`, each in its own transaction, through the kind's `sweep` on its policy state adapter. Reads treat expired state as absent, so the sweep only keeps storage bounded; a policy left out keeps its expired state stored.
+After the chains, each run deletes the expired keys of every idempotency policy the client knows ([chain-policies/idempotency.md](chain-policies/idempotency.md)), in batches of `batchSize`, each in its own transaction, through the idempotency state adapter's sweep. Reads treat expired keys as absent, so the sweep only keeps storage bounded. A key whose chain this run deleted reads as `"seen"` until it expires. The sweep runs in every schedule, whatever its `typeNames`: keys belong to policies, not chain types.
 
 ### The handler
 
 ```ts
-"__queuert/cleanup": {
+"queuert/cleanup": {
   attemptHandler: async ({ job, applyJobOutcome, fenceJob }) => {
     const cutoff = new Date(job.attemptAt.getTime() - job.input.retentionMs);
     const typeNames = job.input.typeNames ?? (await client.getChainTypeNames());
@@ -130,7 +108,6 @@ import {
   createCleanupProcessors,
   createClient,
   createWorkerRunner,
-  scheduleCleanup,
 } from "queuert";
 
 const client = createClient({
@@ -141,41 +118,42 @@ const client = createClient({
 
 const workerRunner = createWorkerRunner({
   client,
-  processors: [createCleanupProcessors({ client, policies: [webhookOnce] }), myProcessors],
+  processors: [createCleanupProcessors({ client }), myProcessors],
 });
 
 await sql.begin(async (txSql) =>
-  scheduleCleanup({
+  client.setRecurrence({
     sql: txSql,
-    client,
-    name: "main",
-    retentionMs: 7 * DAY,
-    intervalMs: HOUR,
+    typeName: "queuert/cleanup",
+    key: "main",
+    schedule: { everyMs: HOUR },
+    input: { typeNames: null, retentionMs: 7 * DAY },
   }),
 );
 ```
 
-Array merge for the slices, one transaction for the schedule. Rolling deploys compose: deploy N+1 calls `scheduleCleanup({ name: "b" })` and `unscheduleCleanup({ name: "a" })`.
+Array merge for the slices, one transaction for the schedule. Rolling deploys compose: deploy N+1 sets the series `"b"` and deletes `"a"`.
 
 ### Export location
 
-The four functions are exported from the `queuert` index. Cleanup has no dependency of its own, so a subpath would only add an import path to remember.
+The two functions are exported from the `queuert` index. Cleanup has no dependency of its own, so a subpath would only add an import path to remember.
 
 ## Dependencies
 
-Requires recurrences from [chain-policies.md](chain-policies.md).
+Requires [recurrence](chain-policies/recurrence.md). The idempotency sweep is added with [idempotency](chain-policies/idempotency.md), which lands after cleanup.
 
 ## Docs
 
-The cleanup guide mounts the slices, schedules and unschedules cleanup, shows per-type retention via names, describes how a run deletes, and points to writing your own job for archival, metrics or alerting.
+The cleanup guide mounts the slices, manages its schedules with the recurrence methods, shows per-type retention via keys, describes how a run deletes, and points to writing your own job for archival, metrics or alerting.
 
 ## Tests
 
 The cases are in the end-to-end `chainPolicies` group, so every state adapter runs them in both modes; type checks are in `cleanup/cleanup.types.spec.ts`.
 
+- Expired idempotency keys of every policy are deleted across batches, and unexpired ones kept.
 - Completed chains of the schedule's type names older than retention are deleted across batches; chains of other types, blocker chains, running chains and younger chains are kept; the series is refilled with a new occurrence carrying the same input.
-- Several names run independent schedules; a schedule without type names sweeps every chain type, including earlier cleanup occurrences, but never its own running chain; the slice's middleware runs around each run.
-- `scheduleCleanup` writes nothing when unchanged, updates the unstarted occurrence when changed, throws `JobTypeValidationError` for an empty name or a negative retention and `InvalidRecurrenceRuleError` for a non-positive interval; `unscheduleCleanup` deletes the series and its unstarted occurrence and reports whether it existed; a non-positive `batchSize` throws `TypeError`.
-- Unscheduling while a run executes lets the run complete, with no next occurrence.
-- `client.describeJobTypes()` lists `__queuert/cleanup` as described, with the input schema above; a value the encoder rejects also fails the schema.
-- Omitting `name`, `typeNames` outside the client's entry types, and a client without `createCleanupJobTypes()` are type errors; the schedule functions return in the client's mode.
+- Several keys run independent schedules; a schedule without type names sweeps every chain type, including earlier cleanup occurrences, but never its own running chain; the slice's middleware runs around each run.
+- `setRecurrence` throws `JobTypeValidationError` for a negative retention or a `typeNames` that is not an array of strings; a non-positive `batchSize` throws `TypeError`. The recurrence semantics themselves are tested in the recurrence slice.
+- Deleting the series while a run executes lets the run complete, with no next occurrence.
+- `client.describeJobTypes()` lists `queuert/cleanup` as described, with the input schema above; a value the encoder rejects also fails the schema.
+- A `queuert/cleanup` series without a key, and a client without `createCleanupJobTypes()`, are type errors.

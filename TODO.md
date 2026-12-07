@@ -1,13 +1,16 @@
 # Short term
 
-- [EPIC] Chain policies on core primitives. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-policies.md`.
-  - [TASK] Chain key: `chain_deduplication_key` becomes `chain_key` under a partial unique index per type among running chains; `key` on create, `getChain` by key returns the running chain, `listChains` by key pages its history; `deduplication` removed
-  - [TASK] Gates, markers and the hook pass with no kind; measure the no-policy path against the previous commit
-  - [TASK] Recurrence and `StateRecurrencePolicyAdapter`; built-in cleanup and state metrics on it (`design/builtin-cleanup.md`, `design/builtin-state-metrics.md`)
-  - [TASK] Idempotency (throttle folded in), debounce and rerun, each with its policy state adapter
-  - [TASK] Concurrency and pacing, acting when attempts start; a reschedule into the future releases a held permit; `ConcurrencySelfDeadlockError`; contention benchmark
-  - [TASK] Public `definePolicyKind`, registered on the client
-  - [TASK] Dashboard views for chain keys, concurrency and recurrences, with policy name discovery
+- [EPIC] Chain policies. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-policies/README.md`, prototype in `design/policies-prototype/`.
+  - [TASK] Recurrence: the `gated` job status, recurring chain types with `overlap`, `setRecurrence` and the series methods; no-policy claim benchmark. See `design/chain-policies/recurrence.md`
+  - [TASK] Built-in cleanup on recurrence. See `design/builtin-cleanup.md`
+  - [TASK] Built-in state metrics on recurrence. See `design/builtin-state-metrics.md`
+  - [TASK] Policy definitions and idempotency: `defineChainPolicies`, policy slices, `createChain({ idempotency })` with `outcome`, key methods, cleanup sweep. See `design/chain-policies/idempotency.md`
+  - [TASK] Join queues and `deduplication` removed, with `migrateDeduplicationKeys`. See `design/chain-policies/join-queues.md`
+  - [TASK] Wait queues, with batched wakes on the `queuert/queue-wake` system chain: settle the review's open points first; contention benchmark. See `design/chain-policies/wait-queues.md`
+  - [TASK] Named limits and costs. See `design/chain-policies/named-limits.md`
+  - [TASK] Pacing. See `design/chain-policies/pacing.md`
+  - [TASK] Debounce. See `design/chain-policies/debounce.md`
+  - [TASK] Throttle. See `design/chain-policies/throttle.md`
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?
   - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
 

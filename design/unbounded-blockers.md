@@ -81,7 +81,7 @@ unblockJobs(params: {
 
 There is no system/internal job concept today — worker dispatch is purely `processors[job.typeName]`. This feature introduces one:
 
-- reserved type-name namespace (e.g. `__queuert/...`); guard user job types from the prefix;
+- reserved type-name namespace (e.g. `queuert/...`); guard user job types from the prefix;
 - bypass user input codecs (the library owns the schema);
 - deduplicate so concurrent triggers for the same chain don't spawn duplicates.
 
