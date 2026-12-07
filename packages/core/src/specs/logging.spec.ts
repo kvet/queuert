@@ -10,6 +10,7 @@ import {
   createWorkerRunner,
   createProcessors,
   defineJobTypes,
+  typed,
 } from "../index.ts";
 import { createInProcessNotifyAdapter } from "../notify-adapter.in-process/notify-adapter.in-process.ts";
 import { createConsoleLog } from "../observability-adapter/log.console.ts";
@@ -79,13 +80,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: { test: boolean };
-        output: { result: boolean };
-      };
-    }>();
+        entry: true,
+        input: typed<{ test: boolean }>(),
+        output: typed<{ result: boolean }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -175,13 +176,13 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: { index: number };
-        output: null;
-      };
-    }>();
+        entry: true,
+        input: typed<{ index: number }>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -256,13 +257,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: null;
-        output: null;
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -330,13 +331,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: { index: number };
-        output: { result: boolean };
-      };
-    }>();
+        entry: true,
+        input: typed<{ index: number }>(),
+        output: typed<{ result: boolean }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -427,13 +428,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: null;
-        output: null;
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -499,21 +500,21 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       linear: {
-        entry: true;
-        input: { value: number };
-        continueWith: { typeName: "linear_next" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "linear_next" }>(),
+      },
       linear_next: {
-        input: { valueNext: number };
-        continueWith: { typeName: "linear_next_next" };
-      };
+        input: typed<{ valueNext: number }>(),
+        continueWith: typed<{ typeName: "linear_next_next" }>(),
+      },
       linear_next_next: {
-        input: { valueNextNext: number };
-        output: { result: number };
-      };
-    }>();
+        input: typed<{ valueNextNext: number }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -623,20 +624,20 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       blocker: {
-        entry: true;
-        input: { value: number };
-        output: { done: true };
-        continueWith: { typeName: "blocker" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ done: true }>(),
+        continueWith: typed<{ typeName: "blocker" }>(),
+      },
       main: {
-        entry: true;
-        input: { start: boolean };
-        output: { finalResult: number };
-        blockers: [{ typeName: "blocker" }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ start: boolean }>(),
+        output: typed<{ finalResult: number }>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -782,16 +783,24 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      blocker: { entry: true; input: null; output: null };
+    const jobTypes = defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
       main: {
-        entry: true;
-        input: null;
-        output: null;
-        blockers: [{ typeName: "blocker" }, { typeName: "blocker" }];
-      };
-      sentinel: { entry: true; input: null; output: null };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }, { typeName: "blocker" }]>(),
+      },
+      sentinel: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -873,13 +882,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       test: {
-        entry: true;
-        input: { value: number };
-        output: { result: number };
-      };
-    }>();
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -920,9 +929,13 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1005,9 +1018,13 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter: { ...stateAdapter, extendWorkerLease: async () => undefined },
@@ -1052,9 +1069,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: { by: string } };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ by: string }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1130,9 +1151,13 @@ describe("Logging", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1195,9 +1220,13 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     let errorThrown = false;
     const erroringStateAdapter: typeof stateAdapter = {
@@ -1263,9 +1292,13 @@ describe("Logging", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const failingNotifyAdapter: NotifyAdapter<"async"> = {
       ...notifyAdapter,
@@ -1330,9 +1363,13 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1359,15 +1396,19 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      blocker: { entry: true; input: null; output: null };
+    const jobTypes = defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
       main: {
-        entry: true;
-        input: null;
-        output: null;
-        blockers: [{ typeName: "blocker" }];
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1405,9 +1446,13 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: { result: number } };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1444,9 +1489,13 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     let completeJobErrorThrown = false;
     const erroringStateAdapter: typeof stateAdapter = {
@@ -1519,9 +1568,13 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     let rescheduleErrorThrown = false;
     let handlerFailed = false;
@@ -1592,17 +1645,17 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       linear: {
-        entry: true;
-        input: null;
-        continueWith: { typeName: "linear_next" };
-      };
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "linear_next" }>(),
+      },
       linear_next: {
-        input: null;
-        output: null;
-      };
-    }>();
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1674,15 +1727,19 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
       dependent: {
-        entry: true;
-        input: null;
-        output: null;
-        blockers: [{ typeName: "test" }];
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "test" }]>(),
+      },
+    });
 
     let unblockErrorThrown = false;
     const erroringStateAdapter: typeof stateAdapter = {
@@ -1768,15 +1825,19 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: { result: number } };
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ result: number }>(),
+      },
       dependent: {
-        entry: true;
-        input: null;
-        output: null;
-        blockers: [{ typeName: "test" }];
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "test" }]>(),
+      },
+    });
 
     let unblockErrorThrown = false;
     const erroringStateAdapter: typeof stateAdapter = {
@@ -1858,17 +1919,17 @@ describe("Logging rollback", () => {
     observabilityAdapter,
     log,
   }) => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       linear: {
-        entry: true;
-        input: null;
-        continueWith: { typeName: "linear_next" };
-      };
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "linear_next" }>(),
+      },
       linear_next: {
-        input: null;
-        output: null;
-      };
-    }>();
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     let createJobErrorThrown = false;
     const erroringStateAdapter: typeof stateAdapter = {
@@ -1950,9 +2011,13 @@ describe("Logging rollback", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -1993,9 +2058,13 @@ describe("Logging rollback", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: { value: number }; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -2046,11 +2115,25 @@ describe("Logging rollback", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      blocker: { entry: true; input: null; output: null };
-      alpha: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
-      beta: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
-    }>();
+    const jobTypes = defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+      alpha: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+      beta: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -2093,9 +2176,13 @@ describe("Logging rollback", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,
@@ -2126,9 +2213,13 @@ describe("Logging rollback", () => {
     log,
     expectLogs,
   }) => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     const client = createClient({
       stateAdapter,

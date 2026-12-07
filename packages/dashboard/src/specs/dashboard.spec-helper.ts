@@ -7,6 +7,7 @@ import {
   type StateJobInfo,
   type InProcessStateAdapter,
   createInProcessStateAdapter,
+  typed,
 } from "queuert";
 
 import { createDashboard } from "../api/dashboard.ts";
@@ -24,15 +25,25 @@ type DashboardCall = (fn: string, data?: unknown) => Promise<Response>;
 
 export const createTestDashboard = async (
   basePath?: string,
-  healthDefinitions?: Record<string, HealthDefinition>,
+  healthDefinitions?: Partial<Record<"flaky" | "steady", HealthDefinition>>,
 ): Promise<{
   request: (path: string, init?: RequestInit) => Promise<Response>;
   call: DashboardCall;
   stateAdapter: InProcessStateAdapter<"async">;
 }> => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
-  const jobTypes =
-    defineJobTypes<Record<string, { entry: true; input: unknown; output: unknown }>>();
+  const jobTypes = defineJobTypes({
+    flaky: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+    steady: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+  });
   const client = createClient({ stateAdapter, jobTypes });
   const dashboard = createDashboard({
     client,
@@ -195,7 +206,7 @@ export const createUuidStrictDashboard = async (): Promise<{
       return inner.getChainTypeNames(params);
     },
   };
-  const client = createClient({ stateAdapter, jobTypes: defineJobTypes() });
+  const client = createClient({ stateAdapter, jobTypes: defineJobTypes({}) });
   const dashboard = createDashboard({ client });
   const call = async (fn: string, data?: unknown) =>
     dashboard.fetch(rpcRequest("http://test/api/rpc", fn, data));

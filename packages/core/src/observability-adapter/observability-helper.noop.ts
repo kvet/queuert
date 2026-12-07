@@ -22,6 +22,7 @@ export const createNoopObservabilityHelper = (): ObservabilityHelper => ({
   notifyAdapterError: noop,
   stateAdapterError: noop,
   jobTypeValidationError: noop,
+  jobTypeDescriptionError: noop,
   jobAttemptDuration: noop,
   jobAttemptBatchSize: noop,
   jobTypeIdleChange: noop,

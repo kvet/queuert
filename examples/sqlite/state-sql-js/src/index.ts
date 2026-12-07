@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { createAsyncRwLock, createSqliteMigrator, createSqliteStateAdapter } from "@queuert/sqlite";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 import initSqlJs from "sql.js";
 
 import { createMigrations } from "./migrations.ts";
@@ -21,13 +21,13 @@ db.run(`
   )
 `);
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const lock = createAsyncRwLock();

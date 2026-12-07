@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { createPgMigrator, createPgStateAdapter } from "@queuert/postgres";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 
 import { createMigrations } from "./migrations.ts";
 import { createPgliteStateProvider } from "./provider.ts";
@@ -16,13 +16,13 @@ await pglite.exec(`
   )
 `);
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const stateProvider = createPgliteStateProvider({ pglite });

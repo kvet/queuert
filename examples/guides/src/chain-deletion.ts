@@ -7,26 +7,27 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * fetch-data #1 --+
    *                 +--> generate-report
    * fetch-data #2 --+
    */
   "fetch-data": {
-    entry: true;
-    input: { source: string };
-    output: { data: string };
-  };
+    entry: true,
+    input: typed<{ source: string }>(),
+    output: typed<{ data: string }>(),
+  },
   "generate-report": {
-    entry: true;
-    input: { reportId: string };
-    output: { summary: string };
-    blockers: [...{ typeName: "fetch-data" }[]];
-  };
-}>();
+    entry: true,
+    input: typed<{ reportId: string }>(),
+    output: typed<{ summary: string }>(),
+    blockers: typed<[...{ typeName: "fetch-data" }[]]>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

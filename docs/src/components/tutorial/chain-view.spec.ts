@@ -17,21 +17,25 @@ const record = async (source: string) => {
 };
 
 const header = `
-import { createClient, createInProcessStateAdapter, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createInProcessStateAdapter, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 `;
 
 describe("blocked jobs", () => {
   const source = `${header}
-const jobTypes = defineJobTypes<{
-  "fetch-data": { entry: true; input: { url: string }; output: { data: string } };
+const jobTypes = defineJobTypes({
+  "fetch-data": {
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ data: string }>(),
+  },
   "process-all": {
-    entry: true;
-    input: { id: string };
-    output: { count: number };
-    blockers: [{ typeName: "fetch-data" }, ...{ typeName: "fetch-data" }[]];
-  };
-}>();
+    entry: true,
+    input: typed<{ id: string }>(),
+    output: typed<{ count: number }>(),
+    blockers: typed<[{ typeName: "fetch-data" }, ...{ typeName: "fetch-data" }[]]>(),
+  },
+});
 const client = createClient({ stateAdapter, jobTypes });
 await using workerRunner = createWorkerRunner({
   client,

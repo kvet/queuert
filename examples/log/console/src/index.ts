@@ -7,21 +7,22 @@ import {
   createWorkerRunner,
   createProcessors,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 // Define job types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   greet: {
-    entry: true;
-    input: { name: string };
-    output: { greeting: string };
-  };
+    entry: true,
+    input: typed<{ name: string }>(),
+    output: typed<{ greeting: string }>(),
+  },
   "might-fail": {
-    entry: true;
-    input: { shouldFail: boolean };
-    output: { success: true };
-  };
-}>();
+    entry: true,
+    input: typed<{ shouldFail: boolean }>(),
+    output: typed<{ success: true }>(),
+  },
+});
 
 // Create adapters with console logging
 using drivers = new DisposableStack();

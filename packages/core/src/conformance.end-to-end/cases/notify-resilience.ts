@@ -6,6 +6,7 @@ import { createClient } from "../../client/client.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
 import { createProcessors } from "../../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../../job-types/define-job-types.ts";
+import { typed } from "../../typed.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
 import { createCaseStateAdapter } from "../support/create-case-state-adapter.ts";
@@ -22,9 +23,13 @@ export const notifyResilienceGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: { value: number }; output: { result: number } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<{ result: number }>(),
+          },
+        });
         const flaky = createFlakyNotifyAdapter(notifyAdapter);
         const client = createClient({
           stateAdapter,

@@ -9,6 +9,7 @@ import {
   createProcessors,
   defineJobTypes,
   withTxHooks,
+  typed,
 } from "queuert";
 
 import { createMigrations } from "./migrations.ts";
@@ -32,13 +33,13 @@ const adapter = new PrismaMariaDb({
 });
 const prisma = drivers.adopt(new PrismaClient({ adapter }), async (prisma) => prisma.$disconnect());
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const stateProvider = createPrismaMysqlStateProvider({ prisma: prisma as any });

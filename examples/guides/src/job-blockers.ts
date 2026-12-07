@@ -6,44 +6,45 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 // #region fan-out-types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * fetch-data #1 --+
    * fetch-data #2 --+--> process-all
    * fetch-data #3 --+
    */
   "fetch-data": {
-    entry: true;
-    input: { url: string };
-    output: { data: string };
-  };
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ data: string }>(),
+  },
   "process-all": {
-    entry: true;
-    input: { reportId: string };
-    output: { results: string[] };
-    blockers: [{ typeName: "fetch-data" }, ...{ typeName: "fetch-data" }[]];
-  };
+    entry: true,
+    input: typed<{ reportId: string }>(),
+    output: typed<{ results: string[] }>(),
+    blockers: typed<[{ typeName: "fetch-data" }, ...{ typeName: "fetch-data" }[]]>(),
+  },
   // #hide
 
   /*
    * capture-payment (ID kept on the order while it awaits payment) --> ship-order
    */
   "capture-payment": {
-    entry: true;
-    input: { orderId: string };
-    output: { transactionId: string };
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ transactionId: string }>(),
+  },
   "ship-order": {
-    entry: true;
-    input: { orderId: string };
-    output: { trackingNumber: string };
-    blockers: [...{ typeName: "capture-payment" }[]];
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ trackingNumber: string }>(),
+    blockers: typed<[...{ typeName: "capture-payment" }[]]>(),
+  },
   // #endhide
-}>();
+});
 // #endregion
 
 type Order = { status: "awaiting_payment" | "paid" | "shipped"; paymentChainId: string | null };

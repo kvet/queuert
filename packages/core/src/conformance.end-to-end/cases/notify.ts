@@ -10,6 +10,7 @@ import { retryUntilPasses } from "../../conformance/retry-until-passes.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
 import { createProcessors } from "../../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../../job-types/define-job-types.ts";
+import { typed } from "../../typed.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
 import { createCaseStateAdapter } from "../support/create-case-state-adapter.ts";
@@ -26,9 +27,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: { value: number }; output: { result: number } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<{ result: number }>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const workerRunner = yield* resource(
           createWorkerRunner({
@@ -72,9 +77,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: { value: number }; output: { result: number } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<{ result: number }>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const createTestWorkerRunner = () =>
           createWorkerRunner({
@@ -128,15 +137,19 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          blocker: { entry: true; input: null; output: { allowed: boolean } };
+        const jobTypes = defineJobTypes({
+          blocker: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ allowed: boolean }>(),
+          },
           main: {
-            entry: true;
-            input: null;
-            output: { done: true };
-            blockers: [{ typeName: "blocker" }];
-          };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ done: true }>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const workerRunner1 = yield* resource(
           createWorkerRunner({
@@ -220,10 +233,17 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          step1: { entry: true; input: null; continueWith: { typeName: "step2" } };
-          step2: { input: null; output: { finished: true } };
-        }>();
+        const jobTypes = defineJobTypes({
+          step1: {
+            entry: true,
+            input: typed<null>(),
+            continueWith: typed<{ typeName: "step2" }>(),
+          },
+          step2: {
+            input: typed<null>(),
+            output: typed<{ finished: true }>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const workerRunner1 = yield* resource(
           createWorkerRunner({
@@ -291,9 +311,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: { result: string } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ result: string }>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
         const jobStarted = Promise.withResolvers<void>();
@@ -352,9 +376,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: { result: string } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ result: string }>(),
+          },
+        });
         const baseNotifyAdapter = notifyAdapter;
         const client = createClient({ stateAdapter, notifyAdapter: baseNotifyAdapter, jobTypes });
         const zombieClient = createClient({
@@ -438,9 +466,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: { result: string } };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ result: string }>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
         const firstAttemptStarted = Promise.withResolvers<void>();
@@ -510,10 +542,18 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          first: { entry: true; input: null; output: null };
-          second: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          first: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          second: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const spyNotifyAdapter = createSpyNotifyAdapter(notifyAdapter);
         const client = createClient({ stateAdapter, notifyAdapter: spyNotifyAdapter, jobTypes });
 
@@ -542,9 +582,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         let recording = false;
         let listeningCount = 0;
@@ -636,9 +680,13 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const spyNotifyAdapter = createSpyNotifyAdapter(notifyAdapter);
         const client = createClient({ stateAdapter, notifyAdapter: spyNotifyAdapter, jobTypes });
 
@@ -726,10 +774,18 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          first: { entry: true; input: null; output: null };
-          second: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          first: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          second: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const spyNotifyAdapter = createSpyNotifyAdapter(notifyAdapter);
         const client = createClient({ stateAdapter, notifyAdapter: spyNotifyAdapter, jobTypes });
 
@@ -759,10 +815,18 @@ export const notifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          first: { entry: true; input: null; output: null };
-          second: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          first: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          second: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const spyNotifyAdapter = createSpyNotifyAdapter(notifyAdapter);
         const client = createClient({ stateAdapter, notifyAdapter: spyNotifyAdapter, jobTypes });
 

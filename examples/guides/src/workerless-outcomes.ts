@@ -6,26 +6,27 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 // #region types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * await-approval --+--> (approved) --> process-request
    *                  |
    *                  +--> (rejected or timed out) --> output { rejected }
    */
   "await-approval": {
-    entry: true;
-    input: { requestId: string };
-    output: { rejected: true; reason: string };
-    continueWith: { typeName: "process-request" };
-  };
+    entry: true,
+    input: typed<{ requestId: string }>(),
+    output: typed<{ rejected: true; reason: string }>(),
+    continueWith: typed<{ typeName: "process-request" }>(),
+  },
   "process-request": {
-    input: { requestId: string };
-    output: { processed: true };
-  };
-}>();
+    input: typed<{ requestId: string }>(),
+    output: typed<{ processed: true }>(),
+  },
+});
 // #endregion
 
 const processedRequests: string[] = [];

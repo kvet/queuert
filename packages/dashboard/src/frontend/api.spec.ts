@@ -30,7 +30,7 @@ const createChain = async (stateAdapter: InProcessStateAdapter<"async">) => {
 const serveDashboard = () => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
   const dashboard = createDashboard({
-    client: createClient({ stateAdapter, jobTypes: defineJobTypes() }),
+    client: createClient({ stateAdapter, jobTypes: defineJobTypes({}) }),
   });
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
     dashboard.fetch(new Request(new URL(input, "http://test/"), init)),

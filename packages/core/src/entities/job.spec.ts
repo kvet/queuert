@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { JobsTypeMismatchError } from "../errors.ts";
-import { createNoopJobTypes } from "../job-types/job-types.ts";
+import { defineJobTypes } from "../job-types/define-job-types.ts";
 import type { StateJobInfo } from "../state-adapter/state-adapter.ts";
 import { type Job, assertJobsTypeName, mapStateJobToJob, toStateJobFilter } from "./job.ts";
 
@@ -54,7 +54,7 @@ const runningStateJob = {
 };
 
 const mapOne = (stateJob: Parameters<typeof mapStateJobToJob>[0]) =>
-  mapStateJobToJob(stateJob, createNoopJobTypes());
+  mapStateJobToJob(stateJob, defineJobTypes({}));
 
 describe("mapStateJobToJob", () => {
   it("maps the stored status through, blocked included", () => {

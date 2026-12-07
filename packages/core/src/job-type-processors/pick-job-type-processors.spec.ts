@@ -4,10 +4,12 @@ import type { AttemptMiddleware } from "../attempt-middleware/attempt-middleware
 import { createClient } from "../client/client.ts";
 import { DuplicateJobTypeError } from "../errors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
+import type { JobTypeDefinitions } from "../job-types/job-types.ts";
 import {
   createInProcessStateAdapter,
   type InProcessStateAdapter,
 } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "../worker/worker-runner.ts";
 import { createProcessors } from "./create-job-type-processors.ts";
 import {
@@ -18,17 +20,33 @@ import {
 } from "./job-type-processors.ts";
 import { omitProcessors, pickProcessors } from "./pick-job-type-processors.ts";
 
-type ImageDefs = {
-  "images.resize": { entry: true; input: { url: string }; output: { url: string } };
-  "images.transcode": { entry: true; input: { url: string }; output: { url: string } };
-  "images.notify": { entry: true; input: { url: string }; output: null };
-};
-type BillingDefs = {
-  "billing.charge": { entry: true; input: { amount: number }; output: null };
-};
+const imageJobTypes = defineJobTypes({
+  "images.resize": {
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ url: string }>(),
+  },
+  "images.transcode": {
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ url: string }>(),
+  },
+  "images.notify": {
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<null>(),
+  },
+});
 
-const imageJobTypes = defineJobTypes<ImageDefs>();
-const billingJobTypes = defineJobTypes<BillingDefs>();
+type ImageDefs = JobTypeDefinitions<typeof imageJobTypes>;
+
+const billingJobTypes = defineJobTypes({
+  "billing.charge": {
+    entry: true,
+    input: typed<{ amount: number }>(),
+    output: typed<null>(),
+  },
+});
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({

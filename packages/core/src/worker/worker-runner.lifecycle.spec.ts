@@ -5,11 +5,16 @@ import { createClient } from "../client/client.ts";
 import { createProcessors } from "../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "./worker-runner.ts";
 
-const jobTypes = defineJobTypes<{
-  foo: { entry: true; input: null; output: null };
-}>();
+const jobTypes = defineJobTypes({
+  foo: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 
 describe("createWorkerRunner lifecycle", () => {
   it("starts, stops and starts again, rejecting start while started or stopping", async () => {

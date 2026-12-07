@@ -8,6 +8,7 @@ import type { NewChain, NewJob } from "../job-types/job-types.resolvers.ts";
 import type { JobTypes } from "../job-types/job-types.ts";
 import type { InProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import type { GetStateAdapterTxContext, StateAdapter } from "../state-adapter/state-adapter.ts";
+import { typed } from "../typed.ts";
 import type { createClient } from "./client.ts";
 
 type InProcessClient<
@@ -17,18 +18,26 @@ type InProcessClient<
 declare const txCtx: GetStateAdapterTxContext<InProcessStateAdapter<"async">>;
 
 describe("createChain", () => {
-  const jobTypes = defineJobTypes<{
-    test: { entry: true; input: { value: number }; output: null };
-  }>();
-  const blockedJobTypes = defineJobTypes<{
-    dep: { entry: true; input: null; output: null };
+  const jobTypes = defineJobTypes({
+    test: {
+      entry: true,
+      input: typed<{ value: number }>(),
+      output: typed<null>(),
+    },
+  });
+  const blockedJobTypes = defineJobTypes({
+    dep: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
     withBlocker: {
-      entry: true;
-      input: { value: number };
-      output: null;
-      blockers: [{ typeName: "dep" }];
-    };
-  }>();
+      entry: true,
+      input: typed<{ value: number }>(),
+      output: typed<null>(),
+      blockers: typed<[{ typeName: "dep" }]>(),
+    },
+  });
 
   it("rejects wrong input type at compile time", () => {
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) =>
@@ -75,20 +84,20 @@ describe("createChain", () => {
   });
 
   it("types a single blocker slot as required", () => {
-    const singleSlotJobTypes = defineJobTypes<{
+    const singleSlotJobTypes = defineJobTypes({
       blocker: {
-        entry: true;
-        input: { value: number };
-        output: { done: true };
-        continueWith: { typeName: "blocker" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ done: true }>(),
+        continueWith: typed<{ typeName: "blocker" }>(),
+      },
       main: {
-        entry: true;
-        input: { start: boolean };
-        output: { finalResult: number };
-        blockers: [{ typeName: "blocker" }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ start: boolean }>(),
+        output: typed<{ finalResult: number }>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof singleSlotJobTypes>) => {
       expectTypeOf<
@@ -98,24 +107,24 @@ describe("createChain", () => {
   });
 
   it("accepts blockers by id only where the slot type allows it", () => {
-    const slotJobTypes = defineJobTypes<{
+    const slotJobTypes = defineJobTypes({
       blocker: {
-        entry: true;
-        input: { value: number };
-        output: { result: number };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ result: number }>(),
+      },
       other: {
-        entry: true;
-        input: { value: number };
-        output: { result: number };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ result: number }>(),
+      },
       main: {
-        entry: true;
-        input: null;
-        output: { sum: number };
-        blockers: [{ typeName: "blocker" }, ...{ typeName: "blocker" | "other" }[]];
-      };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ sum: number }>(),
+        blockers: typed<[{ typeName: "blocker" }, ...{ typeName: "blocker" | "other" }[]]>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof slotJobTypes>) => {
       const blockerChain = await client.createChain({
@@ -140,18 +149,26 @@ describe("createChain", () => {
 });
 
 describe("createChains", () => {
-  const jobTypes = defineJobTypes<{
-    test: { entry: true; input: { value: number }; output: null };
-  }>();
-  const blockedJobTypes = defineJobTypes<{
-    dep: { entry: true; input: null; output: null };
+  const jobTypes = defineJobTypes({
+    test: {
+      entry: true,
+      input: typed<{ value: number }>(),
+      output: typed<null>(),
+    },
+  });
+  const blockedJobTypes = defineJobTypes({
+    dep: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
     withBlocker: {
-      entry: true;
-      input: { value: number };
-      output: null;
-      blockers: [{ typeName: "dep" }];
-    };
-  }>();
+      entry: true,
+      input: typed<{ value: number }>(),
+      output: typed<null>(),
+      blockers: typed<[{ typeName: "dep" }]>(),
+    },
+  });
 
   it("rejects non-entry type name in batch at compile time", () => {
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) =>
@@ -191,29 +208,29 @@ describe("createChains", () => {
 });
 
 describe("queries", () => {
-  const jobTypes = defineJobTypes<{
+  const jobTypes = defineJobTypes({
     order: {
-      entry: true;
-      input: { amount: number };
-      output: { receipt: string };
-      continueWith: { typeName: "order_fulfill" };
-    };
+      entry: true,
+      input: typed<{ amount: number }>(),
+      output: typed<{ receipt: string }>(),
+      continueWith: typed<{ typeName: "order_fulfill" }>(),
+    },
     order_fulfill: {
-      input: { orderId: string };
-      output: { shipped: boolean };
-    };
+      input: typed<{ orderId: string }>(),
+      output: typed<{ shipped: boolean }>(),
+    },
     notification: {
-      entry: true;
-      input: { message: string };
-      output: { sent: boolean };
-    };
+      entry: true,
+      input: typed<{ message: string }>(),
+      output: typed<{ sent: boolean }>(),
+    },
     report: {
-      entry: true;
-      input: { type: string };
-      output: { data: string };
-      blockers: [{ typeName: "order" }];
-    };
-  }>();
+      entry: true,
+      input: typed<{ type: string }>(),
+      output: typed<{ data: string }>(),
+      blockers: typed<[{ typeName: "order" }]>(),
+    },
+  });
   type QueryClient = InProcessClient<typeof jobTypes>;
 
   it("getChain narrows return type by typeName", () => {
@@ -330,9 +347,13 @@ describe("queries", () => {
 });
 
 describe("locked reads", () => {
-  const jobTypes = defineJobTypes<{
-    test: { entry: true; input: null; output: null };
-  }>();
+  const jobTypes = defineJobTypes({
+    test: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+  });
   type LockClient = InProcessClient<typeof jobTypes>;
 
   it("accepts a lock only with a transaction context", () => {
@@ -356,27 +377,38 @@ describe("locked reads", () => {
 });
 
 describe("applyJobOutcome", () => {
-  const jobTypes = defineJobTypes<{
+  const jobTypes = defineJobTypes({
     "await-payment": {
-      entry: true;
-      input: { orderId: string };
-      output: { paid: boolean };
-      continueWith: { typeName: "ship" };
-    };
-    ship: { input: { orderId: string }; output: { shipped: boolean } };
-    blocker: { entry: true; input: null; output: null };
-    other: { entry: true; input: null; output: null };
+      entry: true,
+      input: typed<{ orderId: string }>(),
+      output: typed<{ paid: boolean }>(),
+      continueWith: typed<{ typeName: "ship" }>(),
+    },
+    ship: {
+      input: typed<{ orderId: string }>(),
+      output: typed<{ shipped: boolean }>(),
+    },
+    blocker: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+    other: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
     report: {
-      entry: true;
-      input: null;
-      continueWith: { typeName: "summarize" };
-    };
+      entry: true,
+      input: typed<null>(),
+      continueWith: typed<{ typeName: "summarize" }>(),
+    },
     summarize: {
-      input: null;
-      output: { sum: number };
-      blockers: [{ typeName: "blocker" }, ...{ typeName: "blocker" | "other" }[]];
-    };
-  }>();
+      input: typed<null>(),
+      output: typed<{ sum: number }>(),
+      blockers: typed<[{ typeName: "blocker" }, ...{ typeName: "blocker" | "other" }[]]>(),
+    },
+  });
   type OutcomeClient = InProcessClient<typeof jobTypes>;
 
   it("types the output result by the job's typeName", () => {
@@ -563,17 +595,21 @@ describe("applyJobOutcome", () => {
   });
 
   it("types a continueWith blocker from another merged slice", () => {
-    const reportJobTypes = defineJobTypes<
+    const reportJobTypes = defineJobTypes(
       {
         "merged-report": {
-          entry: true;
-          input: null;
-          continueWith: { typeName: "merged-summarize" };
-        };
-        "merged-summarize": { input: null; output: null; blockers: [{ typeName: "blocker" }] };
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "merged-summarize" }>(),
+        },
+        "merged-summarize": {
+          input: typed<null>(),
+          output: typed<null>(),
+          blockers: typed<[{ typeName: "blocker" }]>(),
+        },
       },
-      { blocker: { entry: true; input: null; output: null } }
-    >();
+      { external: typed<JobTypes<{ blocker: { entry: true; input: null; output: null } }>>() },
+    );
 
     expectTypeOf(
       async (client: InProcessClient<readonly [typeof jobTypes, typeof reportJobTypes]>) => {
@@ -642,16 +678,23 @@ describe("applyJobOutcome", () => {
 });
 
 describe("applyJobOutcomes", () => {
-  const jobTypes = defineJobTypes<{
+  const jobTypes = defineJobTypes({
     "await-payment": {
-      entry: true;
-      input: { orderId: string };
-      output: { paid: boolean };
-      continueWith: { typeName: "ship" };
-    };
-    ship: { input: { orderId: string }; output: { shipped: boolean } };
-    blocker: { entry: true; input: null; output: null };
-  }>();
+      entry: true,
+      input: typed<{ orderId: string }>(),
+      output: typed<{ paid: boolean }>(),
+      continueWith: typed<{ typeName: "ship" }>(),
+    },
+    ship: {
+      input: typed<{ orderId: string }>(),
+      output: typed<{ shipped: boolean }>(),
+    },
+    blocker: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+  });
   type OutcomeClient = InProcessClient<typeof jobTypes>;
 
   it("returns a tuple for a const array of items, each typed by its outcome", () => {
@@ -715,13 +758,21 @@ describe("applyJobOutcomes", () => {
   });
 
   it("types a continueWith item of a job type without output, with a blocker from another merged slice", () => {
-    const reportJobTypes = defineJobTypes<
+    const reportJobTypes = defineJobTypes(
       {
-        report: { entry: true; input: null; continueWith: { typeName: "summarize" } };
-        summarize: { input: null; output: null; blockers: [{ typeName: "blocker" }] };
+        report: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "summarize" }>(),
+        },
+        summarize: {
+          input: typed<null>(),
+          output: typed<null>(),
+          blockers: typed<[{ typeName: "blocker" }]>(),
+        },
       },
-      { blocker: { entry: true; input: null; output: null } }
-    >();
+      { external: typed<JobTypes<{ blocker: { entry: true; input: null; output: null } }>>() },
+    );
 
     expectTypeOf(
       async (client: InProcessClient<readonly [typeof jobTypes, typeof reportJobTypes]>) => {
@@ -760,15 +811,18 @@ describe("applyJobOutcomes", () => {
   });
 
   it("accepts array literals in an item's output and continueWith input", () => {
-    const listJobTypes = defineJobTypes<{
+    const listJobTypes = defineJobTypes({
       collect: {
-        entry: true;
-        input: null;
-        output: { list: string[] };
-        continueWith: { typeName: "tag" };
-      };
-      tag: { input: { tags: string[]; nested: { ids: number[] } }; output: null };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ list: string[] }>(),
+        continueWith: typed<{ typeName: "tag" }>(),
+      },
+      tag: {
+        input: typed<{ tags: string[]; nested: { ids: number[] } }>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof listJobTypes>) => {
       const [collected, tagged] = await client.applyJobOutcomes({
@@ -820,9 +874,13 @@ describe("applyJobOutcomes", () => {
 });
 
 describe("mode", () => {
-  const jobTypes = defineJobTypes<{
-    greet: { entry: true; input: { name: string }; output: { greeting: string } };
-  }>();
+  const jobTypes = defineJobTypes({
+    greet: {
+      entry: true,
+      input: typed<{ name: string }>(),
+      output: typed<{ greeting: string }>(),
+    },
+  });
   type SyncClient = ReturnType<typeof createClient<typeof jobTypes, InProcessStateAdapter>>;
 
   it("types state-touching methods as synchronous and awaitChain as async over a sync state adapter", () => {
@@ -842,7 +900,13 @@ describe("mode", () => {
 });
 
 describe("custom ID types", () => {
-  const jobTypes = defineJobTypes<{ test: { entry: true; input: null; output: null } }>();
+  const jobTypes = defineJobTypes({
+    test: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+  });
   type CustomIdClient = ReturnType<
     typeof createClient<
       typeof jobTypes,

@@ -33,72 +33,69 @@ When several job types match, the caller picks one at runtime.
 
 ### Continuation (`continueWith`)
 
-`continueWith` lists the job types a job can continue to, using either mode or a union of both:
+`continueWith` lists the job types a job can continue to, using either mode or a union of both, as a type passed to `typed<T>()`:
 
 ```typescript
-continueWith: { typeName: 'step2' | 'step2_alt' } | { input: { c: boolean } }
+continueWith: typed<{ typeName: "step2" | "step2_alt" } | { input: { c: boolean } }>();
 ```
 
 Structural references loosen the coupling: a router does not need to know every handler by name.
 
 ```ts
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   router: {
-    entry: true;
-    input: { path: string };
-    continueWith: { input: { payload: string } };
-  };
+    entry: true,
+    input: typed<{ path: string }>(),
+    continueWith: typed<{ input: { payload: string } }>(),
+  },
   "handler-a": {
-    input: { payload: string };
-    output: { resultA: string };
-  };
+    input: typed<{ payload: string }>(),
+    output: typed<{ resultA: string }>(),
+  },
   "handler-b": {
-    input: { payload: string };
-    output: { resultB: number };
-  };
-}>();
+    input: typed<{ payload: string }>(),
+    output: typed<{ resultB: number }>(),
+  },
+});
 ```
 
 ### Blockers
 
-`blockers` lists the job types that must complete before the job runs. It is an ordered array with two kinds of position.
+`blockers` lists the job types that must complete before the job runs. It is a tuple type passed to `typed<T>()`, with two kinds of position.
 
 A fixed position takes exactly one blocker matching the reference:
 
 ```typescript
-blockers: [{ typeName: "auth" }, { typeName: "validate" }];
+blockers: typed<[{ typeName: "auth" }, { typeName: "validate" }]>();
 ```
 
 A rest position takes zero or more blockers matching the reference:
 
 ```typescript
-blockers: [
-  { typeName: 'auth' },
-  ...{ typeName: 'validator' }[]
-]
+blockers: typed<[{ typeName: "auth" }, ...{ typeName: "validator" }[]]>();
 ```
 
 With a structural reference, any entry job type with a matching input shape fills the position. Here `aggregate` accepts any number of blockers whose input has `{ url: string }`, so both `fetch-a` and `fetch-b` qualify:
 
 ```ts
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "fetch-a": {
-    entry: true;
-    input: { url: string };
-    output: { data: string };
-  };
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ data: string }>(),
+  },
   "fetch-b": {
-    entry: true;
-    input: { url: string };
-    output: { data: string };
-  };
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ data: string }>(),
+  },
   aggregate: {
-    entry: true;
-    input: null;
-    output: { combined: string[] };
-    blockers: [...{ input: { url: string } }[]];
-  };
-}>();
+    entry: true,
+    input: typed<null>(),
+    output: typed<{ combined: string[] }>(),
+    blockers: typed<[...{ input: { url: string } }[]]>(),
+  },
+});
 ```
 
 ### Blocker output typing
@@ -106,24 +103,24 @@ const jobTypes = defineJobTypes<{
 `job.blockers` outputs are typed from the reference: a nominal reference gives the output type of the named job types, a structural one the union of the output types of every match. Below, `auth.output` is `{ userId: string }` and `validate.output` is `{ valid: boolean }`:
 
 ```ts
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   auth: {
-    entry: true;
-    input: { token: string };
-    output: { userId: string };
-  };
+    entry: true,
+    input: typed<{ token: string }>(),
+    output: typed<{ userId: string }>(),
+  },
   validate: {
-    entry: true;
-    input: { data: unknown };
-    output: { valid: boolean };
-  };
+    entry: true,
+    input: typed<{ data: unknown }>(),
+    output: typed<{ valid: boolean }>(),
+  },
   process: {
-    entry: true;
-    input: { action: string };
-    output: { done: boolean };
-    blockers: [{ typeName: "auth" }, { typeName: "validate" }];
-  };
-}>();
+    entry: true,
+    input: typed<{ action: string }>(),
+    output: typed<{ done: boolean }>(),
+    blockers: typed<[{ typeName: "auth" }, { typeName: "validate" }]>(),
+  },
+});
 
 const processors = createProcessors({
   client,
@@ -153,7 +150,7 @@ const processors = createProcessors({
 
 ## Validation
 
-With `defineJobTypes`, references are checked at compile time only; with `createJobTypes` they are also validated at runtime, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
+With `defineJobTypes`, references are checked at compile time; at runtime it rejects a continuation to a job type its slice does not define, and a continuation or blockers for a job type that declares none. With `createJobTypes` references are validated at runtime as its schemas declare them, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
 
 ## Runtime description
 
@@ -161,6 +158,6 @@ Besides checking references, a registry built with `createJobTypes` can describe
 
 A reference keeps the form the type declares: `{ typeName }` for each name, or `{ input }` with the input's JSON Schema for a reference by input shape, which carries no names because only the declared types can tell which job types an input fits. A validation adapter reads all of it from the schemas it already holds, and the [validation conformance cases](/queuert/integrations/validation/custom/#conformance) check that the description agrees with what the adapter validates.
 
-`client.describeJobTypes()` returns what the client's slices describe: the described job types, the job type names of `createJobTypes` slices that do not describe theirs or whose description throws, and whether some job types come from `defineJobTypes` slices, which exist only in TypeScript.
+`client.describeJobTypes()` returns a description of every job type of the client, with the fields its slice can tell. A `defineJobTypes` slice tells whether a job type is an entry type and whether it declares an output (`true` for its schemas, which exist only in its types) but leaves out its references; a slice without `describeJobType`, or a description that throws, gives only the name. Tools such as the dashboard draw steps only for job types described with their references.
 
 Continuation patterns are in [Chain patterns](/queuert/guides/chain-patterns/) and fan-out and fan-in in [Job blockers](/queuert/guides/job-blockers/); [Chain model](../chain-model/) covers the chain structure.

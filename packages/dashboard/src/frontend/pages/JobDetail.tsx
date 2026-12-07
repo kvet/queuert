@@ -278,10 +278,10 @@ export const JobDetail = () => {
             title="Input"
             label="input"
             schema={(() => {
-              const described = registry.data?.jobTypes.find(
+              const described = registry.data?.find(
                 (description) => description.typeName === job().typeName,
               );
-              return described === undefined ? undefined : schemaShape(described.input);
+              return described?.input === undefined ? undefined : schemaShape(described.input);
             })()}
           />
 
@@ -320,7 +320,7 @@ export const JobDetail = () => {
                   title="Output"
                   label="output"
                   schema={(() => {
-                    const output = registry.data?.jobTypes.find(
+                    const output = registry.data?.find(
                       (description) => description.typeName === job().typeName,
                     )?.output;
                     return output === undefined || output === null

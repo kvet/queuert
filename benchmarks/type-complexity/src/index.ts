@@ -44,6 +44,16 @@ const defToTypeString = (def: JobTypeDef): string => {
   return `  "${def.name}": {\n    ${lines.join("\n    ")}\n  };`;
 };
 
+const defToValueString = (def: JobTypeDef): string => {
+  const properties = [];
+  if (def.entry) properties.push("entry: true,");
+  properties.push(`input: typed<${def.input}>(),`);
+  if (def.output) properties.push(`output: typed<${def.output}>(),`);
+  if (def.continueWith) properties.push(`continueWith: typed<${def.continueWith}>(),`);
+  if (def.blockers) properties.push(`blockers: typed<[${def.blockers.join(", ")}]>(),`);
+  return `  "${def.name}": {\n    ${properties.join("\n    ")}\n  },`;
+};
+
 const handlerCtxKeys = (count: number): string =>
   count <= 0 ? "" : ", " + Array.from({ length: count }, (_, i) => `ctx${i}`).join(", ");
 
@@ -209,20 +219,18 @@ const middlewareList = (count: number): string =>
   count <= 0 ? "" : Array.from({ length: count }, (_, i) => `middleware${i}`).join(", ");
 
 const wrapInScenario = (defs: JobTypeDef[], middlewareCount = 1): string => {
-  const typeStrings = defs.map(defToTypeString);
+  const valueStrings = defs.map(defToValueString);
   const processors = generateProcessors(defs, "client", middlewareCount);
   const clientCalls = generateClientCalls(defs);
   const middleware = generateMiddleware(middlewareCount);
   const mwList = middlewareList(middlewareCount);
   const mwPart = mwList ? `attemptMiddleware: [${mwList}], ` : "";
 
-  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter } from "queuert";
+  return `import { defineJobTypes, typed, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter } from "queuert";
 
-type Defs = {
-${typeStrings.join("\n")}
-};
-
-const jobTypes = defineJobTypes<Defs>();
+const jobTypes = defineJobTypes({
+${valueStrings.join("\n")}
+});
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 
@@ -286,17 +294,19 @@ const wrapMergeScenario = (
   registry: "define" | "create" | "describe" = "define",
 ): string => {
   const sliceTypeDecls = slices.map((slice) => {
+    if (registry === "define") {
+      return `
+const ${slice.name}Registry = defineJobTypes({
+${slice.defs.map(defToValueString).join("\n")}
+});`;
+    }
     const typeStrings = slice.defs.map(defToTypeString);
     return `
 type ${slice.name}Defs = {
 ${typeStrings.join("\n")}
 };
 
-${
-  registry === "define"
-    ? `const ${slice.name}Registry = defineJobTypes<${slice.name}Defs>();`
-    : createdRegistry(slice.name, slice.defs, registry === "describe")
-}`;
+${createdRegistry(slice.name, slice.defs, registry === "describe")}`;
   });
 
   const mwList = middlewareList(middlewareCount);
@@ -331,7 +341,7 @@ ${definitions.join("\n")}
   const clientCalls = generateClientCalls(allDefs);
   const middleware = generateMiddleware(middlewareCount);
 
-  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""}${registry === "define" ? "" : ", createJobTypes"}${registry === "describe" ? ", type DescribedJobType, type JobTypeNames" : ""} } from "queuert"
+  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""}${registry === "define" ? ", typed" : ", createJobTypes"}${registry === "describe" ? ", type DescribedJobType, type JobTypeNames" : ""} } from "queuert"
 ${sliceTypeDecls.join("\n")}
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -616,10 +626,12 @@ type Result = {
 // --- Helpers ---
 
 const countJobTypes = (code: string): number => {
-  const typeBlocks = code.match(/type\s+\w+\s*=\s*\{[\s\S]*?\n\};\n/g);
-  if (!typeBlocks) return 0;
+  const blocks = [
+    ...(code.match(/type\s+\w+\s*=\s*\{[\s\S]*?\n\};\n/g) ?? []),
+    ...(code.match(/defineJobTypes\(\{\n[\s\S]*?\n\}/g) ?? []),
+  ];
   let count = 0;
-  for (const block of typeBlocks) {
+  for (const block of blocks) {
     const entries = block.match(/^\s+"[^"]+": \{$/gm);
     count += entries?.length ?? 0;
   }

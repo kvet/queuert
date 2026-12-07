@@ -1,8 +1,8 @@
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { createMemoryStateAdapter } from "./state-adapter.ts";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * Workflow:
    *   resize_image
@@ -11,15 +11,15 @@ const jobTypes = defineJobTypes<{
    *   publish_image
    */
   resize_image: {
-    entry: true;
-    input: { imageId: string };
-    continueWith: { typeName: "publish_image" };
-  };
+    entry: true,
+    input: typed<{ imageId: string }>(),
+    continueWith: typed<{ typeName: "publish_image" }>(),
+  },
   publish_image: {
-    input: { imageId: string; width: number };
-    output: { url: string };
-  };
-}>();
+    input: typed<{ imageId: string; width: number }>(),
+    output: typed<{ url: string }>(),
+  },
+});
 
 // #region adapter
 await using stateAdapter = createMemoryStateAdapter();

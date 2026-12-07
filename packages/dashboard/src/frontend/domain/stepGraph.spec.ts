@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { ordersRegistry } from "./fixtures.spec-helper.ts";
-import { type JobTypeShape, buildRegistryGraph, shapeOf } from "./registryGraph.ts";
+import { type JobTypeShape, buildRegistryGraph, shapesOf } from "./registryGraph.ts";
 import { layoutStepGraph, linkedTo, placeWaitLabels } from "./stepGraph.ts";
 
-const descriptions = new Map(
-  ordersRegistry.jobTypes.map((description) => [description.typeName, shapeOf(description)]),
-);
+const descriptions = shapesOf(ordersRegistry);
 const graph = buildRegistryGraph({
   registry: ordersRegistry,
   storedChainTypeNames: [],

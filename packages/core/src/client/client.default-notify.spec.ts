@@ -5,12 +5,17 @@ import { createProcessors } from "../job-type-processors/create-job-type-process
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { noopNotifyAdapter } from "../notify-adapter/notify-adapter.noop.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "../worker/worker-runner.ts";
 import { createClient } from "./client.ts";
 
-const jobTypes = defineJobTypes<{
-  "send-welcome-email": { entry: true; input: null; output: { sent: true } };
-}>();
+const jobTypes = defineJobTypes({
+  "send-welcome-email": {
+    entry: true,
+    input: typed<null>(),
+    output: typed<{ sent: true }>(),
+  },
+});
 
 const runChain = async (
   options: Pick<Parameters<typeof createClient>[0], "notifyAdapter">,

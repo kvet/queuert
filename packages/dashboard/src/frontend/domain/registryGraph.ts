@@ -1,4 +1,4 @@
-import type { JobTypeDescription, JobTypesDescription, JsonSchema } from "queuert";
+import type { JobTypeDescription, JsonSchema } from "queuert";
 
 export type JobTypeShape = {
   typeName: string;
@@ -10,25 +10,47 @@ export type JobTypeShape = {
   blockers: { chainTypeNames: string[]; inputs: JsonSchema[]; rest: boolean }[];
 };
 
-export const shapeOf = (description: JobTypeDescription): JobTypeShape => ({
-  typeName: description.typeName,
-  entry: description.entry,
-  input: description.input,
-  output: description.output,
-  continueWith: description.continueWith.flatMap((reference) =>
-    "typeName" in reference ? [reference.typeName] : [],
-  ),
-  continuesByInput: description.continueWith.some((reference) => "input" in reference),
-  blockers: description.blockers.map((position) => ({
-    chainTypeNames: position.references.flatMap((reference) =>
-      "typeName" in reference ? [reference.typeName] : [],
-    ),
-    inputs: position.references.flatMap((reference) =>
-      "input" in reference ? [reference.input] : [],
-    ),
-    rest: position.rest,
-  })),
-});
+export const shapeOf = ({
+  typeName,
+  entry,
+  input,
+  output,
+  continueWith,
+  blockers,
+}: JobTypeDescription): JobTypeShape | undefined =>
+  entry === undefined ||
+  input === undefined ||
+  output === undefined ||
+  continueWith === undefined ||
+  blockers === undefined
+    ? undefined
+    : {
+        typeName,
+        entry,
+        input,
+        output,
+        continueWith: continueWith.flatMap((reference) =>
+          "typeName" in reference ? [reference.typeName] : [],
+        ),
+        continuesByInput: continueWith.some((reference) => "input" in reference),
+        blockers: blockers.map((position) => ({
+          chainTypeNames: position.references.flatMap((reference) =>
+            "typeName" in reference ? [reference.typeName] : [],
+          ),
+          inputs: position.references.flatMap((reference) =>
+            "input" in reference ? [reference.input] : [],
+          ),
+          rest: position.rest,
+        })),
+      };
+
+export const shapesOf = (registry: readonly JobTypeDescription[]): Map<string, JobTypeShape> =>
+  new Map(
+    registry.flatMap((description) => {
+      const shape = shapeOf(description);
+      return shape === undefined ? [] : [[description.typeName, shape] as const];
+    }),
+  );
 
 export type ChainTypeNode = {
   name: string;
@@ -50,7 +72,6 @@ export type RegistryGraph = {
   chainTypes: Map<string, ChainTypeNode>;
   jobTypes: Map<string, JobTypeNode>;
   registered: Set<string>;
-  hasTypeScriptOnlySlices: boolean;
 };
 
 export const domainOf = (typeName: string): string => {
@@ -59,14 +80,12 @@ export const domainOf = (typeName: string): string => {
 };
 
 export const buildRegistryGraph = (input: {
-  registry: JobTypesDescription;
+  registry: readonly JobTypeDescription[];
   storedChainTypeNames: readonly string[];
   storedJobTypeNames: readonly string[];
 }): RegistryGraph => {
-  const descriptions = new Map(
-    input.registry.jobTypes.map((description) => [description.typeName, shapeOf(description)]),
-  );
-  const registered = new Set([...descriptions.keys(), ...input.registry.undescribedTypeNames]);
+  const descriptions = shapesOf(input.registry);
+  const registered = new Set(input.registry.map((description) => description.typeName));
 
   const jobTypes = new Map<string, JobTypeNode>();
   for (const name of new Set([...registered, ...input.storedJobTypeNames])) {
@@ -74,8 +93,8 @@ export const buildRegistryGraph = (input: {
   }
 
   const chainNames = new Set([
-    ...input.registry.jobTypes
-      .filter((description) => description.entry)
+    ...input.registry
+      .filter((description) => description.entry === true)
       .map((description) => description.typeName),
     ...input.storedChainTypeNames,
   ]);
@@ -142,15 +161,13 @@ export const buildRegistryGraph = (input: {
     chainTypes,
     jobTypes,
     registered,
-    hasTypeScriptOnlySlices: input.registry.hasTypeScriptOnlySlices,
   };
 };
 
 export const isNotInRegistry = (
-  graph: Pick<RegistryGraph, "registered" | "hasTypeScriptOnlySlices">,
+  graph: Pick<RegistryGraph, "registered">,
   typeName: string,
-): boolean =>
-  !graph.hasTypeScriptOnlySlices && graph.registered.size > 0 && !graph.registered.has(typeName);
+): boolean => graph.registered.size > 0 && !graph.registered.has(typeName);
 
 export const ownJobTypeCount = (graph: RegistryGraph, chainTypeName: string): number => {
   const chain = graph.chainTypes.get(chainTypeName);

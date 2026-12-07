@@ -7,27 +7,27 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * import-records (stops early when the worker stops; output records how far it got)
    */
   "import-records": {
-    entry: true;
-    input: { items: string[] };
-    output: { processed: number };
-  };
-
+    entry: true,
+    input: typed<{ items: string[] }>(),
+    output: typed<{ processed: number }>(),
+  },
   /*
    * await-payment-confirmation (polls the provider; a webhook may complete it first)
    */
   "await-payment-confirmation": {
-    entry: true;
-    input: { paymentId: string };
-    output: { confirmedBy: "poll" | "webhook" };
-  };
-}>();
+    entry: true,
+    input: typed<{ paymentId: string }>(),
+    output: typed<{ confirmedBy: "poll" | "webhook" }>(),
+  },
+});
 
 const { promise: importStarted, resolve: onImportStarted } = Promise.withResolvers<void>();
 const { promise: pollingStarted, resolve: onPollingStarted } = Promise.withResolvers<void>();

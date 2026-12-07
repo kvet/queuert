@@ -5,9 +5,16 @@ import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { createInProcessNotifyAdapter } from "../notify-adapter.in-process/notify-adapter.in-process.ts";
 import { requireTxHooks } from "../state-adapter.in-process/in-process-state.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createTxEffects, registerTxEffects, registerTxEffectsAfterError } from "./tx-effects.ts";
 
-const jobTypes = defineJobTypes<{ foo: { entry: true; input: null; output: null } }>();
+const jobTypes = defineJobTypes({
+  foo: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 
 const setup = () => {
   const stateAdapter = createInProcessStateAdapter();

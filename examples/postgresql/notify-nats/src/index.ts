@@ -4,19 +4,19 @@ import { createPgStateAdapter } from "@queuert/postgres";
 import { acquirePostgres, acquireNats } from "@queuert/testcontainers";
 import { createPgPoolStateProvider } from "example-postgresql-state-pg/provider";
 import { Pool } from "pg";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 
 console.log("Starting NATS...");
 await using natsContainer = await acquireNats("nats:2");
 const connectionOptions = natsContainer.connectionOptions;
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   generate_report: {
-    entry: true;
-    input: { reportType: string; dateRange: { from: string; to: string } };
-    output: { reportId: string; rowCount: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ reportType: string; dateRange: { from: string; to: string } }>(),
+    output: typed<{ reportId: string; rowCount: number }>(),
+  },
+});
 
 console.log("Starting PostgreSQL...");
 await using pg = await acquirePostgres("postgres:18", import.meta.url);

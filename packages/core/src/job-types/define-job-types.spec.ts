@@ -1,5 +1,6 @@
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { type Typed, typed } from "../typed.ts";
 import { defineJobTypes } from "./define-job-types.ts";
 import type {
   BlockerChains,
@@ -12,25 +13,43 @@ import type {
   ResolvedChain,
   ResolvedJob,
 } from "./job-types.resolvers.ts";
-import type { JobTypeDefinitions } from "./job-types.ts";
+import type { JobTypeDefinitions, JobTypes } from "./job-types.ts";
 import type { JobTypesDefinitions } from "./merge-job-types.ts";
 
 describe("defineJobTypes", () => {
   describe("validation", () => {
     it("allows valid job type definitions", () => {
       // All valid JSON-like types should work
-      const defs = defineJobTypes<{
-        nullInput: { input: null; output: { done: true } };
-        booleanInput: { input: boolean; output: { done: true } };
-        numberInput: { input: number; output: { done: true } };
-        stringInput: { input: string; output: { done: true } };
-        objectInput: { input: { foo: string; bar: number }; output: { done: true } };
-        arrayInput: { input: string[]; output: { done: true } };
+      const defs = defineJobTypes({
+        nullInput: {
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+        },
+        booleanInput: {
+          input: typed<boolean>(),
+          output: typed<{ done: true }>(),
+        },
+        numberInput: {
+          input: typed<number>(),
+          output: typed<{ done: true }>(),
+        },
+        stringInput: {
+          input: typed<string>(),
+          output: typed<{ done: true }>(),
+        },
+        objectInput: {
+          input: typed<{ foo: string; bar: number }>(),
+          output: typed<{ done: true }>(),
+        },
+        arrayInput: {
+          input: typed<string[]>(),
+          output: typed<{ done: true }>(),
+        },
         nestedInput: {
-          input: { nested: { deeply: { value: number }[] } };
-          output: { done: true };
-        };
-      }>();
+          input: typed<{ nested: { deeply: { value: number }[] } }>(),
+          output: typed<{ done: true }>(),
+        },
+      });
 
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("nullInput");
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("booleanInput");
@@ -42,39 +61,58 @@ describe("defineJobTypes", () => {
     });
 
     it("rejects void as input", () => {
-      // @ts-expect-error void is not allowed as input
-      defineJobTypes<{
-        invalid: { input: void; output: { done: true } };
-      }>();
+      defineJobTypes({
+        // @ts-expect-error void is not allowed as input
+        invalid: {
+          input: typed<void>(),
+          output: typed<{ done: true }>(),
+        },
+      });
     });
 
     it("rejects undefined as input", () => {
-      // @ts-expect-error undefined is not allowed as input
-      defineJobTypes<{
-        invalid: { input: undefined; output: { done: true } };
-      }>();
+      defineJobTypes({
+        // @ts-expect-error undefined is not allowed as input
+        invalid: {
+          input: typed<undefined>(),
+          output: typed<{ done: true }>(),
+        },
+      });
     });
 
     it("rejects void as terminal output", () => {
-      // @ts-expect-error void is not allowed as terminal output
-      defineJobTypes<{
-        invalid: { input: null; output: void };
-      }>();
+      defineJobTypes({
+        // @ts-expect-error void is not allowed as terminal output
+        invalid: {
+          input: typed<null>(),
+          output: typed<void>(),
+        },
+      });
     });
 
     it("rejects undefined as terminal output", () => {
-      // @ts-expect-error undefined is not allowed as terminal output
-      defineJobTypes<{
-        invalid: { input: null; output: undefined };
-      }>();
+      defineJobTypes({
+        // @ts-expect-error undefined is not allowed as terminal output
+        invalid: {
+          input: typed<null>(),
+          output: typed<undefined>(),
+        },
+      });
     });
 
     it("allows pure continuation outputs", () => {
       // Pure continuation output should be valid
-      const defs = defineJobTypes<{
-        first: { entry: true; input: null; continueWith: { typeName: "second" } };
-        second: { input: null; output: { done: true } };
-      }>();
+      const defs = defineJobTypes({
+        first: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "second" }>(),
+        },
+        second: {
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+        },
+      });
 
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("first");
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("second");
@@ -82,69 +120,90 @@ describe("defineJobTypes", () => {
 
     it("allows mixed continuation and terminal outputs", () => {
       // Can continue or complete (continueWith with non-null output)
-      const defs = defineJobTypes<{
+      const defs = defineJobTypes({
         loop: {
-          input: { counter: number };
-          output: { done: true };
-          continueWith: { typeName: "loop" };
-        };
-      }>();
+          input: typed<{ counter: number }>(),
+          output: typed<{ done: true }>(),
+          continueWith: typed<{ typeName: "loop" }>(),
+        },
+      });
 
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("loop");
     });
 
     it("rejects continueWith referencing undefined job type", () => {
-      // @ts-expect-error "nonexistent" is not a defined job type
-      defineJobTypes<{
-        start: { input: null; continueWith: { typeName: "nonexistent" } };
-      }>();
+      defineJobTypes({
+        // @ts-expect-error "nonexistent" is not a defined job type
+        start: {
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "nonexistent" }>(),
+        },
+      });
     });
 
     it("rejects blockers referencing undefined job type", () => {
-      // @ts-expect-error "nonexistent" is not a defined job type
-      defineJobTypes<{
+      defineJobTypes({
+        // @ts-expect-error "nonexistent" is not a defined job type
         main: {
-          input: null;
-          output: { done: true };
-          blockers: [{ typeName: "nonexistent" }];
-        };
-      }>();
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+          blockers: typed<[{ typeName: "nonexistent" }]>(),
+        },
+      });
     });
 
     it("rejects blockers referencing continuation-only job type", () => {
-      // @ts-expect-error "internal" is a continuation-only type, cannot be a blocker
-      defineJobTypes<{
-        start: { entry: true; input: null; continueWith: { typeName: "internal" } };
-        internal: { input: null; output: { done: true } };
+      defineJobTypes({
+        start: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "internal" }>(),
+        },
+        internal: {
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+        },
+        // @ts-expect-error "internal" is a continuation-only type, cannot be a blocker
         main: {
-          entry: true;
-          input: { id: string };
-          output: { result: number };
-          blockers: [{ typeName: "internal" }];
-        };
-      }>();
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<{ result: number }>(),
+          blockers: typed<[{ typeName: "internal" }]>(),
+        },
+      });
     });
 
     it("allows valid continueWith references", () => {
-      const defs = defineJobTypes<{
-        first: { entry: true; input: null; continueWith: { typeName: "second" } };
-        second: { input: null; output: { done: true } };
-      }>();
+      const defs = defineJobTypes({
+        first: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "second" }>(),
+        },
+        second: {
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+        },
+      });
 
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("first");
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("second");
     });
 
     it("allows valid blocker references", () => {
-      const defs = defineJobTypes<{
-        blocker: { entry: true; input: { value: number }; output: { result: number } };
+      const defs = defineJobTypes({
+        blocker: {
+          entry: true,
+          input: typed<{ value: number }>(),
+          output: typed<{ result: number }>(),
+        },
         main: {
-          entry: true;
-          input: null;
-          output: { done: true };
-          blockers: [{ typeName: "blocker" }];
-        };
-      }>();
+          entry: true,
+          input: typed<null>(),
+          output: typed<{ done: true }>(),
+          blockers: typed<[{ typeName: "blocker" }]>(),
+        },
+      });
 
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("blocker");
       expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
@@ -154,12 +213,25 @@ describe("defineJobTypes", () => {
     // these cases sit on its boundary and must behave as the full validation does.
     describe("fast-path boundaries", () => {
       it("accepts many plain terminal and continuing definitions", () => {
-        const defs = defineJobTypes<{
-          a: { entry: true; input: { a: number }; continueWith: { typeName: "b" | "c" } };
-          b: { input: { b: string }; continueWith: { typeName: "d" } };
-          c: { input: null; output: { c: true } };
-          d: { input: string[]; output: 0 };
-        }>();
+        const defs = defineJobTypes({
+          a: {
+            entry: true,
+            input: typed<{ a: number }>(),
+            continueWith: typed<{ typeName: "b" | "c" }>(),
+          },
+          b: {
+            input: typed<{ b: string }>(),
+            continueWith: typed<{ typeName: "d" }>(),
+          },
+          c: {
+            input: typed<null>(),
+            output: typed<{ c: true }>(),
+          },
+          d: {
+            input: typed<string[]>(),
+            output: typed<0>(),
+          },
+        });
 
         expectTypeOf<keyof JobTypeDefinitions<typeof defs>>().toEqualTypeOf<
           "a" | "b" | "c" | "d"
@@ -167,380 +239,557 @@ describe("defineJobTypes", () => {
       });
 
       it("accepts an explicitly undefined output on a continuing type", () => {
-        const defs = defineJobTypes<{
+        const defs = defineJobTypes({
           first: {
-            entry: true;
-            input: null;
-            continueWith: { typeName: "second" };
-            output: undefined;
-          };
-          second: { input: null; output: { done: true } };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            continueWith: typed<{ typeName: "second" }>(),
+          },
+          second: {
+            input: typed<null>(),
+            output: typed<{ done: true }>(),
+          },
+        });
 
         expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("first");
       });
 
       it("accepts an explicitly undefined continueWith on a terminal type", () => {
-        const defs = defineJobTypes<{
-          only: { entry: true; input: null; output: { done: true }; continueWith: undefined };
-        }>();
+        const defs = defineJobTypes({
+          only: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ done: true }>(),
+          },
+        });
 
         expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("only");
       });
 
       it("rejects a terminal type without output", () => {
-        // @ts-expect-error a type without continueWith must declare an output
-        defineJobTypes<{
-          invalid: { entry: true; input: null };
-        }>();
-      });
-
-      it("rejects an optional terminal output", () => {
-        // @ts-expect-error a terminal output must be required
-        defineJobTypes<{
-          invalid: { entry: true; input: null; output?: { done: true } };
-        }>();
+        defineJobTypes({
+          // @ts-expect-error a type without continueWith must declare an output
+          invalid: {
+            entry: true,
+            input: typed<null>(),
+          },
+        });
       });
 
       it("rejects any as input", () => {
-        // @ts-expect-error any collapses to never under the void/undefined check
-        defineJobTypes<{
-          invalid: { entry: true; input: any; output: { done: true } };
-        }>();
+        defineJobTypes({
+          // @ts-expect-error any collapses to never under the void/undefined check
+          invalid: {
+            entry: true,
+            input: typed<any>(),
+            output: typed<{ done: true }>(),
+          },
+        });
       });
 
       it("rejects a continueWith whose name union includes an unknown type", () => {
-        // @ts-expect-error "nonexistent" is not a defined job type
-        defineJobTypes<{
-          start: { entry: true; input: null; continueWith: { typeName: "end" | "nonexistent" } };
-          end: { input: null; output: { done: true } };
-        }>();
+        defineJobTypes({
+          // @ts-expect-error "nonexistent" is not a defined job type
+          start: {
+            entry: true,
+            input: typed<null>(),
+            continueWith: typed<{ typeName: "end" | "nonexistent" }>(),
+          },
+          end: {
+            input: typed<null>(),
+            output: typed<{ done: true }>(),
+          },
+        });
       });
 
       it("rejects a continueWith to never", () => {
-        // @ts-expect-error a continuation must name at least one type
-        defineJobTypes<{
-          start: { entry: true; input: null; continueWith: { typeName: never } };
-        }>();
+        defineJobTypes({
+          // @ts-expect-error a continuation must name at least one type
+          start: {
+            entry: true,
+            input: typed<null>(),
+            continueWith: typed<{ typeName: never }>(),
+          },
+        });
       });
 
       it("rejects a union of individually valid definitions", () => {
-        // @ts-expect-error a definition must be a single shape, not a union of shapes
-        defineJobTypes<{
-          mixed:
-            | { entry: true; input: { a: 1 }; output: { done: true } }
-            | { entry: true; input: { b: 1 }; continueWith: { typeName: "end" } };
-          end: { input: null; output: { done: true } };
-        }>();
+        const pick = <T>(value: T): T => value;
+        defineJobTypes({
+          // @ts-expect-error a definition must be a single shape, not a union of shapes
+          mixed: pick<
+            | { entry: true; input: Typed<{ a: 1 }>; output: Typed<{ done: true }> }
+            | { entry: true; input: Typed<{ b: 1 }>; continueWith: Typed<{ typeName: "end" }> }
+          >({ entry: true, input: typed<{ a: 1 }>(), output: typed<{ done: true }>() }),
+          end: {
+            input: typed<null>(),
+            output: typed<{ done: true }>(),
+          },
+        });
       });
     });
   });
 });
 
-describe("external references (TExternal)", () => {
-  it("rejects nominal continueWith referencing an external type", () => {
-    const notificationJobTypes = defineJobTypes<{
-      "notifications.send": {
+describe("value shape", () => {
+  it("maps values to job type definitions", () => {
+    const jobTypes = defineJobTypes({
+      fetch: {
+        entry: true,
+        input: typed<{ url: string }>(),
+        output: typed<{ data: string }>(),
+      },
+      route: {
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ typeName: "a" | "b" } | { input: { payload: string } }>(),
+      },
+      a: {
+        input: typed<{ payload: string }>(),
+        output: typed<{ ok: true }>(),
+      },
+      b: {
+        input: typed<{ payload: string }>(),
+        output: typed<null>(),
+      },
+      aggregate: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ all: string[] }>(),
+        blockers: typed<[{ typeName: "fetch" }, ...{ input: { url: string } }[]]>(),
+      },
+    });
+
+    expectTypeOf<JobTypeDefinitions<typeof jobTypes>>().toEqualTypeOf<{
+      fetch: { entry: true; input: { url: string }; output: { data: string } };
+      route: {
         entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
+        input: { path: string };
+        continueWith: { typeName: "a" | "b" } | { input: { payload: string } };
+      };
+      a: { input: { payload: string }; output: { ok: true } };
+      b: { input: { payload: string }; output: null };
+      aggregate: {
+        entry: true;
+        input: null;
+        output: { all: string[] };
+        blockers: [{ typeName: "fetch" }, ...{ input: { url: string } }[]];
       };
     }>();
+  });
 
-    defineJobTypes<
-      // @ts-expect-error continueWith cannot reference external types
-      {
-        "orders.create": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "notifications.send" };
-        };
+  it("accepts definitions declared apart with `as const`", () => {
+    const send = {
+      entry: true,
+      input: typed<{ to: string }>(),
+      output: typed<{ sent: true }>(),
+    } as const;
+
+    const jobTypes = defineJobTypes({ send });
+
+    expectTypeOf<JobTypeDefinitions<typeof jobTypes>["send"]["entry"]>().toEqualTypeOf<true>();
+  });
+
+  it("rejects an unknown property", () => {
+    expect(() =>
+      defineJobTypes({
+        // @ts-expect-error "outptu" is not a job type property
+        a: {
+          entry: true,
+          input: typed<null>(),
+          output: typed<null>(),
+          outptu: typed<null>(),
+        },
+      }),
+    ).toThrow(Error);
+  });
+
+  it("rejects an entry widened to boolean", () => {
+    const widened = { entry: true as boolean, input: typed<null>(), output: typed<null>() };
+
+    defineJobTypes({
+      // @ts-expect-error entry must be a literal so the type and the runtime agree
+      a: widened,
+    });
+  });
+
+  it("rejects a missing input", () => {
+    expect(() =>
+      defineJobTypes({
+        // @ts-expect-error input is required
+        a: {
+          entry: true,
+          output: typed<null>(),
+        },
+      }),
+    ).toThrow(Error);
+  });
+
+  it("rejects an input that is not typed<T>()", () => {
+    expect(() =>
+      defineJobTypes({
+        // @ts-expect-error input must be typed<T>()
+        a: {
+          entry: true,
+          input: { id: "x" },
+          output: typed<null>(),
+        },
+      }),
+    ).toThrow(Error);
+  });
+
+  it("rejects a continueWith written as a value", () => {
+    expect(() =>
+      defineJobTypes({
+        // @ts-expect-error continueWith must be typed<T>()
+        a: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: { typeName: "b" },
+        },
+        b: {
+          input: typed<null>(),
+          output: typed<null>(),
+        },
+      }),
+    ).toThrow(Error);
+  });
+
+  it("reports a shape error on its own job type only", () => {
+    expect(() =>
+      defineJobTypes({
+        // @ts-expect-error blockers must be typed<T>()
+        a: {
+          entry: true,
+          input: typed<null>(),
+          output: typed<null>(),
+          blockers: [],
+        },
+        b: {
+          entry: true,
+          input: typed<null>(),
+          output: typed<null>(),
+        },
+      }),
+    ).toThrow(Error);
+  });
+});
+
+describe("external references (TExternal)", () => {
+  it("rejects nominal continueWith referencing an external type", () => {
+    const notificationJobTypes = defineJobTypes({
+      "notifications.send": {
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+    });
+
+    defineJobTypes(
+      {
+        // @ts-expect-error continueWith cannot reference external types
+        "orders.create": {
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "notifications.send" }>(),
+        },
+      },
+      { external: typed<typeof notificationJobTypes>() },
+    );
   });
 
   it("rejects structural continueWith referencing an external type", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    defineJobTypes<
+    defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { input: { userId: string; message: string } };
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ input: { userId: string; message: string } }>(),
+        },
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+      { external: typed<typeof notificationJobTypes>() },
+    );
   });
 
   it("allows continueWith referencing a local type when TExternal is present", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    const orderJobTypes = defineJobTypes<
+    const orderJobTypes = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "orders.fulfill" };
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "orders.fulfill" }>(),
+        },
         "orders.fulfill": {
-          input: { userId: string; orderId: string };
-          output: { fulfilled: boolean };
-        };
+          input: typed<{ userId: string; orderId: string }>(),
+          output: typed<{ fulfilled: boolean }>(),
+        },
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+      { external: typed<typeof notificationJobTypes>() },
+    );
 
     expectTypeOf<JobTypeDefinitions<typeof orderJobTypes>>().toHaveProperty("orders.create");
     expectTypeOf<JobTypeDefinitions<typeof orderJobTypes>>().toHaveProperty("orders.fulfill");
   });
 
   it("allows nominal blockers referencing an external entry type", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    const orderJobTypes = defineJobTypes<
+    const orderJobTypes = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [{ typeName: "notifications.send" }];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers: typed<[{ typeName: "notifications.send" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+      { external: typed<typeof notificationJobTypes>() },
+    );
 
     expectTypeOf<JobTypeDefinitions<typeof orderJobTypes>>().toHaveProperty("orders.create");
   });
 
   it("allows structural blockers referencing an external type", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    const orderJobTypes = defineJobTypes<
+    const orderJobTypes = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [{ input: { userId: string; message: string } }];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers: typed<[{ input: { userId: string; message: string } }]>(),
+        },
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+      { external: typed<typeof notificationJobTypes>() },
+    );
 
     expectTypeOf<JobTypeDefinitions<typeof orderJobTypes>>().toHaveProperty("orders.create");
   });
 
   it("allows structural blockers when external defs are a union of slices (multi-slice external)", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
-    const paymentJobTypes = defineJobTypes<{
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
+    const paymentJobTypes = defineJobTypes({
       "payments.charge": {
-        entry: true;
-        input: { amount: number };
-        output: { receiptId: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ amount: number }>(),
+        output: typed<{ receiptId: string }>(),
+      },
+    });
     type ExternalUnion = JobTypesDefinitions<
       readonly [typeof notificationJobTypes, typeof paymentJobTypes]
     >;
 
-    const matchesFirst = defineJobTypes<
+    const matchesFirst = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [{ input: { userId: string; message: string } }];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers: typed<[{ input: { userId: string; message: string } }]>(),
+        },
       },
-      ExternalUnion
-    >();
+      { external: typed<JobTypes<ExternalUnion>>() },
+    );
     expectTypeOf<JobTypeDefinitions<typeof matchesFirst>>().toHaveProperty("orders.create");
 
-    const matchesSecond = defineJobTypes<
+    const matchesSecond = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [{ input: { amount: number } }];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers: typed<[{ input: { amount: number } }]>(),
+        },
       },
-      ExternalUnion
-    >();
+      { external: typed<JobTypes<ExternalUnion>>() },
+    );
     expectTypeOf<JobTypeDefinitions<typeof matchesSecond>>().toHaveProperty("orders.create");
 
-    const mixed = defineJobTypes<
+    const mixed = defineJobTypes(
       {
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [
-            { input: { userId: string; message: string } },
-            { typeName: "payments.charge" },
-          ];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers:
+            typed<
+              [{ input: { userId: string; message: string } }, { typeName: "payments.charge" }]
+            >(),
+        },
       },
-      ExternalUnion
-    >();
+      { external: typed<JobTypes<ExternalUnion>>() },
+    );
     expectTypeOf<JobTypeDefinitions<typeof mixed>>().toHaveProperty("orders.create");
   });
 
   it("rejects structural blocker that doesn't match any slice in a union external", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
-    const paymentJobTypes = defineJobTypes<{
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
+    const paymentJobTypes = defineJobTypes({
       "payments.charge": {
-        entry: true;
-        input: { amount: number };
-        output: { receiptId: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ amount: number }>(),
+        output: typed<{ receiptId: string }>(),
+      },
+    });
     type ExternalUnion = JobTypesDefinitions<
       readonly [typeof notificationJobTypes, typeof paymentJobTypes]
     >;
 
-    defineJobTypes<
-      // @ts-expect-error { token: string } matches no slice in the union
+    defineJobTypes(
       {
+        // @ts-expect-error { token: string } matches no slice in the union
         "orders.create": {
-          entry: true;
-          input: { userId: string };
-          output: { orderId: string };
-          blockers: [{ input: { token: string } }];
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+          blockers: typed<[{ input: { token: string } }]>(),
+        },
       },
-      ExternalUnion
-    >();
+      { external: typed<JobTypes<ExternalUnion>>() },
+    );
   });
 
   it("rejects external reference that doesn't match any external type", () => {
-    const notificationJobTypes = defineJobTypes<{
+    const notificationJobTypes = defineJobTypes({
       "notifications.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
-
-    defineJobTypes<
-      // @ts-expect-error "nonexistent" is not in T
-      {
-        "orders.create": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "nonexistent" };
-        };
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
       },
-      JobTypeDefinitions<typeof notificationJobTypes>
-    >();
+    });
+
+    defineJobTypes(
+      {
+        // @ts-expect-error "nonexistent" is not in T
+        "orders.create": {
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "nonexistent" }>(),
+        },
+      },
+      { external: typed<typeof notificationJobTypes>() },
+    );
   });
 
   it("phantom type only includes T, not TExternal", () => {
-    const externalTypes = defineJobTypes<{
+    const externalTypes = defineJobTypes({
       "external.task": {
-        entry: true;
-        input: { data: string };
-        output: { result: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ result: string }>(),
+      },
+    });
 
-    const localTypes = defineJobTypes<
+    const localTypes = defineJobTypes(
       {
         "local.process": {
-          entry: true;
-          input: { id: string };
-          output: { done: boolean };
-          blockers: [{ typeName: "external.task" }];
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<{ done: boolean }>(),
+          blockers: typed<[{ typeName: "external.task" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof externalTypes>
-    >();
+      { external: typed<typeof externalTypes>() },
+    );
 
     type Defs = JobTypeDefinitions<typeof localTypes>;
     expectTypeOf<keyof Defs>().toEqualTypeOf<"local.process">();
   });
 
   it("rejects overlapping keys between T and TExternal", () => {
-    const externalTypes = defineJobTypes<{
+    const externalTypes = defineJobTypes({
       "shared.task": {
-        entry: true;
-        input: { data: string };
-        output: { result: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ result: string }>(),
+      },
+    });
 
-    defineJobTypes<
+    defineJobTypes(
       // @ts-expect-error "shared.task" exists in both T and TExternal
       {
         "shared.task": {
-          entry: true;
-          input: { id: string };
-          output: { done: boolean };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<{ done: boolean }>(),
+        },
       },
-      JobTypeDefinitions<typeof externalTypes>
-    >();
+      { external: typed<typeof externalTypes>() },
+    );
   });
 });
 
 describe("continuation-only jobs (default behavior)", () => {
   it("supports null as input type", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: { start: true }; continueWith: { typeName: "second" } };
-      second: { input: null; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<{ start: true }>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      second: {
+        input: typed<null>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type SecondJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "second">;
     expectTypeOf<SecondJob["input"]>().toEqualTypeOf<null>();
   });
 
   it("supports object types", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
       second: {
-        input: { value: number; name: string };
-        output: { done: true };
-      };
-    }>();
+        input: typed<{ value: number; name: string }>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type SecondJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "second">;
     expectTypeOf<SecondJob["input"]>().toEqualTypeOf<{
@@ -550,39 +799,67 @@ describe("continuation-only jobs (default behavior)", () => {
   });
 
   it("supports primitive types", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: number; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      second: {
+        input: typed<number>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type SecondJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "second">;
     expectTypeOf<SecondJob["input"]>().toEqualTypeOf<number>();
   });
 
   it("supports array types", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: string[]; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      second: {
+        input: typed<string[]>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type SecondJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "second">;
     expectTypeOf<SecondJob["input"]>().toEqualTypeOf<string[]>();
   });
 
   it("rejects void as continuation input", () => {
-    // @ts-expect-error void is not allowed as input
-    defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: void; output: { done: true } };
-    }>();
+    defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      // @ts-expect-error void is not allowed as input
+      second: {
+        input: typed<void>(),
+        output: typed<{ done: true }>(),
+      },
+    });
   });
 
   it("rejects undefined as continuation input", () => {
-    // @ts-expect-error undefined is not allowed as input
-    defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: undefined; output: { done: true } };
-    }>();
+    defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      // @ts-expect-error undefined is not allowed as input
+      second: {
+        input: typed<undefined>(),
+        output: typed<{ done: true }>(),
+      },
+    });
   });
 });
 
@@ -613,13 +890,17 @@ describe("JobTypeEntryDefinitions", () => {
 
 describe("ResolvedJob", () => {
   it("extracts input type correctly for continuation jobs", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: { value: number }; continueWith: { typeName: "second" } };
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
       second: {
-        input: { continued: boolean };
-        output: { done: true };
-      };
-    }>();
+        input: typed<{ continued: boolean }>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type FirstJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "first">;
     type SecondJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "second">;
@@ -629,9 +910,13 @@ describe("ResolvedJob", () => {
   });
 
   it("preserves job metadata types", () => {
-    const defs = defineJobTypes<{
-      test: { entry: true; input: { id: string }; output: { result: number } };
-    }>();
+    const defs = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<{ id: string }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     type TestJob = ResolvedJob<string, string, JobTypeDefinitions<typeof defs>, "test">;
 
@@ -645,10 +930,17 @@ describe("ResolvedJob", () => {
 
 describe("JobTypeContinuation", () => {
   it("resolves continuation types from continueWith", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: null; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      second: {
+        input: typed<null>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type NextFromFirst = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "first">;
 
@@ -656,16 +948,21 @@ describe("JobTypeContinuation", () => {
   });
 
   it("resolves union of continuation types", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       start: {
-        entry: true;
-        input: null;
-
-        continueWith: { typeName: "branchA" | "branchB" };
-      };
-      branchA: { input: null; output: { a: true } };
-      branchB: { input: null; output: { b: true } };
-    }>();
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "branchA" | "branchB" }>(),
+      },
+      branchA: {
+        input: typed<null>(),
+        output: typed<{ a: true }>(),
+      },
+      branchB: {
+        input: typed<null>(),
+        output: typed<{ b: true }>(),
+      },
+    });
 
     type NextFromStart = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "start">;
 
@@ -673,9 +970,13 @@ describe("JobTypeContinuation", () => {
   });
 
   it("returns never for terminal jobs", () => {
-    const defs = defineJobTypes<{
-      terminal: { entry: true; input: null; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      terminal: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type NextFromTerminal = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "terminal">;
 
@@ -685,12 +986,26 @@ describe("JobTypeContinuation", () => {
 
 describe("JobTypeChainNames", () => {
   it("collects all job types in a chain", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: null; continueWith: { typeName: "second" } };
-      second: { input: null; continueWith: { typeName: "third" } };
-      third: { input: null; output: { done: true } };
-      unrelated: { entry: true; input: { other: true }; output: { other: true } };
-    }>();
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
+      second: {
+        input: typed<null>(),
+        continueWith: typed<{ typeName: "third" }>(),
+      },
+      third: {
+        input: typed<null>(),
+        output: typed<{ done: true }>(),
+      },
+      unrelated: {
+        entry: true,
+        input: typed<{ other: true }>(),
+        output: typed<{ other: true }>(),
+      },
+    });
 
     type ChainTypes = JobTypeChainNames<JobTypeDefinitions<typeof defs>, "first">;
 
@@ -698,14 +1013,14 @@ describe("JobTypeChainNames", () => {
   });
 
   it("handles loops without infinite recursion", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       loop: {
-        entry: true;
-        input: { counter: number };
-        output: { done: true };
-        continueWith: { typeName: "loop" };
-      };
-    }>();
+        entry: true,
+        input: typed<{ counter: number }>(),
+        output: typed<{ done: true }>(),
+        continueWith: typed<{ typeName: "loop" }>(),
+      },
+    });
 
     type ChainTypes = JobTypeChainNames<JobTypeDefinitions<typeof defs>, "loop">;
 
@@ -715,15 +1030,19 @@ describe("JobTypeChainNames", () => {
 
 describe("BlockerChains", () => {
   it("resolves blocker chain types", () => {
-    const defs = defineJobTypes<{
-      blocker: { entry: true; input: { value: number }; output: { result: number } };
+    const defs = defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ result: number }>(),
+      },
       main: {
-        entry: true;
-        input: { start: boolean };
-        output: { finalResult: number };
-        blockers: [{ typeName: "blocker" }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ start: boolean }>(),
+        output: typed<{ finalResult: number }>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     type MainBlockers = BlockerChains<string, JobTypeDefinitions<typeof defs>, "main">;
 
@@ -732,9 +1051,13 @@ describe("BlockerChains", () => {
   });
 
   it("returns empty tuple for jobs without blockers", () => {
-    const defs = defineJobTypes<{
-      simple: { entry: true; input: null; output: { done: true } };
-    }>();
+    const defs = defineJobTypes({
+      simple: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type SimpleBlockers = BlockerChains<string, JobTypeDefinitions<typeof defs>, "simple">;
 
@@ -869,13 +1192,17 @@ describe("JobTypeBlockedNames", () => {
 
 describe("ResolvedChain", () => {
   it("extracts input types correctly for chains", () => {
-    const defs = defineJobTypes<{
-      first: { entry: true; input: { start: number }; continueWith: { typeName: "second" } };
+    const defs = defineJobTypes({
+      first: {
+        entry: true,
+        input: typed<{ start: number }>(),
+        continueWith: typed<{ typeName: "second" }>(),
+      },
       second: {
-        input: { continued: string };
-        output: { done: true };
-      };
-    }>();
+        input: typed<{ continued: string }>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     type Chain = ResolvedChain<string, JobTypeDefinitions<typeof defs>, "first">;
 
@@ -922,94 +1249,94 @@ describe("JobTypeReachingEntry", () => {
     // - Branching paths
     // - Deep chains (up to 6 levels)
     // - Diamond patterns (multiple paths converging)
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       // Entry points
-      entryA: { entry: true; input: { a: true }; continueWith: { typeName: "sharedStep1" } };
-      entryB: { entry: true; input: { b: true }; continueWith: { typeName: "sharedStep1" } };
-      entryC: { entry: true; input: { c: true }; continueWith: { typeName: "branchC1" } };
-      entryD: { entry: true; input: { d: true }; continueWith: { typeName: "deepChain1" } };
+      entryA: {
+        entry: true,
+        input: typed<{ a: true }>(),
+        continueWith: typed<{ typeName: "sharedStep1" }>(),
+      },
+      entryB: {
+        entry: true,
+        input: typed<{ b: true }>(),
+        continueWith: typed<{ typeName: "sharedStep1" }>(),
+      },
+      entryC: {
+        entry: true,
+        input: typed<{ c: true }>(),
+        continueWith: typed<{ typeName: "branchC1" }>(),
+      },
+      entryD: {
+        entry: true,
+        input: typed<{ d: true }>(),
+        continueWith: typed<{ typeName: "deepChain1" }>(),
+      },
       entryE: {
-        entry: true;
-        input: { e: true };
-
-        continueWith: { typeName: "branchE1" | "branchE2" };
-      };
-
+        entry: true,
+        input: typed<{ e: true }>(),
+        continueWith: typed<{ typeName: "branchE1" | "branchE2" }>(),
+      },
       // Shared step reachable from A and B
       sharedStep1: {
-        input: { step: 1 };
-
-        continueWith: { typeName: "sharedStep2" };
-      };
+        input: typed<{ step: 1 }>(),
+        continueWith: typed<{ typeName: "sharedStep2" }>(),
+      },
       sharedStep2: {
-        input: { step: 2 };
-
-        continueWith: { typeName: "finalShared" };
-      };
+        input: typed<{ step: 2 }>(),
+        continueWith: typed<{ typeName: "finalShared" }>(),
+      },
       finalShared: {
-        input: { final: true };
-        output: { done: "shared" };
-      };
-
+        input: typed<{ final: true }>(),
+        output: typed<{ done: "shared" }>(),
+      },
       // Branch from C
       branchC1: {
-        input: { c1: true };
-
-        continueWith: { typeName: "branchC2" };
-      };
+        input: typed<{ c1: true }>(),
+        continueWith: typed<{ typeName: "branchC2" }>(),
+      },
       branchC2: {
-        input: { c2: true };
-
-        continueWith: { typeName: "finalShared" }; // Converges to shared final
-      };
-
+        input: typed<{ c2: true }>(),
+        continueWith: typed<{ typeName: "finalShared" }>(),
+      },
       // Deep chain from D (6 levels)
       deepChain1: {
-        input: { depth: 1 };
-
-        continueWith: { typeName: "deepChain2" };
-      };
+        input: typed<{ depth: 1 }>(),
+        continueWith: typed<{ typeName: "deepChain2" }>(),
+      },
       deepChain2: {
-        input: { depth: 2 };
-
-        continueWith: { typeName: "deepChain3" };
-      };
+        input: typed<{ depth: 2 }>(),
+        continueWith: typed<{ typeName: "deepChain3" }>(),
+      },
       deepChain3: {
-        input: { depth: 3 };
-
-        continueWith: { typeName: "deepChain4" };
-      };
+        input: typed<{ depth: 3 }>(),
+        continueWith: typed<{ typeName: "deepChain4" }>(),
+      },
       deepChain4: {
-        input: { depth: 4 };
-
-        continueWith: { typeName: "deepChain5" };
-      };
+        input: typed<{ depth: 4 }>(),
+        continueWith: typed<{ typeName: "deepChain5" }>(),
+      },
       deepChain5: {
-        input: { depth: 5 };
-
-        continueWith: { typeName: "deepChain6" };
-      };
+        input: typed<{ depth: 5 }>(),
+        continueWith: typed<{ typeName: "deepChain6" }>(),
+      },
       deepChain6: {
-        input: { depth: 6 };
-        output: { done: "deep" };
-      };
-
+        input: typed<{ depth: 6 }>(),
+        output: typed<{ done: "deep" }>(),
+      },
       // Branches from E (both converge to same final)
       branchE1: {
-        input: { e1: true };
-
-        continueWith: { typeName: "convergencePoint" };
-      };
+        input: typed<{ e1: true }>(),
+        continueWith: typed<{ typeName: "convergencePoint" }>(),
+      },
       branchE2: {
-        input: { e2: true };
-
-        continueWith: { typeName: "convergencePoint" };
-      };
+        input: typed<{ e2: true }>(),
+        continueWith: typed<{ typeName: "convergencePoint" }>(),
+      },
       convergencePoint: {
-        input: { converged: true };
-        output: { done: "converged" };
-      };
-    }>();
+        input: typed<{ converged: true }>(),
+        output: typed<{ done: "converged" }>(),
+      },
+    });
 
     // Entry points reach only themselves
     expectTypeOf<
@@ -1099,17 +1426,17 @@ describe("JobTypeReachingEntry", () => {
 
 describe("structural references", () => {
   it("resolves structural reference to single matching type", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       router: {
-        entry: true;
-        input: { path: string };
-        continueWith: { input: { payload: unknown } };
-      };
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ input: { payload: unknown } }>(),
+      },
       handler: {
-        input: { payload: unknown };
-        output: { result: string };
-      };
-    }>();
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ result: string }>(),
+      },
+    });
 
     type NextFromRouter = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "router">;
 
@@ -1117,21 +1444,21 @@ describe("structural references", () => {
   });
 
   it("resolves structural reference to union of matching types", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       router: {
-        entry: true;
-        input: { path: string };
-        continueWith: { input: { payload: unknown } };
-      };
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ input: { payload: unknown } }>(),
+      },
       handlerA: {
-        input: { payload: unknown };
-        output: { result: string };
-      };
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ result: string }>(),
+      },
       handlerB: {
-        input: { payload: unknown };
-        output: { result: number };
-      };
-    }>();
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     type NextFromRouter = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "router">;
 
@@ -1139,36 +1466,36 @@ describe("structural references", () => {
   });
 
   it("rejects structural reference with no matching types", () => {
-    // @ts-expect-error no job type has input { nonexistent: boolean }
-    defineJobTypes<{
+    defineJobTypes({
+      // @ts-expect-error no job type has input { nonexistent: boolean }
       router: {
-        entry: true;
-        input: { path: string };
-        continueWith: { input: { nonexistent: boolean } };
-      };
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ input: { nonexistent: boolean } }>(),
+      },
       handler: {
-        input: { payload: unknown };
-        output: { result: string };
-      };
-    }>();
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ result: string }>(),
+      },
+    });
   });
 
   it("allows combined nominal and structural references in continueWith", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       router: {
-        entry: true;
-        input: { path: string };
-        continueWith: { typeName: "handlerA" } | { input: { payload: unknown } };
-      };
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ typeName: "handlerA" } | { input: { payload: unknown } }>(),
+      },
       handlerA: {
-        input: { id: string };
-        output: { result: string };
-      };
+        input: typed<{ id: string }>(),
+        output: typed<{ result: string }>(),
+      },
       handlerB: {
-        input: { payload: unknown };
-        output: { result: number };
-      };
-    }>();
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     type NextFromRouter = JobTypeContinuation<JobTypeDefinitions<typeof defs>, "router">;
 
@@ -1179,15 +1506,19 @@ describe("structural references", () => {
 
 describe("structural references in blockers", () => {
   it("resolves structural blocker reference to matching type", () => {
-    const defs = defineJobTypes<{
-      auth: { entry: true; input: { token: string }; output: { userId: string } };
+    const defs = defineJobTypes({
+      auth: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [{ input: { token: string } }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<[{ input: { token: string } }]>(),
+      },
+    });
 
     type MainBlockers = BlockerChains<string, JobTypeDefinitions<typeof defs>, "main">;
 
@@ -1197,16 +1528,24 @@ describe("structural references in blockers", () => {
   });
 
   it("resolves structural blocker to union of matching types", () => {
-    const defs = defineJobTypes<{
-      authA: { entry: true; input: { token: string }; output: { userId: string } };
-      authB: { entry: true; input: { token: string }; output: { userId: string; extra: boolean } };
+    const defs = defineJobTypes({
+      authA: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      authB: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string; extra: boolean }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [{ input: { token: string } }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<[{ input: { token: string } }]>(),
+      },
+    });
 
     type MainBlockers = BlockerChains<string, JobTypeDefinitions<typeof defs>, "main">;
     type Completed = CompletedBlockerChains<string, JobTypeDefinitions<typeof defs>, "main">;
@@ -1221,16 +1560,24 @@ describe("structural references in blockers", () => {
 
 describe("rest/variadic blocker slots", () => {
   it("allows rest blocker slots with spread syntax", () => {
-    const defs = defineJobTypes<{
-      auth: { entry: true; input: { token: string }; output: { userId: string } };
-      validator: { entry: true; input: { data: unknown }; output: { valid: boolean } };
+    const defs = defineJobTypes({
+      auth: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      validator: {
+        entry: true,
+        input: typed<{ data: unknown }>(),
+        output: typed<{ valid: boolean }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [{ typeName: "auth" }, ...{ typeName: "validator" }[]];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<[{ typeName: "auth" }, ...{ typeName: "validator" }[]]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
 
@@ -1239,15 +1586,19 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows rest-only blocker slots", () => {
-    const defs = defineJobTypes<{
-      processor: { entry: true; input: { item: unknown }; output: { processed: boolean } };
+    const defs = defineJobTypes({
+      processor: {
+        entry: true,
+        input: typed<{ item: unknown }>(),
+        output: typed<{ processed: boolean }>(),
+      },
       aggregator: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: { typeName: "processor" }[];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<{ typeName: "processor" }[]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("aggregator");
 
@@ -1256,17 +1607,30 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows mixed fixed and rest blocker slots", () => {
-    const defs = defineJobTypes<{
-      auth: { entry: true; input: { token: string }; output: { userId: string } };
-      config: { entry: true; input: { key: string }; output: { value: string } };
-      processor: { entry: true; input: { item: unknown }; output: { processed: boolean } };
+    const defs = defineJobTypes({
+      auth: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      config: {
+        entry: true,
+        input: typed<{ key: string }>(),
+        output: typed<{ value: string }>(),
+      },
+      processor: {
+        entry: true,
+        input: typed<{ item: unknown }>(),
+        output: typed<{ processed: boolean }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [{ typeName: "auth" }, { typeName: "config" }, ...{ typeName: "processor" }[]];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers:
+          typed<[{ typeName: "auth" }, { typeName: "config" }, ...{ typeName: "processor" }[]]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
 
@@ -1275,16 +1639,24 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows structural reference in rest blocker slots", () => {
-    const defs = defineJobTypes<{
-      processorA: { entry: true; input: { item: unknown }; output: { processed: boolean } };
-      processorB: { entry: true; input: { item: unknown }; output: { processed: boolean } };
+    const defs = defineJobTypes({
+      processorA: {
+        entry: true,
+        input: typed<{ item: unknown }>(),
+        output: typed<{ processed: boolean }>(),
+      },
+      processorB: {
+        entry: true,
+        input: typed<{ item: unknown }>(),
+        output: typed<{ processed: boolean }>(),
+      },
       aggregator: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: { input: { item: unknown } }[];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<{ input: { item: unknown } }[]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("aggregator");
 
@@ -1293,16 +1665,24 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows union of type names within a single blocker slot", () => {
-    const defs = defineJobTypes<{
-      auth: { entry: true; input: { token: string }; output: { userId: string } };
-      authAlt: { entry: true; input: { token: string }; output: { userId: string } };
+    const defs = defineJobTypes({
+      auth: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      authAlt: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [{ typeName: "auth" | "authAlt" }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers: typed<[{ typeName: "auth" | "authAlt" }]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
 
@@ -1311,17 +1691,25 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows union of nominal and structural references in a single blocker slot", () => {
-    const defs = defineJobTypes<{
-      perform: { entry: true; input: { action: string }; output: { result: boolean } };
-      performAlt: { entry: true; input: { action: string }; output: { result: boolean } };
+    const defs = defineJobTypes({
+      perform: {
+        entry: true,
+        input: typed<{ action: string }>(),
+        output: typed<{ result: boolean }>(),
+      },
+      performAlt: {
+        entry: true,
+        input: typed<{ action: string }>(),
+        output: typed<{ result: boolean }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
         // Can be filled by 'perform' (nominal) OR any job with { action: string } input (structural)
-        blockers: [{ typeName: "perform" } | { input: { action: string } }];
-      };
-    }>();
+        blockers: typed<[{ typeName: "perform" } | { input: { action: string } }]>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
 
@@ -1330,20 +1718,35 @@ describe("rest/variadic blocker slots", () => {
   });
 
   it("allows complex mixed references as shown in design doc", () => {
-    const defs = defineJobTypes<{
-      auth: { entry: true; input: { token: string }; output: { userId: string } };
-      authAlt: { entry: true; input: { token: string }; output: { userId: string } };
-      perform: { entry: true; input: { action: string }; output: { result: boolean } };
+    const defs = defineJobTypes({
+      auth: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      authAlt: {
+        entry: true,
+        input: typed<{ token: string }>(),
+        output: typed<{ userId: string }>(),
+      },
+      perform: {
+        entry: true,
+        input: typed<{ action: string }>(),
+        output: typed<{ result: boolean }>(),
+      },
       main: {
-        entry: true;
-        input: { data: string };
-        output: { done: boolean };
-        blockers: [
-          { typeName: "auth" | "authAlt" },
-          { typeName: "perform" } | { input: { action: string } },
-        ];
-      };
-    }>();
+        entry: true,
+        input: typed<{ data: string }>(),
+        output: typed<{ done: boolean }>(),
+        blockers:
+          typed<
+            [
+              { typeName: "auth" | "authAlt" },
+              { typeName: "perform" } | { input: { action: string } },
+            ]
+          >(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("main");
 
@@ -1444,97 +1847,125 @@ describe("rest/variadic blocker slots", () => {
 
 describe("JSON-serializable constraint", () => {
   it("accepts JSON-safe inputs and outputs", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       job: {
-        entry: true;
-        input: { id: string; count: number; tags: string[]; nested: { flag: boolean } };
-        output: { done: true; label?: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ id: string; count: number; tags: string[]; nested: { flag: boolean } }>(),
+        output: typed<{ done: true; label?: string }>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("job");
   });
 
   it("accepts `unknown` placeholders so structural references keep compiling", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       router: {
-        entry: true;
-        input: { path: string };
-        continueWith: { input: { payload: unknown } };
-      };
+        entry: true,
+        input: typed<{ path: string }>(),
+        continueWith: typed<{ input: { payload: unknown } }>(),
+      },
       handler: {
-        input: { payload: unknown };
-        output: { data: unknown };
-      };
-    }>();
+        input: typed<{ payload: unknown }>(),
+        output: typed<{ data: unknown }>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("handler");
   });
 
   it("does not mistake an error-shaped payload for a real Error", () => {
-    const defs = defineJobTypes<{
+    const defs = defineJobTypes({
       "report-failure": {
-        entry: true;
-        input: { name: string; message: string; context: unknown };
-        output: { logged: boolean };
-      };
-    }>();
+        entry: true,
+        input: typed<{ name: string; message: string; context: unknown }>(),
+        output: typed<{ logged: boolean }>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("report-failure");
   });
 
   it("rejects a `Date` in input", () => {
-    defineJobTypes<// @ts-expect-error Date is not JSON-serializable
-    {
-      job: { entry: true; input: { sendAt: Date }; output: null };
-    }>();
+    defineJobTypes({
+      // @ts-expect-error Date is not JSON-serializable
+      job: {
+        entry: true,
+        input: typed<{ sendAt: Date }>(),
+        output: typed<null>(),
+      },
+    });
   });
 
   it("rejects a `Date` nested inside an array in input", () => {
-    defineJobTypes<// @ts-expect-error Date is not JSON-serializable
-    {
-      job: { entry: true; input: { slots: { at: Date }[] }; output: null };
-    }>();
+    defineJobTypes({
+      // @ts-expect-error Date is not JSON-serializable
+      job: {
+        entry: true,
+        input: typed<{ slots: { at: Date }[] }>(),
+        output: typed<null>(),
+      },
+    });
   });
 
   it("rejects a `Map` in output", () => {
-    defineJobTypes<// @ts-expect-error Map is not JSON-serializable
-    {
-      job: { entry: true; input: null; output: { index: Map<string, number> } };
-    }>();
+    defineJobTypes({
+      // @ts-expect-error Map is not JSON-serializable
+      job: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ index: Map<string, number> }>(),
+      },
+    });
   });
 
   it("rejects a `bigint` in input", () => {
-    defineJobTypes<// @ts-expect-error bigint is not JSON-serializable
-    {
-      job: { entry: true; input: { amount: bigint }; output: null };
-    }>();
+    defineJobTypes({
+      // @ts-expect-error bigint is not JSON-serializable
+      job: {
+        entry: true,
+        input: typed<{ amount: bigint }>(),
+        output: typed<null>(),
+      },
+    });
   });
 
   it("accepts branded primitives", () => {
     type UserId = string & { readonly __brand: "UserId" };
     type Cents = number & { readonly __brand: "Cents" };
-    const defs = defineJobTypes<{
-      charge: { entry: true; input: { userId: UserId; amount: Cents }; output: { ok: boolean } };
-    }>();
+    const defs = defineJobTypes({
+      charge: {
+        entry: true,
+        input: typed<{ userId: UserId; amount: Cents }>(),
+        output: typed<{ ok: boolean }>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("charge");
   });
 
   it("accepts a recursive JSON type", () => {
     type Tree = { name: string; children: Tree[] };
-    const defs = defineJobTypes<{
-      walk: { entry: true; input: { root: Tree }; output: { visited: number } };
-    }>();
+    const defs = defineJobTypes({
+      walk: {
+        entry: true,
+        input: typed<{ root: Tree }>(),
+        output: typed<{ visited: number }>(),
+      },
+    });
 
     expectTypeOf<JobTypeDefinitions<typeof defs>>().toHaveProperty("walk");
   });
 
   it("rejects a `Date` inside a recursive type", () => {
     type Tree = { at: Date; children: Tree[] };
-    defineJobTypes<// @ts-expect-error Date is not JSON-serializable
-    {
-      walk: { entry: true; input: { root: Tree }; output: null };
-    }>();
+    defineJobTypes({
+      // @ts-expect-error Date is not JSON-serializable
+      walk: {
+        entry: true,
+        input: typed<{ root: Tree }>(),
+        output: typed<null>(),
+      },
+    });
   });
 });

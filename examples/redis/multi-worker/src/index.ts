@@ -1,23 +1,13 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { join } from "node:path";
 
-import { createRedisNotifyAdapter, createRedisStateAdapter } from "@queuert/redis";
 import { acquireRedis } from "@queuert/testcontainers";
-import { createNodeRedisNotifyProvider } from "example-postgresql-notify-redis-redis/provider";
-import { createNodeRedisStateProvider } from "example-redis-state-redis/provider";
-import { createClient, defineJobTypes } from "queuert";
 import { createClient as createRedisClient } from "redis";
+
+import { createQueuert } from "./queuert.ts";
 
 const WORKER_COUNT = 3;
 const JOBS_TO_PROCESS = 12;
-
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string; items: string[]; total: number };
-    output: { processedAt: string; processName: string };
-  };
-}>();
 
 console.log("Starting Redis container...");
 await using redisContainer = await acquireRedis("redis:8");
@@ -36,20 +26,8 @@ const redisSubscription = drivers.adopt(
   },
 );
 
-await using stateAdapter = createRedisStateAdapter({
-  stateProvider: createNodeRedisStateProvider({ client: redis }),
-  keyPrefix: "{queuert}:",
-});
+const { stateAdapter, client } = createQueuert({ redis, redisSubscription, resources: drivers });
 await stateAdapter.migrateToLatest();
-
-await using notifyAdapter = createRedisNotifyAdapter({
-  notifyProvider: createNodeRedisNotifyProvider({
-    client: redis,
-    subscribeClient: redisSubscription,
-  }),
-});
-
-const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
 const processNames = ["alpha", "beta", "gamma"];
 const processingLog: { orderId: string; processName: string }[] = [];

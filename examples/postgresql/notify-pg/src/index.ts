@@ -2,20 +2,20 @@ import { createPgNotifyAdapter, createPgStateAdapter } from "@queuert/postgres";
 import { acquirePostgres } from "@queuert/testcontainers";
 import { createPgPoolStateProvider } from "example-postgresql-state-pg/provider";
 import { Pool } from "pg";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 
 import { createPgPoolNotifyProvider } from "./provider.ts";
 
 console.log("Starting PostgreSQL...");
 await using pg = await acquirePostgres("postgres:18", import.meta.url);
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   generate_report: {
-    entry: true;
-    input: { reportType: string; dateRange: { from: string; to: string } };
-    output: { reportId: string; rowCount: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ reportType: string; dateRange: { from: string; to: string } }>(),
+    output: typed<{ reportId: string; rowCount: number }>(),
+  },
+});
 
 // #region setup
 await using drivers = new AsyncDisposableStack();

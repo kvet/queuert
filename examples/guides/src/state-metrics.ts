@@ -18,6 +18,7 @@ import {
   defineJobTypes,
   type HealthDefinitions,
   mergeHealthDefinitions,
+  typed,
 } from "queuert";
 
 const SNAPSHOT_INTERVAL_MS = 30_000;
@@ -50,25 +51,25 @@ type StateSnapshot = {
   workers: { live: number; expired: number; capacity: number; runningJobs: number };
 };
 
-const stateSnapshotJobTypes = defineJobTypes<{
+const stateSnapshotJobTypes = defineJobTypes({
   /*
    * queuert.state-snapshot --(schedules the next run)--> queuert.state-snapshot
    */
   "queuert.state-snapshot": {
-    entry: true;
-    input: null;
-    output: null;
-  };
-}>();
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 // #endregion
 
-const userJobTypes = defineJobTypes<{
+const userJobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: string };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region health-definitions
 const userHealth = createHealthDefinitions({

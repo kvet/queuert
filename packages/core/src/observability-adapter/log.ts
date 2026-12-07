@@ -177,6 +177,14 @@ type JobTypeValidationErrorLogEntry = LogEntry<
   unknown
 >;
 
+type JobTypeDescriptionErrorLogEntry = LogEntry<
+  "job_type_description_error",
+  "warn",
+  "Job type descriptions failed",
+  { typeNames: string[] },
+  AggregateError
+>;
+
 type TypedLogEntry =
   // worker
   | WorkerStartedLogEntry
@@ -204,7 +212,8 @@ type TypedLogEntry =
   // state adapter
   | StateAdapterErrorLogEntry
   // job type validation
-  | JobTypeValidationErrorLogEntry;
+  | JobTypeValidationErrorLogEntry
+  | JobTypeDescriptionErrorLogEntry;
 
 /** Structured log function. Accepts typed log entries with level, type, message, and data. */
 export type Log = (options: TypedLogEntry) => void;

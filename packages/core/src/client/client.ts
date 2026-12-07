@@ -47,12 +47,7 @@ import type {
   ResolvedChainJobs,
   ResolvedJob,
 } from "../job-types/job-types.resolvers.ts";
-import {
-  type JobTypeDescription,
-  type JobTypes,
-  type JobTypesDescription,
-  noopRegistries,
-} from "../job-types/job-types.ts";
+import type { JobTypeDescription, JobTypes } from "../job-types/job-types.ts";
 import {
   type JobTypesDefinitions,
   type ValidatedSlices,
@@ -611,12 +606,12 @@ export type Client<
   ) => ModeResult<TMode, TJobTypeName[]>;
 
   /**
-   * Describe the client's job types from its registry, without reading the state, as a
-   * {@link JobTypesDescription}: the job types of `createJobTypes` slices that describe them, the
-   * names of the ones that do not or whose description throws, and whether some come from
-   * `defineJobTypes` slices, which keep them to TypeScript.
+   * Describe the client's job types from its registry, without reading the state: one
+   * {@link JobTypeDescription} per job type, with the fields its slice can tell. A job type whose
+   * description throws is described by its name only, and logged in one
+   * `job_type_description_error` warning, once per job type.
    */
-  describeJobTypes: () => JobTypesDescription;
+  describeJobTypes: () => JobTypeDescription[];
 
   /**
    * Count the chains each filter matches, in input order. A count stops at the state adapter's
@@ -856,6 +851,7 @@ export const createClient = <
     jobTypes,
     log,
   }) as Helpers<TMode>;
+  const reportedDescriptionFailures = new Set<string>();
 
   const client: Client<TJobTypeDefinitions, TStateAdapter> = {
     [helpersSymbol]: helpers,
@@ -1658,26 +1654,20 @@ export const createClient = <
       ),
 
     describeJobTypes: () => {
-      const described: JobTypeDescription[] = [];
-      const undescribedTypeNames: string[] = [];
-      for (const typeName of helpers.jobTypes.getTypeNames()) {
-        let description: JobTypeDescription | undefined;
+      const failures: { typeName: string; error: unknown }[] = [];
+      const described = helpers.jobTypes.getTypeNames().map((typeName) => {
         try {
-          description = helpers.jobTypes.describeJobType(typeName);
-        } catch {
-          description = undefined;
+          return helpers.jobTypes.describeJobType(typeName) ?? { typeName };
+        } catch (error) {
+          if (!reportedDescriptionFailures.has(typeName)) {
+            reportedDescriptionFailures.add(typeName);
+            failures.push({ typeName, error });
+          }
+          return { typeName };
         }
-        if (description === undefined) undescribedTypeNames.push(typeName);
-        else described.push(description);
-      }
-      return {
-        jobTypes: described,
-        undescribedTypeNames,
-        hasTypeScriptOnlySlices: (Array.isArray(jobTypesOption)
-          ? (jobTypesOption as readonly JobTypes<any>[])
-          : [jobTypesOption as JobTypes<any>]
-        ).some((slice) => noopRegistries.has(slice)),
-      };
+      });
+      if (failures.length > 0) helpers.observabilityHelper.jobTypeDescriptionError(failures);
+      return described;
     },
 
     countChains: ({ filters, ...rest }) =>

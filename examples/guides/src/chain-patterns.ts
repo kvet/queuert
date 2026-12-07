@@ -6,33 +6,34 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 // #region types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "activate-trial": {
-    entry: true;
-    input: { subscriptionId: string };
-    continueWith: { typeName: "trial-decision" };
-  };
+    entry: true,
+    input: typed<{ subscriptionId: string }>(),
+    continueWith: typed<{ typeName: "trial-decision" }>(),
+  },
   "trial-decision": {
-    input: { subscriptionId: string };
-    continueWith: { typeName: "charge-billing" | "expire-trial" };
-  };
+    input: typed<{ subscriptionId: string }>(),
+    continueWith: typed<{ typeName: "charge-billing" | "expire-trial" }>(),
+  },
   "expire-trial": {
-    input: { subscriptionId: string };
-    output: { expired: true };
-  };
+    input: typed<{ subscriptionId: string }>(),
+    output: typed<{ expired: true }>(),
+  },
   "charge-billing": {
-    input: { subscriptionId: string; cycle: number };
-    output: { cyclesCharged: number };
-    continueWith: { typeName: "charge-billing" | "cancel-subscription" };
-  };
+    input: typed<{ subscriptionId: string; cycle: number }>(),
+    output: typed<{ cyclesCharged: number }>(),
+    continueWith: typed<{ typeName: "charge-billing" | "cancel-subscription" }>(),
+  },
   "cancel-subscription": {
-    input: { subscriptionId: string; cyclesCharged: number };
-    output: { cancelledAfterCycles: number };
-  };
-}>();
+    input: typed<{ subscriptionId: string; cyclesCharged: number }>(),
+    output: typed<{ cancelledAfterCycles: number }>(),
+  },
+});
 // #endregion
 
 const billingCycles = 3;

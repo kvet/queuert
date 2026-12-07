@@ -2,20 +2,28 @@ import { describe, expect, it } from "vitest";
 
 import { DuplicateJobTypeError } from "../errors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
+import { typed } from "../typed.ts";
 import { createHealthDefinitions, mergeHealthDefinitions } from "./health-definitions.ts";
 
-const orderJobTypes = defineJobTypes<{
+const orderJobTypes = defineJobTypes({
   "orders.place-order": {
-    entry: true;
-    input: null;
-    continueWith: { typeName: "orders.confirm-order" };
-  };
-  "orders.confirm-order": { input: null; output: null };
-}>();
+    entry: true,
+    input: typed<null>(),
+    continueWith: typed<{ typeName: "orders.confirm-order" }>(),
+  },
+  "orders.confirm-order": {
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 
-const notificationJobTypes = defineJobTypes<{
-  "notifications.send": { entry: true; input: null; output: null };
-}>();
+const notificationJobTypes = defineJobTypes({
+  "notifications.send": {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 
 describe("createHealthDefinitions", () => {
   it("returns the definitions by job type name, dropping undefined entries", () => {

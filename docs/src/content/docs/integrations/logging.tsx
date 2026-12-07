@@ -93,6 +93,10 @@ const validationEntries = [
     "...details",
     "error",
   ]),
+  entry("job_type_description_error", "warn", "Job type descriptions failed", [
+    "typeNames",
+    "error",
+  ]),
 ];
 
 const Page = () => (
@@ -193,8 +197,8 @@ const Page = () => (
         <FieldList items={adapterEntries} idPrefix="log" />
       </Details>
       <Details
-        summary={<span id="validation-errors">Validation error log entry</span>}
-        hint="1 entry"
+        summary={<span id="validation-errors">Job type error log entries</span>}
+        hint="2 entries"
       >
         <FieldList items={validationEntries} idPrefix="log" />
       </Details>

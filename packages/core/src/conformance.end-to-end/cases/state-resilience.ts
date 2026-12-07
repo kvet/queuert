@@ -11,6 +11,7 @@ import { createProcessors } from "../../job-type-processors/create-job-type-proc
 import { defineJobTypes } from "../../job-types/define-job-types.ts";
 import type { NotifyAdapter } from "../../notify-adapter/notify-adapter.ts";
 import type { StateAdapter } from "../../state-adapter/state-adapter.ts";
+import { typed } from "../../typed.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
 import { createCaseStateAdapter } from "../support/create-case-state-adapter.ts";
@@ -56,9 +57,13 @@ const completesChainsOverFlakyStateAdapter = syncAsync(function* ({
   notifyAdapter: NotifyAdapter<"async">;
   shape: FlakyWorkerRunnerShape;
 }) {
-  const jobTypes = defineJobTypes<{
-    test: { entry: true; input: { value: number }; output: { result: number } };
-  }>();
+  const jobTypes = defineJobTypes({
+    test: {
+      entry: true,
+      input: typed<{ value: number }>(),
+      output: typed<{ result: number }>(),
+    },
+  });
   const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
   const flakyWorkerClient = createClient({
     stateAdapter: flakyStateAdapter,
@@ -198,9 +203,13 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         let failuresLeft = 2;
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
@@ -274,9 +283,13 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         let failuresLeft = 2;
         const idleIteration = Promise.withResolvers<void>();
@@ -346,9 +359,13 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const firstRenewal = new AbortController();
         const workerClient = createClient({
@@ -430,9 +447,13 @@ export const stateResilienceGroup: ConformanceGroup<StateAdapterConformanceConte
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const failedRenewalTokens = new Set<string>();
         const leaseLostTwice = Promise.withResolvers<void>();

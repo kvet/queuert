@@ -87,16 +87,45 @@ describe("buildRegistryGraph", () => {
     expect(ownJobTypeCount(graph, "legacy.import")).toBe(1);
   });
 
-  it("marks a stored name the registry does not know, unless some names are hidden", () => {
+  it("marks a stored name the registry does not know", () => {
     expect(isNotInRegistry(graph, "legacy.import")).toBe(true);
     expect(isNotInRegistry(graph, "orders.process")).toBe(false);
+  });
 
-    const hidden = buildRegistryGraph({
-      registry: { ...ordersRegistry, hasTypeScriptOnlySlices: true },
+  it("lists a partly described entry type as a chain type without steps", () => {
+    const partial = buildRegistryGraph({
+      registry: [
+        { typeName: "imports.run", entry: true, input: true, output: true },
+        { typeName: "imports.step" },
+      ],
+      storedChainTypeNames: [],
+      storedJobTypeNames: [],
+    });
+
+    expect(partial.chainTypes.get("imports.run")).toMatchObject({
+      described: false,
+      jobTypes: [],
+    });
+    expect([...partial.jobTypes.keys()]).toEqual(["imports.run", "imports.step"]);
+    expect(isNotInRegistry(partial, "imports.step")).toBe(false);
+  });
+
+  it("marks nothing for a client without job types", () => {
+    const empty = buildRegistryGraph({
+      registry: [],
       storedChainTypeNames: ["legacy.import"],
       storedJobTypeNames: ["legacy.import"],
     });
-    expect(isNotInRegistry(hidden, "legacy.import")).toBe(false);
+
+    expect(isNotInRegistry(empty, "legacy.import")).toBe(false);
+  });
+});
+
+describe("shapeOf", () => {
+  it("gives no shape for a description without its references", () => {
+    expect(
+      shapeOf({ typeName: "imports.run", entry: true, input: true, output: true }),
+    ).toBeUndefined();
   });
 });
 

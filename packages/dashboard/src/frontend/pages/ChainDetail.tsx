@@ -559,10 +559,10 @@ const ChainDetailBody = (props: { id: string }) => {
           focusJobId={focusJobId()}
           declaredBlockers={(jobTypeName) => {
             const description = registry.isSuccess
-              ? registry.data.jobTypes.find((jobType) => jobType.typeName === jobTypeName)
+              ? registry.data.find((jobType) => jobType.typeName === jobTypeName)
               : undefined;
-            if (description === undefined) return undefined;
-            const shape = shapeOf(description);
+            const shape = description === undefined ? undefined : shapeOf(description);
+            if (shape === undefined) return undefined;
             return shape.blockers.some((position) => position.inputs.length > 0)
               ? undefined
               : new Set(shape.blockers.flatMap((position) => position.chainTypeNames));

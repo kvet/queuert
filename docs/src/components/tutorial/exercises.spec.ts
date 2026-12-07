@@ -280,8 +280,14 @@ describe("createChainRecorder", () => {
     const { events } = await record(
       {
         "index.ts": [
-          'import { createClient, createInProcessStateAdapter, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";',
-          'const jobTypes = defineJobTypes<{ "sync-to-crm": { entry: true; input: { id: string }; output: { ok: boolean } } }>();',
+          'import { createClient, createInProcessStateAdapter, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";',
+          "const jobTypes = defineJobTypes({",
+          "  'sync-to-crm': {",
+          "    entry: true,",
+          "    input: typed<{ id: string }>(),",
+          "    output: typed<{ ok: boolean }>(),",
+          "  },",
+          "});",
           'await using stateAdapter = createInProcessStateAdapter({ mode: "async" });',
           "const client = createClient({ stateAdapter, jobTypes });",
           "const processors = createProcessors({ client, jobTypes, processors: { 'sync-to-crm': {",
@@ -317,8 +323,14 @@ describe("createChainRecorder", () => {
     const { result, events } = await record(
       {
         "index.ts": [
-          'import { createClient, createInProcessStateAdapter, defineJobTypes } from "queuert";',
-          'const jobTypes = defineJobTypes<{ "ship-order": { entry: true; input: { id: string }; output: { ok: boolean } } }>();',
+          'import { createClient, createInProcessStateAdapter, defineJobTypes, typed } from "queuert";',
+          "const jobTypes = defineJobTypes({",
+          "  'ship-order': {",
+          "    entry: true,",
+          "    input: typed<{ id: string }>(),",
+          "    output: typed<{ ok: boolean }>(),",
+          "  },",
+          "});",
           'await using stateAdapter = createInProcessStateAdapter({ mode: "async" });',
           "const client = createClient({ stateAdapter, jobTypes });",
           "await stateAdapter.withTransaction(async (txCtx) => {",

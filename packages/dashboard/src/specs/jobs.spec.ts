@@ -379,7 +379,7 @@ describe("job server functions", () => {
             return innerNotifyAdapter.notifyJobsScheduled(typeNames);
           },
         },
-        jobTypes: defineJobTypes(),
+        jobTypes: defineJobTypes({}),
       });
       const dashboard = createDashboard({ client });
       const job = await createJob(stateAdapter, "test-type", null);

@@ -11,6 +11,7 @@ import type { ConformanceGroup } from "../../conformance/runner.ts";
 import { BlockerReferenceError, JobNotFoundError } from "../../errors.ts";
 import { createProcessors } from "../../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../../job-types/define-job-types.ts";
+import { typed } from "../../typed.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
 import { createCaseStateAdapter } from "../support/create-case-state-adapter.ts";
@@ -33,13 +34,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           test: {
-            entry: true;
-            input: { value: number };
-            output: { result: number };
-          };
-        }>();
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<{ result: number }>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -88,17 +89,17 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           step1: {
-            entry: true;
-            input: { value: number };
-            continueWith: { typeName: "step2" };
-          };
+            entry: true,
+            input: typed<{ value: number }>(),
+            continueWith: typed<{ typeName: "step2" }>(),
+          },
           step2: {
-            input: { continued: boolean };
-            output: null;
-          };
-        }>();
+            input: typed<{ continued: boolean }>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -155,10 +156,19 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          blocker: { entry: true; input: null; output: null };
-          main: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
-        }>();
+        const jobTypes = defineJobTypes({
+          blocker: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          main: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -230,19 +240,19 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           blocker: {
-            entry: true;
-            input: { value: number };
-            output: { result: number };
-          };
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<{ result: number }>(),
+          },
           main: {
-            entry: true;
-            input: null;
-            output: { finalResult: number };
-            blockers: [{ typeName: "blocker" }];
-          };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ finalResult: number }>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -370,13 +380,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           test: {
-            entry: true;
-            input: { deleteDuringAttempt: boolean };
-            output: null;
-          };
-        }>();
+            entry: true,
+            input: typed<{ deleteDuringAttempt: boolean }>(),
+            output: typed<null>(),
+          },
+        });
 
         const logs = createLogCollector();
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes, log: logs.log });
@@ -470,13 +480,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           test: {
-            entry: true;
-            input: { value: number };
-            output: null;
-          };
-        }>();
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -523,19 +533,19 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           blocker: {
-            entry: true;
-            input: null;
-            output: null;
-          };
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
           main: {
-            entry: true;
-            input: { label: string };
-            output: null;
-            blockers: [{ typeName: "blocker" }];
-          };
-        }>();
+            entry: true,
+            input: typed<{ label: string }>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -608,13 +618,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           test: {
-            entry: true;
-            input: null;
-            output: null;
-          };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -645,9 +655,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -680,9 +694,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: { value: number }; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -718,9 +736,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -743,15 +765,19 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          blocker: { entry: true; input: null; output: null };
+        const jobTypes = defineJobTypes({
+          blocker: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
           main: {
-            entry: true;
-            input: null;
-            output: null;
-            blockers: [{ typeName: "blocker" }];
-          };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -799,9 +825,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -827,9 +857,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -862,15 +896,18 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const notifyAdapter = createSpyNotifyAdapter(
           yield* resource(createCaseNotifyAdapter(createNotifyAdapter, stateAdapter)),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           "await-approval": {
-            entry: true;
-            input: null;
-            output: { approved: boolean };
-            continueWith: { typeName: "process-request" };
-          };
-          "process-request": { input: null; output: null };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<{ approved: boolean }>(),
+            continueWith: typed<{ typeName: "process-request" }>(),
+          },
+          "process-request": {
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
         const chain = yield* step(
@@ -918,9 +955,13 @@ export const deletionAsyncGroup: ConformanceGroup<StateAdapterConformanceContext
           createNotifyAdapter,
           stateAdapter,
         );
-        const jobTypes = defineJobTypes<{
-          test: { entry: true; input: null; output: null };
-        }>();
+        const jobTypes = defineJobTypes({
+          test: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const handlerAsserted = Promise.withResolvers<void>();
         await using workerRunner = createWorkerRunner({
@@ -983,13 +1024,13 @@ export const deletionNotifyGroup: ConformanceGroup<EndToEndNotifyContext> = {
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = defineJobTypes<{
+        const jobTypes = defineJobTypes({
           test: {
-            entry: true;
-            input: null;
-            output: null;
-          };
-        }>();
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
@@ -1080,9 +1121,13 @@ export const deletionNotifyConcurrentTransactionsGroup: ConformanceGroup<StateAd
             createNotifyAdapter,
             stateAdapter,
           );
-          const jobTypes = defineJobTypes<{
-            task: { entry: true; input: null; output: null };
-          }>();
+          const jobTypes = defineJobTypes({
+            task: {
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+            },
+          });
 
           const workerIdle = Promise.withResolvers<void>();
           const client = createClient({
@@ -1151,15 +1196,19 @@ export const deletionNotifyConcurrentTransactionsGroup: ConformanceGroup<StateAd
             createNotifyAdapter,
             stateAdapter,
           );
-          const jobTypes = defineJobTypes<{
-            blocker: { entry: true; input: null; output: null };
+          const jobTypes = defineJobTypes({
+            blocker: {
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+            },
             main: {
-              entry: true;
-              input: null;
-              output: null;
-              blockers: [{ typeName: "blocker" }];
-            };
-          }>();
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+              blockers: typed<[{ typeName: "blocker" }]>(),
+            },
+          });
 
           const workerIdle = Promise.withResolvers<void>();
           const client = createClient({
@@ -1241,15 +1290,19 @@ export const deletionNotifyConcurrentTransactionsGroup: ConformanceGroup<StateAd
             createNotifyAdapter,
             stateAdapter,
           );
-          const jobTypes = defineJobTypes<{
-            blocker: { entry: true; input: null; output: null };
+          const jobTypes = defineJobTypes({
+            blocker: {
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+            },
             main: {
-              entry: true;
-              input: null;
-              output: null;
-              blockers: [{ typeName: "blocker" }];
-            };
-          }>();
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+              blockers: typed<[{ typeName: "blocker" }]>(),
+            },
+          });
 
           const workerIdle = Promise.withResolvers<void>();
           const client = createClient({
@@ -1331,19 +1384,41 @@ export const deletionNotifyConcurrentTransactionsGroup: ConformanceGroup<StateAd
     ],
   };
 
-const blockerGraphJobTypes = defineJobTypes<{
-  root: { entry: true; input: null; output: null };
-  middle: { entry: true; input: null; output: null; blockers: [{ typeName: "root" }] };
-  leaf: { entry: true; input: null; output: null; blockers: [{ typeName: "middle" }] };
+const blockerGraphJobTypes = defineJobTypes({
+  root: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+  middle: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+    blockers: typed<[{ typeName: "root" }]>(),
+  },
+  leaf: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+    blockers: typed<[{ typeName: "middle" }]>(),
+  },
   joined: {
-    entry: true;
-    input: null;
-    output: null;
-    blockers: [{ typeName: "root" }, { typeName: "middle" }];
-  };
-  step: { entry: true; input: null; continueWith: { typeName: "waiting" } };
-  waiting: { input: null; output: null; blockers: [{ typeName: "root" }] };
-}>();
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+    blockers: typed<[{ typeName: "root" }, { typeName: "middle" }]>(),
+  },
+  step: {
+    entry: true,
+    input: typed<null>(),
+    continueWith: typed<{ typeName: "waiting" }>(),
+  },
+  waiting: {
+    input: typed<null>(),
+    output: typed<null>(),
+    blockers: typed<[{ typeName: "root" }]>(),
+  },
+});
 
 export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
   {

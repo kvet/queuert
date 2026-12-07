@@ -6,6 +6,7 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 const CLEANUP_RETENTION_MS = 0;
@@ -13,25 +14,25 @@ const CLEANUP_BATCH_SIZE = 2;
 const CLEANUP_INTERVAL_MS = 60_000;
 
 // #region job-types
-const cleanupJobTypes = defineJobTypes<{
+const cleanupJobTypes = defineJobTypes({
   /*
    * queuert.cleanup --(schedules the next run)--> queuert.cleanup
    */
   "queuert.cleanup": {
-    entry: true;
-    input: null;
-    output: null;
-  };
-}>();
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 // #endregion
 
-const userJobTypes = defineJobTypes<{
+const userJobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: string };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 

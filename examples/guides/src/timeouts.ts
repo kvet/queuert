@@ -7,27 +7,27 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * fetch-report --> output { data } (in time) | { timedOut: true } (after timeoutMs)
    */
   "fetch-report": {
-    entry: true;
-    input: { url: string; timeoutMs: number };
-    output: { data: string } | { timedOut: true };
-  };
-
+    entry: true,
+    input: typed<{ url: string; timeoutMs: number }>(),
+    output: typed<{ data: string } | { timedOut: true }>(),
+  },
   /*
    * rebuild-search-index (runs longer than the worker lease; the heartbeat keeps renewing it)
    */
   "rebuild-search-index": {
-    entry: true;
-    input: { indexName: string; durationMs: number };
-    output: { rebuiltOnAttempt: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ indexName: string; durationMs: number }>(),
+    output: typed<{ rebuiltOnAttempt: number }>(),
+  },
+});
 
 const responseTimes: Record<string, number> = { "/reports/fast": 50, "/reports/slow": 1000 };
 const fetchReport = async (url: string, options: { signal: AbortSignal }) => {

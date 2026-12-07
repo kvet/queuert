@@ -1,23 +1,14 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { join } from "node:path";
 
-import { createMysqlStateAdapter } from "@queuert/mysql";
 import { acquireMysql } from "@queuert/testcontainers";
-import { createMysql2PoolStateProvider } from "example-mysql-state-mysql2/provider";
 import { createPool } from "mysql2/promise";
-import { createClient, defineJobTypes } from "queuert";
+
+import { createQueuert } from "./queuert.ts";
 
 const WORKER_COUNT = 3;
 const JOBS_TO_PROCESS = 12;
 const POLL_INTERVAL_MS = 500;
-
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
 
 console.log("Starting MySQL container...");
 await using mysql = await acquireMysql("mysql:26", import.meta.url);
@@ -36,11 +27,8 @@ await db.query(`
   )
 `);
 
-const stateProvider = createMysql2PoolStateProvider({ pool: db });
-await using stateAdapter = createMysqlStateAdapter({ stateProvider, dialect: "mysql" });
+const { stateProvider, stateAdapter, client } = createQueuert({ pool: db, resources: drivers });
 await stateAdapter.migrateToLatest();
-
-const client = createClient({ stateAdapter, jobTypes });
 
 const processNames = ["alpha", "beta", "gamma"];
 const processingLog: { orderId: string; processName: string }[] = [];

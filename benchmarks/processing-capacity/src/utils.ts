@@ -9,6 +9,7 @@ import {
   createProcessors,
   defineJobTypes,
   withTxHooks,
+  typed,
 } from "queuert";
 
 const WINDOW_MS = 2_000;
@@ -21,30 +22,30 @@ const FAN_IN_WIDTH = 4;
 const DELETE_BATCH_SIZE = 100;
 const PROCESSING_CONCURRENCY = 4;
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "test-job": {
-    entry: true;
-    input: { index: number };
-    output: { done: true };
-  };
+    entry: true,
+    input: typed<{ index: number }>(),
+    output: typed<{ done: true }>(),
+  },
   "step-job": {
-    entry: true;
-    input: { remaining: number };
-    output: { done: true };
-    continueWith: { typeName: "step-job" };
-  };
+    entry: true,
+    input: typed<{ remaining: number }>(),
+    output: typed<{ done: true }>(),
+    continueWith: typed<{ typeName: "step-job" }>(),
+  },
   "leaf-job": {
-    entry: true;
-    input: { index: number };
-    output: { done: true };
-  };
+    entry: true,
+    input: typed<{ index: number }>(),
+    output: typed<{ done: true }>(),
+  },
   "aggregate-job": {
-    entry: true;
-    input: { index: number };
-    output: { done: true };
-    blockers: [...{ typeName: "leaf-job" }[]];
-  };
-}>();
+    entry: true,
+    input: typed<{ index: number }>(),
+    output: typed<{ done: true }>(),
+    blockers: typed<[...{ typeName: "leaf-job" }[]]>(),
+  },
+});
 
 type BenchmarkContext = {
   client: Client<any, any>;

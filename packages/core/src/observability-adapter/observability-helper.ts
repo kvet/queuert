@@ -150,6 +150,7 @@ export type ObservabilityHelper = {
 
   // job type validation
   jobTypeValidationError: (error: JobTypeValidationError) => void;
+  jobTypeDescriptionError: (failures: readonly { typeName: string; error: unknown }[]) => void;
 
   // histograms
   jobAttemptDuration: (
@@ -515,6 +516,18 @@ export const createObservabilityHelper = ({
         ...error.details,
       },
       error,
+    });
+  },
+  jobTypeDescriptionError(failures) {
+    log({
+      type: "job_type_description_error",
+      level: "warn",
+      message: "Job type descriptions failed",
+      data: { typeNames: failures.map((failure) => failure.typeName) },
+      error: new AggregateError(
+        failures.map((failure) => failure.error),
+        `Describing job types ${failures.map((failure) => `"${failure.typeName}"`).join(", ")} failed`,
+      ),
     });
   },
 

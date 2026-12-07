@@ -3,7 +3,7 @@ import { createRedisNotifyAdapter } from "@queuert/redis";
 import { acquirePostgres, acquireRedisCluster } from "@queuert/testcontainers";
 import { createPgPoolStateProvider } from "example-postgresql-state-pg/provider";
 import { Pool } from "pg";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 import { createCluster } from "redis";
 
 import { createNodeRedisClusterNotifyProvider } from "./provider.ts";
@@ -11,13 +11,13 @@ import { createNodeRedisClusterNotifyProvider } from "./provider.ts";
 console.log("Starting Redis Cluster...");
 await using rc = await acquireRedisCluster("redis:8");
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   generate_report: {
-    entry: true;
-    input: { reportType: string; dateRange: { from: string; to: string } };
-    output: { reportId: string; rowCount: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ reportType: string; dateRange: { from: string; to: string } }>(),
+    output: typed<{ reportId: string; rowCount: number }>(),
+  },
+});
 
 // #region setup
 await using drivers = new AsyncDisposableStack();

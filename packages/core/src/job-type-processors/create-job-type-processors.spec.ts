@@ -3,16 +3,36 @@ import { describe, expect, it } from "vitest";
 import { createClient } from "../client/client.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createProcessors } from "./create-job-type-processors.ts";
 
-type Defs = {
-  foo: { entry: true; input: { v: number }; output: { ok: true } };
-  bar: { entry: true; input: null; output: null };
-  baz: { entry: true; input: null; output: null };
-  qux: { entry: true; input: null; output: null };
-  quux: { entry: true; input: null; output: null };
-};
-const jobTypes = defineJobTypes<Defs>();
+const jobTypes = defineJobTypes({
+  foo: {
+    entry: true,
+    input: typed<{ v: number }>(),
+    output: typed<{ ok: true }>(),
+  },
+  bar: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+  baz: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+  qux: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+  quux: {
+    entry: true,
+    input: typed<null>(),
+    output: typed<null>(),
+  },
+});
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

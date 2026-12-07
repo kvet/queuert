@@ -1,19 +1,34 @@
-import { createClient, createInProcessStateAdapter, createJobTypes } from "queuert";
+import {
+  createClient,
+  createInProcessStateAdapter,
+  createJobTypes,
+  defineJobTypes,
+  typed,
+} from "queuert";
 import { describe, expect, it } from "vitest";
 
 import { createDashboard } from "../api/dashboard.ts";
-import { createTestDashboard, parseBody, rpcRequest } from "./dashboard.spec-helper.ts";
+import { parseBody, rpcRequest } from "./dashboard.spec-helper.ts";
 
 describe("registry server functions", () => {
   describe("getRegistry", () => {
-    it("counts a registry declared only in TypeScript as hidden", async () => {
-      const { call } = await createTestDashboard();
-
-      expect(await parseBody(await call("getRegistry"))).toEqual({
-        jobTypes: [],
-        undescribedTypeNames: [],
-        hasTypeScriptOnlySlices: true,
+    it("describes a defineJobTypes slice's entry flag and output, without schemas or references", async () => {
+      const dashboard = createDashboard({
+        client: createClient({
+          stateAdapter: createInProcessStateAdapter({ mode: "async" }),
+          jobTypes: defineJobTypes({
+            "orders.process": {
+              entry: true,
+              input: typed<null>(),
+              output: typed<null>(),
+            },
+          }),
+        }),
       });
+
+      expect(
+        await parseBody(await dashboard.fetch(rpcRequest("http://test/api/rpc", "getRegistry"))),
+      ).toEqual([{ typeName: "orders.process", entry: true, input: true, output: true }]);
     });
 
     it("returns the job types the client's slices describe", async () => {
@@ -58,8 +73,8 @@ describe("registry server functions", () => {
         await dashboard.fetch(rpcRequest("http://test/api/rpc", "getRegistry")),
       );
 
-      expect(registry.undescribedTypeNames).toEqual([]);
-      expect(registry.jobTypes[1]).toEqual({
+      expect(registry).toHaveLength(3);
+      expect(registry[1]).toEqual({
         typeName: "orders.ship",
         entry: false,
         input: { type: "object", properties: { orderId: { type: "string" } } },

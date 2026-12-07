@@ -5,14 +5,17 @@ import { InvalidWorkerIdError } from "../errors.ts";
 import { createProcessors } from "../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "./worker-runner.ts";
 
-type Defs = {
-  foo: { entry: true; input: null; output: null };
-};
-
 const setup = () => {
-  const jobTypes = defineJobTypes<Defs>();
+  const jobTypes = defineJobTypes({
+    foo: {
+      entry: true,
+      input: typed<null>(),
+      output: typed<null>(),
+    },
+  });
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
   const client = createClient({ stateAdapter, jobTypes });
   return { jobTypes, client };
@@ -134,7 +137,13 @@ describe("createWorkerRunner config validation", () => {
   });
 
   it("rejects a workerId that fails the state adapter's validateWorkerId", () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({
       mode: "async",
       validateWorkerId: (id) => id.startsWith("worker-"),

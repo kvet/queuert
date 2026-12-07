@@ -8,12 +8,16 @@ import {
   createInProcessStateAdapter,
   type InProcessStateAdapter,
 } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "./worker-runner.ts";
 
-type Defs = {
-  foo: { entry: true; input: { v: number }; output: { ok: true } };
-};
-const jobTypes = defineJobTypes<Defs>();
+const jobTypes = defineJobTypes({
+  foo: {
+    entry: true,
+    input: typed<{ v: number }>(),
+    output: typed<{ ok: true }>(),
+  },
+});
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });
@@ -155,10 +159,20 @@ describe("registry-level attemptMiddleware — runtime per-slice isolation", () 
       },
     };
 
-    type ADefs = { a: { entry: true; input: Record<string, never>; output: null } };
-    type BDefs = { b: { entry: true; input: Record<string, never>; output: null } };
-    const aReg = defineJobTypes<ADefs>();
-    const bReg = defineJobTypes<BDefs>();
+    const aReg = defineJobTypes({
+      a: {
+        entry: true,
+        input: typed<Record<string, never>>(),
+        output: typed<null>(),
+      },
+    });
+    const bReg = defineJobTypes({
+      b: {
+        entry: true,
+        input: typed<Record<string, never>>(),
+        output: typed<null>(),
+      },
+    });
     const sa = createInProcessStateAdapter({ mode: "async" });
     const abClient = createClient({
       stateAdapter: sa,

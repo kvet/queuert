@@ -532,10 +532,7 @@ export class DuplicateJobTypeError extends Error {
 }
 
 /**
- * Thrown by a merged {@link JobTypes} when an operation references a type name
- * that no slice owns. Only raised when every slice in the merge was built with
- * {@link createJobTypes}; mixed merges that include a {@link defineJobTypes}
- * slice fall back to no-op validation for unknown types.
+ * Thrown by a merged {@link JobTypes} when an operation references a type name that no slice owns.
  */
 export class UnknownJobTypeError extends Error {
   /** The type name that no slice claimed. */

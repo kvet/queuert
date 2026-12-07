@@ -81,14 +81,14 @@ To run a slice's job types on different workers, split its registry with `pickPr
 
 ## Cross-slice references
 
-When a slice needs to reference job types from another slice — here, `orders.confirm-order` waits for a notification from the notifications slice — use the optional `TExternal` type parameter on `defineJobTypes`:
+When a slice needs to reference job types from another slice — here, `orders.confirm-order` waits for a notification from the notifications slice — pass the other slices to `defineJobTypes` as `{ external: typed<typeof otherJobTypes>() }`, or a tuple of them:
 
 <ExampleCode example="guides-slices" file="src/slice-orders-definitions.ts" />
 
-- The first parameter, `T`, holds the owned definitions, which become the registry's phantom type
-- The second parameter, `TExternal`, is the read-only reference context and defaults to `Record<never, never>`
-- `blockers` validates against entry types in `T & TExternal`
-- The registry's phantom type remains `T` only — `TExternal` types are not included
+- The first argument holds the owned definitions, which become the registry's job types
+- `external` is the read-only reference context; only TypeScript reads it, so the slices import each other with `import type` and never at runtime
+- `blockers` validates against the entry types of the slice and its external slices
+- The registry's job types are the owned ones only — external types are not included
 
 This eliminates the need for "workflow slices" that duplicate type definitions just to make blocker references type-check. When slices are passed as an array to `createClient`, all references resolve against the full set of definitions.
 

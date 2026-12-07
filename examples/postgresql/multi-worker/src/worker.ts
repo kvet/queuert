@@ -1,22 +1,7 @@
-import { createPgNotifyAdapter, createPgStateAdapter } from "@queuert/postgres";
-import { createPostgresJsNotifyProvider } from "example-postgresql-notify-postgres-js/provider";
-import { createPostgresJsStateProvider } from "example-postgresql-state-postgres-js/provider";
 import postgres from "postgres";
-import {
-  createClient,
-  createWorkerRunner,
-  createProcessors,
-  defineJobTypes,
-  withTxHooks,
-} from "queuert";
+import { createWorkerRunner, createProcessors, withTxHooks } from "queuert";
 
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
+import { createQueuert, jobTypes } from "./queuert.ts";
 
 const connectionString = process.env.CONNECTION_STRING!;
 const processName = process.env.PROCESS_NAME!;
@@ -24,13 +9,7 @@ const processName = process.env.PROCESS_NAME!;
 const resources = new AsyncDisposableStack();
 const sql = resources.adopt(postgres(connectionString, { max: 5 }), async (sql) => sql.end());
 
-const stateProvider = createPostgresJsStateProvider({ sql });
-const stateAdapter = resources.use(createPgStateAdapter({ stateProvider }));
-
-const notifyProvider = createPostgresJsNotifyProvider({ sql });
-const notifyAdapter = resources.use(createPgNotifyAdapter({ notifyProvider }));
-
-const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+const { client } = createQueuert({ sql, resources });
 
 const workerRunner = createWorkerRunner({
   client,

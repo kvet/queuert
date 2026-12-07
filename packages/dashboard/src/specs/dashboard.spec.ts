@@ -4,6 +4,7 @@ import {
   createInProcessStateAdapter,
   defineJobTypes,
   DuplicateJobTypeError,
+  typed,
 } from "queuert";
 import { describe, expect, it } from "vitest";
 
@@ -13,8 +14,20 @@ import { parseBody, rpcRequest, createTestDashboard, createJob } from "./dashboa
 describe("createDashboard healthDefinitions", () => {
   it("merges an array of slices and rejects a job type two slices define", async () => {
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
-    const flakyJobTypes = defineJobTypes<{ flaky: { entry: true; input: null; output: null } }>();
-    const steadyJobTypes = defineJobTypes<{ steady: { entry: true; input: null; output: null } }>();
+    const flakyJobTypes = defineJobTypes({
+      flaky: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
+    const steadyJobTypes = defineJobTypes({
+      steady: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const client = createClient({ stateAdapter, jobTypes: [flakyJobTypes, steadyJobTypes] });
     const flaky = createHealthDefinitions({
       jobTypes: flakyJobTypes,
@@ -52,8 +65,20 @@ describe("createDashboard healthDefinitions", () => {
 
   it("accepts only slices of the client's job types", () => {
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
-    const flakyJobTypes = defineJobTypes<{ flaky: { entry: true; input: null; output: null } }>();
-    const otherJobTypes = defineJobTypes<{ other: { entry: true; input: null; output: null } }>();
+    const flakyJobTypes = defineJobTypes({
+      flaky: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
+    const otherJobTypes = defineJobTypes({
+      other: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const client = createClient({ stateAdapter, jobTypes: flakyJobTypes });
     const other = createHealthDefinitions({
       jobTypes: otherJobTypes,
@@ -80,7 +105,7 @@ describe("createDashboard mounting", () => {
       const dashboard = createDashboard({
         client: createClient({
           stateAdapter: createInProcessStateAdapter({ mode: "async" }),
-          jobTypes: defineJobTypes(),
+          jobTypes: defineJobTypes({}),
         }),
         basePath: "/internal/queuert",
       });
@@ -92,7 +117,7 @@ describe("createDashboard mounting", () => {
       const dashboard = createDashboard({
         client: createClient({
           stateAdapter: createInProcessStateAdapter({ mode: "async" }),
-          jobTypes: defineJobTypes(),
+          jobTypes: defineJobTypes({}),
         }),
         basePath: "/app",
       });
@@ -109,10 +134,19 @@ describe.each(["sync", "async"] as const)("createDashboard over a %s state adapt
     const stateAdapter = createInProcessStateAdapter({ mode });
     const client = createClient({
       stateAdapter,
-      jobTypes: defineJobTypes<{
-        blocker: { entry: true; input: null; output: null };
-        blocked: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
-      }>(),
+      jobTypes: defineJobTypes({
+        blocker: {
+          entry: true,
+          input: typed<null>(),
+          output: typed<null>(),
+        },
+        blocked: {
+          entry: true,
+          input: typed<null>(),
+          output: typed<null>(),
+          blockers: typed<[{ typeName: "blocker" }]>(),
+        },
+      }),
     });
     const dashboard = createDashboard({ client });
     const call = async (fn: string, data?: unknown) =>

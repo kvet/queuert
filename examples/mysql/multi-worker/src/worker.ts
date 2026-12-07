@@ -1,16 +1,8 @@
-import { createMysqlStateAdapter } from "@queuert/mysql";
-import { createMysql2PoolStateProvider } from "example-mysql-state-mysql2/provider";
 import type { RowDataPacket } from "mysql2";
 import { createPool, type PoolOptions } from "mysql2/promise";
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createProcessors, createWorkerRunner } from "queuert";
 
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
+import { createQueuert, jobTypes } from "./queuert.ts";
 
 const connectionOptions = JSON.parse(process.env.MYSQL_CONNECTION_OPTIONS!) as PoolOptions;
 const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS);
@@ -21,10 +13,7 @@ const db = resources.adopt(createPool({ ...connectionOptions, connectionLimit: 5
   pool.end(),
 );
 
-const stateProvider = createMysql2PoolStateProvider({ pool: db });
-const stateAdapter = resources.use(createMysqlStateAdapter({ stateProvider, dialect: "mysql" }));
-
-const client = createClient({ stateAdapter, jobTypes });
+const { stateProvider, client } = createQueuert({ pool: db, resources });
 
 const workerRunner = createWorkerRunner({
   client,

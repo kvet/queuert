@@ -1,28 +1,31 @@
 import { describe, expectTypeOf, it } from "vitest";
 
 import { defineJobTypes } from "../job-types/define-job-types.ts";
+import type { JobTypeDefinitions } from "../job-types/job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import type { BaseTxContext, StateAdapter } from "../state-adapter/state-adapter.ts";
+import { typed } from "../typed.ts";
 import { type Client, createClient } from "./client.ts";
 
-type Defs1 = {
+const registry1 = defineJobTypes({
   "slice1.entry": {
-    entry: true;
-    input: { x: number };
-    output: { y: number };
-  };
-};
+    entry: true,
+    input: typed<{ x: number }>(),
+    output: typed<{ y: number }>(),
+  },
+});
 
-type Defs2 = {
+type Defs1 = JobTypeDefinitions<typeof registry1>;
+
+const registry2 = defineJobTypes({
   "slice2.entry": {
-    entry: true;
-    input: { a: string };
-    output: { b: string };
-  };
-};
+    entry: true,
+    input: typed<{ a: string }>(),
+    output: typed<{ b: string }>(),
+  },
+});
 
-const registry1 = defineJobTypes<Defs1>();
-const registry2 = defineJobTypes<Defs2>();
+type Defs2 = JobTypeDefinitions<typeof registry2>;
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const mergedClient = createClient({

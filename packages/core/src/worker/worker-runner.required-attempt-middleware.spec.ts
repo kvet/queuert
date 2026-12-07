@@ -8,14 +8,8 @@ import {
   type InProcessStateAdapter,
   createInProcessStateAdapter,
 } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "./worker-runner.ts";
-
-type Defs = {
-  foo: { entry: true; input: null; output: null };
-};
-type OtherDefs = {
-  bar: { entry: true; input: null; output: null };
-};
 
 const authMiddleware: AttemptMiddleware<InProcessStateAdapter<"async">, { userId: string }> = {
   wrapHandler: async ({ next }) => next({ userId: "u-1" }),
@@ -32,7 +26,13 @@ const metricsMiddleware: AttemptMiddleware<
 
 describe("createWorkerRunner requiredAttemptMiddleware", () => {
   it("constructs when the single slice contains required middleware in order", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -59,7 +59,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("allows extra middleware around the required entries", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -86,7 +92,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("throws when a slice is missing a required middleware instance", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -115,7 +127,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("throws when required middleware appear out of order", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -144,7 +162,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("identity check uses reference equality at runtime (structural twin still fails)", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -178,8 +202,20 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("aggregates violations across multiple slices in one error", async () => {
-    const fooJobTypes = defineJobTypes<Defs>();
-    const barJobTypes = defineJobTypes<OtherDefs>();
+    const fooJobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
+    const barJobTypes = defineJobTypes({
+      bar: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({
       stateAdapter,
@@ -230,7 +266,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
       wrapHandler: async ({ next }) => next({}),
     };
 
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -264,7 +306,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
       wrapHandler: async ({ next }) => next({ traceId: "t-1" }),
     };
 
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 
@@ -294,7 +342,13 @@ describe("createWorkerRunner requiredAttemptMiddleware", () => {
   });
 
   it("is a no-op when requiredAttemptMiddleware is omitted", async () => {
-    const jobTypes = defineJobTypes<Defs>();
+    const jobTypes = defineJobTypes({
+      foo: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
     const client = createClient({ stateAdapter, jobTypes });
 

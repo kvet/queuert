@@ -35,7 +35,7 @@ const createChains = async (stateAdapter: InProcessStateAdapter<"async">, count:
     }),
   );
 
-const serveDashboard = (jobTypes: JobTypes<any> = defineJobTypes()) => {
+const serveDashboard = (jobTypes: JobTypes<any> = defineJobTypes({})) => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
   const dashboard = createDashboard({
     client: createClient({ stateAdapter, jobTypes }),
@@ -124,7 +124,7 @@ describe("dashboard queries", () => {
     expect(isNotFound(required)).toBe(true);
   });
 
-  it("lists the stored job types when the registry cannot be described", async () => {
+  it("lists a declared job type the registry cannot describe, untagged", async () => {
     const { stateAdapter } = serveDashboard(
       createJobTypes({
         getTypeNames: () => ["test-type"],

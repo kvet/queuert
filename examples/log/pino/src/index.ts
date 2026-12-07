@@ -8,6 +8,7 @@ import {
   createWorkerRunner,
   createProcessors,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 import { createPinoLog } from "./log.ts";
@@ -27,18 +28,18 @@ const logger = pino({
 });
 
 // Define job types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   greet: {
-    entry: true;
-    input: { name: string };
-    output: { greeting: string };
-  };
+    entry: true,
+    input: typed<{ name: string }>(),
+    output: typed<{ greeting: string }>(),
+  },
   "might-fail": {
-    entry: true;
-    input: { shouldFail: boolean };
-    output: { success: true };
-  };
-}>();
+    entry: true,
+    input: typed<{ shouldFail: boolean }>(),
+    output: typed<{ success: true }>(),
+  },
+});
 
 // Create adapters and queuert client
 using drivers = new DisposableStack();

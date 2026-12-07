@@ -7,42 +7,43 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * charge-payment: payment API fails before the transaction --> rescheduled
    */
   "charge-payment": {
-    entry: true;
-    input: { orderId: string };
-    output: { paymentId: string };
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ paymentId: string }>(),
+  },
   /*
    * transfer-funds: balance check fails inside the transaction --> rolled back, rescheduled
    */
   "transfer-funds": {
-    entry: true;
-    input: { fromAccountId: string; toAccountId: string; amountCents: number };
-    output: { transferred: true };
-  };
+    entry: true,
+    input: typed<{ fromAccountId: string; toAccountId: string; amountCents: number }>(),
+    output: typed<{ transferred: true }>(),
+  },
   /*
    * sync-item: intermediate transaction commits, external API fails --> rescheduled, runs again
    */
   "sync-item": {
-    entry: true;
-    input: { itemId: string };
-    output: { externalId: string };
-  };
+    entry: true,
+    input: typed<{ itemId: string }>(),
+    output: typed<{ externalId: string }>(),
+  },
   /*
    * notify-account: completion commits, notification fails afterwards --> stays completed
    */
   "notify-account": {
-    entry: true;
-    input: { accountId: string };
-    output: { notified: true };
-  };
-}>();
+    entry: true,
+    input: typed<{ accountId: string }>(),
+    output: typed<{ notified: true }>(),
+  },
+});
 
 type TxContext = Parameters<typeof stateAdapter.onTransactionRollback>[0];
 

@@ -1,16 +1,7 @@
-import { createRedisNotifyAdapter, createRedisStateAdapter } from "@queuert/redis";
-import { createNodeRedisNotifyProvider } from "example-postgresql-notify-redis-redis/provider";
-import { createNodeRedisStateProvider } from "example-redis-state-redis/provider";
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createProcessors, createWorkerRunner } from "queuert";
 import { createClient as createRedisClient } from "redis";
 
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string; items: string[]; total: number };
-    output: { processedAt: string; processName: string };
-  };
-}>();
+import { createQueuert, jobTypes } from "./queuert.ts";
 
 const redisUrl = process.env.REDIS_URL!;
 const processName = process.env.PROCESS_NAME!;
@@ -29,22 +20,7 @@ const redisSubscription = resources.adopt(
   },
 );
 
-const stateAdapter = resources.use(
-  createRedisStateAdapter({
-    stateProvider: createNodeRedisStateProvider({ client: redis }),
-    keyPrefix: "{queuert}:",
-  }),
-);
-const notifyAdapter = resources.use(
-  createRedisNotifyAdapter({
-    notifyProvider: createNodeRedisNotifyProvider({
-      client: redis,
-      subscribeClient: redisSubscription,
-    }),
-  }),
-);
-
-const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+const { stateAdapter, client } = createQueuert({ redis, redisSubscription, resources });
 
 const workerRunner = createWorkerRunner({
   client,

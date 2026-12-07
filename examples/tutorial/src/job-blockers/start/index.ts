@@ -1,12 +1,24 @@
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { openDatabase } from "./db.ts";
 
-const jobTypes = defineJobTypes<{
-  "capture-payment": { entry: true; input: { orderId: string }; output: { paymentId: string } };
-  "reserve-stock": { entry: true; input: { orderId: string }; output: { reservationId: string } };
-  "ship-order": { entry: true; input: { orderId: string }; output: { trackingNumber: string } };
-}>();
+const jobTypes = defineJobTypes({
+  "capture-payment": {
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ paymentId: string }>(),
+  },
+  "reserve-stock": {
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ reservationId: string }>(),
+  },
+  "ship-order": {
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ trackingNumber: string }>(),
+  },
+});
 
 await using db = await openDatabase();
 const { stateAdapter, transaction } = db;

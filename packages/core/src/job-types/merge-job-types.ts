@@ -1,12 +1,6 @@
 import { DuplicateJobTypeError, UnknownJobTypeError } from "../errors.ts";
 import type { BaseJobTypeDefinitions } from "./job-type.ts";
-import {
-  type JobTypes,
-  createNoopJobTypes,
-  definitionsSymbol,
-  externalDefinitionsSymbol,
-  noopRegistries,
-} from "./job-types.ts";
+import { type JobTypes, definitionsSymbol, externalDefinitionsSymbol } from "./job-types.ts";
 
 /** @internal Recursively union the definitions of each slice in a tuple, 4-at-a-time to avoid TS2589. */
 type SliceUnion<T> = T extends readonly [
@@ -98,13 +92,9 @@ export type ValidatedSlices<
 
 /**
  * Merge multiple JobTypes slices into one. Routes calls to the owning slice
- * so per-slice validation/codec errors propagate correctly; falls back to a
- * noop slice when any input slice is noop (from {@link defineJobTypes}).
- *
- * When every slice is validated (built with {@link createJobTypes}) and the
- * caller references an unknown type name, throws {@link UnknownJobTypeError}.
- * Mixed merges that include at least one noop slice keep noop semantics for
- * unknown types. `decodeInput` / `decodeOutput` always pass values of unknown types through
+ * so per-slice validation/codec errors propagate correctly, and throws
+ * {@link UnknownJobTypeError} for a type name no slice registers.
+ * `decodeInput` / `decodeOutput` pass values of unknown types through
  * unchanged, so rows of removed job types stay readable.
  *
  * @internal — invoked by {@link createClient} when users pass an array of slices.
@@ -112,19 +102,11 @@ export type ValidatedSlices<
 export const mergeJobTypes = <const TSlices extends readonly [JobTypes<any>, ...JobTypes<any>[]]>(
   slices: ValidatedSlices<TSlices> & TSlices,
 ): JobTypes<JobTypesDefinitions<TSlices>> => {
-  const regs = slices as unknown as JobTypes<any>[];
-  const allNoop = regs.every((r) => noopRegistries.has(r));
-
-  if (allNoop) {
-    return createNoopJobTypes<JobTypesDefinitions<TSlices> & BaseJobTypeDefinitions>();
-  }
-
-  const validated = regs.filter((r) => !noopRegistries.has(r));
-  const hasNoop = validated.length < regs.length;
+  const registries = slices as unknown as JobTypes<any>[];
 
   const typeNameMap = new Map<string, JobTypes<any>>();
   const duplicates: string[] = [];
-  for (const registry of validated) {
+  for (const registry of registries) {
     for (const typeName of registry.getTypeNames()) {
       if (typeNameMap.has(typeName)) {
         duplicates.push(typeName);
@@ -140,14 +122,9 @@ export const mergeJobTypes = <const TSlices extends readonly [JobTypes<any>, ...
     );
   }
 
-  const route = <TResult>(
-    typeName: string,
-    fn: (registry: JobTypes<any>) => TResult,
-    fallback: () => TResult,
-  ): TResult => {
+  const route = (typeName: string): JobTypes<any> => {
     const mapped = typeNameMap.get(typeName);
-    if (mapped) return fn(mapped);
-    if (hasNoop) return fallback();
+    if (mapped) return mapped;
     throw new UnknownJobTypeError(
       `Unknown job type "${typeName}" — not registered by any merged slice`,
       { typeName, registeredTypeNames: [...typeNameMap.keys()] },
@@ -158,51 +135,23 @@ export const mergeJobTypes = <const TSlices extends readonly [JobTypes<any>, ...
     getTypeNames: () => [...typeNameMap.keys()],
     describeJobType: (typeName) => typeNameMap.get(typeName)?.describeJobType(typeName),
     validateEntry: (typeName) => {
-      route(
-        typeName,
-        (r) => {
-          r.validateEntry(typeName);
-        },
-        () => {},
-      );
+      route(typeName).validateEntry(typeName);
     },
-    encodeInput: (typeName, input) =>
-      route(
-        typeName,
-        (r) => r.encodeInput(typeName, input),
-        () => input,
-      ),
+    encodeInput: (typeName, input) => route(typeName).encodeInput(typeName, input),
     decodeInput: (typeName, input) => {
       const owner = typeNameMap.get(typeName);
       return owner ? owner.decodeInput(typeName, input) : input;
     },
-    encodeOutput: (typeName, output) =>
-      route(
-        typeName,
-        (r) => r.encodeOutput(typeName, output),
-        () => output,
-      ),
+    encodeOutput: (typeName, output) => route(typeName).encodeOutput(typeName, output),
     decodeOutput: (typeName, output) => {
       const owner = typeNameMap.get(typeName);
       return owner ? owner.decodeOutput(typeName, output) : output;
     },
     validateContinueWith: (typeName, target) => {
-      route(
-        typeName,
-        (r) => {
-          r.validateContinueWith(typeName, target);
-        },
-        () => {},
-      );
+      route(typeName).validateContinueWith(typeName, target);
     },
     validateBlockers: (typeName, blockers) => {
-      route(
-        typeName,
-        (r) => {
-          r.validateBlockers(typeName, blockers);
-        },
-        () => {},
-      );
+      route(typeName).validateBlockers(typeName, blockers);
     },
     [definitionsSymbol]: undefined as unknown as JobTypesDefinitions<TSlices>,
     [externalDefinitionsSymbol]: undefined as unknown as Record<never, never>,

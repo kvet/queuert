@@ -82,8 +82,7 @@ const ChainListForType = (props: { typeName: string }) => {
                 ...registryNames(
                   registry.isSuccess ? registry.data : undefined,
                   typeNames.data,
-                  (description) => description.entry,
-                  false,
+                  "chain",
                 ).idle,
               ].sort()
             : undefined

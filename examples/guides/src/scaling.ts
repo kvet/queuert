@@ -6,24 +6,25 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "images.resize": {
-    entry: true;
-    input: { imageId: string };
-    continueWith: { typeName: "notifications.send-email" };
-  };
+    entry: true,
+    input: typed<{ imageId: string }>(),
+    continueWith: typed<{ typeName: "notifications.send-email" }>(),
+  },
   "images.transcode": {
-    entry: true;
-    input: { imageId: string };
-    output: { transcodedAt: number };
-  };
+    entry: true,
+    input: typed<{ imageId: string }>(),
+    output: typed<{ transcodedAt: number }>(),
+  },
   "notifications.send-email": {
-    input: { imageId: string };
-    output: { sentAt: number };
-  };
-}>();
+    input: typed<{ imageId: string }>(),
+    output: typed<{ sentAt: number }>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

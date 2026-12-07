@@ -6,38 +6,39 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   // #region union-types
   "process-payment": {
-    entry: true;
-    input: { orderId: string; amountCents: number };
-    output: { success: true; transactionId: string } | { success: false; error: string };
-  };
+    entry: true,
+    input: typed<{ orderId: string; amountCents: number }>(),
+    output: typed<{ success: true; transactionId: string } | { success: false; error: string }>(),
+  },
   // #endregion
   // #region compensation-types
   "charge-card": {
-    entry: true;
-    input: { orderId: string; amountCents: number };
-    continueWith: { typeName: "ship-order" };
-  };
+    entry: true,
+    input: typed<{ orderId: string; amountCents: number }>(),
+    continueWith: typed<{ typeName: "ship-order" }>(),
+  },
   "ship-order": {
-    input: { orderId: string; chargeId: string };
-    output: { shipped: true };
-    continueWith: { typeName: "refund-charge" };
-  };
+    input: typed<{ orderId: string; chargeId: string }>(),
+    output: typed<{ shipped: true }>(),
+    continueWith: typed<{ typeName: "refund-charge" }>(),
+  },
   "refund-charge": {
-    input: { chargeId: string; reason: string };
-    output: { refunded: true; refundId: string };
-  };
+    input: typed<{ chargeId: string; reason: string }>(),
+    output: typed<{ refunded: true; refundId: string }>(),
+  },
   // #endregion
   "fetch-exchange-rate": {
-    entry: true;
-    input: { currency: string };
-    output: { rate: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ currency: string }>(),
+    output: typed<{ rate: number }>(),
+  },
+});
 
 const carrierRejectedOrders = new Set(["order-4"]);
 const rateProviderResponses: unknown[] = [

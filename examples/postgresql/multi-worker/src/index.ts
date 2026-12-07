@@ -2,25 +2,16 @@ import { type ChildProcess, fork } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createPgNotifyAdapter, createPgStateAdapter } from "@queuert/postgres";
 import { acquirePostgres } from "@queuert/testcontainers";
-import { createPostgresJsNotifyProvider } from "example-postgresql-notify-postgres-js/provider";
-import { createPostgresJsStateProvider } from "example-postgresql-state-postgres-js/provider";
 import postgres from "postgres";
-import { createClient, defineJobTypes, withTxHooks } from "queuert";
+import { withTxHooks } from "queuert";
+
+import { createQueuert } from "./queuert.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const WORKER_COUNT = 3;
 const JOBS_TO_PROCESS = 12;
-
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
 
 console.log("Starting PostgreSQL container...");
 await using pg = await acquirePostgres("postgres:18", import.meta.url);
@@ -36,18 +27,8 @@ await sql`
   )
 `;
 
-const stateProvider = createPostgresJsStateProvider({ sql });
-await using stateAdapter = createPgStateAdapter({ stateProvider });
+const { stateAdapter, client } = createQueuert({ sql, resources: drivers });
 await stateAdapter.migrateToLatest();
-
-const notifyProvider = createPostgresJsNotifyProvider({ sql });
-await using notifyAdapter = createPgNotifyAdapter({ notifyProvider });
-
-const client = createClient({
-  stateAdapter,
-  notifyAdapter,
-  jobTypes,
-});
 
 const processNames = ["alpha", "beta", "gamma"];
 const processingLog: { orderId: string; processName: string }[] = [];

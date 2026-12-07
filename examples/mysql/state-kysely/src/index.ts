@@ -8,6 +8,7 @@ import {
   createProcessors,
   defineJobTypes,
   withTxHooks,
+  typed,
 } from "queuert";
 
 import type { Database } from "./database.ts";
@@ -32,13 +33,13 @@ await db.executeQuery(
   `),
 );
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const stateProvider = createKyselyMysqlStateProvider({ db });

@@ -14,7 +14,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as v8 from "node:v8";
 
-import { defineJobTypes } from "queuert";
+import { defineJobTypes, typed } from "queuert";
 
 import { runProfile } from "./profile.ts";
 
@@ -116,13 +116,13 @@ export function printSummary(name: string, rows: [string, number][]): void {
 // Shared job configuration
 // ============================================================================
 
-export const jobTypes = defineJobTypes<{
+export const jobTypes = defineJobTypes({
   "test-job": {
-    entry: true;
-    input: { message: string };
-    output: { processed: boolean };
-  };
-}>();
+    entry: true,
+    input: typed<{ message: string }>(),
+    output: typed<{ processed: boolean }>(),
+  },
+});
 
 /** Resolves `done` once `record` has been called `target` times. */
 export const createCompletionCounter = (

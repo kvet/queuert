@@ -6,15 +6,16 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "email.send": {
-    entry: true;
-    input: { to: string; subject: string };
-    output: { sentAt: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ to: string; subject: string }>(),
+    output: typed<{ sentAt: number }>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

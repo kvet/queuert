@@ -1,15 +1,15 @@
 import { createMemoryStateAdapter } from "example-custom-state-memory/state-adapter";
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { createMemoryNotifyAdapter } from "./notify-adapter.ts";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   generate_report: {
-    entry: true;
-    input: { reportType: string };
-    output: { reportId: string; rowCount: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ reportType: string }>(),
+    output: typed<{ reportId: string; rowCount: number }>(),
+  },
+});
 
 await using stateAdapter = createMemoryStateAdapter();
 

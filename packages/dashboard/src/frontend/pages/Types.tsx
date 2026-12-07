@@ -1,7 +1,7 @@
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
 import { useSearchParams } from "@solidjs/router";
 import { useQuery } from "@tanstack/solid-query";
-import { type Component, For, Match, Show, Switch, createMemo } from "solid-js";
+import { type Component, For, Match, Switch, createMemo } from "solid-js";
 
 import { TypeRow } from "../rows/TypeRow.tsx";
 import {
@@ -9,7 +9,6 @@ import {
   chainTypesSummaryQuery,
   jobTypesQuery,
   jobTypesSummaryQuery,
-  registryQuery,
 } from "../state/queries.ts";
 import { EmptyState, QueryBoundary, SkeletonCard, buttonClass } from "../ui/kit.tsx";
 import { FilterBar, HealthFilter, StatusFilter } from "./filters.tsx";
@@ -116,7 +115,6 @@ const TypesPage = (props: { kind: TypeKind }) => {
 
   const types = useQuery(() => props.kind.query());
   const summary = useQuery(() => props.kind.summaryQuery());
-  const registry = useQuery(() => registryQuery());
 
   const healthCounts = () => {
     if (!summary.isSuccess) return props.kind.healths.map((option) => ({ health: option }));
@@ -170,11 +168,6 @@ const TypesPage = (props: { kind: TypeKind }) => {
           <props.kind.StatusRow unlabelled summary={summary.data} />
         </StatusPanel>
       </QueryBoundary>
-      <Show when={registry.isSuccess && registry.data.hasTypeScriptOnlySlices}>
-        <p class="mb-4 text-sm text-fg-muted">
-          Some job types are declared only in TypeScript, so a type shows here once it has rows.
-        </p>
-      </Show>
       <FilterBar>
         <StatusFilter
           path={`${props.kind.base}/types`}

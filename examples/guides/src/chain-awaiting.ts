@@ -7,23 +7,24 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 // #region types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * fetch-price --> apply-discount
    */
   "fetch-price": {
-    entry: true;
-    input: { productId: string };
-    continueWith: { typeName: "apply-discount" };
-  };
+    entry: true,
+    input: typed<{ productId: string }>(),
+    continueWith: typed<{ typeName: "apply-discount" }>(),
+  },
   "apply-discount": {
-    input: { productId: string; basePrice: number };
-    output: { productId: string; finalPrice: number };
-  };
-}>();
+    input: typed<{ productId: string; basePrice: number }>(),
+    output: typed<{ productId: string; finalPrice: number }>(),
+  },
+});
 // #endregion
 
 const basePrices = new Map([

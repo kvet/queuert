@@ -15,11 +15,11 @@
 import { createSqliteStateAdapter } from "@queuert/sqlite";
 import Database from "better-sqlite3";
 import { createBetterSqlite3StateProvider } from "example-sqlite-state-better-sqlite3/provider";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 
 import { flush, observabilityAdapter, shutdown } from "./observability.ts";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * Scenario 1 - Single Job:
    *   greet → "Hello, {name}!"
@@ -29,8 +29,11 @@ const jobTypes = defineJobTypes<{
    *     └─ job-span (greet)                     send greet
    *          └─ attempt-span #1                 process greet
    */
-  greet: { entry: true; input: { name: string }; output: { greeting: string } };
-
+  greet: {
+    entry: true,
+    input: typed<{ name: string }>(),
+    output: typed<{ greeting: string }>(),
+  },
   /*
    * Scenario 2 - Continuations:
    *   order:validate → order:process → order:complete
@@ -47,21 +50,20 @@ const jobTypes = defineJobTypes<{
    *   All three share messaging.message.conversation_id (the chain ID).
    */
   "order:validate": {
-    entry: true;
-    input: { orderId: string };
-    output: { orderId: string; validated: true };
-    continueWith: { typeName: "order:process" };
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ orderId: string; validated: true }>(),
+    continueWith: typed<{ typeName: "order:process" }>(),
+  },
   "order:process": {
-    input: { orderId: string; validated: true };
-    output: { orderId: string; processed: true };
-    continueWith: { typeName: "order:complete" };
-  };
+    input: typed<{ orderId: string; validated: true }>(),
+    output: typed<{ orderId: string; processed: true }>(),
+    continueWith: typed<{ typeName: "order:complete" }>(),
+  },
   "order:complete": {
-    input: { orderId: string; processed: true };
-    output: { orderId: string; status: "completed" };
-  };
-
+    input: typed<{ orderId: string; processed: true }>(),
+    output: typed<{ orderId: string; status: "completed" }>(),
+  },
   /*
    * Scenario 3 - Blockers (fan-out):
    *   fetch-user ------+
@@ -78,22 +80,21 @@ const jobTypes = defineJobTypes<{
    *          └─ attempt-span
    */
   "fetch-user": {
-    entry: true;
-    input: { userId: string };
-    output: { userId: string; name: string };
-  };
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ userId: string; name: string }>(),
+  },
   "fetch-permissions": {
-    entry: true;
-    input: { userId: string };
-    output: { userId: string; permissions: string[] };
-  };
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ userId: string; permissions: string[] }>(),
+  },
   "process-with-blockers": {
-    entry: true;
-    input: { taskId: string };
-    output: { taskId: string; result: string };
-    blockers: [{ typeName: "fetch-user" }, { typeName: "fetch-permissions" }];
-  };
-
+    entry: true,
+    input: typed<{ taskId: string }>(),
+    output: typed<{ taskId: string; result: string }>(),
+    blockers: typed<[{ typeName: "fetch-user" }, { typeName: "fetch-permissions" }]>(),
+  },
   /*
    * Scenario 4 - Batched work:
    *   batch-process → one transaction per batch, then complete in its own transaction
@@ -104,11 +105,10 @@ const jobTypes = defineJobTypes<{
    *          └─ attempt-span #1
    */
   "batch-process": {
-    entry: true;
-    input: { items: number[] };
-    output: { total: number };
-  };
-
+    entry: true,
+    input: typed<{ items: number[] }>(),
+    output: typed<{ total: number }>(),
+  },
   /*
    * Scenario 5 - Retries:
    *   might-fail (attempt #1: fail) → (attempt #2: success)
@@ -119,8 +119,11 @@ const jobTypes = defineJobTypes<{
    *          ├─ attempt-span #1 [ERROR]          process might-fail, error.type Error
    *          └─ attempt-span #2 [OK]             process might-fail
    */
-  "might-fail": { entry: true; input: { shouldFail: boolean }; output: { success: true } };
-
+  "might-fail": {
+    entry: true,
+    input: typed<{ shouldFail: boolean }>(),
+    output: typed<{ success: true }>(),
+  },
   /*
    * Scenario 6 - Client Completion:
    *   awaiting-approval → completed externally via applyJobOutcome
@@ -133,11 +136,11 @@ const jobTypes = defineJobTypes<{
    *     └─ chain-span
    */
   "awaiting-approval": {
-    entry: true;
-    input: { requestId: string };
-    output: { approved: boolean; approvedBy: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ requestId: string }>(),
+    output: typed<{ approved: boolean; approvedBy: string }>(),
+  },
+});
 
 // Create adapters
 await using telemetry = new AsyncDisposableStack();

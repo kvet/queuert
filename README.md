@@ -14,21 +14,21 @@ Queuert is a job-chain library — durable, typed background work in your databa
 Define a typed chain of jobs. Each step's input, output, and continuation are inferred — wrong-shape continuations are compile errors.
 
 ```ts
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "provision-account": {
-    entry: true;
-    input: { userId: number };
-    continueWith: { typeName: "send-welcome-email" };
-  };
+    entry: true,
+    input: typed<{ userId: number }>(),
+    continueWith: typed<{ typeName: "send-welcome-email" }>(),
+  },
   "send-welcome-email": {
-    input: { userId: number; accountId: string };
-    continueWith: { typeName: "sync-to-crm" };
-  };
+    input: typed<{ userId: number; accountId: string }>(),
+    continueWith: typed<{ typeName: "sync-to-crm" }>(),
+  },
   "sync-to-crm": {
-    input: { userId: number; accountId: string };
-    output: { syncedAt: string };
-  };
-}>();
+    input: typed<{ userId: number; accountId: string }>(),
+    output: typed<{ syncedAt: string }>(),
+  },
+});
 ```
 
 Start the chain _inside_ your DB transaction. If the transaction rolls back, the chain is never created. No outbox glue, no dual-write window.

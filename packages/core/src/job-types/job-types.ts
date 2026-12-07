@@ -13,8 +13,6 @@ export const externalDefinitionsSymbol: unique symbol = Symbol("queuert.external
 /** Extract the job type definitions from a {@link JobTypes} slice. */
 export type JobTypeDefinitions<T extends JobTypes<any>> = T[typeof definitionsSymbol];
 
-export const noopRegistries: WeakSet<JobTypes<any>> = new WeakSet<JobTypes<any>>();
-
 /**
  * A JSON Schema, as a validation adapter exports one of its schemas: an object, or `true` for a
  * schema it cannot express, which JSON Schema reads as "anything".
@@ -30,15 +28,7 @@ export type JobTypeReferenceDescription<TTypeName extends string = string> =
   | { typeName: TTypeName }
   | { input: JsonSchema };
 
-/**
- * A job type as its registry describes it at runtime. `TTypeName` types the registry's job type
- * names, and `TBlockerTypeName` the entry types a blocker position can name, its own or its external
- * slices'.
- */
-export type JobTypeDescription<
-  TTypeName extends string = string,
-  TBlockerTypeName extends string = string,
-> = {
+type CompleteJobTypeDescription<TTypeName extends string, TBlockerTypeName extends string> = {
   /** The job type's name. */
   typeName: TTypeName;
   /** Whether the job type can start a chain. */
@@ -56,15 +46,19 @@ export type JobTypeDescription<
   }[];
 };
 
-/** What `client.describeJobTypes()` returns. */
-export type JobTypesDescription = {
-  /** Job types of {@link createJobTypes} slices that describe them. */
-  jobTypes: readonly JobTypeDescription[];
-  /** Job type names from {@link createJobTypes} slices that do not describe them, or whose description throws. */
-  undescribedTypeNames: readonly string[];
-  /** Whether some of the job types come from `defineJobTypes` slices, which keep them to TypeScript. */
-  hasTypeScriptOnlySlices: boolean;
-};
+/**
+ * A job type as its registry describes it at runtime: its name, and every other field the registry
+ * can tell. A `defineJobTypes` slice tells whether the job type is an entry type and whether it
+ * declares an output, but not its schemas or references, which exist only in its types; a registry
+ * without `describeJobType` tells only the name. `TTypeName` types the registry's job type names,
+ * and `TBlockerTypeName` the entry types a blocker position can name, its own or its external
+ * slices'.
+ */
+export type JobTypeDescription<
+  TTypeName extends string = string,
+  TBlockerTypeName extends string = string,
+> = Pick<CompleteJobTypeDescription<TTypeName, TBlockerTypeName>, "typeName"> &
+  Partial<Omit<CompleteJobTypeDescription<TTypeName, TBlockerTypeName>, "typeName">>;
 
 type DescribedTypeNames<TJobTypeDefinitions extends BaseJobTypeDefinitions> =
   string extends JobTypeNames<TJobTypeDefinitions> ? string : JobTypeNames<TJobTypeDefinitions>;
@@ -86,7 +80,7 @@ export type DescribedJobType<
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
   TExternalJobTypeDefinitions extends BaseJobTypeDefinitions = Record<never, never>,
 > = Omit<
-  JobTypeDescription<
+  CompleteJobTypeDescription<
     DescribedTypeNames<TJobTypeDefinitions>,
     DescribedEntryNames<TJobTypeDefinitions, TExternalJobTypeDefinitions>
   >,
@@ -139,9 +133,9 @@ export type JobTypes<
   readonly getTypeNames: () => readonly string[];
 
   /**
-   * Describe a job type for tools that draw the registry: whether it is an entry type, its input
-   * and output schemas, its `continueWith` references and its blocker positions. Returns
-   * `undefined` for a type name the registry does not describe.
+   * Describe a job type for tools that draw the registry, with the fields the registry can tell:
+   * whether it is an entry type, its input and output schemas, its `continueWith` references and
+   * its blocker positions. Returns `undefined` for a type name the registry does not describe.
    */
   readonly describeJobType: (typeName: string) => JobTypeDescription | undefined;
 
@@ -314,8 +308,9 @@ export const createJobTypes = <
    * Describe a job type for tools that draw the registry, such as the dashboard: whether it is an
    * entry type, its input and output schemas as JSON Schema, the references it can continue to and
    * its blocker positions, as its schemas declare them. Called for names `getTypeNames` returns.
-   * Omit it and the registry reports its names only. `client.describeJobTypes()` reports a job type whose
-   * description throws as undescribed.
+   * Omit it and `client.describeJobTypes()` describes the registry's job types by name only, as it
+   * does a job type whose description throws, which it logs in one `job_type_description_error`
+   * warning.
    */
   describeJobType?: (
     typeName: DescribedTypeNames<TJobTypeDefinitions>,
@@ -374,26 +369,4 @@ export const createJobTypes = <
     [definitionsSymbol]: undefined as unknown as TJobTypeDefinitions,
     [externalDefinitionsSymbol]: undefined as unknown as TExternalJobTypeDefinitions,
   };
-};
-
-export const createNoopJobTypes = <
-  TJobTypeDefinitions extends BaseJobTypeDefinitions,
-  TExternalJobTypeDefinitions extends BaseJobTypeDefinitions = Record<never, never>,
->(): JobTypes<TJobTypeDefinitions, TExternalJobTypeDefinitions> => {
-  const identity: Codec = (_typeName, value) => value;
-  const registry: JobTypes<TJobTypeDefinitions, TExternalJobTypeDefinitions> = {
-    getTypeNames: () => [],
-    describeJobType: () => undefined,
-    validateEntry: () => {},
-    encodeInput: identity,
-    decodeInput: identity,
-    encodeOutput: identity,
-    decodeOutput: identity,
-    validateContinueWith: () => {},
-    validateBlockers: () => {},
-    [definitionsSymbol]: undefined as unknown as TJobTypeDefinitions,
-    [externalDefinitionsSymbol]: undefined as unknown as TExternalJobTypeDefinitions,
-  };
-  noopRegistries.add(registry);
-  return registry;
 };

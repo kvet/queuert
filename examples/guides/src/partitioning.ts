@@ -9,42 +9,43 @@ import {
   defineJobTypes,
   omitProcessors,
   pickProcessors,
+  typed,
 } from "queuert";
 
 // #region job-types
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * email.transactional --> transactional worker (concurrency 3)
    */
   "email.transactional": {
-    entry: true;
-    input: { to: string; subject: string };
-    output: { sentAt: number };
-  };
+    entry: true,
+    input: typed<{ to: string; subject: string }>(),
+    output: typed<{ sentAt: number }>(),
+  },
   /*
    * email.marketing --> marketing worker (concurrency 1)
    */
   "email.marketing": {
-    entry: true;
-    input: { to: string; subject: string };
-    output: { sentAt: number };
-  };
+    entry: true,
+    input: typed<{ to: string; subject: string }>(),
+    output: typed<{ sentAt: number }>(),
+  },
   // #hide
 
   /*
    * alert.dispatch (transactional worker) --> alert.archive (marketing worker)
    */
   "alert.dispatch": {
-    entry: true;
-    input: { alertId: string };
-    continueWith: { typeName: "alert.archive" };
-  };
+    entry: true,
+    input: typed<{ alertId: string }>(),
+    continueWith: typed<{ typeName: "alert.archive" }>(),
+  },
   "alert.archive": {
-    input: { alertId: string };
-    output: { archivedAt: number };
-  };
+    input: typed<{ alertId: string }>(),
+    output: typed<{ archivedAt: number }>(),
+  },
   // #endhide
-}>();
+});
 // #endregion
 
 const completions: { worker: "transactional" | "marketing"; label: string }[] = [];
@@ -166,22 +167,22 @@ assert.deepEqual(completions, [
   { worker: "marketing", label: "alert-42" },
 ]);
 
-const imageJobTypes = defineJobTypes<{
+const imageJobTypes = defineJobTypes({
   "images.resize": {
-    entry: true;
-    input: { imageId: string };
-    continueWith: { typeName: "notifications.send-email" };
-  };
+    entry: true,
+    input: typed<{ imageId: string }>(),
+    continueWith: typed<{ typeName: "notifications.send-email" }>(),
+  },
   "images.transcode": {
-    entry: true;
-    input: { imageId: string };
-    output: { transcodedAt: number };
-  };
+    entry: true,
+    input: typed<{ imageId: string }>(),
+    output: typed<{ transcodedAt: number }>(),
+  },
   "notifications.send-email": {
-    input: { imageId: string };
-    output: { sentAt: number };
-  };
-}>();
+    input: typed<{ imageId: string }>(),
+    output: typed<{ sentAt: number }>(),
+  },
+});
 
 await using imageStateAdapter = createInProcessStateAdapter({ mode: "async" });
 const imageClient = createClient({ stateAdapter: imageStateAdapter, jobTypes: imageJobTypes });

@@ -6,7 +6,7 @@ import {
   type JobTypeShape,
   type RegistryGraph,
   buildRegistryGraph,
-  shapeOf,
+  shapesOf,
 } from "../domain/registryGraph.ts";
 import { type TypeEntry, needsAttention } from "../pages/typeData.ts";
 import {
@@ -42,17 +42,7 @@ export const useRegistryGraph = (): {
         })
       : undefined,
   );
-  const descriptions = createMemo(
-    () =>
-      new Map(
-        registry.isSuccess
-          ? registry.data.jobTypes.map((description) => [
-              description.typeName,
-              shapeOf(description),
-            ])
-          : [],
-      ),
-  );
+  const descriptions = createMemo(() => shapesOf(registry.isSuccess ? registry.data : []));
   const chainEntries = createMemo(
     () =>
       new Map(chainTypes.isSuccess ? chainTypes.data.map((entry) => [entry.typeName, entry]) : []),

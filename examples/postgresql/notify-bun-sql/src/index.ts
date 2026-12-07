@@ -2,20 +2,20 @@ import { createPgNotifyAdapter, createPgStateAdapter } from "@queuert/postgres";
 import { acquirePostgres } from "@queuert/testcontainers";
 import { SQL } from "bun";
 import { createBunSqlStateProvider } from "example-postgresql-state-bun-sql/provider";
-import { createClient, createWorkerRunner, createProcessors, defineJobTypes } from "queuert";
+import { createClient, createWorkerRunner, createProcessors, defineJobTypes, typed } from "queuert";
 
 import { createBunSqlNotifyProvider } from "./provider.ts";
 
 console.log("Starting PostgreSQL...");
 await using pg = await acquirePostgres("postgres:18", import.meta.url);
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   generate_report: {
-    entry: true;
-    input: { reportType: string; dateRange: { from: string; to: string } };
-    output: { reportId: string; rowCount: number };
-  };
-}>();
+    entry: true,
+    input: typed<{ reportType: string; dateRange: { from: string; to: string } }>(),
+    output: typed<{ reportId: string; rowCount: number }>(),
+  },
+});
 
 await using stateSql = new SQL(pg.connectionString, { max: 10 });
 await using stateAdapter = createPgStateAdapter({

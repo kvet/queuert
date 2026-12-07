@@ -16,6 +16,7 @@ import type {
 import { type JobTypeDefinitions, createJobTypes } from "../job-types/job-types.ts";
 import { mergeJobTypes } from "../job-types/merge-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createClient } from "./client.ts";
 
 const createValidatedRegistry = <T extends BaseJobTypeDefinitions>(typeNames: string[]) => {
@@ -43,14 +44,22 @@ const createValidatedRegistry = <T extends BaseJobTypeDefinitions>(typeNames: st
 };
 
 describe("mergeJobTypes", () => {
-  describe("noop registries", () => {
-    it("merges two noop registries", () => {
-      const a = defineJobTypes<{
-        "job-a": { entry: true; input: { id: string }; output: string };
-      }>();
-      const b = defineJobTypes<{
-        "job-b": { entry: true; input: { count: number }; output: number };
-      }>();
+  describe("defineJobTypes registries", () => {
+    it("merges two registries", () => {
+      const a = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        "job-b": {
+          entry: true,
+          input: typed<{ count: number }>(),
+          output: typed<number>(),
+        },
+      });
 
       const mergedJobTypes = mergeJobTypes([a, b]);
 
@@ -60,16 +69,28 @@ describe("mergeJobTypes", () => {
       expect(mergedJobTypes.encodeInput("job-b", { count: 42 })).toEqual({ count: 42 });
     });
 
-    it("merges three noop registries", () => {
-      const a = defineJobTypes<{
-        "job-a": { entry: true; input: string; output: string };
-      }>();
-      const b = defineJobTypes<{
-        "job-b": { entry: true; input: number; output: number };
-      }>();
-      const c = defineJobTypes<{
-        "job-c": { entry: true; input: boolean; output: boolean };
-      }>();
+    it("merges three registries", () => {
+      const a = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        "job-b": {
+          entry: true,
+          input: typed<number>(),
+          output: typed<number>(),
+        },
+      });
+      const c = defineJobTypes({
+        "job-c": {
+          entry: true,
+          input: typed<boolean>(),
+          output: typed<boolean>(),
+        },
+      });
 
       const mergedJobTypes = mergeJobTypes([a, b, c]);
 
@@ -78,13 +99,21 @@ describe("mergeJobTypes", () => {
       mergedJobTypes.validateEntry("job-c");
     });
 
-    it("returns passthrough behavior", () => {
-      const a = defineJobTypes<{
-        "job-a": { entry: true; input: { id: string }; output: string };
-      }>();
-      const b = defineJobTypes<{
-        "job-b": { entry: true; input: { count: number }; output: number };
-      }>();
+    it("routes each call to the slice that owns the type name", () => {
+      const a = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        "job-b": {
+          entry: true,
+          input: typed<{ count: number }>(),
+          output: typed<number>(),
+        },
+      });
 
       const mergedJobTypes = mergeJobTypes([a, b]);
       const input = { id: "test" };
@@ -93,58 +122,94 @@ describe("mergeJobTypes", () => {
       expect(mergedJobTypes.encodeOutput("job-a", "result")).toEqual("result");
       expect(() => {
         mergedJobTypes.validateContinueWith("job-a", { typeName: "job-b", input: {} });
-      }).not.toThrow();
+      }).toThrow(JobTypeValidationError);
       expect(() => {
-        mergedJobTypes.validateBlockers("job-a", [{ typeName: "job-b", input: {} }]);
-      }).not.toThrow();
+        mergedJobTypes.validateBlockers("job-b", [{ typeName: "job-a", input: {} }]);
+      }).toThrow(JobTypeValidationError);
     });
 
-    it("detects duplicate type names at compile time", () => {
-      const a = defineJobTypes<{
-        "job-a": { entry: true; input: string; output: string };
-      }>();
-      const b = defineJobTypes<{
-        "job-a": { entry: true; input: number; output: number };
-      }>();
+    it("detects duplicate type names at compile time and at runtime", () => {
+      const a = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<number>(),
+          output: typed<number>(),
+        },
+      });
 
-      // @ts-expect-error — duplicate "job-a" detected at compile time
-      mergeJobTypes([a, b]);
+      expect(() =>
+        // @ts-expect-error — duplicate "job-a" detected at compile time
+        mergeJobTypes([a, b]),
+      ).toThrow(DuplicateJobTypeError);
     });
 
-    it("detects duplicates across three registries at compile time", () => {
-      const a = defineJobTypes<{
-        "job-a": { entry: true; input: string; output: string };
-      }>();
-      const b = defineJobTypes<{
-        "job-b": { entry: true; input: number; output: number };
-      }>();
-      const c = defineJobTypes<{
-        "job-a": { entry: true; input: boolean; output: boolean };
-      }>();
+    it("detects duplicates across three registries at compile time and at runtime", () => {
+      const a = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        "job-b": {
+          entry: true,
+          input: typed<number>(),
+          output: typed<number>(),
+        },
+      });
+      const c = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<boolean>(),
+          output: typed<boolean>(),
+        },
+      });
 
-      // @ts-expect-error — "job-a" duplicated between registries a and c
-      mergeJobTypes([a, b, c]);
+      expect(() =>
+        // @ts-expect-error — "job-a" duplicated between registries a and c
+        mergeJobTypes([a, b, c]),
+      ).toThrow(DuplicateJobTypeError);
     });
 
     it("merges a registry with no types alongside a typed registry", () => {
-      const empty = defineJobTypes<Record<never, never>>();
-      const typed = defineJobTypes<{
-        "job-a": { entry: true; input: string; output: string };
-      }>();
+      const empty = defineJobTypes({});
+      const typedJobTypes = defineJobTypes({
+        "job-a": {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
 
-      const mergedJobTypes = mergeJobTypes([empty, typed]);
+      const mergedJobTypes = mergeJobTypes([empty, typedJobTypes]);
 
       mergedJobTypes.validateEntry("job-a");
       expect(mergedJobTypes.encodeInput("job-a", "hello")).toEqual("hello");
     });
 
     it("preserves phantom type information", () => {
-      const a = defineJobTypes<{
-        "create-order": { entry: true; input: { userId: string }; output: { orderId: string } };
-      }>();
-      const b = defineJobTypes<{
-        "send-email": { entry: true; input: { to: string }; output: { sent: boolean } };
-      }>();
+      const a = defineJobTypes({
+        "create-order": {
+          entry: true,
+          input: typed<{ userId: string }>(),
+          output: typed<{ orderId: string }>(),
+        },
+      });
+      const b = defineJobTypes({
+        "send-email": {
+          entry: true,
+          input: typed<{ to: string }>(),
+          output: typed<{ sent: boolean }>(),
+        },
+      });
 
       const mergedJobTypes = mergeJobTypes([a, b]);
 
@@ -158,20 +223,24 @@ describe("mergeJobTypes", () => {
     });
 
     it("preserves type information from each slice", () => {
-      const a = defineJobTypes<{
+      const a = defineJobTypes({
         "create-order": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "fulfill-order" };
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "fulfill-order" }>(),
+        },
         "fulfill-order": {
-          input: { orderId: string };
-          output: { shipped: boolean };
-        };
-      }>();
-      const b = defineJobTypes<{
-        "send-email": { entry: true; input: { to: string }; output: { sent: boolean } };
-      }>();
+          input: typed<{ orderId: string }>(),
+          output: typed<{ shipped: boolean }>(),
+        },
+      });
+      const b = defineJobTypes({
+        "send-email": {
+          entry: true,
+          input: typed<{ to: string }>(),
+          output: typed<{ sent: boolean }>(),
+        },
+      });
 
       const mergedJobTypes = mergeJobTypes([a, b]);
 
@@ -466,25 +535,25 @@ describe("mergeJobTypes", () => {
 
   describe("cross-slice external references", () => {
     it("allows cross-slice blocker references after merging", () => {
-      const notifications = defineJobTypes<{
+      const notifications = defineJobTypes({
         "notifications.send": {
-          entry: true;
-          input: { userId: string; message: string };
-          output: { sentAt: string };
-        };
-      }>();
+          entry: true,
+          input: typed<{ userId: string; message: string }>(),
+          output: typed<{ sentAt: string }>(),
+        },
+      });
 
-      const orders = defineJobTypes<
+      const orders = defineJobTypes(
         {
           "orders.create": {
-            entry: true;
-            input: { userId: string };
-            output: { orderId: string };
-            blockers: [{ typeName: "notifications.send" }];
-          };
+            entry: true,
+            input: typed<{ userId: string }>(),
+            output: typed<{ orderId: string }>(),
+            blockers: typed<[{ typeName: "notifications.send" }]>(),
+          },
         },
-        JobTypeDefinitions<typeof notifications>
-      >();
+        { external: typed<typeof notifications>() },
+      );
 
       const mergedJobTypes = mergeJobTypes([notifications, orders]);
 
@@ -501,11 +570,15 @@ describe("mergeJobTypes", () => {
     });
   });
 
-  describe("mixed noop + validated registries", () => {
-    it("validates types from validated registry, passes through noop types", () => {
-      const noop = defineJobTypes<{
-        "noop-job": { entry: true; input: { id: string }; output: string };
-      }>();
+  describe("mixed defineJobTypes + createJobTypes registries", () => {
+    it("routes each type name to its own registry", () => {
+      const defined = defineJobTypes({
+        "define-job": {
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<string>(),
+        },
+      });
 
       let validateEntryCalled = false;
       const checkOnly = (typeName: string, value: unknown): unknown => {
@@ -532,60 +605,79 @@ describe("mergeJobTypes", () => {
         },
       });
 
-      const mergedJobTypes = mergeJobTypes([noop, validated]);
+      const mergedJobTypes = mergeJobTypes([defined, validated]);
 
       mergedJobTypes.validateEntry("validated-job");
       expect(validateEntryCalled).toBe(true);
 
-      mergedJobTypes.validateEntry("noop-job");
-      expect(mergedJobTypes.encodeInput("noop-job", { id: "test" })).toEqual({ id: "test" });
+      mergedJobTypes.validateEntry("define-job");
+      expect(mergedJobTypes.encodeInput("define-job", { id: "test" })).toEqual({ id: "test" });
     });
 
-    it("returns only validated registry type names from getTypeNames", () => {
-      const noop = defineJobTypes<{
-        "noop-job": { entry: true; input: string; output: string };
-      }>();
+    it("returns the type names of every registry", () => {
+      const defined = defineJobTypes({
+        "define-job": {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
       const validated = createValidatedRegistry<{
         "validated-job": { entry: true; input: number; output: number };
       }>(["validated-job"]);
 
-      const mergedJobTypes = mergeJobTypes([noop, validated]);
+      const mergedJobTypes = mergeJobTypes([defined, validated]);
 
-      expect(mergedJobTypes.getTypeNames()).toEqual(["validated-job"]);
+      expect(mergedJobTypes.getTypeNames()).toEqual(["define-job", "validated-job"]);
     });
 
-    it("passes values of noop types through unchanged in mixed mode", () => {
-      const noop = defineJobTypes<{
-        "noop-job": { entry: true; input: { id: string }; output: string };
-      }>();
+    it("passes values of defineJobTypes types through unchanged", () => {
+      const defined = defineJobTypes({
+        "define-job": {
+          entry: true,
+          input: typed<{ id: string }>(),
+          output: typed<string>(),
+        },
+      });
       const validated = createValidatedRegistry<{
         "validated-job": { entry: true; input: number; output: number };
       }>(["validated-job"]);
 
-      const mergedJobTypes = mergeJobTypes([noop, validated]);
+      const mergedJobTypes = mergeJobTypes([defined, validated]);
       const value = { id: "test" };
 
-      expect(mergedJobTypes.encodeInput("noop-job", value)).toBe(value);
-      expect(mergedJobTypes.decodeInput("noop-job", value)).toBe(value);
+      expect(mergedJobTypes.encodeInput("define-job", value)).toBe(value);
+      expect(mergedJobTypes.decodeInput("define-job", value)).toBe(value);
     });
   });
 
   describe("2-level merge (merge of merges)", () => {
-    it("preserves type information through nested noop merges", () => {
-      const a = defineJobTypes<{
+    it("preserves type information through nested defineJobTypes merges", () => {
+      const a = defineJobTypes({
         "slice-a": {
-          entry: true;
-          input: { a: string };
-          continueWith: { typeName: "slice-a2" };
-        };
-        "slice-a2": { input: { x: number }; output: { doneA: boolean } };
-      }>();
-      const b = defineJobTypes<{
-        "slice-b": { entry: true; input: { b: number }; output: { doneB: boolean } };
-      }>();
-      const c = defineJobTypes<{
-        "slice-c": { entry: true; input: { c: boolean }; output: { doneC: string } };
-      }>();
+          entry: true,
+          input: typed<{ a: string }>(),
+          continueWith: typed<{ typeName: "slice-a2" }>(),
+        },
+        "slice-a2": {
+          input: typed<{ x: number }>(),
+          output: typed<{ doneA: boolean }>(),
+        },
+      });
+      const b = defineJobTypes({
+        "slice-b": {
+          entry: true,
+          input: typed<{ b: number }>(),
+          output: typed<{ doneB: boolean }>(),
+        },
+      });
+      const c = defineJobTypes({
+        "slice-c": {
+          entry: true,
+          input: typed<{ c: boolean }>(),
+          output: typed<{ doneC: string }>(),
+        },
+      });
 
       const ab = mergeJobTypes([a, b]);
       const mergedJobTypes = mergeJobTypes([ab, c]);
@@ -640,21 +732,35 @@ describe("mergeJobTypes", () => {
       mergedJobTypes.validateEntry("job-c");
     });
 
-    it("detects duplicates across nested merges at compile time", () => {
-      const a = defineJobTypes<{
-        shared: { entry: true; input: string; output: string };
-      }>();
-      const b = defineJobTypes<{
-        other: { entry: true; input: number; output: number };
-      }>();
-      const c = defineJobTypes<{
-        shared: { entry: true; input: boolean; output: boolean };
-      }>();
+    it("detects duplicates across nested merges at compile time and at runtime", () => {
+      const a = defineJobTypes({
+        shared: {
+          entry: true,
+          input: typed<string>(),
+          output: typed<string>(),
+        },
+      });
+      const b = defineJobTypes({
+        other: {
+          entry: true,
+          input: typed<number>(),
+          output: typed<number>(),
+        },
+      });
+      const c = defineJobTypes({
+        shared: {
+          entry: true,
+          input: typed<boolean>(),
+          output: typed<boolean>(),
+        },
+      });
 
       const ab = mergeJobTypes([a, b]);
 
-      // @ts-expect-error — "shared" duplicated between ab and c
-      mergeJobTypes([ab, c]);
+      expect(() =>
+        // @ts-expect-error — "shared" duplicated between ab and c
+        mergeJobTypes([ab, c]),
+      ).toThrow(DuplicateJobTypeError);
     });
   });
 });

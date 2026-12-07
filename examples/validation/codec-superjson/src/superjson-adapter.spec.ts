@@ -6,6 +6,7 @@ import {
   createWorkerRunner,
   createProcessors,
   createInProcessStateAdapter,
+  typed,
 } from "queuert";
 import { expect, expectTypeOf, test } from "vitest";
 
@@ -87,9 +88,13 @@ test("rejects a stored value that is not a superjson envelope", async () => {
   using stateAdapter = createInProcessStateAdapter();
   const writer = createClient({
     stateAdapter,
-    jobTypes: defineJobTypes<{
-      remind: { entry: true; input: { sendAt: string }; output: null };
-    }>(),
+    jobTypes: defineJobTypes({
+      remind: {
+        entry: true,
+        input: typed<{ sendAt: string }>(),
+        output: typed<null>(),
+      },
+    }),
   });
   const reader = createClient({ stateAdapter, jobTypes: buildJobTypes() });
 

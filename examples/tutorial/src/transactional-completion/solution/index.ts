@@ -1,14 +1,14 @@
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { openDatabase } from "./db.ts";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "reserve-stock": {
-    entry: true;
-    input: { orderId: string; sku: string; quantity: number };
-    output: { reservedAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ orderId: string; sku: string; quantity: number }>(),
+    output: typed<{ reservedAt: string }>(),
+  },
+});
 
 await using db = await openDatabase();
 const { stateAdapter, transaction, sql } = db;

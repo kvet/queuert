@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ChainsTypeMismatchError } from "../errors.ts";
-import { createNoopJobTypes } from "../job-types/job-types.ts";
+import { defineJobTypes } from "../job-types/define-job-types.ts";
 import type { StateChain, StateChainInfo, StateJobInfo } from "../state-adapter/state-adapter.ts";
 import { assertChainsTypeName, mapStateChainToChain, toStateChainFilter } from "./chain.ts";
 
@@ -43,7 +43,7 @@ const chainInfo: StateChainInfo = {
 };
 
 const mapOne = (stateChain: Parameters<typeof mapStateChainToChain>[0]) =>
-  mapStateChainToChain(stateChain, createNoopJobTypes());
+  mapStateChainToChain(stateChain, defineJobTypes({}));
 
 describe("mapStateChainToChain", () => {
   it("does not fabricate an output for a chain whose head has continued", () => {

@@ -428,6 +428,7 @@ export const validationAdapterConformanceGroups: ConformanceGroup<ValidationAdap
             jobTypes.validateContinueWith("route", { typeName: "refund", input: { id: "x" } });
             const route = jobTypes.describeJobType("route");
             if (route === undefined) return;
+            assert.ok(route.continueWith !== undefined, "route describes its continuations");
             assert.deepEqual(
               route.continueWith
                 .map((reference) => ("typeName" in reference ? reference.typeName : "input"))
@@ -441,6 +442,7 @@ export const validationAdapterConformanceGroups: ConformanceGroup<ValidationAdap
           run: async ({ continuations }) => {
             const router = continuations.buildStructural().describeJobType("router");
             if (router === undefined) return;
+            assert.ok(router.continueWith !== undefined, "router describes its continuations");
             assert.equal(router.continueWith.length, 1);
             const [reference] = router.continueWith;
             assert.ok("input" in reference, "a reference by input shape");
@@ -457,6 +459,7 @@ export const validationAdapterConformanceGroups: ConformanceGroup<ValidationAdap
             ]);
             const structural = blockers.buildStructural().describeJobType("main");
             assert.ok(structural !== undefined, "main is described");
+            assert.ok(structural.blockers !== undefined, "main describes its blockers");
             assert.equal(structural.blockers.length, 1);
             assert.equal(structural.blockers[0].rest, true);
             assert.equal(structural.blockers[0].references.length, 1);

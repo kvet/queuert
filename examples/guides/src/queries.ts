@@ -6,28 +6,29 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * reserve-stock --> process-order --> ship-order
    */
   "reserve-stock": {
-    entry: true;
-    input: { orderId: string };
-    output: { reserved: true };
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    output: typed<{ reserved: true }>(),
+  },
   "process-order": {
-    entry: true;
-    input: { orderId: string };
-    blockers: [{ typeName: "reserve-stock" }];
-    continueWith: { typeName: "ship-order" };
-  };
+    entry: true,
+    input: typed<{ orderId: string }>(),
+    blockers: typed<[{ typeName: "reserve-stock" }]>(),
+    continueWith: typed<{ typeName: "ship-order" }>(),
+  },
   "ship-order": {
-    input: { orderId: string };
-    output: { trackingNumber: string };
-  };
-}>();
+    input: typed<{ orderId: string }>(),
+    output: typed<{ trackingNumber: string }>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

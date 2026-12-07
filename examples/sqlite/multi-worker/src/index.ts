@@ -3,22 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createIpcNotifyAdapter } from "@queuert/ipc";
-import { createSqliteStateAdapter } from "@queuert/sqlite";
 import Database from "better-sqlite3";
-import { createBetterSqlite3StateProvider } from "example-sqlite-state-better-sqlite3/provider";
-import { createClient, defineJobTypes, withTxHooks } from "queuert";
+import { withTxHooks } from "queuert";
+
+import { createQueuert } from "./queuert.ts";
 
 const WORKER_COUNT = 3;
 const JOBS_TO_PROCESS = 12;
-
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
 
 const directory = mkdtempSync(join(tmpdir(), "queuert-sqlite-multi-worker-"));
 const databasePath = join(directory, "queuert.db");
@@ -28,16 +19,8 @@ const db = new Database(databasePath);
 db.pragma("journal_mode = WAL");
 db.pragma("busy_timeout = 5000");
 
-const stateAdapter = createSqliteStateAdapter({
-  stateProvider: createBetterSqlite3StateProvider({ db }),
-});
+const { stateAdapter, notifyAdapter, client } = createQueuert({ db, ipcDirectory });
 stateAdapter.migrateToLatest();
-
-// #region ipc-notify
-const notifyAdapter = createIpcNotifyAdapter({ directory: ipcDirectory });
-// #endregion
-
-const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
 db.exec("CREATE TABLE orders (id TEXT PRIMARY KEY, items TEXT NOT NULL, total INTEGER NOT NULL)");
 

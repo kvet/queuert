@@ -6,36 +6,35 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * sync-user (one running chain per user)
    */
   "sync-user": {
-    entry: true;
-    input: { userId: string };
-    output: { syncedAt: string };
-  };
-
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ syncedAt: string }>(),
+  },
   /*
    * send-welcome-email (once per user, ever)
    */
   "send-welcome-email": {
-    entry: true;
-    input: { userId: string };
-    output: { sentAt: string };
-  };
-
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
   /*
    * health-check #1 --> creates health-check #2, scheduled 5 minutes later --> ...
    */
   "health-check": {
-    entry: true;
-    input: { serviceId: string };
-    output: { checkedAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ serviceId: string }>(),
+    output: typed<{ checkedAt: string }>(),
+  },
+});
 
 await using stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

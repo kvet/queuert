@@ -82,8 +82,7 @@ const JobListForType = (props: { typeName: string }) => {
                 ...registryNames(
                   registry.isSuccess ? registry.data : undefined,
                   typeNames.data,
-                  () => true,
-                  true,
+                  "job",
                 ).idle,
               ].sort()
             : undefined

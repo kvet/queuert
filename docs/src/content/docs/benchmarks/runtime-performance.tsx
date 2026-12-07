@@ -152,8 +152,8 @@ const Page = () => {
       <p>
         The registry measurements run the same lifecycle on the in-process state and notify adapters
         with each job type registry, creating and processing chains whose input is an order with a
-        nested customer and three line items. <code>defineJobTypes</code> is the baseline: it passes
-        values through without running anything.
+        nested customer and three line items. <code>defineJobTypes</code> is the baseline: it runs
+        no schema, only Queuert core's JSON-serializability check on each write.
       </p>
       <p>
         The CPU chart shows the time spent inside the schema library. On top of it, every{" "}

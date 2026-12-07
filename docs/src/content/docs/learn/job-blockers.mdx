@@ -24,7 +24,7 @@ A job can wait for other chains: it starts as `blocked` and becomes `pending` on
   </Flow>
 </Diagram>
 
-A job type declares what it waits for in `blockers`, a tuple of job type references: `blockers: [{ typeName: "capture-payment" }, { typeName: "reserve-stock" }]`. `client.createChain` then takes the chains to wait for in `blockers`, and TypeScript checks them against the tuple. Create the blockers and the blocked chain in one transaction, so either all of them exist or none do.
+A job type declares what it waits for in `blockers`, a tuple of job type references: `blockers: typed<[{ typeName: "capture-payment" }, { typeName: "reserve-stock" }]>()`. `client.createChain` then takes the chains to wait for in `blockers`, and TypeScript checks them against the tuple. Create the blockers and the blocked chain in one transaction, so either all of them exist or none do.
 
 When the blocked job runs, `job.blockers` holds the blocker chains in the same order, each with its typed `output`, so a blocked job can read what its blockers produced, such as the payment ID. A blocker's chain can be as long as you like: the job waits for its last job to complete.
 

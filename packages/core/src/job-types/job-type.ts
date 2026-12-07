@@ -1,3 +1,5 @@
+import type { Typed } from "../typed.ts";
+
 /** Reference to a job type by its type name. */
 export type NominalJobTypeReference<T extends string = string> = { typeName: T };
 /** Reference to a job type by its input shape. */
@@ -26,12 +28,6 @@ export type BaseJobTypeDefinition = {
 export type BaseJobTypeDefinitions = Record<string, BaseJobTypeDefinition>;
 
 /**
- * Identity type helper for better IntelliSense when defining job types
- * separately from {@link defineJobTypes}.
- */
-export type JobTypeDefs<T extends BaseJobTypeDefinitions> = T;
-
-/**
  * Reference object for continuation and blocker validation.
  * Contains both typeName (for nominal validation) and input (for structural validation).
  */
@@ -39,3 +35,43 @@ export type ResolvedJobTypeReference = {
   readonly typeName: string;
   readonly input: unknown;
 };
+
+export type JobTypeDefinitionValue = {
+  readonly entry?: boolean;
+  readonly input: Typed<unknown>;
+  readonly output?: Typed<unknown>;
+  readonly continueWith?: Typed<JobTypeReference>;
+  readonly blockers?: Typed<readonly JobTypeReference[]>;
+};
+
+type UntypedValue<T> = T extends Typed<infer U> ? U : never;
+
+type JobTypeDefinitionFromValue<T> = {
+  -readonly [P in keyof T]: P extends "entry" ? T[P] : UntypedValue<T[P]>;
+};
+
+export type JobTypeDefinitionsFromValues<T> = {
+  -readonly [K in keyof T]: JobTypeDefinitionFromValue<T[K]>;
+};
+
+type TypedPropertiesShapeError<T> = {
+  [P in Exclude<keyof T, "entry">]: [T[P]] extends [Typed<unknown>]
+    ? never
+    : `${P & string} must be typed<T>()`;
+}[Exclude<keyof T, "entry">];
+
+export type JobTypeValueShapeError<T> = [Exclude<keyof T, keyof JobTypeDefinitionValue>] extends [
+  never,
+]
+  ? T extends { readonly input: unknown }
+    ? [TypedPropertiesShapeError<T>] extends [never]
+      ? T extends { readonly entry: infer TEntry }
+        ? [TEntry] extends [boolean]
+          ? boolean extends TEntry
+            ? "entry must be the literal true or false; declare it inline or with `as const`"
+            : never
+          : "entry must be true or false"
+        : never
+      : TypedPropertiesShapeError<T>
+    : "input is required"
+  : `unknown property "${Exclude<keyof T, keyof JobTypeDefinitionValue> & string}"`;

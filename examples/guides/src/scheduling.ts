@@ -6,31 +6,30 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * send-reminder (starts at a given time; can be pushed back or run now)
    */
   "send-reminder": {
-    entry: true;
-    input: { userId: string; message: string };
-    output: { sentAt: string };
-  };
-
+    entry: true,
+    input: typed<{ userId: string; message: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
   /*
    * start-trial --(24 hours later)--> send-trial-follow-up
    */
   "start-trial": {
-    entry: true;
-    input: { userId: string };
-    continueWith: { typeName: "send-trial-follow-up" };
-  };
+    entry: true,
+    input: typed<{ userId: string }>(),
+    continueWith: typed<{ typeName: "send-trial-follow-up" }>(),
+  },
   "send-trial-follow-up": {
-    input: { userId: string };
-    output: { sentAt: string };
-  };
-
+    input: typed<{ userId: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
   /*
    * call-rate-limited-api <--+ (reschedule while rate limited)
    *        |                 |
@@ -39,20 +38,19 @@ const jobTypes = defineJobTypes<{
    *   output { data }
    */
   "call-rate-limited-api": {
-    entry: true;
-    input: { endpoint: string };
-    output: { data: string };
-  };
-
+    entry: true,
+    input: typed<{ endpoint: string }>(),
+    output: typed<{ data: string }>(),
+  },
   /*
    * daily-digest #1 --> creates daily-digest #2, scheduled a day later --> ...
    */
   "daily-digest": {
-    entry: true;
-    input: { userId: string };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 const subscribedUserIds = new Set(["user-1"]);
 const sentEmails: string[] = [];

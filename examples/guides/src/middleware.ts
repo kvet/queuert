@@ -7,9 +7,10 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const billingJobTypes = defineJobTypes<{
+const billingJobTypes = defineJobTypes({
   /*
    * issue-invoice --> output { invoiceId }
    *
@@ -21,22 +22,22 @@ const billingJobTypes = defineJobTypes<{
    *         attemptHandler
    */
   "issue-invoice": {
-    entry: true;
-    input: { tenantId: string; amountCents: number };
-    output: { invoiceId: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ tenantId: string; amountCents: number }>(),
+    output: typed<{ invoiceId: string }>(),
+  },
+});
 
-const notificationJobTypes = defineJobTypes<{
+const notificationJobTypes = defineJobTypes({
   /*
    * send-receipt --> output { delivered }
    */
   "send-receipt": {
-    entry: true;
-    input: { tenantId: string; invoiceId: string };
-    output: { delivered: true };
-  };
-}>();
+    entry: true,
+    input: typed<{ tenantId: string; invoiceId: string }>(),
+    output: typed<{ delivered: true }>(),
+  },
+});
 
 type TxContext = Parameters<typeof stateAdapter.onTransactionRollback>[0];
 type Tenant = { id: string; name: string; billingEmail: string };

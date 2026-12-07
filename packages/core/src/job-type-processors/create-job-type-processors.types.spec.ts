@@ -7,6 +7,7 @@ import { defineJobTypes } from "../job-types/define-job-types.ts";
 import type { JobTypes } from "../job-types/job-types.ts";
 import type { InProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import type { GetStateAdapterTxContext } from "../state-adapter/state-adapter.ts";
+import { typed } from "../typed.ts";
 import { createProcessors } from "./create-job-type-processors.ts";
 
 type InProcessClient<TJobTypes extends JobTypes<any>> = ReturnType<
@@ -17,9 +18,13 @@ declare const txCtx: GetStateAdapterTxContext<InProcessStateAdapter<"async">>;
 
 describe("attempt handler job", () => {
   it("provides typed attempt information to the attempt handler", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -43,9 +48,13 @@ describe("attempt handler job", () => {
   });
 
   it("types the running job, the transaction context, the completed job and the chain", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: { test: boolean }; output: { result: boolean } };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<{ test: boolean }>(),
+        output: typed<{ result: boolean }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({
@@ -84,11 +93,22 @@ describe("attempt handler job", () => {
   });
 
   it("types chainTypeName for jobs reachable from multiple chains", () => {
-    const jobTypes = defineJobTypes<{
-      entryA: { entry: true; input: { fromA: true }; continueWith: { typeName: "shared" } };
-      entryB: { entry: true; input: { fromB: true }; continueWith: { typeName: "shared" } };
-      shared: { input: { data: number }; output: { done: true } };
-    }>();
+    const jobTypes = defineJobTypes({
+      entryA: {
+        entry: true,
+        input: typed<{ fromA: true }>(),
+        continueWith: typed<{ typeName: "shared" }>(),
+      },
+      entryB: {
+        entry: true,
+        input: typed<{ fromB: true }>(),
+        continueWith: typed<{ typeName: "shared" }>(),
+      },
+      shared: {
+        input: typed<{ data: number }>(),
+        output: typed<{ done: true }>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -125,20 +145,20 @@ describe("attempt handler job", () => {
   });
 
   it("types the blocker outputs of a single blocker slot", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       blocker: {
-        entry: true;
-        input: { value: number };
-        output: { done: true };
-        continueWith: { typeName: "blocker" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<{ done: true }>(),
+        continueWith: typed<{ typeName: "blocker" }>(),
+      },
       main: {
-        entry: true;
-        input: { start: boolean };
-        output: { finalResult: number };
-        blockers: [{ typeName: "blocker" }];
-      };
-    }>();
+        entry: true,
+        input: typed<{ start: boolean }>(),
+        output: typed<{ finalResult: number }>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -178,9 +198,13 @@ describe("attempt handler job", () => {
 
 describe("batched attempt handler", () => {
   it("gives a batchAttemptHandler the batch's jobs, applyJobOutcomes and fenceJobs", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: { userId: string }; output: { sent: boolean } };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<{ userId: string }>(),
+        output: typed<{ sent: boolean }>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -214,9 +238,13 @@ describe("batched attempt handler", () => {
   });
 
   it("types each result of a tuple of items by its own outcome", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: { sent: boolean } };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<{ sent: boolean }>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -244,9 +272,13 @@ describe("batched attempt handler", () => {
   });
 
   it("gives a batchAttemptHandler with a batchLimit of 1 the batch shape", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -269,9 +301,13 @@ describe("batched attempt handler", () => {
   });
 
   it("accepts a batchLimit typed as number", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const batchLimit: number = 10;
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
@@ -294,9 +330,13 @@ describe("batched attempt handler", () => {
   });
 
   it("rejects a batchAttemptHandler whose batchLimit may be missing", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
     const limit = 10 as number | undefined;
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
@@ -315,9 +355,13 @@ describe("batched attempt handler", () => {
   });
 
   it("rejects a batchLimit next to attemptHandler", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -335,10 +379,18 @@ describe("batched attempt handler", () => {
   });
 
   it("rejects a processor with neither handler or with both", () => {
-    const jobTypes = defineJobTypes<{
-      neither: { entry: true; input: null; output: null };
-      both: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      neither: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+      both: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -359,9 +411,13 @@ describe("batched attempt handler", () => {
   });
 
   it("rejects fail outside a batched handler", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: null; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+    });
 
     expectTypeOf((client: InProcessClient<typeof jobTypes>) =>
       createProcessors({
@@ -382,9 +438,13 @@ describe("batched attempt handler", () => {
 
 describe("attempt middleware", () => {
   it("composes registry-level wrapHandler onion with typed ctx", () => {
-    const jobTypes = defineJobTypes<{
-      test: { entry: true; input: { value: number }; output: null };
-    }>();
+    const jobTypes = defineJobTypes({
+      test: {
+        entry: true,
+        input: typed<{ value: number }>(),
+        output: typed<null>(),
+      },
+    });
 
     const traceMiddleware: AttemptMiddleware<any, { trace: string }> = {
       wrapHandler: async ({ next }) => next({ trace: "trace-1" }),
@@ -414,21 +474,21 @@ describe("attempt middleware", () => {
 
 describe("continueWith", () => {
   it("types chained jobs", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       linear: {
-        entry: true;
-        input: { value: number };
-        continueWith: { typeName: "linear_next" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "linear_next" }>(),
+      },
       linear_next: {
-        input: { valueNext: number };
-        continueWith: { typeName: "linear_next_next" };
-      };
+        input: typed<{ valueNext: number }>(),
+        continueWith: typed<{ typeName: "linear_next_next" }>(),
+      },
       linear_next_next: {
-        input: { valueNextNext: number };
-        output: { result: number };
-      };
-    }>();
+        input: typed<{ valueNextNext: number }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({
@@ -512,21 +572,21 @@ describe("continueWith", () => {
   });
 
   it("types branched chains", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       main: {
-        entry: true;
-        input: { value: number };
-        continueWith: { typeName: "branch1" | "branch2" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "branch1" | "branch2" }>(),
+      },
       branch1: {
-        input: { valueBranched: number };
-        output: { result1: number };
-      };
+        input: typed<{ valueBranched: number }>(),
+        output: typed<{ result1: number }>(),
+      },
       branch2: {
-        input: { valueBranched: number };
-        output: { result2: number };
-      };
-    }>();
+        input: typed<{ valueBranched: number }>(),
+        output: typed<{ result2: number }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({
@@ -585,21 +645,21 @@ describe("continueWith", () => {
   });
 
   it("types branched chains with different inputs", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       main: {
-        entry: true;
-        input: { value: number };
-        continueWith: { typeName: "branch1" | "branch2" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "branch1" | "branch2" }>(),
+      },
       branch1: {
-        input: { valueBranched1: number };
-        output: { result: number };
-      };
+        input: typed<{ valueBranched1: number }>(),
+        output: typed<{ result: number }>(),
+      },
       branch2: {
-        input: { valueBranched2: number };
-        output: { result: number };
-      };
-    }>();
+        input: typed<{ valueBranched2: number }>(),
+        output: typed<{ result: number }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({
@@ -661,14 +721,14 @@ describe("continueWith", () => {
   });
 
   it("types loops", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       loop: {
-        entry: true;
-        input: { counter: number };
-        output: { done: true };
-        continueWith: { typeName: "loop" };
-      };
-    }>();
+        entry: true,
+        input: typed<{ counter: number }>(),
+        output: typed<{ done: true }>(),
+        continueWith: typed<{ typeName: "loop" }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({
@@ -707,18 +767,18 @@ describe("continueWith", () => {
   });
 
   it("types go-to", () => {
-    const jobTypes = defineJobTypes<{
+    const jobTypes = defineJobTypes({
       start: {
-        entry: true;
-        input: { value: number };
-        continueWith: { typeName: "end" };
-      };
+        entry: true,
+        input: typed<{ value: number }>(),
+        continueWith: typed<{ typeName: "end" }>(),
+      },
       end: {
-        input: { result: number };
-        output: { finalResult: number };
-        continueWith: { typeName: "start" };
-      };
-    }>();
+        input: typed<{ result: number }>(),
+        output: typed<{ finalResult: number }>(),
+        continueWith: typed<{ typeName: "start" }>(),
+      },
+    });
 
     expectTypeOf(async (client: InProcessClient<typeof jobTypes>) => {
       createProcessors({

@@ -11,6 +11,7 @@ import {
   createProcessors,
   defineJobTypes,
   withTxHooks,
+  typed,
 } from "queuert";
 
 import { createMigrations } from "./migrations.ts";
@@ -36,13 +37,13 @@ await db.execute(sql`
   )
 `);
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const stateProvider = createDrizzlePgStateProvider({ db });

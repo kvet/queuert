@@ -85,17 +85,19 @@ const Page = () => (
         <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
           runtime description
         </a>
-        ). Job types from <code>defineJobTypes</code> exist only in TypeScript, so the dashboard
-        draws no steps for them.
+        ). Job types from <code>defineJobTypes</code> keep their schemas and references in
+        TypeScript, so the dashboard draws no steps for them.
       </li>
     </ol>
     <h2>When to use it</h2>
     <p>
-      <code>defineJobTypes</code> gives compile-time type safety with zero runtime cost. When job
-      inputs come from outside your program — HTTP handlers, dashboards, cross-service cron payloads
-      — TypeScript can't reject a malformed value before your handler runs.{" "}
-      <code>createJobTypes</code> closes that gap with callbacks that run at every boundary the
-      library touches (entry, input, output, continuation, blockers).
+      <code>defineJobTypes</code> gives compile-time type safety and runs no schema: at runtime it
+      checks only its type names, which of them are entry types, that an output, continuation or
+      blockers come from a job type that declares them, and that stored values are
+      JSON-serializable. When job inputs come from outside your program — HTTP handlers, dashboards,
+      cross-service cron payloads — TypeScript can't reject a malformed value before your handler
+      runs. <code>createJobTypes</code> closes that gap with callbacks that run at every boundary
+      the library touches (entry, input, output, continuation, blockers).
     </p>
     <p>
       Reach for it when inputs cross a trust boundary, or when you already depend on a schema
@@ -135,8 +137,8 @@ const Page = () => (
     <p>
       <code>defineJobTypes</code> has no codec, so the runtime form <em>is</em> the stored form: it
       constrains <code>input</code> and <code>output</code> to JSON-serializable types at compile
-      time, and a definition carrying a <code>Date</code>, <code>Map</code> or <code>bigint</code>{" "}
-      is a type error.
+      time, so a definition carrying a <code>Date</code>, <code>Map</code> or <code>bigint</code> is
+      a type error, and a value that is not JSON-serializable fails on write.
     </p>
 
     <h3>Values that aren't JSON</h3>

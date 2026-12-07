@@ -1,10 +1,14 @@
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { openDatabase } from "./db.ts";
 
-const jobTypes = defineJobTypes<{
-  "sync-to-crm": { entry: true; input: { contactId: string }; output: { crmId: string } };
-}>();
+const jobTypes = defineJobTypes({
+  "sync-to-crm": {
+    entry: true,
+    input: typed<{ contactId: string }>(),
+    output: typed<{ crmId: string }>(),
+  },
+});
 
 await using db = await openDatabase();
 const { stateAdapter, transaction } = db;

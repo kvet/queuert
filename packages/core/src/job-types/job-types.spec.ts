@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createClient } from "../client/client.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
-import { createJobTypes, createNoopJobTypes } from "./job-types.ts";
+import { createJobTypes } from "./job-types.ts";
 import { mergeJobTypes } from "./merge-job-types.ts";
 
 const identity = (_typeName: string, value: unknown): unknown => value;
@@ -344,46 +344,6 @@ describe("createJobTypes", () => {
   });
 });
 
-describe("createNoopJobTypes", () => {
-  it("getTypeNames returns empty array", () => {
-    const jobTypes = createNoopJobTypes();
-    expect(jobTypes.getTypeNames()).toEqual([]);
-  });
-
-  it("validateEntry does nothing", () => {
-    const jobTypes = createNoopJobTypes();
-    expect(() => {
-      jobTypes.validateEntry("anyType");
-    }).not.toThrow();
-  });
-
-  it("encodes and decodes inputs and outputs unchanged without runtime checks", () => {
-    const jobTypes = createNoopJobTypes();
-    const value = { when: new Date() };
-    expect(jobTypes.encodeInput("anyType", value)).toBe(value);
-    expect(jobTypes.decodeInput("anyType", value)).toBe(value);
-    expect(jobTypes.encodeOutput("anyType", value)).toBe(value);
-    expect(jobTypes.decodeOutput("anyType", value)).toBe(value);
-  });
-
-  it("validateContinueWith does nothing", () => {
-    const jobTypes = createNoopJobTypes();
-    expect(() => {
-      jobTypes.validateContinueWith("from", { typeName: "to", input: { any: "value" } });
-    }).not.toThrow();
-  });
-
-  it("validateBlockers does nothing", () => {
-    const jobTypes = createNoopJobTypes();
-    expect(() => {
-      jobTypes.validateBlockers("main", [
-        { typeName: "a", input: {} },
-        { typeName: "b", input: { data: 123 } },
-      ]);
-    }).not.toThrow();
-  });
-});
-
 describe("describeJobType", () => {
   const sliceOf = (
     typeNames: string[],
@@ -420,62 +380,58 @@ describe("describeJobType", () => {
     expect(sliceOf(["audit"]).describeJobType("audit")).toBeUndefined();
   });
 
-  it("describes nothing for a slice declared only in TypeScript", () => {
-    expect(createNoopJobTypes().describeJobType("anything")).toBeUndefined();
-  });
-
   it("routes a merged registry to the slice that owns the type name", () => {
     const merged = mergeJobTypes([
       sliceOf(["process"], () => process),
       sliceOf(["audit"]),
-      createNoopJobTypes(),
     ] as never);
 
     expect(merged.describeJobType("process")).toEqual({ typeName: "process", ...process });
     expect(merged.describeJobType("audit")).toBeUndefined();
   });
 
-  it("tells the client when some job types exist only in TypeScript", () => {
-    const describedBy = (jobTypes: unknown) =>
-      createClient({
-        stateAdapter: createInProcessStateAdapter(),
-        jobTypes: jobTypes as never,
-      }).describeJobTypes().hasTypeScriptOnlySlices;
-
-    expect(describedBy(createNoopJobTypes())).toBe(true);
-    expect(describedBy([sliceOf(["audit"]), createNoopJobTypes()])).toBe(true);
-    expect(describedBy([createNoopJobTypes(), createNoopJobTypes()])).toBe(true);
-    expect(describedBy([sliceOf(["audit"]), sliceOf(["process"])])).toBe(false);
-  });
-
-  it("is what the client describes", () => {
+  it("is what the client describes, with the name only for a slice that does not describe", () => {
     const client = createClient({
       stateAdapter: createInProcessStateAdapter(),
       jobTypes: [sliceOf(["process"], () => process), sliceOf(["audit"])] as never,
     });
 
-    expect(client.describeJobTypes()).toEqual({
-      jobTypes: [{ typeName: "process", ...process }],
-      undescribedTypeNames: ["audit"],
-      hasTypeScriptOnlySlices: false,
-    });
+    expect(client.describeJobTypes()).toEqual([
+      { typeName: "process", ...process },
+      { typeName: "audit" },
+    ]);
   });
 
-  it("reports a job type whose description throws as undescribed", () => {
+  it("describes a job type whose description throws by its name and warns about them once, together", () => {
+    const log = vi.fn();
+    const unreadable = new Error("unreadable schema");
     const client = createClient({
       stateAdapter: createInProcessStateAdapter(),
       jobTypes: [
-        sliceOf(["process", "ship"], (typeName) => {
-          if (typeName === "ship") throw new Error("unreadable schema");
+        sliceOf(["process", "ship", "audit"], (typeName) => {
+          if (typeName !== "process") throw unreadable;
           return process;
         }),
       ] as never,
+      log,
     });
 
-    expect(client.describeJobTypes()).toEqual({
-      jobTypes: [{ typeName: "process", ...process }],
-      undescribedTypeNames: ["ship"],
-      hasTypeScriptOnlySlices: false,
+    const described = [
+      { typeName: "process", ...process },
+      { typeName: "ship" },
+      { typeName: "audit" },
+    ];
+    expect(client.describeJobTypes()).toEqual(described);
+    expect(client.describeJobTypes()).toEqual(described);
+
+    expect(log).toHaveBeenCalledOnce();
+    const [entry] = log.mock.calls[0];
+    expect(entry).toMatchObject({
+      type: "job_type_description_error",
+      level: "warn",
+      data: { typeNames: ["ship", "audit"] },
     });
+    expect(entry.error).toBeInstanceOf(AggregateError);
+    expect(entry.error.errors).toEqual([unreadable, unreadable]);
   });
 });

@@ -6,26 +6,27 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   /*
    * send-welcome-email (batches of up to 50, settled together)
    */
   "send-welcome-email": {
-    entry: true;
-    input: { userId: string };
-    output: { messageId: string };
-  };
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ messageId: string }>(),
+  },
   /*
    * sync-to-crm (batches of up to 20, each job settled on its own)
    */
   "sync-to-crm": {
-    entry: true;
-    input: { userId: string };
-    output: { crmId: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ crmId: string }>(),
+  },
+});
 
 const emailAddresses = new Map([
   ["user-1", "ada@example.com"],

@@ -1,34 +1,17 @@
-import { createIpcNotifyAdapter } from "@queuert/ipc";
-import { createSqliteStateAdapter } from "@queuert/sqlite";
 import Database from "better-sqlite3";
-import { createBetterSqlite3StateProvider } from "example-sqlite-state-better-sqlite3/provider";
-import {
-  createClient,
-  createProcessors,
-  createWorkerRunner,
-  defineJobTypes,
-  withTxHooks,
-} from "queuert";
+import { createProcessors, createWorkerRunner, withTxHooks } from "queuert";
 
-const jobTypes = defineJobTypes<{
-  process_order: {
-    entry: true;
-    input: { orderId: string };
-    output: { processedAt: string; processName: string };
-  };
-}>();
+import { createQueuert, jobTypes } from "./queuert.ts";
 
 const processName = process.env.PROCESS_NAME!;
 
 const db = new Database(process.env.DATABASE_PATH);
 db.pragma("busy_timeout = 5000");
 
-const stateAdapter = createSqliteStateAdapter({
-  stateProvider: createBetterSqlite3StateProvider({ db }),
+const { stateAdapter, notifyAdapter, client } = createQueuert({
+  db,
+  ipcDirectory: process.env.IPC_DIRECTORY!,
 });
-const notifyAdapter = createIpcNotifyAdapter({ directory: process.env.IPC_DIRECTORY! });
-
-const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
 const selectOrder = db.prepare("SELECT items, total FROM orders WHERE id = ?");
 

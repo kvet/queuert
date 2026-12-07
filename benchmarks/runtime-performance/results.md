@@ -1,60 +1,60 @@
 # Runtime performance
 
-Last run 2026-11-28 · commit 15cc7d33 · load average 5.00 · all measurements
+Last run 2026-12-07 · commit 7a3e25d1 · load average 2.38 · all measurements
 
 ## Memory (KB)
 
 | Measurement            | Setup | In-flight peak | Live JS retained | JIT code retained |
 | ---------------------- | ----: | -------------: | ---------------: | ----------------: |
-| state-postgres         |    65 |            165 |               15 |               110 |
-| state-in-process       |   105 |            275 |               10 |               145 |
-| state-in-process-async |   105 |            285 |               10 |               145 |
-| state-sqlite           |    95 |            160 |               10 |               110 |
-| state-mysql            |    70 |            210 |               20 |               120 |
-| state-mariadb          |    70 |            195 |               25 |                95 |
-| state-redis            |   110 |            255 |               20 |               175 |
-| notify-redis           |    65 |            300 |               20 |               140 |
-| notify-postgres        |    80 |            365 |               20 |               195 |
-| notify-nats            |    75 |            275 |               15 |               115 |
-| notify-ipc             |   100 |            240 |               10 |               105 |
-| otel                   |    90 |            285 |               10 |               140 |
-| dashboard              |   110 |            285 |               10 |               150 |
+| state-postgres         |    75 |            195 |               15 |               130 |
+| state-in-process       |   105 |            285 |               10 |               155 |
+| state-in-process-async |   110 |            305 |               10 |               160 |
+| state-sqlite           |   105 |            175 |               10 |               120 |
+| state-mysql            |    90 |            245 |               25 |               135 |
+| state-mariadb          |    90 |            250 |               20 |               135 |
+| state-redis            |    85 |            255 |               20 |               200 |
+| notify-redis           |    70 |            290 |               15 |               135 |
+| notify-postgres        |    85 |            400 |               25 |               230 |
+| notify-nats            |    80 |            290 |               20 |               130 |
+| notify-ipc             |   105 |            250 |               10 |               115 |
+| otel                   |    95 |            305 |               10 |               155 |
+| dashboard              |   110 |            305 |               10 |               160 |
 
 ## CPU per job (µs)
 
 | Measurement            | Queuert core | Adapter | Dependencies | Runtime |
 | ---------------------- | -----------: | ------: | -----------: | ------: |
-| state-postgres         |           70 |      26 |           86 |      93 |
-| state-in-process       |           25 |       9 |            0 |       6 |
-| state-in-process-async |           31 |       9 |            0 |      10 |
-| state-sqlite           |           28 |      12 |            8 |      64 |
-| state-mysql            |           68 |      74 |          162 |     196 |
-| state-mariadb          |           63 |      68 |          146 |     210 |
-| state-redis            |           61 |      97 |           21 |      76 |
-| notify-redis           |           65 |      23 |           19 |      76 |
-| notify-postgres        |           60 |      17 |           24 |      58 |
-| notify-nats            |           52 |      17 |           11 |      42 |
-| notify-ipc             |           31 |      12 |            0 |       8 |
-| otel                   |           34 |      12 |            7 |      13 |
-| dashboard              |           29 |      10 |            0 |      11 |
+| state-postgres         |           99 |      42 |          122 |     128 |
+| state-in-process       |           26 |       9 |            0 |       7 |
+| state-in-process-async |           29 |      11 |            0 |      11 |
+| state-sqlite           |           31 |      15 |            9 |      68 |
+| state-mysql            |           73 |      85 |          209 |     223 |
+| state-mariadb          |          112 |     119 |          260 |     267 |
+| state-redis            |           68 |     101 |           23 |      77 |
+| notify-redis           |           64 |      20 |           18 |      59 |
+| notify-postgres        |           67 |      22 |           25 |      56 |
+| notify-nats            |           53 |      14 |           12 |      41 |
+| notify-ipc             |           29 |      13 |            0 |       7 |
+| otel                   |           39 |      12 |            8 |      14 |
+| dashboard              |           33 |      11 |            0 |      10 |
 
 ## Allocated per job (KB)
 
 | Measurement            | Allocated |
 | ---------------------- | --------: |
-| state-postgres         |     155.8 |
-| state-in-process       |      50.6 |
-| state-in-process-async |      72.1 |
-| state-sqlite           |      64.6 |
-| state-mysql            |     263.7 |
-| state-mariadb          |     264.1 |
-| state-redis            |     234.0 |
-| notify-redis           |     102.6 |
-| notify-postgres        |      96.7 |
-| notify-nats            |      91.8 |
-| notify-ipc             |      53.0 |
-| otel                   |      86.5 |
-| dashboard              |      72.8 |
+| state-postgres         |     168.3 |
+| state-in-process       |      52.1 |
+| state-in-process-async |      72.8 |
+| state-sqlite           |      67.2 |
+| state-mysql            |     291.0 |
+| state-mariadb          |     299.5 |
+| state-redis            |     222.3 |
+| notify-redis           |     101.9 |
+| notify-postgres        |      98.0 |
+| notify-nats            |      92.7 |
+| notify-ipc             |      54.1 |
+| otel                   |      88.3 |
+| dashboard              |      73.7 |
 
 ## Schema library CPU per job (µs)
 
@@ -62,30 +62,30 @@ Last run 2026-11-28 · commit 15cc7d33 · load average 5.00 · all measurements
 | --------------- | -------------: |
 | defineJobTypes  |            0.0 |
 | Zod             |            0.1 |
-| Valibot         |            6.0 |
-| TypeBox         |            0.0 |
+| Valibot         |            8.2 |
+| TypeBox         |            0.2 |
 | ArkType         |            0.3 |
-| Zod codec       |            3.0 |
-| superjson codec |           29.3 |
+| Zod codec       |            3.5 |
+| superjson codec |           11.5 |
 
 ## Allocated per job by registry (KB)
 
 | Registry        | Allocated |
 | --------------- | --------: |
-| defineJobTypes  |      72.1 |
-| Zod             |      74.6 |
-| Valibot         |      80.3 |
-| TypeBox         |      73.6 |
-| ArkType         |      73.8 |
-| Zod codec       |      78.2 |
-| superjson codec |     106.7 |
+| defineJobTypes  |      73.9 |
+| Zod             |      75.4 |
+| Valibot         |      81.9 |
+| TypeBox         |      74.4 |
+| ArkType         |      75.2 |
+| Zod codec       |      79.4 |
+| superjson codec |      81.6 |
 
 ## Environment
 
-| Setting    |                                  Value |
-| ---------- | -------------------------------------: |
-| Machine    |          Apple M5 Pro, 15 cores, 48 GB |
-| Power mode |                                 Normal |
-| OS         |                           macOS 26.7.3 |
-| Runtime    |                       Node.js v24.22.3 |
-| Containers | Docker Desktop 4.100.1 (247138) 29.9.3 |
+| Setting    |                                   Value |
+| ---------- | --------------------------------------: |
+| Machine    |           Apple M5 Pro, 15 cores, 48 GB |
+| Power mode |                              High power |
+| OS         |                            macOS 26.7.3 |
+| Runtime    |                        Node.js v24.22.1 |
+| Containers | Docker Desktop 4.101.0 (247714) 29.10.1 |

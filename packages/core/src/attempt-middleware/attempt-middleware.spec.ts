@@ -3,14 +3,21 @@ import { describe, expectTypeOf, it } from "vitest";
 import { type Client, createClient } from "../client/client.ts";
 import { createProcessors } from "../job-type-processors/create-job-type-processors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
+import type { JobTypeDefinitions } from "../job-types/job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import type { StateAdapter } from "../state-adapter/state-adapter.ts";
+import { typed } from "../typed.ts";
 import type { AttemptMiddleware, MergedAttemptHandlerCtx } from "./attempt-middleware.ts";
 
-type Defs = {
-  foo: { entry: true; input: { v: number }; output: { ok: true } };
-};
-const jobTypes = defineJobTypes<Defs>();
+const jobTypes = defineJobTypes({
+  foo: {
+    entry: true,
+    input: typed<{ v: number }>(),
+    output: typed<{ ok: true }>(),
+  },
+});
+
+type Defs = JobTypeDefinitions<typeof jobTypes>;
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({ stateAdapter, jobTypes });

@@ -11,27 +11,41 @@ import {
 import { mergeProcessors } from "../job-type-processors/merge-job-type-processors.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import type { JobTypeProperty } from "../job-types/job-types.resolvers.ts";
-import type { JobTypeDefinitions } from "../job-types/job-types.ts";
+import type { JobTypeDefinitions, JobTypes } from "../job-types/job-types.ts";
 import { mergeJobTypes } from "../job-types/merge-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
+import { typed } from "../typed.ts";
 import { createWorkerRunner } from "./worker-runner.ts";
 
-type OrderDefs = {
-  "orders.create": { entry: true; input: { userId: string }; output: { orderId: string } };
-  "orders.fulfill": { input: { orderId: string }; output: { fulfilled: boolean } };
-};
+type OrderDefs = JobTypeDefinitions<typeof orderJobTypes>;
 
-type NotificationDefs = {
-  "notifications.send": { entry: true; input: { to: string }; output: { sent: boolean } };
-};
+type NotificationDefs = JobTypeDefinitions<typeof notificationJobTypes>;
 
-type BillingDefs = {
-  "billing.charge": { entry: true; input: { amount: number }; output: { charged: boolean } };
-};
-
-const orderJobTypes = defineJobTypes<OrderDefs>();
-const notificationJobTypes = defineJobTypes<NotificationDefs>();
-const billingJobTypes = defineJobTypes<BillingDefs>();
+const orderJobTypes = defineJobTypes({
+  "orders.create": {
+    entry: true,
+    input: typed<{ userId: string }>(),
+    output: typed<{ orderId: string }>(),
+  },
+  "orders.fulfill": {
+    input: typed<{ orderId: string }>(),
+    output: typed<{ fulfilled: boolean }>(),
+  },
+});
+const notificationJobTypes = defineJobTypes({
+  "notifications.send": {
+    entry: true,
+    input: typed<{ to: string }>(),
+    output: typed<{ sent: boolean }>(),
+  },
+});
+const billingJobTypes = defineJobTypes({
+  "billing.charge": {
+    entry: true,
+    input: typed<{ amount: number }>(),
+    output: typed<{ charged: boolean }>(),
+  },
+});
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
 const client = createClient({
@@ -326,29 +340,29 @@ describe("mergeProcessors", () => {
 
 describe("cross-slice blocker type resolution", () => {
   it("resolves blocker output type from external slice (tuple blockers)", async () => {
-    const notifJobTypes = defineJobTypes<{
+    const notifJobTypes = defineJobTypes({
       "notif.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    const orderJobTypes = defineJobTypes<
+    const orderJobTypes = defineJobTypes(
       {
         "orders.place": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "orders.confirm" };
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "orders.confirm" }>(),
+        },
         "orders.confirm": {
-          input: { orderId: number };
-          output: { confirmedAt: string };
-          blockers: [{ typeName: "notif.send" }];
-        };
+          input: typed<{ orderId: number }>(),
+          output: typed<{ confirmedAt: string }>(),
+          blockers: typed<[{ typeName: "notif.send" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof notifJobTypes>
-    >();
+      { external: typed<typeof notifJobTypes>() },
+    );
 
     const mergedJobTypes = mergeJobTypes([notifJobTypes, orderJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -404,29 +418,29 @@ describe("cross-slice blocker type resolution", () => {
   });
 
   it("resolves blocker output type from external slice (array blockers)", async () => {
-    const notifJobTypes = defineJobTypes<{
+    const notifJobTypes = defineJobTypes({
       "notif.send": {
-        entry: true;
-        input: { userId: string; message: string };
-        output: { sentAt: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ userId: string; message: string }>(),
+        output: typed<{ sentAt: string }>(),
+      },
+    });
 
-    const orderJobTypes = defineJobTypes<
+    const orderJobTypes = defineJobTypes(
       {
         "orders.place": {
-          entry: true;
-          input: { userId: string };
-          continueWith: { typeName: "orders.confirm" };
-        };
+          entry: true,
+          input: typed<{ userId: string }>(),
+          continueWith: typed<{ typeName: "orders.confirm" }>(),
+        },
         "orders.confirm": {
-          input: { orderId: number };
-          output: { confirmedAt: string };
-          blockers: { typeName: "notif.send" }[];
-        };
+          input: typed<{ orderId: number }>(),
+          output: typed<{ confirmedAt: string }>(),
+          blockers: typed<{ typeName: "notif.send" }[]>(),
+        },
       },
-      JobTypeDefinitions<typeof notifJobTypes>
-    >();
+      { external: typed<typeof notifJobTypes>() },
+    );
 
     const mergedJobTypes = mergeJobTypes([notifJobTypes, orderJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -463,37 +477,44 @@ describe("cross-slice blocker type resolution", () => {
   });
 
   it("resolves blocker output type from multi-slice external (tuple blockers)", async () => {
-    const extAJobTypes = defineJobTypes<{
+    const extAJobTypes = defineJobTypes({
       "ext-a.task": {
-        entry: true;
-        input: { aId: string };
-        output: { aResult: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ aId: string }>(),
+        output: typed<{ aResult: string }>(),
+      },
+    });
 
-    const extBJobTypes = defineJobTypes<{
+    const extBJobTypes = defineJobTypes({
       "ext-b.task": {
-        entry: true;
-        input: { bId: string };
-        output: { bResult: number };
-      };
-    }>();
+        entry: true,
+        input: typed<{ bId: string }>(),
+        output: typed<{ bResult: number }>(),
+      },
+    });
 
-    const localJobTypes = defineJobTypes<
+    const localJobTypes = defineJobTypes(
       {
         "local.start": {
-          entry: true;
-          input: { id: string };
-          continueWith: { typeName: "local.finish" };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          continueWith: typed<{ typeName: "local.finish" }>(),
+        },
         "local.finish": {
-          input: { id: string };
-          output: { done: boolean };
-          blockers: [{ typeName: "ext-a.task" }];
-        };
+          input: typed<{ id: string }>(),
+          output: typed<{ done: boolean }>(),
+          blockers: typed<[{ typeName: "ext-a.task" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
-    >();
+      {
+        external:
+          typed<
+            JobTypes<
+              JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
+            >
+          >(),
+      },
+    );
 
     const mergedJobTypes = mergeJobTypes([extAJobTypes, extBJobTypes, localJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -516,37 +537,44 @@ describe("cross-slice blocker type resolution", () => {
   });
 
   it("resolves blocker output type from multi-slice external (array blockers)", async () => {
-    const extAJobTypes = defineJobTypes<{
+    const extAJobTypes = defineJobTypes({
       "ext-a.task": {
-        entry: true;
-        input: { aId: string };
-        output: { aResult: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ aId: string }>(),
+        output: typed<{ aResult: string }>(),
+      },
+    });
 
-    const extBJobTypes = defineJobTypes<{
+    const extBJobTypes = defineJobTypes({
       "ext-b.task": {
-        entry: true;
-        input: { bId: string };
-        output: { bResult: number };
-      };
-    }>();
+        entry: true,
+        input: typed<{ bId: string }>(),
+        output: typed<{ bResult: number }>(),
+      },
+    });
 
-    const localJobTypes = defineJobTypes<
+    const localJobTypes = defineJobTypes(
       {
         "local.start": {
-          entry: true;
-          input: { id: string };
-          continueWith: { typeName: "local.finish" };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          continueWith: typed<{ typeName: "local.finish" }>(),
+        },
         "local.finish": {
-          input: { id: string };
-          output: { done: boolean };
-          blockers: { typeName: "ext-a.task" }[];
-        };
+          input: typed<{ id: string }>(),
+          output: typed<{ done: boolean }>(),
+          blockers: typed<{ typeName: "ext-a.task" }[]>(),
+        },
       },
-      JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
-    >();
+      {
+        external:
+          typed<
+            JobTypes<
+              JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
+            >
+          >(),
+      },
+    );
 
     const mergedJobTypes = mergeJobTypes([extAJobTypes, extBJobTypes, localJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -569,47 +597,54 @@ describe("cross-slice blocker type resolution", () => {
   });
 
   it("resolves blocker output types referencing different external slices", async () => {
-    const extAJobTypes = defineJobTypes<{
+    const extAJobTypes = defineJobTypes({
       "ext-a.task": {
-        entry: true;
-        input: { aId: string };
-        output: { aResult: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ aId: string }>(),
+        output: typed<{ aResult: string }>(),
+      },
+    });
 
-    const extBJobTypes = defineJobTypes<{
+    const extBJobTypes = defineJobTypes({
       "ext-b.task": {
-        entry: true;
-        input: { bId: string };
-        output: { bResult: number };
-      };
-    }>();
+        entry: true,
+        input: typed<{ bId: string }>(),
+        output: typed<{ bResult: number }>(),
+      },
+    });
 
-    const localJobTypes = defineJobTypes<
+    const localJobTypes = defineJobTypes(
       {
         "local.start-a": {
-          entry: true;
-          input: { id: string };
-          continueWith: { typeName: "local.finish-a" };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          continueWith: typed<{ typeName: "local.finish-a" }>(),
+        },
         "local.finish-a": {
-          input: { id: string };
-          output: { resultA: string };
-          blockers: [{ typeName: "ext-a.task" }];
-        };
+          input: typed<{ id: string }>(),
+          output: typed<{ resultA: string }>(),
+          blockers: typed<[{ typeName: "ext-a.task" }]>(),
+        },
         "local.start-b": {
-          entry: true;
-          input: { id: string };
-          continueWith: { typeName: "local.finish-b" };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          continueWith: typed<{ typeName: "local.finish-b" }>(),
+        },
         "local.finish-b": {
-          input: { id: string };
-          output: { resultB: string };
-          blockers: [{ typeName: "ext-b.task" }];
-        };
+          input: typed<{ id: string }>(),
+          output: typed<{ resultB: string }>(),
+          blockers: typed<[{ typeName: "ext-b.task" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
-    >();
+      {
+        external:
+          typed<
+            JobTypes<
+              JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
+            >
+          >(),
+      },
+    );
 
     const mergedJobTypes = mergeJobTypes([extAJobTypes, extBJobTypes, localJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -642,37 +677,44 @@ describe("cross-slice blocker type resolution", () => {
 
 describe("cross-slice blocker type resolution in workerless completion", () => {
   it("resolves blocker types with multiple external slices", async () => {
-    const extAJobTypes = defineJobTypes<{
+    const extAJobTypes = defineJobTypes({
       "ext-a.task": {
-        entry: true;
-        input: { aId: string };
-        output: { aResult: string };
-      };
-    }>();
+        entry: true,
+        input: typed<{ aId: string }>(),
+        output: typed<{ aResult: string }>(),
+      },
+    });
 
-    const extBJobTypes = defineJobTypes<{
+    const extBJobTypes = defineJobTypes({
       "ext-b.task": {
-        entry: true;
-        input: { bId: string };
-        output: { bResult: number };
-      };
-    }>();
+        entry: true,
+        input: typed<{ bId: string }>(),
+        output: typed<{ bResult: number }>(),
+      },
+    });
 
-    const localJobTypes = defineJobTypes<
+    const localJobTypes = defineJobTypes(
       {
         "local.start": {
-          entry: true;
-          input: { id: string };
-          continueWith: { typeName: "local.finish" };
-        };
+          entry: true,
+          input: typed<{ id: string }>(),
+          continueWith: typed<{ typeName: "local.finish" }>(),
+        },
         "local.finish": {
-          input: { id: string };
-          output: { done: boolean };
-          blockers: [{ typeName: "ext-a.task" }];
-        };
+          input: typed<{ id: string }>(),
+          output: typed<{ done: boolean }>(),
+          blockers: typed<[{ typeName: "ext-a.task" }]>(),
+        },
       },
-      JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
-    >();
+      {
+        external:
+          typed<
+            JobTypes<
+              JobTypeDefinitions<typeof extAJobTypes> | JobTypeDefinitions<typeof extBJobTypes>
+            >
+          >(),
+      },
+    );
 
     const mergedJobTypes = mergeJobTypes([extAJobTypes, extBJobTypes, localJobTypes]);
     const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -766,9 +808,13 @@ describe("createWorkerRunner with partial processor registries", () => {
   });
 
   it("rejects a processor jobTypes with job types unknown to the client", async () => {
-    const unrelatedJobTypes = defineJobTypes<{
-      "unrelated.task": { entry: true; input: { x: number }; output: { y: number } };
-    }>();
+    const unrelatedJobTypes = defineJobTypes({
+      "unrelated.task": {
+        entry: true,
+        input: typed<{ x: number }>(),
+        output: typed<{ y: number }>(),
+      },
+    });
     const unrelatedClient = createClient({
       stateAdapter: createInProcessStateAdapter({ mode: "async" }),
       jobTypes: unrelatedJobTypes,

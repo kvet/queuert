@@ -22,6 +22,7 @@ import {
   createProcessors,
   createWorkerRunner,
   defineJobTypes,
+  typed,
 } from "queuert";
 
 import { collector, isCollectorRunning } from "./collector.ts";
@@ -32,18 +33,33 @@ class PaymentDeclinedError extends Error {
   override name = "PaymentDeclinedError";
 }
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "order:validate": {
-    entry: true;
-    input: { orderId: number };
-    output: null;
-    continueWith: { typeName: "order:charge" };
-  };
-  "order:charge": { input: { orderId: number }; output: { charged: true } };
-  "email:send": { entry: true; input: { to: string }; output: null };
-  "report:render": { entry: true; input: { reportId: number }; output: null };
-  "refund:approve": { entry: true; input: { refundId: number }; output: { approved: boolean } };
-}>();
+    entry: true,
+    input: typed<{ orderId: number }>(),
+    output: typed<null>(),
+    continueWith: typed<{ typeName: "order:charge" }>(),
+  },
+  "order:charge": {
+    input: typed<{ orderId: number }>(),
+    output: typed<{ charged: true }>(),
+  },
+  "email:send": {
+    entry: true,
+    input: typed<{ to: string }>(),
+    output: typed<null>(),
+  },
+  "report:render": {
+    entry: true,
+    input: typed<{ reportId: number }>(),
+    output: typed<null>(),
+  },
+  "refund:approve": {
+    entry: true,
+    input: typed<{ refundId: number }>(),
+    output: typed<{ approved: boolean }>(),
+  },
+});
 
 const collectorRunning = await isCollectorRunning();
 if (!collectorRunning) {

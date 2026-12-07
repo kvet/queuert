@@ -1,5 +1,5 @@
 import { MutationObserver } from "@tanstack/solid-query";
-import { createClient, createInProcessStateAdapter, defineJobTypes } from "queuert";
+import { createClient, createInProcessStateAdapter, defineJobTypes, typed } from "queuert";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDashboard } from "../../api/dashboard.ts";
@@ -21,10 +21,19 @@ const serveChains = async () => {
   const stateAdapter = createInProcessStateAdapter({ mode: "async" });
   const client = createClient({
     stateAdapter,
-    jobTypes: defineJobTypes<{
-      blocker: { entry: true; input: null; output: null };
-      blocked: { entry: true; input: null; output: null; blockers: [{ typeName: "blocker" }] };
-    }>(),
+    jobTypes: defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+      blocked: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }]>(),
+      },
+    }),
   });
   const dashboard = createDashboard({ client });
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>

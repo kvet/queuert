@@ -1,5 +1,5 @@
 import { type AnyStatus, CHAIN_STATUSES, JOB_STATUSES } from "@queuert/ui/lib";
-import type { JobTypeDescription, JobTypesDescription } from "queuert";
+import type { JobTypeDescription } from "queuert";
 
 import { serverFns } from "../api.ts";
 import { type CappedCount, sumCounts } from "../domain/counts.ts";
@@ -39,44 +39,31 @@ export const toStatusCounts = <TStatus extends string>(
 const ZERO: CappedCount = { count: 0, hasMore: false };
 
 export const registryNames = (
-  registry: JobTypesDescription | undefined,
+  registry: readonly JobTypeDescription[] | undefined,
   stored: readonly string[],
-  only: (description: JobTypeDescription) => boolean,
-  includeUndescribed: boolean,
+  kind: "chain" | "job",
 ) => {
   if (registry === undefined) return { idle: [], notInRegistry: () => false };
-  const registered = new Set([
-    ...registry.jobTypes.map((description) => description.typeName),
-    ...registry.undescribedTypeNames,
-  ]);
+  const registered = new Set(registry.map((description) => description.typeName));
   const storedSet = new Set(stored);
+  const declared = registry
+    .filter((description) => kind === "job" || description.entry === true)
+    .map((description) => description.typeName);
   return {
-    idle: [
-      ...registry.jobTypes.filter(only).map((description) => description.typeName),
-      ...(includeUndescribed ? registry.undescribedTypeNames : []),
-    ].filter((typeName) => !storedSet.has(typeName)),
-    notInRegistry: (typeName: string) =>
-      isNotInRegistry(
-        { registered, hasTypeScriptOnlySlices: registry.hasTypeScriptOnlySlices },
-        typeName,
-      ),
+    idle: declared.filter((typeName) => !storedSet.has(typeName)),
+    notInRegistry: (typeName: string) => isNotInRegistry({ registered }, typeName),
   };
 };
 
 export const loadChainTypes = async (
   signal: AbortSignal,
-  registry: JobTypesDescription | undefined,
+  registry: readonly JobTypeDescription[] | undefined,
 ): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getChainTypeNames({ signal });
   const counts = await chunked(names, async (chunk) =>
     serverFns.countChains({ data: { typeNames: chunk }, signal }),
   );
-  const { idle, notInRegistry } = registryNames(
-    registry,
-    names,
-    (description) => description.entry,
-    false,
-  );
+  const { idle, notInRegistry } = registryNames(registry, names, "chain");
   return [
     ...counts.map((entry) => ({
       typeName: entry.typeName,
@@ -86,7 +73,6 @@ export const loadChainTypes = async (
     })),
     ...idle.map((typeName) => ({
       typeName,
-      notInRegistry: false,
       counts: CHAIN_STATUSES.map((status) => ({ status, count: ZERO })),
       health: [],
     })),
@@ -95,10 +81,10 @@ export const loadChainTypes = async (
 
 export const loadJobTypes = async (
   signal: AbortSignal,
-  registry: JobTypesDescription | undefined,
+  registry: readonly JobTypeDescription[] | undefined,
 ): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getJobTypeNames({ signal });
-  const { idle, notInRegistry } = registryNames(registry, names, () => true, true);
+  const { idle, notInRegistry } = registryNames(registry, names, "job");
   const counts = await chunked([...names, ...idle], async (chunk) =>
     serverFns.countJobs({ data: { typeNames: chunk }, signal }),
   );

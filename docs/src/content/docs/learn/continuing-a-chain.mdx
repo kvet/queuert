@@ -22,7 +22,7 @@ A handler ends its job through `applyJobOutcome` in one of two ways: with an `ou
 
 Types spell this out in `defineJobTypes`. A job type lists the types it may continue with in `continueWith` instead of declaring an `output`, and a type reachable only through a chain drops `entry`, so `createChain` refuses it. The compiler then checks every `continueWith` against the declared type and its input.
 
-A job can also choose its next job at runtime. List every type it may continue with as a union, `continueWith: { typeName: "page-on-call" | "queue-for-support" }`, and pass the one you picked to `continueWith`; TypeScript checks the input against the type you chose, and only that job is created.
+A job can also choose its next job at runtime. List every type it may continue with as a union, `continueWith: typed<{ typeName: "page-on-call" | "queue-for-support" }>()`, and pass the one you picked to `continueWith`; TypeScript checks the input against the type you chose, and only that job is created.
 
 <TryIt lesson="continuing-a-chain">in `jobTypes`, give `provision-account` a `continueWith` of `send-welcome-email` instead of an output, and remove `entry` from `send-welcome-email`; then pass `continueWith` to `applyJobOutcome` in the `provision-account` handler.</TryIt>
 

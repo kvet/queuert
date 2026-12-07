@@ -20,7 +20,7 @@ A chain is Queuert's unit of work: your code creates it, a worker processes it, 
   </Flow>
 </Diagram>
 
-A job type names a kind of work and the shapes of its input and output. `defineJobTypes` declares them once, and both the client that starts chains and the worker that processes them read the same definitions, so a wrong input is a compile error. An `entry` type can start a chain.
+A job type names a kind of work and the shapes of its input and output. `defineJobTypes` declares them once, and both the client that starts chains and the worker that processes them read the same definitions, so a wrong input is a compile error. The shapes are types, so each one is written as `typed<T>()`: a placeholder value that carries the type for TypeScript. An `entry` type can start a chain.
 
 Chains and jobs are rows in your own database. The lessons run on a real one inside your browser, PostgreSQL through PGlite or SQLite through sql.js; pick either above the editor. `db.ts` opens it, applies Queuert's migration and hands back the `stateAdapter` that the client and the worker read and write through, and the database's `transaction` that opens the transactions you pass to Queuert. It also exports a small `sql` helper the later lessons use for their own tables.
 

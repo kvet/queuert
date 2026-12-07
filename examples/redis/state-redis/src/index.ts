@@ -1,6 +1,6 @@
 import { createRedisStateAdapter } from "@queuert/redis";
 import { acquireRedis } from "@queuert/testcontainers";
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 import { createClient as createRedisClient } from "redis";
 
 import { createNodeRedisStateProvider } from "./provider.ts";
@@ -8,13 +8,13 @@ import { createNodeRedisStateProvider } from "./provider.ts";
 console.log("Starting Redis...");
 await using redisContainer = await acquireRedis("redis:8");
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { email: string };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ email: string }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 await using drivers = new AsyncDisposableStack();

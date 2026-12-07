@@ -9,6 +9,7 @@ export {
 export { type DeduplicationOptions } from "./entities/deduplication.ts";
 export { chainPriorityLevels, type ChainPriority } from "./entities/priority.ts";
 export { defineJobTypes } from "./job-types/define-job-types.ts";
+export { typed, type Typed } from "./typed.ts";
 export {
   type BaseJobTypeDefinition,
   type BaseJobTypeDefinitions,
@@ -25,7 +26,6 @@ export {
   type JobTypeDescription,
   type JobTypeReferenceDescription,
   type JobTypes,
-  type JobTypesDescription,
   type JsonSchema,
 } from "./job-types/job-types.ts";
 export { type JobTypeEntryNames, type JobTypeNames } from "./job-types/job-types.resolvers.ts";

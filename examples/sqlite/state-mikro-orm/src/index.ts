@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { MikroORM, defineEntity, p } from "@mikro-orm/sqlite";
 import { createSqliteStateAdapter } from "@queuert/sqlite";
-import { createClient, createProcessors, createWorkerRunner, defineJobTypes } from "queuert";
+import { createClient, createProcessors, createWorkerRunner, defineJobTypes, typed } from "queuert";
 
 import { createMikroOrmSqliteStateProvider } from "./provider.ts";
 
@@ -26,13 +26,13 @@ await using orm = await MikroORM.init({
 // #endregion
 await orm.schema.create();
 
-const jobTypes = defineJobTypes<{
+const jobTypes = defineJobTypes({
   "send-welcome-email": {
-    entry: true;
-    input: { userId: number };
-    output: { sentAt: string };
-  };
-}>();
+    entry: true,
+    input: typed<{ userId: number }>(),
+    output: typed<{ sentAt: string }>(),
+  },
+});
 
 // #region adapter
 const stateProvider = createMikroOrmSqliteStateProvider({ orm });

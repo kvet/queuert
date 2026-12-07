@@ -140,44 +140,45 @@ describe("needsAttention", () => {
 });
 
 describe("registryNames", () => {
-  const registry = {
-    jobTypes: [
-      {
-        typeName: "orders.process",
-        entry: true,
-        input: {},
-        output: null,
-        continueWith: [],
-        blockers: [],
-      },
-      {
-        typeName: "orders.ship",
-        entry: false,
-        input: {},
-        output: {},
-        continueWith: [],
-        blockers: [],
-      },
-    ],
-    undescribedTypeNames: ["reports.nightly"],
-    hasTypeScriptOnlySlices: false,
-  };
+  const registry = [
+    {
+      typeName: "orders.process",
+      entry: true,
+      input: {},
+      output: null,
+      continueWith: [],
+      blockers: [],
+    },
+    {
+      typeName: "orders.ship",
+      entry: false,
+      input: {},
+      output: {},
+      continueWith: [],
+      blockers: [],
+    },
+    { typeName: "reports.nightly" },
+    { typeName: "reports.export", entry: true },
+  ];
 
-  it("lists the declared types with no rows and tags stored names the registry does not declare", () => {
+  it("lists the declared job types with no rows and tags stored names the registry does not declare", () => {
     const { idle, notInRegistry } = registryNames(
       registry,
       ["orders.process", "legacy.import"],
-      () => true,
-      true,
+      "job",
     );
 
-    expect(idle).toEqual(["orders.ship", "reports.nightly"]);
+    expect(idle).toEqual(["orders.ship", "reports.nightly", "reports.export"]);
     expect(notInRegistry("legacy.import")).toBe(true);
     expect(notInRegistry("orders.process")).toBe(false);
   });
 
+  it("lists the entry types with no rows as idle chain types, described or not", () => {
+    expect(registryNames(registry, [], "chain").idle).toEqual(["orders.process", "reports.export"]);
+  });
+
   it("lists only stored names, untagged, when the registry could not be read", () => {
-    const { idle, notInRegistry } = registryNames(undefined, ["legacy.import"], () => true, true);
+    const { idle, notInRegistry } = registryNames(undefined, ["legacy.import"], "job");
 
     expect(idle).toEqual([]);
     expect(notInRegistry("legacy.import")).toBe(false);

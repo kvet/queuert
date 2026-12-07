@@ -207,10 +207,9 @@ const Page = () => (
         runtime description
       </a>
       ), which the validation adapters provide; a chain type the registry does not describe, such as
-      one declared only in TypeScript, is sized as one job type and shows only its own health.
+      one from <code>defineJobTypes</code>, is sized as one job type and shows only its own health.
       Stored chain types the registry does not declare are listed under the map as{" "}
-      <em>Not in registry</em> chips rather than drawn, unless some job types are declared only in
-      TypeScript.
+      <em>Not in registry</em> chips rather than drawn.
     </p>
     <p>
       Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at the pointer, up to where the smallest
@@ -277,11 +276,9 @@ const Page = () => (
       types with due jobs and no live worker. The filter is left out when it has nothing to offer.
     </p>
     <p>
-      When the registry knows its type names, the job type list also shows the declared job types
-      that have no rows yet, and the chain type list the described entry types, with zero counts; a
-      stored name the job types do not declare is tagged <em>not in registry</em>. When some job
-      types are declared only in TypeScript, the page says those show once they have rows, and no
-      stored name is tagged <em>not in registry</em>.
+      The job type list also shows the job types the registry declares that have no rows yet, and
+      the chain type list the entry types, with zero counts; a stored name the job types do not
+      declare is tagged <em>not in registry</em>.
     </p>
 
     <h3>Chain list</h3>
