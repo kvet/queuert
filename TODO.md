@@ -18,6 +18,7 @@
 
 - [EPIC] Unbounded blockers. See `design/unbounded-blockers.md`.
   - [TASK] Fix slow list blockers and blocking query
+- [EPIC] Standard Schema in `defineJobTypes`: accept a Standard Schema in any `typed<T>()` slot (sync `validate` only, identity schemas), describe job types from Standard JSON Schema with one library-agnostic walker, fold the zod/valibot/arktype examples into one; codec examples stay on `createJobTypes`
 
 # Long term
 
