@@ -154,12 +154,12 @@ These checks keep the library consistent change by change, so `publish-review` d
 - Factories are synchronous and do no I/O; startup I/O lives in an explicit method they return, and only non-fatal I/O runs lazily on first use, reporting its failure (`code-style.md`).
 - Nullability: `undefined` for not found, `null` for explicitly empty.
 - New error classes follow the Error Class Shape in `code-style.md`.
-- `@experimental` present on new NATS exports.
+- `@experimental` present on new IPC exports.
 
 **Siblings** — a change to one member of a family must be checked against the others. Open the sibling's source, not just the diff:
 
 - State adapters (postgres, sqlite, in-process): an option, method, query, or behavior added or changed in one is mirrored in the others, with the same option name and type — or the divergence is deliberate and stated.
-- Notify adapters (postgres, redis, nats), and the `testing` subpaths: same option names for the same concept.
+- Notify adapters (postgres, redis, ipc): same option names for the same concept.
 
 **Persisted state** — schema, migrations, or state-adapter SQL:
 

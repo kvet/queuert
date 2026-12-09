@@ -12,7 +12,7 @@
     "fmt:check": "oxfmt --check",
     "test": "vitest --run && pnpm test:bun && pnpm test:node",
     "test:ci": "vitest --run --retry=2 --maxWorkers=$(($(nproc) - 2)) && pnpm test:bun && pnpm test:node",
-    "test:bun": "pnpm --filter example-sqlite-state-bun-sqlite --filter example-sqlite-state-bun-sql --filter example-postgresql-state-bun-sql --filter example-mysql-state-bun-sql --filter example-postgresql-notify-bun-sql --filter example-postgresql-notify-redis-bun test",
+    "test:bun": "pnpm --filter example-sqlite-state-bun-sqlite --filter example-sqlite-state-bun-sql --filter example-postgresql-state-bun-sql --filter example-postgresql-notify-bun-sql --filter example-postgresql-notify-redis-bun test",
     "test:node": "pnpm --filter example-sqlite-state-node-sqlite test",
     "typecheck": "pnpm -r --reporter=append-only typecheck",
     "benchmarks": "pnpm --filter './benchmarks/*' --workspace-concurrency=1 --reporter=append-only start",

@@ -190,7 +190,7 @@ type CreateChainsResult<
  * The public API for managing chains. Created via {@link createClient}.
  *
  * Methods are split into four categories:
- * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, MySQL/MariaDB, SQLite, Redis), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
+ * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, SQLite), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
  * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
  * - **Registry** — `describeJobTypes`. Reads the client's job types, not the state, and takes no transaction context.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
@@ -808,7 +808,7 @@ export const createClient = <
    * complete. Over an async state adapter it may be of either mode; over a sync state adapter it
    * must be sync too. Defaults to an in-process adapter that reaches only the worker runners
    * created from this client; pass one shared across processes for workers in other processes,
-   * which otherwise poll: PostgreSQL, Redis, NATS, or IPC for processes on one host.
+   * which otherwise poll: PostgreSQL, Redis, or IPC for processes on one host.
    *
    * @throws Error if the state adapter is sync and the notify adapter is not.
    */

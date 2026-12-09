@@ -52,20 +52,13 @@ type BenchmarkContext = {
   createProcessors: typeof createProcessors;
   createWorkerRunner: typeof createWorkerRunner;
   transaction: <T>(fn: (txCtx: any, txHooks: any) => T | Promise<T>) => Promise<T>;
-  onWindowStart: () => Promise<void>;
 };
 
 type Measurement = { count: number; durationMs: number; drained: boolean };
 
-export type ServerStats = {
-  reset: () => Promise<void>;
-  usec: () => Promise<number>;
-};
-
 const createChainsForWindow =
   (batchSize: number) =>
-  async ({ client, transaction, onWindowStart }: BenchmarkContext): Promise<Measurement> => {
-    await onWindowStart();
+  async ({ client, transaction }: BenchmarkContext): Promise<Measurement> => {
     const begin = performance.now();
     let count = 0;
     while (performance.now() - begin < WINDOW_MS) {
@@ -105,7 +98,7 @@ const seedChains = async ({ client, transaction }: BenchmarkContext): Promise<vo
 };
 
 const measureWorkerWindow = async (
-  { client, createWorkerRunner, onWindowStart }: BenchmarkContext,
+  { client, createWorkerRunner }: BenchmarkContext,
   {
     total,
     concurrency,
@@ -116,8 +109,6 @@ const measureWorkerWindow = async (
     processors: (onSettled: (count: number) => void) => ReturnType<typeof createProcessors>;
   },
 ): Promise<Measurement> => {
-  await onWindowStart();
-
   let completed = 0;
   let begin: number | undefined;
   let measurement: Measurement | undefined;
@@ -307,7 +298,7 @@ const fanInForWindow = async (context: BenchmarkContext): Promise<Measurement> =
 const deleteChainsForWindow =
   (batchSize: number) =>
   async (context: BenchmarkContext): Promise<Measurement> => {
-    const { client, transaction, onWindowStart } = context;
+    const { client, transaction } = context;
     const chainIds: string[] = [];
     for (let start = 0; start < SEED_COUNT; start += SEED_BATCH_SIZE) {
       const items = Array.from(
@@ -332,7 +323,6 @@ const deleteChainsForWindow =
       chainIds.push(...created.map((chain) => chain.id));
     }
 
-    await onWindowStart();
     const begin = performance.now();
     let count = 0;
     while (count < chainIds.length && performance.now() - begin < WINDOW_MS) {
@@ -476,27 +466,20 @@ export const benchmarkNamespace = (): string =>
 
 const runScenario = async ({
   title,
-  serverStats,
   run,
 }: {
   title: string;
-  serverStats?: ServerStats;
-  run: (spec: ScenarioSpec, onWindowStart: () => Promise<void>) => Promise<Measurement>;
+  run: (spec: ScenarioSpec) => Promise<Measurement>;
 }): Promise<void> => {
   const { name, spec } = parseScenario();
   console.log(`\n${title} — ${name}`);
-  const { count, durationMs, drained } = await run(spec, async () => serverStats?.reset());
-  const serverUsec = serverStats ? await serverStats.usec() : undefined;
+  const { count, durationMs, drained } = await run(spec);
   const drainedSuffix = drained
     ? ` — all ${formatNumber(count)} seeded ${spec.unit} done before the ${formatDuration(WINDOW_MS)} window ended`
     : "";
   console.log(
     `  Result: ${formatNumber(count)} ${spec.unit} in ${formatDuration(durationMs)} — ${formatRate(count, durationMs)} ${spec.unit}/s${drainedSuffix}`,
   );
-  if (serverUsec !== undefined) {
-    const unit = spec.unit === "chains" ? "chain" : "job";
-    console.log(`  Server time: ${(serverUsec / Math.max(1, count)).toFixed(1)} µs/${unit}`);
-  }
 
   const resultFile = process.argv.find((arg) => arg.startsWith("--result-file="))?.split("=")[1];
   if (resultFile) {
@@ -509,18 +492,15 @@ export const runBenchmark = async ({
   title,
   stateAdapter,
   notifyAdapter,
-  serverStats,
 }: {
   title: string;
   stateAdapter: StateAdapter<any, any, any, "async">;
   notifyAdapter?: NotifyAdapter<"async" | "sync">;
-  serverStats?: ServerStats;
 }): Promise<void> => {
   const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
   await runScenario({
     title,
-    serverStats,
-    run: async (spec, onWindowStart) =>
+    run: async (spec) =>
       runQueuertScenario(spec, {
         client,
         createProcessors,
@@ -529,7 +509,6 @@ export const runBenchmark = async ({
           withTxHooks(async (txHooks) =>
             stateAdapter.withTransaction(async (txCtx) => fn(txCtx, txHooks)),
           ),
-        onWindowStart,
       }),
   });
   await notifyAdapter?.close();
@@ -548,7 +527,7 @@ export const runSyncBenchmark = async ({
   const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
   await runScenario({
     title,
-    run: async (spec, onWindowStart) =>
+    run: async (spec) =>
       runQueuertScenario(spec, {
         client,
         createProcessors,
@@ -557,7 +536,6 @@ export const runSyncBenchmark = async ({
           withTxHooks((txHooks) =>
             stateAdapter.withTransaction((txCtx) => fn(txCtx, txHooks) as never),
           ),
-        onWindowStart,
       }),
   });
   notifyAdapter?.close();

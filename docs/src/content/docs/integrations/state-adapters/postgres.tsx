@@ -100,7 +100,6 @@ const Page = () => (
       pairsWith={[
         { label: "PostgreSQL notify adapter", href: "/integrations/notify-adapters/postgres/" },
         { label: "Redis notify adapter", href: "/integrations/notify-adapters/redis/" },
-        { label: "NATS notify adapter", href: "/integrations/notify-adapters/nats/" },
       ]}
     />
 

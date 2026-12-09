@@ -33,8 +33,6 @@ const integrations: {
     items: [
       { label: "PostgreSQL", href: "/integrations/state-adapters/postgres/" },
       { label: "SQLite", href: "/integrations/state-adapters/sqlite/" },
-      { label: "MySQL / MariaDB", href: "/integrations/state-adapters/mysql/" },
-      { label: "Redis", href: "/integrations/state-adapters/redis/" },
       { label: "in-process", href: "/integrations/state-adapters/in-process/" },
     ],
     href: "/integrations/state-adapters/",
@@ -48,25 +46,15 @@ const integrations: {
   },
   {
     title: "Drivers",
-    items: [
-      "pg",
-      "postgres.js",
-      "Bun SQL",
-      "better-sqlite3",
-      "node:sqlite",
-      "bun:sqlite",
-      "mysql2",
-      "mariadb",
-    ],
+    items: ["pg", "postgres.js", "Bun SQL", "better-sqlite3", "node:sqlite", "bun:sqlite"],
     href: "/integrations/state-adapters/",
     custom: "provider",
   },
   {
     title: "Notifications",
     items: [
-      { label: "LISTEN/NOTIFY", href: "/integrations/notify-adapters/postgres/" },
+      { label: "PostgreSQL LISTEN/NOTIFY", href: "/integrations/notify-adapters/postgres/" },
       { label: "Redis", href: "/integrations/notify-adapters/redis/" },
-      { label: "NATS", href: "/integrations/notify-adapters/nats/" },
       { label: "IPC", href: "/integrations/notify-adapters/ipc/" },
       { label: "in-process", href: "/integrations/notify-adapters/#default" },
     ],
@@ -115,7 +103,7 @@ const Home = () => (
         <div class="lg:pt-8">
           <p class="inline-flex items-center gap-2 rounded-xs border border-border bg-surface px-2 py-1 font-mono text-xs text-fg-muted">
             <span class="inline-block size-2 rounded-xs bg-brand" />
-            PostgreSQL · SQLite · MySQL · Redis
+            PostgreSQL · SQLite
           </p>
           <h1 class="mt-6 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
             Durable job chains that commit with your <span class="text-brand">transactions</span>.
@@ -170,7 +158,7 @@ const Home = () => (
               <Node
                 sub={
                   <>
-                    PostgreSQL · SQLite · MySQL · Redis · your own
+                    PostgreSQL · SQLite · your own
                     <Transition from="pending" via="running" to="completed" />
                   </>
                 }
@@ -181,7 +169,7 @@ const Home = () => (
             </Flow>
             <Flow>
               <Arrow label="notify" dashed />
-              <Node variant="ghost" sub="PostgreSQL · Redis · NATS · IPC · in-process">
+              <Node variant="ghost" sub="PostgreSQL · Redis · IPC · in-process">
                 your pub/sub (optional)
               </Node>
               <Arrow label="wake" dashed />

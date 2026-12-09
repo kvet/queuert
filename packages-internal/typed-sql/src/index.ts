@@ -26,5 +26,4 @@ export {
   type MigratorConformanceContext,
   migrationStoreBaseGroups,
   migrationStoreLeaseGroups,
-  migrationStoreTransactionalDdlGroups,
 } from "./migration-store-conformance.ts";

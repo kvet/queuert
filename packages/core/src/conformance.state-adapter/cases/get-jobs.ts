@@ -40,64 +40,63 @@ export const getJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
   ],
 };
 
-export const getJobsHeldTransactionLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "getJobs",
-    cases: [
-      {
-        name: "lock: exclusive blocks a concurrent locked read until the holding tx commits",
-        run: async ({ createStateAdapter }) => {
-          await using stateAdapter = await createStateAdapter();
+export const getJobsHeldTransactionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
+  name: "getJobs",
+  cases: [
+    {
+      name: "lock: exclusive blocks a concurrent locked read until the holding tx commits",
+      run: async ({ createStateAdapter }) => {
+        await using stateAdapter = await createStateAdapter();
 
-          const [seedChain] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "lock-blocking-job",
-                  input: { value: 1 },
-                  priority: 0,
-                },
-              ],
-            }),
-          );
+        const [seedChain] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "lock-blocking-job",
+                input: { value: 1 },
+                priority: 0,
+              },
+            ],
+          }),
+        );
 
-          const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
-          const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+        const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
+        const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
 
-          const holderTx = stateAdapter.withTransaction(async (txCtx) => {
-            await stateAdapter.getJobs({ txCtx, jobIds: [seedChain.head.id], lock: "exclusive" });
-            signalLockHeld();
-            await holderGate;
-          });
+        const holderTx = stateAdapter.withTransaction(async (txCtx) => {
+          await stateAdapter.getJobs({ txCtx, jobIds: [seedChain.head.id], lock: "exclusive" });
+          signalLockHeld();
+          await holderGate;
+        });
 
-          await lockHeld;
+        await lockHeld;
 
-          let waiterResolved = false;
-          const waiterTx = Promise.resolve(
-            stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.getJobs({ txCtx, jobIds: [seedChain.head.id], lock: "exclusive" }),
-            ),
-          ).then((job) => {
-            waiterResolved = true;
-            return job;
-          });
+        let waiterResolved = false;
+        const waiterTx = Promise.resolve(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.getJobs({ txCtx, jobIds: [seedChain.head.id], lock: "exclusive" }),
+          ),
+        ).then((job) => {
+          waiterResolved = true;
+          return job;
+        });
 
-          await sleep(LOCK_BLOCK_OBSERVATION_MS);
-          assert.equal(waiterResolved, false);
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+        assert.equal(waiterResolved, false);
 
-          releaseHolder();
-          await holderTx;
+        releaseHolder();
+        await holderTx;
 
-          const [observed] = await waiterTx;
-          assert.notEqual(observed, undefined);
-          assert.equal(observed!.id, seedChain.head.id);
-          assert.deepEqual(observed!.input, { value: 1 });
-        },
+        const [observed] = await waiterTx;
+        assert.notEqual(observed, undefined);
+        assert.equal(observed!.id, seedChain.head.id);
+        assert.deepEqual(observed!.input, { value: 1 });
       },
-    ],
-  };
+    },
+  ],
+};
 
 export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
   {
@@ -325,13 +324,6 @@ export const getJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterCo
           assert.equal(observed?.attempt, 0);
         },
       },
-    ],
-  };
-
-export const getJobsConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "getJobs",
-    cases: [
       {
         name: "lock: exclusive on a continuation also locks its chain head",
         run: async ({ createStateAdapter }) => {

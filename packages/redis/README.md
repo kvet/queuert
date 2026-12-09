@@ -5,9 +5,7 @@
 [![stars](https://img.shields.io/github/stars/kvet/queuert.svg)](https://github.com/kvet/queuert)
 [![last commit](https://img.shields.io/github/last-commit/kvet/queuert.svg)](https://github.com/kvet/queuert/commits)
 
-Redis state and notify adapters for [Queuert](https://github.com/kvet/queuert) — a job-chain library: durable, typed background work in your database.
-
-> The state adapter is **experimental** — its API may change between minor versions. The notify adapter is stable.
+Redis notify adapter for [Queuert](https://github.com/kvet/queuert) — a job-chain library: durable, typed background work in your database.
 
 ## Installation
 
@@ -23,7 +21,6 @@ yarn add @queuert/redis
 
 ## Documentation
 
-- [State Adapters Guide](https://kvet.github.io/queuert/integrations/state-adapters/redis/)
 - [Notify Adapters Guide](https://kvet.github.io/queuert/integrations/notify-adapters/redis/)
 - [API reference](https://kvet.github.io/queuert/api/redis/readme/)
 - [Full documentation](https://kvet.github.io/queuert/)

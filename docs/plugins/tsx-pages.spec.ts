@@ -169,17 +169,17 @@ describe("ExampleCode", () => {
 
   it("reads library source with package=", async () => {
     const packagesDirectory = mkdtempSync(join(tmpdir(), "packages-"));
-    mkdirSync(join(packagesDirectory, "redis/src"), { recursive: true });
+    mkdirSync(join(packagesDirectory, "postgres/src"), { recursive: true });
     writeFileSync(
-      join(packagesDirectory, "redis/src/script.ts"),
-      "// #region lua\nconst script = 1;\n// #endregion\n",
+      join(packagesDirectory, "postgres/src/schema.ts"),
+      "// #region sql\nconst script = 1;\n// #endregion\n",
     );
     const { code } = await transformPage(
-      page('    <ExampleCode package="redis" file="src/script.ts" region="lua" />'),
+      page('    <ExampleCode package="postgres" file="src/schema.ts" region="sql" />'),
       file,
       { examplesDirectory, packagesDirectory },
     );
-    expect(code).toContain('package={"redis"} file={"src/script.ts"}');
+    expect(code).toContain('package={"postgres"} file={"src/schema.ts"}');
     expect(code).toContain('code={"const script = 1;"}');
   });
 

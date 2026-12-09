@@ -5,8 +5,6 @@ export {
   decodeIdCursor,
   decodeTimestampWithIdCursor,
   encodeCursor,
-  type IdCursor,
-  type TimestampWithIdCursor,
 } from "./state-adapter/cursor.ts";
 export {
   type ExtraHealthDefinitionsTypeNames,

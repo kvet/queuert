@@ -21,18 +21,6 @@ const redisNotify: InstallOption = {
   ),
 };
 
-const natsNotify: InstallOption = {
-  label: "NATS",
-  packages: ["@queuert/nats", "@nats-io/nats-core", "@nats-io/transport-node"],
-  experimental: () => <code>@queuert/nats</code>,
-  note: () => (
-    <>
-      Uses NATS pub/sub. Requires NATS 2.2+. See{" "}
-      <a href="/queuert/integrations/notify-adapters/nats/">NATS notify adapter</a>.
-    </>
-  ),
-};
-
 const noNotify: InstallOption = {
   label: "None",
   packages: [],
@@ -69,7 +57,6 @@ export const stateInstallOptions: (InstallOption & { notify: InstallOption[] })[
         ),
       },
       redisNotify,
-      natsNotify,
       noNotify,
     ],
   },
@@ -111,36 +98,6 @@ export const stateInstallOptions: (InstallOption & { notify: InstallOption[] })[
         ),
       },
     ],
-  },
-  {
-    label: "MySQL / MariaDB",
-    packages: ["@queuert/mysql"],
-    experimental: () => <code>@queuert/mysql</code>,
-    note: () => (
-      <>
-        For applications whose data lives in MySQL or MariaDB. Requires MySQL 8.4+ or MariaDB 11.4+
-        (InnoDB). See{" "}
-        <a href="/queuert/integrations/state-adapters/mysql/">MySQL / MariaDB state adapter</a>.
-      </>
-    ),
-    notify: [redisNotify, natsNotify, noNotify],
-  },
-  {
-    label: "Redis",
-    packages: ["@queuert/redis"],
-    experimental: () => (
-      <>
-        The Redis state adapter in <code>@queuert/redis</code>
-      </>
-    ),
-    note: () => (
-      <>
-        Queuert's state on Redis or Redis Cluster, kept apart from your application database.
-        Requires Redis 6+. See{" "}
-        <a href="/queuert/integrations/state-adapters/redis/">Redis state adapter</a>.
-      </>
-    ),
-    notify: [redisNotify, natsNotify, noNotify],
   },
 ];
 

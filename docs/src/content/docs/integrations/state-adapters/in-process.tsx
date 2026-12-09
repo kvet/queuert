@@ -29,10 +29,8 @@ const Page = () => (
         so workers in other processes can't share it. When jobs must survive a restart, use{" "}
         <a href={siteHref("/integrations/state-adapters/postgres/")}>PostgreSQL</a> or{" "}
         <a href={siteHref("/integrations/state-adapters/sqlite/")}>SQLite</a>; to run workers across
-        processes, use a shared database such as PostgreSQL,{" "}
-        <a href={siteHref("/integrations/state-adapters/mysql/")}>MySQL / MariaDB</a> or{" "}
-        <a href={siteHref("/integrations/state-adapters/redis/")}>Redis</a>, or, on one host, SQLite
-        with the <a href={siteHref("/integrations/notify-adapters/ipc/")}>IPC notify adapter</a>.
+        processes, use PostgreSQL, or, on one host, SQLite with the{" "}
+        <a href={siteHref("/integrations/notify-adapters/ipc/")}>IPC notify adapter</a>.
       </p>
     </Aside>
 

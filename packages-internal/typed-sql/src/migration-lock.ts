@@ -20,7 +20,7 @@ export type MigrationLockOptions = {
   pollIntervalMs?: number;
 };
 
-export const resolveMigrationLockOptions = (
+const resolveMigrationLockOptions = (
   lock: MigrationLockOptions | undefined,
 ): Required<MigrationLockOptions> => {
   const ttlMs = lock?.ttlMs ?? 60_000;
@@ -34,7 +34,7 @@ export const resolveMigrationLockOptions = (
 
 const MAX_HEARTBEAT_INTERVAL_MS = 2_147_483_647;
 
-export const migrationLockViolations = ({
+const migrationLockViolations = ({
   ttlMs,
   heartbeatIntervalMs,
   pollIntervalMs,

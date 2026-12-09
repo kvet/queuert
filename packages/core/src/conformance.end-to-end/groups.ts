@@ -15,7 +15,7 @@ import {
 import { chainsGroup } from "./cases/chains.ts";
 import {
   clientQueriesGroup,
-  clientQueriesLockedReadsConcurrentTransactionsLockWaitGroup,
+  clientQueriesLockedReadsConcurrentTransactionsGroup,
   clientQueriesLockedReadsGroup,
   clientQueriesLockedReadsSavepointGroup,
 } from "./cases/client-queries.ts";
@@ -24,14 +24,13 @@ import { deduplicationGroup } from "./cases/deduplication.ts";
 import {
   deletionAsyncGroup,
   deletionConcurrentTransactionsGroup,
-  deletionConcurrentTransactionsLockWaitGroup,
   deletionGroup,
   deletionNotifyConcurrentTransactionsGroup,
   deletionNotifyGroup,
 } from "./cases/deletion.ts";
 import { notifyResilienceGroup } from "./cases/notify-resilience.ts";
 import { notifyGroup } from "./cases/notify.ts";
-import { priorityConcurrentTransactionsLockWaitGroup, priorityGroup } from "./cases/priority.ts";
+import { priorityConcurrentTransactionsGroup, priorityGroup } from "./cases/priority.ts";
 import {
   processErrorHandlingGroup,
   processErrorHandlingPoisonTransactionGroup,
@@ -96,6 +95,8 @@ export const endToEndConcurrentTransactionGroups: ConformanceGroup<StateAdapterC
     deletionConcurrentTransactionsGroup,
     applyJobOutcomesConcurrentTransactionsGroup,
     stateResilienceConcurrentTransactionsGroup,
+    clientQueriesLockedReadsConcurrentTransactionsGroup,
+    priorityConcurrentTransactionsGroup,
   ];
 
 export const endToEndNotifyConcurrentTransactionGroups: ConformanceGroup<StateAdapterConformanceContext>[] =
@@ -103,13 +104,6 @@ export const endToEndNotifyConcurrentTransactionGroups: ConformanceGroup<StateAd
     blockerChainsNotifyConcurrentTransactionsGroup,
     deletionNotifyConcurrentTransactionsGroup,
     applyJobOutcomesNotifyConcurrentTransactionsGroup,
-  ];
-
-export const endToEndConcurrentTransactionLockWaitGroups: ConformanceGroup<StateAdapterConformanceContext>[] =
-  [
-    clientQueriesLockedReadsConcurrentTransactionsLockWaitGroup,
-    deletionConcurrentTransactionsLockWaitGroup,
-    priorityConcurrentTransactionsLockWaitGroup,
   ];
 
 export const endToEndSavepointGroups: ConformanceGroup<EndToEndSavepointContext>[] = [

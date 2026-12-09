@@ -1061,7 +1061,7 @@ export const priorityGroup: ConformanceGroup<StateAdapterConformanceContext> = {
   ],
 };
 
-export const priorityConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
+export const priorityConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
   {
     name: "priority",
     cases: [

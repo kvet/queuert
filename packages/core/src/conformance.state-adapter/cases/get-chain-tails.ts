@@ -168,166 +168,165 @@ export const getChainTailsGroup: ConformanceGroup<StateAdapterConformanceContext
   ],
 };
 
-export const getChainTailsHeldTransactionLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "getChainTails",
-    cases: [
-      {
-        name: "lock: exclusive makes a concurrent write to the tail wait until the holding tx commits",
-        run: async ({ createStateAdapter }) => {
-          await using stateAdapter = await createStateAdapter();
+export const getChainTailsHeldTransactionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
+  name: "getChainTails",
+  cases: [
+    {
+      name: "lock: exclusive makes a concurrent write to the tail wait until the holding tx commits",
+      run: async ({ createStateAdapter }) => {
+        await using stateAdapter = await createStateAdapter();
 
-          const [headChain] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
+        const [headChain] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "tail-locked",
+                input: null,
+                priority: 0,
+              },
+            ],
+          }),
+        );
+
+        const [continued] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.continueJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "tail-locked-step2",
+                continueFromId: headChain.head.id,
+                input: null,
+              },
+            ],
+          }),
+        );
+        const { continuation } = continued!;
+
+        const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
+        const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+
+        const holderTx = stateAdapter.withTransaction(async (txCtx) => {
+          const tails = await stateAdapter.getChainTails({
+            txCtx,
+            chainIds: [headChain.head.chainId],
+            lock: "exclusive",
+          });
+          signalLockHeld();
+          await holderGate;
+          return tails;
+        });
+
+        await lockHeld;
+
+        const writerTx = Promise.resolve(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.rescheduleJobs({
               txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "tail-locked",
-                  input: null,
-                  priority: 0,
-                },
-              ],
+              jobs: [{ jobId: continuation.id, schedule: { afterMs: 60_000 } }],
             }),
-          );
+          ),
+        );
 
-          const [continued] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.continueJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "tail-locked-step2",
-                  continueFromId: headChain.head.id,
-                  input: null,
-                },
-              ],
-            }),
-          );
-          const { continuation } = continued!;
+        assert.equal(
+          await Promise.race([
+            writerTx.then(() => "written"),
+            sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
+          ]),
+          "waiting",
+        );
 
-          const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
-          const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+        releaseHolder();
+        const [lockedTail] = await holderTx;
+        assert.equal(lockedTail!.id, continuation.id);
 
-          const holderTx = stateAdapter.withTransaction(async (txCtx) => {
-            const tails = await stateAdapter.getChainTails({
+        const [rescheduled] = await writerTx;
+        assert.equal(rescheduled!.id, continuation.id);
+      },
+    },
+    {
+      name: "lock: exclusive makes a concurrent head lock wait until the holding tx commits",
+      run: async ({ createStateAdapter }) => {
+        await using stateAdapter = await createStateAdapter();
+
+        const [headChain] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "head-locked",
+                input: null,
+                priority: 0,
+              },
+            ],
+          }),
+        );
+
+        const [continued] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.continueJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "head-locked-step2",
+                continueFromId: headChain.head.id,
+                input: null,
+              },
+            ],
+          }),
+        );
+        const { continuation } = continued!;
+
+        const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
+        const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+
+        const holderTx = stateAdapter.withTransaction(async (txCtx) => {
+          const tails = await stateAdapter.getChainTails({
+            txCtx,
+            chainIds: [headChain.head.chainId],
+            lock: "exclusive",
+          });
+          signalLockHeld();
+          await holderGate;
+          return tails;
+        });
+
+        await lockHeld;
+
+        const waiterTx = Promise.resolve(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.getChains({
               txCtx,
               chainIds: [headChain.head.chainId],
               lock: "exclusive",
-            });
-            signalLockHeld();
-            await holderGate;
-            return tails;
-          });
-
-          await lockHeld;
-
-          const writerTx = Promise.resolve(
-            stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.rescheduleJobs({
-                txCtx,
-                jobs: [{ jobId: continuation.id, schedule: { afterMs: 60_000 } }],
-              }),
-            ),
-          );
-
-          assert.equal(
-            await Promise.race([
-              writerTx.then(() => "written"),
-              sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
-            ]),
-            "waiting",
-          );
-
-          releaseHolder();
-          const [lockedTail] = await holderTx;
-          assert.equal(lockedTail!.id, continuation.id);
-
-          const [rescheduled] = await writerTx;
-          assert.equal(rescheduled!.id, continuation.id);
-        },
-      },
-      {
-        name: "lock: exclusive makes a concurrent head lock wait until the holding tx commits",
-        run: async ({ createStateAdapter }) => {
-          await using stateAdapter = await createStateAdapter();
-
-          const [headChain] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "head-locked",
-                  input: null,
-                  priority: 0,
-                },
-              ],
             }),
-          );
+          ),
+        );
 
-          const [continued] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.continueJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "head-locked-step2",
-                  continueFromId: headChain.head.id,
-                  input: null,
-                },
-              ],
-            }),
-          );
-          const { continuation } = continued!;
+        assert.equal(
+          await Promise.race([
+            waiterTx.then(() => "locked"),
+            sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
+          ]),
+          "waiting",
+        );
 
-          const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
-          const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+        releaseHolder();
+        const [lockedTail] = await holderTx;
+        assert.equal(lockedTail!.id, continuation.id);
 
-          const holderTx = stateAdapter.withTransaction(async (txCtx) => {
-            const tails = await stateAdapter.getChainTails({
-              txCtx,
-              chainIds: [headChain.head.chainId],
-              lock: "exclusive",
-            });
-            signalLockHeld();
-            await holderGate;
-            return tails;
-          });
-
-          await lockHeld;
-
-          const waiterTx = Promise.resolve(
-            stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.getChains({
-                txCtx,
-                chainIds: [headChain.head.chainId],
-                lock: "exclusive",
-              }),
-            ),
-          );
-
-          assert.equal(
-            await Promise.race([
-              waiterTx.then(() => "locked"),
-              sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
-            ]),
-            "waiting",
-          );
-
-          releaseHolder();
-          const [lockedTail] = await holderTx;
-          assert.equal(lockedTail!.id, continuation.id);
-
-          const [observed] = await waiterTx;
-          assert.equal(observed!.head.id, headChain.head.id);
-          assert.equal(observed!.tail!.id, continuation.id);
-        },
+        const [observed] = await waiterTx;
+        assert.equal(observed!.head.id, headChain.head.id);
+        assert.equal(observed!.tail!.id, continuation.id);
       },
-    ],
-  };
+    },
+  ],
+};
 
-export const getChainTailsConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
+export const getChainTailsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
   {
     name: "getChainTails",
     cases: [

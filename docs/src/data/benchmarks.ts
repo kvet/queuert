@@ -46,10 +46,6 @@ const stateAdapters = [
   { label: "PostgreSQL (pg)", backend: "postgres" },
   { label: "SQLite (better-sqlite3)", backend: "sqlite" },
   { label: "SQLite (node:sqlite)", backend: "sqlite" },
-  { label: "MySQL (mysql2)", backend: "mysql" },
-  { label: "MariaDB (mysql2)", backend: "mariadb" },
-  { label: "Redis (redis)", backend: "redis" },
-  { label: "Redis (ioredis)", backend: "redis" },
   { label: "In-process", backend: "in-process" },
 ] satisfies { label: string; backend: Backend }[];
 
@@ -58,7 +54,6 @@ const notifyAdapters = [
   { label: "PostgreSQL (postgres-js)", backend: "postgres" },
   { label: "Redis (redis)", backend: "redis" },
   { label: "Redis (ioredis)", backend: "redis" },
-  { label: "NATS", backend: "nats" },
   { label: "IPC", backend: "ipc" },
   { label: "In-process", backend: "in-process" },
 ] satisfies { label: string; backend: Backend }[];
@@ -94,14 +89,10 @@ export const batchedCompletionGroups = capacityGroups(
 const runtimeMeasurements: { label: string; backend?: Backend }[] = [
   { label: "notify-redis", backend: "redis" },
   { label: "notify-postgres", backend: "postgres" },
-  { label: "notify-nats", backend: "nats" },
   { label: "notify-ipc", backend: "ipc" },
   { label: "state-in-process", backend: "in-process" },
   { label: "state-sqlite", backend: "sqlite" },
   { label: "state-postgres", backend: "postgres" },
-  { label: "state-mysql", backend: "mysql" },
-  { label: "state-mariadb", backend: "mariadb" },
-  { label: "state-redis", backend: "redis" },
   { label: "dashboard" },
   { label: "otel" },
 ];
@@ -207,7 +198,7 @@ export const instantiationGroups = [
   },
 ] satisfies BenchGroup[];
 
-const queryBackends = ["PostgreSQL", "SQLite", "MySQL", "MariaDB", "Redis", "In-process"];
+const queryBackends = ["PostgreSQL", "SQLite", "In-process"];
 
 const queryRows = (title: string, prefix = "") => {
   const table = resultsTable("query-performance", `${title}, p50 (ms)`);
@@ -253,14 +244,9 @@ export const workerGroups = [
 const migrationBackends = [
   { label: "PostgreSQL", backend: "postgres" },
   { label: "SQLite", backend: "sqlite" },
-  { label: "MySQL", backend: "mysql" },
-  { label: "MariaDB", backend: "mariadb" },
-  { label: "Redis", backend: "redis" },
 ] satisfies { label: string; backend: Backend }[];
 
-const migrationWriterBackends = migrationBackends.filter(({ label }) =>
-  ["PostgreSQL", "MySQL", "MariaDB"].includes(label),
-);
+const migrationWriterBackends = migrationBackends.filter(({ label }) => label === "PostgreSQL");
 
 const migrationDataset = resultsTable("schema-migration", "Dataset");
 
@@ -317,7 +303,7 @@ export const benchmarkEnvironment = (
 
 export const benchmarkServers = {
   label: "Servers",
-  value: "PostgreSQL 18, SQLite 3.53, MySQL 26, MariaDB 13, Redis 8, NATS 2",
+  value: "PostgreSQL 18, SQLite 3.53, Redis 8",
 } satisfies KeyValueItem;
 
 /** One series of every row, so a chart compares the rows on a single scenario. */
@@ -337,14 +323,7 @@ export const benchmarkSummaryColumns = [
   { label: "Complete", detail: "batch of 100", unit: "jobs/s" },
 ];
 
-const summaryAdapters = [
-  "PostgreSQL (pg)",
-  "SQLite (better-sqlite3)",
-  "MySQL (mysql2)",
-  "MariaDB (mysql2)",
-  "Redis (redis)",
-  "In-process",
-];
+const summaryAdapters = ["PostgreSQL (pg)", "SQLite (better-sqlite3)", "In-process"];
 
 const stateRow = (groups: BenchGroup[], label: string) =>
   groups[0].rows.find((row) => row.label === label)!;

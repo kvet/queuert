@@ -89,14 +89,14 @@ const Page = () => (
       <li>
         <strong>Storage tier.</strong> On Redis, BullMQ's durability depends on your Redis
         configuration (RDB / AOF / fsync settings); its PostgreSQL backend keeps jobs in a{" "}
-        <code>bullmq</code> schema in your database. Queuert uses PostgreSQL or SQLite, or
-        MySQL/MariaDB or Redis through its experimental state adapters; durability is whatever that
-        database gives you.
+        <code>bullmq</code> schema in your database. Queuert uses PostgreSQL or SQLite; durability
+        is whatever that database gives you.
       </li>
       <li>
         <strong>Wakeup mechanism.</strong> On Redis, BullMQ's <code>BZPOPMIN</code> blocking pop
-        wakes in sub-millisecond; on PostgreSQL it uses <code>LISTEN/NOTIFY</code>. Queuert's{" "}
-        <code>LISTEN/NOTIFY</code> (or Redis pub/sub, or NATS) wakes in tens of milliseconds.
+        wakes in sub-millisecond; on PostgreSQL it uses <code>LISTEN/NOTIFY</code>. Queuert wakes
+        workers through PostgreSQL <code>LISTEN/NOTIFY</code> or Redis pub/sub in tens of
+        milliseconds.
       </li>
       <li>
         <strong>Transactional consistency.</strong> BullMQ runs every operation on its own
@@ -106,8 +106,7 @@ const Page = () => (
         <a href="https://docs.bullmq.io/">BullMQ's docs</a> describe at-least-once delivery: a job
         whose worker crashes or loses its lock can be processed again, so processors must be
         idempotent. With Queuert, both halves commit inside your DB transaction; for DB-bound work,
-        no outbox and no idempotency-key ritual. This holds on PostgreSQL, SQLite and MySQL/MariaDB;
-        the Redis state adapter commits jobs in Redis, apart from your application data.
+        no outbox and no idempotency-key ritual.
       </li>
       <li>
         <strong>Sandboxing.</strong> BullMQ provides first-class sandboxed processors. Queuert runs
@@ -148,8 +147,8 @@ const Page = () => (
         durable store.
       </li>
       <li>
-        Sub-second (not sub-millisecond) wakeup latency via <code>LISTEN/NOTIFY</code> (or Redis /
-        NATS) is enough.
+        Sub-second (not sub-millisecond) wakeup latency via PostgreSQL <code>LISTEN/NOTIFY</code>{" "}
+        (or Redis) is enough.
       </li>
     </ul>
   </>

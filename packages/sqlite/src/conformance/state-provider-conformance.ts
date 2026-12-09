@@ -17,7 +17,6 @@ import {
   type SchemaFenceConformanceContext,
   runInModeOf,
   stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
   stateAdapterBaseGroups,
   stateAdapterSavepointGroups,
   stateAdapterSchemaFenceGroups,
@@ -502,9 +501,7 @@ export const createSqliteStateProviderConformanceCases = (
     [
       ...sqliteStateProviderConformanceGroups,
       ...sqliteSyncStateProviderConformanceGroups,
-      ...(options.mode === "async"
-        ? [...stateAdapterAsyncGroups, ...stateAdapterAsyncLockWaitGroups]
-        : []),
+      ...(options.mode === "async" ? stateAdapterAsyncGroups : []),
     ],
     createSqliteStateProviderConformanceContext(options),
   );

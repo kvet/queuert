@@ -73,8 +73,8 @@ export const migrationStoreBaseGroups: MigratorConformanceGroup[] = [
               await context.executeSql(`DROP TABLE IF EXISTS ${prefix}_lock`);
             },
           });
-          yield* step(store.initialize?.());
-          yield* step(store.initialize?.());
+          yield* step(store.initialize());
+          yield* step(store.initialize());
           const names = yield* step(
             store.runInTransaction((txCtx) => store.getAppliedMigrationNames(txCtx)),
           );
@@ -95,7 +95,7 @@ export const migrationStoreBaseGroups: MigratorConformanceGroup[] = [
               await context.executeSql(`DROP TABLE IF EXISTS ${prefix}_lock`);
             },
           });
-          yield* step(store.initialize?.());
+          yield* step(store.initialize());
           yield* step(store.recordMigration(undefined, "create_invoices"));
           yield* step(store.recordMigration(undefined, "add_invoice_due_date"));
           yield* step(store.recordMigration(undefined, "create_invoices"));
@@ -303,9 +303,6 @@ export const migrationStoreBaseGroups: MigratorConformanceGroup[] = [
       },
     ],
   },
-];
-
-export const migrationStoreTransactionalDdlGroups: MigratorConformanceGroup[] = [
   {
     name: "migrationStoreTransactionalDdl",
     cases: [
@@ -379,7 +376,7 @@ export const migrationStoreLeaseGroups: MigratorConformanceGroup[] = [
           });
           if (store.sync) return;
 
-          yield* step(store.initialize?.());
+          yield* step(store.initialize());
           assert.ok(store.acquireMigrationLock, "The store has no lease methods.");
 
           assert.equal(yield* step(store.acquireMigrationLock("first", 60_000)), true);
@@ -410,7 +407,7 @@ export const migrationStoreLeaseGroups: MigratorConformanceGroup[] = [
           });
           if (store.sync) return;
 
-          yield* step(store.initialize?.());
+          yield* step(store.initialize());
           assert.ok(store.acquireMigrationLock, "The store has no lease methods.");
 
           assert.equal(yield* step(store.acquireMigrationLock("first", 50)), true);
@@ -505,7 +502,7 @@ export const migrationStoreLeaseGroups: MigratorConformanceGroup[] = [
           if (holder.sync) return;
           const waiter = context.createMigrationStore(tables) as MigrationStore<any>;
 
-          yield* step(holder.initialize?.());
+          yield* step(holder.initialize());
           const opened = Promise.withResolvers<void>();
           const release = Promise.withResolvers<void>();
           const holderTransaction = (holder as MigrationStore<any>).runInTransaction(

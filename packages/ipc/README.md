@@ -8,7 +8,7 @@
 
 > **Experimental** — API may change between minor versions.
 
-IPC notify adapter for [Queuert](https://github.com/kvet/queuert) — a job-chain library: durable, typed background work in your database. It delivers notifications between processes on one host, such as a web process and a worker process sharing one SQLite database, without a Redis or NATS server.
+IPC notify adapter for [Queuert](https://github.com/kvet/queuert) — a job-chain library: durable, typed background work in your database. It delivers notifications between processes on one host, such as a web process and a worker process sharing one SQLite database, without a Redis server.
 
 ## Installation
 

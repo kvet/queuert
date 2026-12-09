@@ -1508,7 +1508,7 @@ describe("migration lease", () => {
     { timeout: 120_000 },
     async ({ database: { provider } }) => {
       const store = createMigrationStore(provider, applyTemplate);
-      await store.initialize?.();
+      await store.initialize();
       const expire = async (): Promise<void> => {
         await query(
           provider,

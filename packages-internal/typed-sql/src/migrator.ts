@@ -74,7 +74,7 @@ export type MigrationResult = {
 };
 
 export type MigrationStore<TTxContext, TMode extends Mode = "async"> = {
-  initialize?: () => ModeResult<TMode, void>;
+  initialize: () => ModeResult<TMode, void>;
   runInTransaction: <T>(fn: (txCtx: TTxContext) => ModeResult<TMode, T>) => ModeResult<TMode, T>;
   getAppliedMigrationNames: (txCtx: TTxContext | undefined) => ModeResult<TMode, string[]>;
   recordMigration: (txCtx: TTxContext | undefined, name: string) => ModeResult<TMode, void>;
@@ -288,7 +288,7 @@ const unlockedLease: MigrationLease = {
 const migrateToName: SyncAsync<[run: MigrationRun, name: string | null], MigrationResult> =
   syncAsync(function* (run, name) {
     const targetIndex = targetIndexOf(run.migrations, name);
-    yield* step(run.store.initialize?.());
+    yield* step(run.store.initialize());
     const migrateLeased = run.sync ? migrate.sync : migrate.async;
     return yield* step(
       run.sync

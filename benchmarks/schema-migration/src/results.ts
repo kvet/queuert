@@ -8,9 +8,9 @@ import { writeResultsFile } from "benchmark-results/write-results-file";
 import { type SeedCounts, countSeed, createSeed } from "./seed.ts";
 import type { Check } from "./verify.ts";
 
-export const backends = ["PostgreSQL", "SQLite", "MySQL", "MariaDB", "Redis"] as const;
+export const backends = ["PostgreSQL", "SQLite"] as const;
 export type Backend = (typeof backends)[number];
-export const writerBackends = ["PostgreSQL", "MySQL", "MariaDB"] as const;
+export const writerBackends = ["PostgreSQL"] as const;
 
 /** The schema v2 adapter must run on the published core its alias pins, not on the workspace one. */
 export const assertLegacyCore = (adapterPackage: string): void => {
@@ -133,14 +133,6 @@ type TableSpec = { title: string; columns: string[]; rows: (scales: number[]) =>
 const perScale = (suffixes: string[]) => (scales: number[]) =>
   scales.flatMap((scale) => suffixes.map((suffix) => `${scaleLabel(scale)}${suffix}`));
 
-const perDialect = (scales: number[]) =>
-  ["MySQL", "MariaDB"].flatMap((dialect) =>
-    scales.flatMap((scale) => [
-      `${dialect}, ${scaleLabel(scale).toLowerCase()}`,
-      `${dialect}, ${scaleLabel(scale).toLowerCase()}, 0.19 writers`,
-    ]),
-  );
-
 export const tableSpecs = {
   dataset: {
     title: "Dataset",
@@ -169,26 +161,6 @@ export const tableSpecs = {
       "Backfill (s)",
     ],
     rows: perScale(["", ", 0.19 writers"]),
-  },
-  mysqlPhases: {
-    title: "MySQL and MariaDB phases (s)",
-    columns: ["Add column", "Index build", "Fence", "Index swap", "Due index", "Backfill"],
-    rows: perDialect,
-  },
-  mysqlWrites: {
-    title: "MySQL and MariaDB 0.19 writes",
-    columns: [
-      "Before (ops/s)",
-      "Before p99 (ms)",
-      "During index build (ops/s)",
-      "During index build p99 (ms)",
-    ],
-    rows: (scales: number[]) => perDialect(scales).filter((row) => !row.endsWith("writers")),
-  },
-  redisPhases: {
-    title: "Redis phases (s)",
-    columns: ["Pending set move", "Record rewrite"],
-    rows: perScale([""]),
   },
 } satisfies Record<string, TableSpec>;
 

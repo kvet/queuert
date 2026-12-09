@@ -3,7 +3,6 @@ import {
   type MigratorConformanceContext,
   migrationStoreBaseGroups,
   migrationStoreLeaseGroups,
-  migrationStoreTransactionalDdlGroups,
 } from "@queuert/typed-sql";
 import type { ConformanceTestCase } from "queuert/conformance";
 import {
@@ -18,11 +17,7 @@ import type { SqliteStateProvider } from "../state-provider/state-provider.sqlit
 export type SqliteMigratorConformanceContext = MigratorConformanceContext<Mode>;
 
 export const sqliteMigratorConformanceGroups: ConformanceGroup<SqliteMigratorConformanceContext>[] =
-  [
-    ...migrationStoreBaseGroups,
-    ...migrationStoreTransactionalDdlGroups,
-    ...migrationStoreLeaseGroups,
-  ];
+  [...migrationStoreBaseGroups, ...migrationStoreLeaseGroups];
 
 export const createSqliteMigratorConformanceContext = ({
   mode,

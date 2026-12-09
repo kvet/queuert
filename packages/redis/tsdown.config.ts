@@ -1,14 +1,8 @@
-import { syncAsyncCompiler } from "@queuert/sync-async/plugin";
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["./src/index.ts", "./src/conformance.ts", "./src/conformance-internal.ts"],
+  entry: ["./src/index.ts", "./src/conformance.ts"],
   dts: true,
-  plugins: [
-    syncAsyncCompiler({
-      exclude: /[\\/]conformance[^\\/]*[\\/]|conformance[^\\/]*$|\.spec(-helper)?\.ts$/,
-    }),
-  ],
   sourcemap: true,
   outputOptions: {
     minifyInternalExports: false,
@@ -17,6 +11,6 @@ export default defineConfig({
     devExports: true,
   },
   deps: {
-    neverBundle: ["vitest", "redis", "@queuert/testcontainers"],
+    neverBundle: ["vitest"],
   },
 });

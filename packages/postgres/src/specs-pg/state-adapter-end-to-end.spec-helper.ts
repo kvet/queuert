@@ -8,7 +8,6 @@ import {
   type EndToEndSavepointContext,
   createFlakyBatchGenerator,
   endToEndConcurrentTransactionGroups,
-  endToEndConcurrentTransactionLockWaitGroups,
   endToEndFlakyDbConcurrentTransactionGroups,
   endToEndFlakyDbGroups,
   endToEndPoisonTransactionGroups,
@@ -108,14 +107,12 @@ export const createEndToEndContext = async (
 
 export const noRetryGroups: ConformanceGroup<EndToEndSavepointContext>[] = [
   ...endToEndConcurrentTransactionGroups,
-  ...endToEndConcurrentTransactionLockWaitGroups,
 ];
 
 export const capabilityGroups: ConformanceGroup<
   EndToEndSavepointContext & EndToEndPoisonTransactionContext & EndToEndFlakyDbContext
 >[] = [
   ...endToEndConcurrentTransactionGroups,
-  ...endToEndConcurrentTransactionLockWaitGroups,
   ...endToEndSavepointGroups,
   ...endToEndPoisonTransactionGroups,
   ...endToEndFlakyDbGroups,

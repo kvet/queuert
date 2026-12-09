@@ -4,40 +4,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --max-old-space-size=12288 src/postgres.ts && node --max-old-space-size=12288 src/sqlite.ts && node --max-old-space-size=12288 src/mysql.ts && node --max-old-space-size=12288 src/mysql.ts --mariadb && node --max-old-space-size=12288 src/redis.ts",
+    "start": "node --max-old-space-size=12288 src/postgres.ts && node --max-old-space-size=12288 src/sqlite.ts",
     "start:postgres": "node --max-old-space-size=12288 src/postgres.ts",
     "start:sqlite": "node --max-old-space-size=12288 src/sqlite.ts",
-    "start:mysql": "node --max-old-space-size=12288 src/mysql.ts",
-    "start:mariadb": "node --max-old-space-size=12288 src/mysql.ts --mariadb",
-    "start:redis": "node --max-old-space-size=12288 src/redis.ts",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@queuert/mysql": "workspace:*",
-    "@queuert/mysql-schema-v2": "npm:@queuert/mysql@0.19.0",
     "@queuert/postgres": "workspace:*",
     "@queuert/postgres-schema-v2": "npm:@queuert/postgres@0.19.0",
-    "@queuert/redis": "workspace:*",
-    "@queuert/redis-schema-v2": "npm:@queuert/redis@0.19.0",
     "@queuert/sqlite": "workspace:*",
     "@queuert/sqlite-schema-v2": "npm:@queuert/sqlite@0.19.0",
     "benchmark-results": "workspace:*",
     "better-sqlite3": "13.2.0",
-    "example-mysql-state-mysql2": "workspace:*",
     "example-postgresql-state-pg": "workspace:*",
-    "example-redis-state-ioredis": "workspace:*",
     "example-sqlite-state-better-sqlite3": "workspace:*",
-    "ioredis": "6.1.0",
-    "mysql2": "3.24.6",
     "pg": "8.23.1",
     "queuert-schema-v2": "npm:queuert@0.19.0"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
-    "@testcontainers/redis": "12.2.2",
     "@types/better-sqlite3": "9.6.0",
-    "@types/pg": "8.23.1",
-    "testcontainers": "12.2.2"
+    "@types/pg": "8.23.1"
   }
 }

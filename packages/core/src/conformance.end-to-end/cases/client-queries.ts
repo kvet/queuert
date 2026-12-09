@@ -4783,7 +4783,7 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
   ],
 };
 
-export const clientQueriesLockedReadsConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
+export const clientQueriesLockedReadsConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
   {
     name: "client-queries-locked-reads",
     cases: [

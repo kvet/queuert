@@ -1,10 +1,7 @@
 // oxlint-disable no-empty-pattern -- vitest fixtures must destructure their context
 import { conformanceTestSuite } from "@queuert/helpers/conformance";
 import Database from "better-sqlite3";
-import {
-  stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
-} from "queuert/conformance-internal";
+import { stateAdapterAsyncGroups } from "queuert/conformance-internal";
 import { it as baseIt, describe } from "vitest";
 
 import {
@@ -71,11 +68,7 @@ it("index");
 describe("SQLite State Provider Conformance", () => {
   conformanceTestSuite({
     it,
-    groups: [
-      ...sqliteStateProviderConformanceGroups,
-      ...stateAdapterAsyncGroups,
-      ...stateAdapterAsyncLockWaitGroups,
-    ],
+    groups: [...sqliteStateProviderConformanceGroups, ...stateAdapterAsyncGroups],
   });
 });
 

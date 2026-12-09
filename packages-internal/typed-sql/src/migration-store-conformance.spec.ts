@@ -6,7 +6,6 @@ import { afterAll, describe, it } from "vitest";
 import {
   type MigratorConformanceContext,
   migrationStoreBaseGroups,
-  migrationStoreTransactionalDdlGroups,
 } from "./migration-store-conformance.ts";
 
 const db = new DatabaseSync(":memory:");
@@ -88,7 +87,7 @@ describe.for([
   ["async", asyncContext],
   ["sync", syncContext],
 ] as const)("migration store conformance in %s mode", ([, context]) => {
-  for (const group of [...migrationStoreBaseGroups, ...migrationStoreTransactionalDdlGroups]) {
+  for (const group of migrationStoreBaseGroups) {
     describe(group.name, () => {
       for (const conformanceCase of group.cases) {
         it(conformanceCase.name, async () => conformanceCase.run(context));

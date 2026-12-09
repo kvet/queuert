@@ -42,33 +42,16 @@ const apiPackages: ApiPackageSource[] = [
     ],
   },
   {
-    name: "@queuert/mysql",
-    dir: "mysql",
-    entryPoints: [
-      { slug: "mysql", summary: "MySQL and MariaDB state adapter." },
-      {
-        subpath: "conformance",
-        slug: "mysql-conformance",
-        summary: "Conformance cases for MySQL and MariaDB providers.",
-      },
-    ],
-  },
-  {
     name: "@queuert/redis",
     dir: "redis",
     entryPoints: [
-      { slug: "redis", summary: "Redis notify adapter and experimental state adapter." },
+      { slug: "redis", summary: "Redis notify adapter." },
       {
         subpath: "conformance",
         slug: "redis-conformance",
-        summary: "Conformance cases for Redis providers.",
+        summary: "Conformance cases for Redis notify providers.",
       },
     ],
-  },
-  {
-    name: "@queuert/nats",
-    dir: "nats",
-    entryPoints: [{ slug: "nats", summary: "NATS notify adapter." }],
   },
   {
     name: "@queuert/ipc",

@@ -7,11 +7,9 @@ import {
 } from "../conformance.notify-adapter/notify-adapter-cases.ts";
 import {
   stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
   stateAdapterBaseGroups,
   stateAdapterConcurrentTransactionGroups,
   stateAdapterConcurrentTransactionTwoConnectionGroups,
-  stateAdapterConcurrentTransactionLockWaitGroups,
 } from "../conformance.state-adapter/groups.ts";
 import {
   createStateAdapterConformanceCases,
@@ -28,7 +26,6 @@ import {
   endToEndAsyncGroups,
   endToEndBaseGroups,
   endToEndConcurrentTransactionGroups,
-  endToEndConcurrentTransactionLockWaitGroups,
   endToEndNotifyConcurrentTransactionGroups,
   endToEndNotifyGroups,
 } from "./groups.ts";
@@ -94,11 +91,7 @@ describe("createStateAdapterEndToEndConformanceCases", () => {
       titlesOf(stateAdapterBaseGroups),
     );
     expect(titles(createStateAdapterConformanceCases({ ...stateContext, mode: "async" }))).toEqual(
-      titlesOf([
-        ...stateAdapterBaseGroups,
-        ...stateAdapterAsyncGroups,
-        ...stateAdapterAsyncLockWaitGroups,
-      ]),
+      titlesOf([...stateAdapterBaseGroups, ...stateAdapterAsyncGroups]),
     );
     expect(
       titles(
@@ -109,7 +102,6 @@ describe("createStateAdapterEndToEndConformanceCases", () => {
         ...stateAdapterBaseGroups,
         ...stateAdapterConcurrentTransactionGroups,
         ...stateAdapterConcurrentTransactionTwoConnectionGroups,
-        ...stateAdapterConcurrentTransactionLockWaitGroups,
       ]),
     );
     expect(
@@ -129,7 +121,6 @@ describe("createStateAdapterEndToEndConformanceCases", () => {
         ...endToEndNotifyGroups,
         ...endToEndAsyncGroups,
         ...endToEndConcurrentTransactionGroups,
-        ...endToEndConcurrentTransactionLockWaitGroups,
         ...endToEndNotifyConcurrentTransactionGroups,
       ]),
     );

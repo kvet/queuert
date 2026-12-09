@@ -1,4 +1,4 @@
-export type ExampleService = "PostgreSQL" | "MySQL" | "Redis" | "Redis Cluster" | "NATS";
+export type ExampleService = "PostgreSQL" | "Redis" | "Redis Cluster";
 
 export type Example = {
   name: string;
@@ -16,17 +16,11 @@ const statePostgres = {
   href: "/integrations/state-adapters/postgres/",
 };
 const stateSqlite = { title: "SQLite state adapter", href: "/integrations/state-adapters/sqlite/" };
-const stateMysql = {
-  title: "MySQL / MariaDB state adapter",
-  href: "/integrations/state-adapters/mysql/",
-};
-const stateRedis = { title: "Redis state adapter", href: "/integrations/state-adapters/redis/" };
 const notifyPostgres = {
   title: "PostgreSQL notify adapter",
   href: "/integrations/notify-adapters/postgres/",
 };
 const notifyRedis = { title: "Redis notify adapter", href: "/integrations/notify-adapters/redis/" };
-const notifyNats = { title: "NATS notify adapter", href: "/integrations/notify-adapters/nats/" };
 const notifyIpc = { title: "IPC notify adapter", href: "/integrations/notify-adapters/ipc/" };
 const validationAdapters = {
   title: "Validation",
@@ -229,115 +223,6 @@ export const examples: Example[] = [
     guide: stateSqlite,
   },
   {
-    name: "mysql/state-mysql2",
-    label: "mysql2",
-    description: "The mysql2 driver.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: stateProviderFiles,
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-mariadb",
-    label: "mariadb",
-    description: "The official mariadb connector.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: stateProviderFiles,
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-drizzle",
-    label: "Drizzle ORM",
-    description: "Drizzle ORM.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: [...stateProviderFiles, "src/schema.ts"],
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-kysely",
-    label: "Kysely",
-    description: "Kysely.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: [...stateProviderFiles, "src/database.ts"],
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-mikro-orm",
-    label: "MikroORM",
-    description: "MikroORM, with commit and rollback callbacks from its transaction events.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: providerFiles,
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-prisma",
-    label: "Prisma",
-    description: "Prisma ORM with its MariaDB driver adapter.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: ["src/provider.ts", "src/index.ts", "src/migrations.ts", "prisma/schema.prisma"],
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-knex",
-    label: "Knex",
-    description: "Knex.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: stateProviderFiles,
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/state-bun-sql",
-    label: "Bun.SQL",
-    description: "Bun's built-in SQL client in MySQL mode.",
-    runtime: "Bun",
-    services: ["MySQL"],
-    files: stateProviderFiles,
-    guide: stateMysql,
-  },
-  {
-    name: "mysql/multi-worker",
-    label: "multiple workers on MySQL",
-    description: "Three forked worker processes share one MySQL database and poll for new work.",
-    runtime: "Node.js",
-    services: ["MySQL"],
-    files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Scaling", href: "/guides/scaling/" },
-  },
-  {
-    name: "redis/state-ioredis",
-    label: "ioredis",
-    description: "The ioredis client, with a chain created in an optimistic transaction.",
-    runtime: "Node.js",
-    services: ["Redis"],
-    files: providerFiles,
-    guide: stateRedis,
-  },
-  {
-    name: "redis/state-redis",
-    label: "node-redis",
-    description: "The node-redis client, with a chain created in an optimistic transaction.",
-    runtime: "Node.js",
-    services: ["Redis"],
-    files: providerFiles,
-    guide: stateRedis,
-  },
-  {
-    name: "redis/multi-worker",
-    label: "multiple workers on Redis",
-    description:
-      "Three forked worker processes share one Redis instance and wake each other through the Redis notify adapter.",
-    runtime: "Node.js",
-    services: ["Redis"],
-    files: ["src/index.ts", "src/worker.ts"],
-    guide: { title: "Scaling", href: "/guides/scaling/" },
-  },
-  {
     name: "postgresql/notify-redis-ioredis",
     label: "Redis · ioredis",
     description: "Redis pub/sub with the ioredis client.",
@@ -408,15 +293,6 @@ export const examples: Example[] = [
     services: ["PostgreSQL"],
     files: providerFiles,
     guide: notifyPostgres,
-  },
-  {
-    name: "postgresql/notify-nats",
-    label: "NATS",
-    description: "NATS core pub/sub.",
-    runtime: "Node.js",
-    services: ["PostgreSQL", "NATS"],
-    files: ["src/index.ts"],
-    guide: notifyNats,
   },
   {
     name: "ipc/notify",

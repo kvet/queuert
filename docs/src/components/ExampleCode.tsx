@@ -9,7 +9,7 @@ const repositoryBlobUrl = "https://github.com/kvet/queuert/blob/main/";
  * A file (or a `// #region <name>` of it) from `examples/<example>/` or `packages/<package>/`,
  * read and highlighted at build time: by the tsx-pages plugin on `.tsx` pages and the home page, and
  * by a remark step in `plugins/mdx.ts` on MDX pages. Pages write
- * `<ExampleCode example="…" file="…" region="…" />` (or `package="redis"` for library source);
+ * `<ExampleCode example="…" file="…" region="…" />` (or `package="postgres"` for library source);
  * the build fills in `lang`, `code` and `html`.
  * Files longer than 30 lines scroll inside their box, so per-driver tabs stay a readable height.
  */

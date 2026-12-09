@@ -16,8 +16,6 @@
 
 # Medium term
 
-- [EPIC] MongoDB adapter. See `design/mongodb-adapter.md`.
-- [EPIC] Redis state adapter performance and open problems. See `design/redis-state-adapter-performance.md`.
 - [EPIC] Unbounded blockers. See `design/unbounded-blockers.md`.
   - [TASK] Fix slow list blockers and blocking query
 

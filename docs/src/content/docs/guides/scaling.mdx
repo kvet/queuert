@@ -13,7 +13,7 @@ Deploy multiple worker processes sharing the same database for horizontal scalin
   label="Identical workers: pub/sub wakes all three; they race to claim the job and FOR UPDATE SKIP LOCKED lets only one win"
 >
   <Flow align="stretch">
-    <Node sub={"PostgreSQL LISTEN · Redis\nNATS · in-process"}>your pub/sub</Node>
+    <Node sub={"PostgreSQL · Redis\nIPC · in-process"}>your pub/sub</Node>
     <Rows spine stack="columns" columns="minmax(4rem, auto) auto minmax(7rem, auto)">
       <Flow>
         <Arrow label="1 · wake" dashed />
@@ -47,4 +47,4 @@ Each worker runner here passes a stable `workerId`, such as a pod name; a proces
 
 A worker only processes the job types in its processor registry, so workers can also split the job types between them instead of all claiming every type. [Partitioning](../partitioning/) covers that: reserving capacity per workload and splitting a registry with `pickProcessors` and `omitProcessors`.
 
-The runnable code is in [examples/guides/src/scaling.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/scaling.ts). Worker processes share one database in the multi-worker examples for [PostgreSQL](https://github.com/kvet/queuert/tree/main/examples/postgresql/multi-worker), [SQLite](https://github.com/kvet/queuert/tree/main/examples/sqlite/multi-worker) (one host, notified over IPC), [MySQL](https://github.com/kvet/queuert/tree/main/examples/mysql/multi-worker) (polling for new jobs) and [Redis](https://github.com/kvet/queuert/tree/main/examples/redis/multi-worker) (notified over Redis pub/sub). Related: [Partitioning](../partitioning/) for splitting job types across workers, [Worker runner](/queuert/how-it-works/worker-runner/) for the worker lifecycle and configuration, and [State adapters](/queuert/integrations/state-adapters/) for database setup.
+The runnable code is in [examples/guides/src/scaling.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/scaling.ts). Worker processes share one database in the multi-worker examples for [PostgreSQL](https://github.com/kvet/queuert/tree/main/examples/postgresql/multi-worker) and [SQLite](https://github.com/kvet/queuert/tree/main/examples/sqlite/multi-worker) (one host, notified over IPC). Related: [Partitioning](../partitioning/) for splitting job types across workers, [Worker runner](/queuert/how-it-works/worker-runner/) for the worker lifecycle and configuration, and [State adapters](/queuert/integrations/state-adapters/) for database setup.

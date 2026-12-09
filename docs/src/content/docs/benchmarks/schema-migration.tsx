@@ -44,8 +44,6 @@ const setup = (): KeyValueItem[] => [
   },
   { label: "PostgreSQL", value: "pg driver, after VACUUM ANALYZE" },
   { label: "SQLite", value: "better-sqlite3, a database file in WAL mode" },
-  { label: "MySQL and MariaDB", value: "mysql2 driver, 1 GB InnoDB buffer pool, binlog on" },
-  { label: "Redis", value: "ioredis driver" },
 ];
 
 const dataset = (): FieldItem[] => [
@@ -100,10 +98,9 @@ const Page = () => (
       database 0.19 left. This benchmark creates schema v2 and its data with the published 0.19.0
       packages, runs <code>migrateToLatest</code> of the current packages on it, and then checks
       every row. Where the database allows it, the migration builds its indexes online and fills its
-      new columns in batches, fences 0.19 only for the steps that need it, and after the fence
-      completes the rows 0.19 wrote meanwhile.
+      new columns in batches.
     </p>
-    <StackFilter backends={["postgres", "sqlite", "mysql", "mariadb", "redis"]} />
+    <StackFilter backends={["postgres", "sqlite"]} />
     <KeyValueList title="Test setup" items={setup()} />
     <FieldList
       title={`Dataset at ${largestScale.label.toLowerCase()}`}
@@ -127,10 +124,9 @@ const Page = () => (
     </For>
     <h2 id="under-writes">Under 0.19 writes</h2>
     <p>
-      On MySQL and MariaDB 0.19 writers keep writing while the new indexes are built and stop at the
-      fence. On PostgreSQL they stop at the fence that opens the migration. SQLite runs the
-      migration in one transaction and Redis fences 0.19 before it starts, so neither runs writers.
-      The stall is the longest a 0.19 write waited before the fence.
+      On PostgreSQL, 0.19 writers stop at the fence that opens the migration. SQLite runs the
+      migration in one transaction, so it runs no writers. The stall is the longest a 0.19 write
+      waited before the fence.
     </p>
     <BenchChart
       title={`Migration time with 0.19 writers, ${largestScale.label.toLowerCase()}`}
@@ -152,16 +148,13 @@ const Page = () => (
     <h2 id="reproduce">Reproduce</h2>
     <p>
       From <a href={benchmarkSourceUrl("schema-migration")}>benchmarks/schema-migration</a>, with
-      Docker running for PostgreSQL, MySQL, MariaDB and Redis. <code>--scale=</code> takes a comma
-      separated list of scales. Each run writes its numbers to <code>results.md</code> and its log,
-      with every slow statement, to <code>results/&lt;database&gt;.md</code>.
+      Docker running for PostgreSQL. <code>--scale=</code> takes a comma separated list of scales.
+      Each run writes its numbers to <code>results.md</code> and its log, with every slow statement,
+      to <code>results/&lt;database&gt;.md</code>.
     </p>
     <Code lang="bash">{`
       pnpm --filter benchmark-schema-migration start:postgres
       pnpm --filter benchmark-schema-migration start:sqlite
-      pnpm --filter benchmark-schema-migration start:mysql
-      pnpm --filter benchmark-schema-migration start:mariadb
-      pnpm --filter benchmark-schema-migration start:redis
     `}</Code>
   </>
 );

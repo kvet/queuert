@@ -62,8 +62,8 @@ export type TxHooks = {
    */
   createSavepoint(): TxHooksSavepoint;
   /**
-   * Wrap a transaction callback that a driver or retry loop may call more than once, such as
-   * the callback of MongoDB's `session.withTransaction`.
+   * Wrap a transaction callback that a driver or retry loop may call more than once, such as a
+   * callback rerun after a serialization failure.
    *
    * Each call after the first rolls back what the previous try registered, then calls `fn` with
    * the same arguments and returns its result. Callbacks registered before the first call are

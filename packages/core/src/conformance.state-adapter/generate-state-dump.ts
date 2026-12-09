@@ -72,7 +72,7 @@ export type SeedSentinels = {
   };
 };
 
-export const seedConfig = {
+const seedConfig = {
   randomSeed: 20260101,
   startMs: 1767225600000, // Date.UTC(2026, 0, 1)
   windowMs: 604800000, // 7 * 24 * 60 * 60 * 1000

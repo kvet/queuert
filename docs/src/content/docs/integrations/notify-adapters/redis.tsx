@@ -22,9 +22,7 @@ const Page = () => (
       <code>createRedisNotifyAdapter</code> uses Redis pub/sub for broadcasting job notifications to
       workers, publishing each batch from one Lua script. The notify adapter stores no job state;
       job storage is handled by a separate{" "}
-      <a href={siteHref("/integrations/state-adapters/")}>state adapter</a>, which can also be the
-      experimental <a href={siteHref("/integrations/state-adapters/redis/")}>Redis state adapter</a>
-      .
+      <a href={siteHref("/integrations/state-adapters/")}>state adapter</a>.
     </p>
 
     <AtAGlance
@@ -34,8 +32,6 @@ const Page = () => (
       isolation="Redis pub/sub, one Lua script per batch"
       pairsWith={[
         { label: "PostgreSQL state adapter", href: "/integrations/state-adapters/postgres/" },
-        { label: "MySQL / MariaDB state adapter", href: "/integrations/state-adapters/mysql/" },
-        { label: "Redis state adapter", href: "/integrations/state-adapters/redis/" },
       ]}
     />
 

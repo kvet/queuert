@@ -1,6 +1,7 @@
+import { chunk } from "@queuert/helpers/chunk";
 import type { Mode } from "@queuert/sync-async";
 import type { BaseTxContext } from "queuert";
-import { type StateDump, chunkItems, createSqlDumpRowMapper } from "queuert/conformance-internal";
+import { type StateDump, createSqlDumpRowMapper } from "queuert/conformance-internal";
 
 import type { SqliteStateProvider } from "../state-provider/state-provider.sqlite.ts";
 
@@ -21,7 +22,7 @@ export const loadStateDump = async <TTxContext extends BaseTxContext>(
     items: readonly T[],
     toRow: (item: T) => Record<string, unknown>,
   ): Promise<void> => {
-    for (const batch of chunkItems(items, BATCH_SIZE)) {
+    for (const batch of chunk(items, BATCH_SIZE)) {
       const rows = batch.map(toRow);
       const columns = Object.keys(rows[0]);
       await stateProvider.executeSql({

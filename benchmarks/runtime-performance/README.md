@@ -73,12 +73,8 @@ pnpm start:state-postgres  # PostgreSQL state adapter
 pnpm start:state-in-process  # Synchronous in-process state adapter
 pnpm start:state-in-process-async  # Asynchronous in-process state adapter
 pnpm start:state-sqlite    # SQLite state adapter
-pnpm start:state-mysql     # MySQL state adapter
-pnpm start:state-mariadb   # MariaDB state adapter
-pnpm start:state-redis     # Redis state adapter (experimental)
 pnpm start:notify-redis    # Redis notify adapter
 pnpm start:notify-postgres # PostgreSQL notify adapter
-pnpm start:notify-nats     # NATS notify adapter
 pnpm start:notify-ipc      # IPC notify adapter
 pnpm start:otel            # OpenTelemetry observability adapter
 pnpm start:dashboard       # Dashboard

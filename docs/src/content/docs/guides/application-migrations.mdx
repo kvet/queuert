@@ -1,17 +1,17 @@
 ---
 title: Application migrations
-description: Run your application's own schema migrations with the migrator from @queuert/postgres, @queuert/sqlite or @queuert/mysql.
+description: Run your application's own schema migrations with the migrator from @queuert/postgres or @queuert/sqlite.
 sidebar:
   order: 20
 ---
 
 :::caution[Experimental]
-The migrator API (`createPgMigrator`, `createSqliteMigrator`, `createMysqlMigrator`, `Migration`, `MigrationScript` and `Migrator`, including their `"sync"` mode such as `Migrator<"sync">`) is experimental: it may change in a minor release.
+The migrator API (`createPgMigrator`, `createSqliteMigrator`, `Migration`, `MigrationScript` and `Migrator`, including their `"sync"` mode such as `Migrator<"sync">`) is experimental: it may change in a minor release.
 :::
 
 import { Arrow, Diagram, Flow, Group, Node, Rows } from "../../../components/diagram";
 
-`@queuert/postgres`, `@queuert/sqlite` and `@queuert/mysql` export the migrator they run Queuert's own schema with, so your application can run its migrations the same way. It is built for migrating on boot from many processes at once: one process migrates while the others wait, then find nothing left to do. Migrations run in the order of their list, can be reverted, and are functions that use your own query builder.
+`@queuert/postgres` and `@queuert/sqlite` export the migrator they run Queuert's own schema with, so your application can run its migrations the same way. It is built for migrating on boot from many processes at once: one process migrates while the others wait, then find nothing left to do. Migrations run in the order of their list, can be reverted, and are functions that use your own query builder.
 
 <Diagram label="The migrator takes the lease, runs transactional migrations inside a transaction and non-transactional ones outside, then releases the lease">
   <Flow>
@@ -42,7 +42,7 @@ The migrator runs through the same state provider you pass to the [PostgreSQL st
 
 `lock` sets the timing of the lease described in [Several processes](#several-processes), and `after` is a script that runs once the migrations have run, described in [Before and After](#before-and-after); both are optional. `migrator.migrateToLatest()` applies the pending migrations and resolves with what it `applied`, what it `skipped` and the `unrecognized` names described in [Order](#order).
 
-It creates its tables on the first run, if they are missing: `migration` for the history and `migration_lock` for the lease, in the `public` schema. `schema` (created if missing), `migrationTableName` and `lockTableName` rename them. With SQLite, `createSqliteMigrator` takes the same options without `schema`. With MySQL or MariaDB, `createMysqlMigrator` puts them in the connection's database, and `schema` names another database, which must exist.
+It creates its tables on the first run, if they are missing: `migration` for the history and `migration_lock` for the lease, in the `public` schema. `schema` (created if missing), `migrationTableName` and `lockTableName` rename them. With SQLite, `createSqliteMigrator` takes the same options without `schema`.
 
 ## Define migrations
 
@@ -54,7 +54,7 @@ A migration is `transactional` unless it sets `type`. Its `up` and `down` receiv
 
 A `non-transactional` migration's `up` and `down` run outside a transaction with their own database access, as `CREATE INDEX CONCURRENTLY` or a backfill in batches needs. The record is written after the function resolves, so it must be safe to run again.
 
-On MySQL and MariaDB, DDL commits implicitly, so a transactional migration that changes the schema is not atomic: a failure after its DDL leaves the change applied and the migration unrecorded. Put DDL in `non-transactional` migrations written to be rerunnable (`CREATE TABLE IF NOT EXISTS`, `IF [NOT] EXISTS` on MariaDB), and keep row changes in transactional ones. Call `assertLockHeld()` between steps of long work: it throws once the lease is lost, so the migration stops before another process starts migrating.
+Call `assertLockHeld()` between steps of long work: it throws once the lease is lost, so the migration stops before another process starts migrating.
 
 :::caution
 Inside a `transactional` migration, run queries only through the `txCtx` that `up` and `down` receive. A query through your outer client waits for a connection the migration holds when the pool has one connection (Knex and Kysely over SQLite), and the async SQLite providers hold their write lock for the whole transaction, so taking that lock again never returns. Prisma's interactive transactions time out after 5 seconds by default; raise `transactionOptions.timeout` on the client for long transactional migrations.
@@ -120,7 +120,7 @@ The copied migrations count as applied when their names match, and the copy is a
 
 ## Testing a provider
 
-`@queuert/postgres/conformance` exports `createPgMigratorConformanceCases`, and `@queuert/sqlite/conformance` and `@queuert/mysql/conformance` the SQLite and MySQL equivalents. It returns the cases, ready to run, that check the migrator over your state provider: history, transactional and non-transactional migrations, reverts and the lease. Over a synchronous SQLite provider, the cases from `createSqliteMigratorConformanceCases` run synchronously, and the lease cases pass without running. Register one test per case with any test runner:
+`@queuert/postgres/conformance` exports `createPgMigratorConformanceCases`, and `@queuert/sqlite/conformance` the SQLite equivalent. It returns the cases, ready to run, that check the migrator over your state provider: history, transactional and non-transactional migrations, reverts and the lease. Over a synchronous SQLite provider, the cases from `createSqliteMigratorConformanceCases` run synchronously, and the lease cases pass without running. Register one test per case with any test runner:
 
 ```ts
 const cases = createPgMigratorConformanceCases({
@@ -134,4 +134,4 @@ for (const conformanceCase of cases) {
 }
 ```
 
-The code on this page runs in [examples/postgresql/state-postgres-js](https://github.com/kvet/queuert/tree/main/examples/postgresql/state-postgres-js). The other PostgreSQL, SQLite and MySQL state examples, except MikroORM, run a few migrations of their own through their driver or ORM in `src/migrations.ts`.
+The code on this page runs in [examples/postgresql/state-postgres-js](https://github.com/kvet/queuert/tree/main/examples/postgresql/state-postgres-js). The other PostgreSQL and SQLite state examples, except MikroORM, run a few migrations of their own through their driver or ORM in `src/migrations.ts`.

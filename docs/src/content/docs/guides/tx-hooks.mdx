@@ -44,7 +44,7 @@ await orm.em.transactional(async (em) =>
 );
 ```
 
-**A client without them** (pg, postgres.js, Bun SQL, Drizzle, Prisma, Knex, the SQLite drivers, mysql2) gets a `TxHooks` instance, which buffers callbacks for one transaction. The provider's transaction context carries it as a `txHooks` field next to the transaction handle, its `withTransaction` creates it with `withTxHooks`, and its `onTransactionCommit` and `onTransactionRollback` register callbacks on it:
+**A client without them** (pg, postgres.js, Bun SQL, Drizzle, Prisma, Knex, the SQLite drivers) gets a `TxHooks` instance, which buffers callbacks for one transaction. The provider's transaction context carries it as a `txHooks` field next to the transaction handle, its `withTransaction` creates it with `withTxHooks`, and its `onTransactionCommit` and `onTransactionRollback` register callbacks on it:
 
 ```ts title="provider.ts"
 export type PostgresJsContext = { txSql: postgres.TransactionSql; txHooks: TxHooks };
@@ -142,15 +142,17 @@ The rest of this page is the `TxHooks` toolkit for a provider that carries the h
 
 ## Drivers that rerun the callback
 
-Some drivers rerun the transaction callback after a transient error, such as MongoDB's `session.withTransaction` and Mongoose's `connection.transaction`, and so does a retry loop placed inside `withTxHooks`. Every try then shares one `txHooks`, so side effects buffered by a rolled-back try flush after the successful one. Wrap the callback in `txHooks.retryBoundary`, in the provider's `withTransaction` and wherever you open such a transaction yourself:
+A retry loop placed inside `withTxHooks` reruns the transaction callback, such as a loop of your own that retries serialization failures (`retrySerializationFailures` below), and so does a driver that retries a transaction after a transient error. Every try then shares one `txHooks`, so side effects buffered by a rolled-back try flush after the successful one. Wrap the callback in `txHooks.retryBoundary`, in the provider's `withTransaction` and wherever you open such a transaction yourself:
 
 ```ts
 await withTxHooks(async (txHooks) =>
-  session.withTransaction(
-    txHooks.retryBoundary(async () => {
-      await orders.insertOne(order, { session });
-      await client.createChain({ session, txHooks, typeName: "send-receipt", input });
-    }),
+  retrySerializationFailures(
+    txHooks.retryBoundary(() =>
+      sql.begin(async (txSql) => {
+        await txSql`INSERT INTO orders ${txSql(order)}`;
+        await client.createChain({ txSql, txHooks, typeName: "send-receipt", input });
+      }),
+    ),
   ),
 );
 ```

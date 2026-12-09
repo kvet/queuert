@@ -25,7 +25,7 @@ Queue policies with `mode: "wait"`. A chain holds one unit from its first attemp
 2. For each selected head whose `queue_chain` row isn't admitted, lock the queue's total and key rows. Admit the head if, counting the heads admitted earlier in the same statement, the key and the total stay within their limits and neither is paused. Admitting sets `admitted_at` and raises `used`.
 3. Claim the admitted heads and every job that isn't a waiting head. Park the rest: set them `gated`.
 
-PostgreSQL writes it as CTEs with a running count per key; SQLite in its single transaction; MySQL as locking reads, then updates; Redis as one script; in-process as direct code. A parked chain leaves the claim's scan, so a backlog over its limit is not read again on every claim.
+PostgreSQL writes it as CTEs with a running count per key; SQLite in its single transaction; in-process as direct code. A parked chain leaves the claim's scan, so a backlog over its limit is not read again on every claim.
 
 ## Chain end
 

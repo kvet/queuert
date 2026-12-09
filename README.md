@@ -5,7 +5,7 @@
 
 **Durable, typed job chains that commit with your database transactions.**
 
-Queuert is a job-chain library — durable, typed background work in your database. Job chains compose like Promise chains (`.then`, `Promise.all`), but they survive crashes and commit with your transactions. PostgreSQL, SQLite, MySQL/MariaDB or Redis, no separate server.
+Queuert is a job-chain library — durable, typed background work in your database. Job chains compose like Promise chains (`.then`, `Promise.all`), but they survive crashes and commit with your transactions. PostgreSQL or SQLite, no separate server.
 
 [**Documentation**](https://kvet.github.io/queuert/) | [**Learn**](https://kvet.github.io/queuert/learn/) | [**Comparison**](https://kvet.github.io/queuert/comparison/)
 
@@ -91,8 +91,8 @@ await workerRunner.start();
 
 - **Transactional, both ends.** Enqueue commits inside your DB transaction; handler completion and next-step `continueWith` commit in the same transaction as your domain writes. For DB-bound work, no outbox at enqueue and no idempotency-key ritual at processing — both halves are structural.
 - **Typed job chains.** Inputs, outputs, continuations, and blockers infer end-to-end via `defineJobTypes`. Refactoring is compiler-checked.
-- **Lives in your database.** PostgreSQL, SQLite, MySQL/MariaDB or Redis. No workflow server, no separate persistence tier to operate.
-- **Sub-second wakeup.** `LISTEN/NOTIFY` (or Redis pub/sub, NATS, or IPC between processes on one host) wakes workers when a row commits — not on a polling timer.
+- **Lives in your database.** PostgreSQL or SQLite. No workflow server, no separate persistence tier to operate.
+- **Sub-second wakeup.** PostgreSQL `LISTEN/NOTIFY` (or Redis pub/sub, or IPC between processes on one host) wakes workers when a row commits — not on a polling timer.
 - **Schedule for later.** Delay a chain to a specific time or duration. Schedule retries with backoff. Future work, no extra infrastructure.
 - **Deduplication.** Pass a deduplication key on enqueue. Identical keys collapse to a single chain — at-most-once, by construction.
 - **Lean and battle-tested.** Zero runtime dependencies in every package — driver libraries are `peerDependencies` you already own. Thousands of tests across adapters and a shared conformance suite every state and notify adapter must pass.
@@ -106,13 +106,10 @@ npm install queuert
 # State adapter (pick one)
 npm install @queuert/postgres   # PostgreSQL
 npm install @queuert/sqlite     # SQLite
-npm install @queuert/mysql      # MySQL / MariaDB (experimental)
-npm install @queuert/redis      # Redis (experimental)
 
 # Notify adapter (optional, for sub-second wakeup)
 npm install @queuert/postgres   # PostgreSQL LISTEN/NOTIFY
 npm install @queuert/redis      # Redis pub/sub
-npm install @queuert/nats       # NATS pub/sub (experimental)
 npm install @queuert/ipc        # Processes on one host, e.g. sharing a SQLite file (experimental)
 
 # Dashboard (optional)

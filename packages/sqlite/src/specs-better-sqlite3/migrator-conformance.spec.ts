@@ -1,7 +1,7 @@
 // oxlint-disable no-empty-pattern -- vitest fixtures must destructure their context
 import { conformanceTestSuite } from "@queuert/helpers/conformance";
 import type { Mode } from "@queuert/sync-async";
-import { migrationStoreBaseGroups, migrationStoreTransactionalDdlGroups } from "@queuert/typed-sql";
+import { migrationStoreBaseGroups } from "@queuert/typed-sql";
 import Database from "better-sqlite3";
 import { it as baseIt, describe } from "vitest";
 
@@ -37,6 +37,6 @@ describe("SQLite Migrator Conformance", () => {
 describe("Sync SQLite Migrator Conformance", () => {
   conformanceTestSuite({
     it: syncIt,
-    groups: [...migrationStoreBaseGroups, ...migrationStoreTransactionalDdlGroups],
+    groups: migrationStoreBaseGroups,
   });
 });

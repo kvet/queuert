@@ -17,6 +17,6 @@ export default defineConfig({
     devExports: true,
   },
   deps: {
-    neverBundle: ["vitest", "pg", "@queuert/testcontainers"],
+    neverBundle: ["vitest", "pg"],
   },
 });

@@ -468,7 +468,10 @@ export type StateAdapter<
     params: { blockedByChainId: TJobId } & TransactionTxContextParam<TTxContext>,
   ) => ModeResult<TMode, StateDependentJob[]>;
 
-  /** Inserts a worker with a new `token` and a lease `leaseMs` from now; a duplicate id throws. */
+  /**
+   * Inserts a worker with a new `token` and a lease `leaseMs` from the database's current time; a
+   * duplicate id throws.
+   */
   startWorker: (
     params: {
       workerId: TWorkerId;
@@ -478,7 +481,10 @@ export type StateAdapter<
     } & AutocommitTxContextParam<TTxContext>,
   ) => ModeResult<TMode, StateWorkerInfo>;
 
-  /** Extends a live lease holding `workerToken` to `leaseMs` from now; `undefined` otherwise. */
+  /**
+   * Extends a live lease holding `workerToken` to `leaseMs` from the database's current time;
+   * `undefined` otherwise.
+   */
   extendWorkerLease: (
     params: {
       workerId: TWorkerId;

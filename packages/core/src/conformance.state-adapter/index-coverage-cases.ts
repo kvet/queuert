@@ -3385,8 +3385,3 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
     ],
   },
 ];
-
-export const indexCoverageGroups: IndexCoverageGroup[] = [
-  ...observabilityCoverageGroups,
-  ...operationalCoverageGroups,
-];

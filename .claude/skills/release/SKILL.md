@@ -86,9 +86,7 @@ prompt: |
 "queuert": <bump>
 "@queuert/postgres": <bump>
 "@queuert/sqlite": <bump>
-"@queuert/mysql": <bump>
 "@queuert/redis": <bump>
-"@queuert/nats": <bump>
 "@queuert/ipc": <bump>
 "@queuert/otel": <bump>
 "@queuert/dashboard": <bump>
@@ -165,7 +163,7 @@ gh release create v<version> --title "v<version>" --notes "$(cat <<'EOF'
 
 ### Packages
 
-All packages released at `<version>`: `queuert`, `@queuert/postgres`, `@queuert/sqlite`, `@queuert/mysql`, `@queuert/redis`, `@queuert/nats`, `@queuert/ipc`, `@queuert/otel`, `@queuert/dashboard`.
+All packages released at `<version>`: `queuert`, `@queuert/postgres`, `@queuert/sqlite`, `@queuert/redis`, `@queuert/ipc`, `@queuert/otel`, `@queuert/dashboard`.
 EOF
 )"
 ```
@@ -188,7 +186,7 @@ If it fails, check logs with `gh run view <run-id> --log-failed` and help the us
 
 ### Step 8: Approve Staged Releases
 
-Approval needs the user's npm 2FA, so the user runs it, not you. Ask them to review and approve the staged releases, in this order: `queuert` first, then `@queuert/postgres`, `@queuert/sqlite`, `@queuert/mysql`, `@queuert/redis`, `@queuert/nats`, `@queuert/ipc`, `@queuert/otel`, `@queuert/dashboard`. Every adapter depends on `queuert` at the same version, so approving `queuert` first means no published adapter points at a `queuert` version that is not live yet.
+Approval needs the user's npm 2FA, so the user runs it, not you. Ask them to review and approve the staged releases, in this order: `queuert` first, then `@queuert/postgres`, `@queuert/sqlite`, `@queuert/redis`, `@queuert/ipc`, `@queuert/otel`, `@queuert/dashboard`. Every adapter depends on `queuert` at the same version, so approving `queuert` first means no published adapter points at a `queuert` version that is not live yet.
 
 They can approve on npmjs.com (user menu → Staged Packages) or from a terminal:
 

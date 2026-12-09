@@ -18,7 +18,7 @@ placeOrder(order);
 // TypeError: Transaction function cannot return a promise
 ```
 
-Drop the `await` and the enqueue runs after COMMIT, outside the transaction — [the dual-write problem](../dual-write-problem/), caused by a function's color. So a library that writes inside the caller's transaction must be synchronous over a synchronous driver and asynchronous over `pg`, `mysql2` or `postgres`, with the same logic in both. There are four ways to write that logic once.
+Drop the `await` and the enqueue runs after COMMIT, outside the transaction — [the dual-write problem](../dual-write-problem/), caused by a function's color. So a library that writes inside the caller's transaction must be synchronous over a synchronous driver and asynchronous over `pg` or `postgres`, with the same logic in both. There are four ways to write that logic once.
 
 ## Option 1: write it twice
 

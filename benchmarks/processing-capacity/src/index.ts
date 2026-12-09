@@ -60,30 +60,6 @@ const benchmarkModules: Record<
     axis: "state",
     service: "postgres",
   },
-  "state-mysql-mysql2": {
-    modulePath: "state-mysql-mysql2.ts",
-    label: "MySQL (mysql2)",
-    axis: "state",
-    service: "mysql",
-  },
-  "state-mariadb-mysql2": {
-    modulePath: "state-mariadb-mysql2.ts",
-    label: "MariaDB (mysql2)",
-    axis: "state",
-    service: "mariadb",
-  },
-  "state-redis-redis": {
-    modulePath: "state-redis-redis.ts",
-    label: "Redis (redis)",
-    axis: "state",
-    service: "redis",
-  },
-  "state-redis-ioredis": {
-    modulePath: "state-redis-ioredis.ts",
-    label: "Redis (ioredis)",
-    axis: "state",
-    service: "redis",
-  },
   "notify-in-process": {
     modulePath: "notify-in-process.ts",
     label: "In-process",
@@ -117,12 +93,6 @@ const benchmarkModules: Record<
     label: "PostgreSQL (postgres-js)",
     axis: "notify",
     service: "postgres",
-  },
-  "notify-nats-transport-node": {
-    modulePath: "notify-nats-transport-node.ts",
-    label: "NATS",
-    axis: "notify",
-    service: "nats",
   },
   "notify-ipc": {
     modulePath: "notify-ipc.ts",

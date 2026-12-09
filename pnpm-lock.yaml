@@ -205,15 +205,6 @@ importers:
 
   benchmarks/processing-capacity:
     dependencies:
-      '@nats-io/transport-node':
-        specifier: 3.5.0
-        version: 3.5.0
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../packages/mysql
-      '@queuert/nats':
-        specifier: workspace:*
-        version: link:../../packages/nats
       '@queuert/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
@@ -229,9 +220,6 @@ importers:
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
-      example-mysql-state-mysql2:
-        specifier: workspace:*
-        version: link:../../examples/mysql/state-mysql2
       example-postgresql-notify-pg:
         specifier: workspace:*
         version: link:../../examples/postgresql/notify-pg
@@ -250,12 +238,6 @@ importers:
       example-postgresql-state-postgres-js:
         specifier: workspace:*
         version: link:../../examples/postgresql/state-postgres-js
-      example-redis-state-ioredis:
-        specifier: workspace:*
-        version: link:../../examples/redis/state-ioredis
-      example-redis-state-redis:
-        specifier: workspace:*
-        version: link:../../examples/redis/state-redis
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../examples/sqlite/state-better-sqlite3
@@ -265,9 +247,6 @@ importers:
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -287,9 +266,6 @@ importers:
       '@queuert/tsconfig':
         specifier: workspace:*
         version: link:../../packages-internal/tsconfig
-      '@testcontainers/nats':
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
@@ -302,21 +278,12 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      testcontainers:
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
 
   benchmarks/query-performance:
     dependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../packages/mysql
       '@queuert/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
-      '@queuert/redis':
-        specifier: workspace:*
-        version: link:../../packages/redis
       '@queuert/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -326,21 +293,12 @@ importers:
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
-      example-mysql-state-mysql2:
-        specifier: workspace:*
-        version: link:../../examples/mysql/state-mysql2
       example-postgresql-state-pg:
         specifier: workspace:*
         version: link:../../examples/postgresql/state-pg
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../examples/sqlite/state-better-sqlite3
-      ioredis:
-        specifier: 6.1.0
-        version: 6.1.0
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -354,24 +312,15 @@ importers:
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
-      '@testcontainers/redis':
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      testcontainers:
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
 
   benchmarks/runtime-performance:
     dependencies:
-      '@nats-io/transport-node':
-        specifier: 3.5.0
-        version: 3.5.0
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -381,12 +330,6 @@ importers:
       '@queuert/dashboard':
         specifier: workspace:*
         version: link:../../packages/dashboard
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../packages/mysql
-      '@queuert/nats':
-        specifier: workspace:*
-        version: link:../../packages/nats
       '@queuert/otel':
         specifier: workspace:*
         version: link:../../packages/otel
@@ -411,9 +354,6 @@ importers:
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
-      example-mysql-state-mysql2:
-        specifier: workspace:*
-        version: link:../../examples/mysql/state-mysql2
       example-postgresql-notify-postgres-js:
         specifier: workspace:*
         version: link:../../examples/postgresql/notify-postgres-js
@@ -423,9 +363,6 @@ importers:
       example-postgresql-state-postgres-js:
         specifier: workspace:*
         version: link:../../examples/postgresql/state-postgres-js
-      example-redis-state-redis:
-        specifier: workspace:*
-        version: link:../../examples/redis/state-redis
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../examples/sqlite/state-better-sqlite3
@@ -447,12 +384,6 @@ importers:
       example-validation-zod:
         specifier: workspace:*
         version: link:../../examples/validation/zod
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
       postgres:
         specifier: 4.2.0
         version: 4.2.0
@@ -478,9 +409,6 @@ importers:
       '@queuert/tsconfig':
         specifier: workspace:*
         version: link:../../packages-internal/tsconfig
-      '@testcontainers/nats':
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
@@ -490,33 +418,15 @@ importers:
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      testcontainers:
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
 
   benchmarks/schema-migration:
     dependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../packages/mysql
-      '@queuert/mysql-schema-v2':
-        specifier: npm:@queuert/mysql@0.19.0
-        version: '@queuert/mysql@0.19.0(queuert@0.19.0)'
       '@queuert/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
       '@queuert/postgres-schema-v2':
         specifier: npm:@queuert/postgres@0.19.0
         version: '@queuert/postgres@0.19.0(queuert@0.19.0)'
-      '@queuert/redis':
-        specifier: workspace:*
-        version: link:../../packages/redis
-      '@queuert/redis-schema-v2':
-        specifier: npm:@queuert/redis@0.19.0
-        version: '@queuert/redis@0.19.0(queuert@0.19.0)'
       '@queuert/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -529,24 +439,12 @@ importers:
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
-      example-mysql-state-mysql2:
-        specifier: workspace:*
-        version: link:../../examples/mysql/state-mysql2
       example-postgresql-state-pg:
         specifier: workspace:*
         version: link:../../examples/postgresql/state-pg
-      example-redis-state-ioredis:
-        specifier: workspace:*
-        version: link:../../examples/redis/state-ioredis
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../examples/sqlite/state-better-sqlite3
-      ioredis:
-        specifier: 6.1.0
-        version: 6.1.0
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -560,18 +458,12 @@ importers:
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
-      '@testcontainers/redis':
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
       '@types/better-sqlite3':
         specifier: 9.6.0
         version: 9.6.0
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      testcontainers:
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
 
   benchmarks/type-complexity:
     dependencies:
@@ -936,192 +828,6 @@ importers:
         specifier: workspace:*
         version: link:../../../packages-internal/tsconfig
 
-  examples/mysql/multi-worker:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      example-mysql-state-mysql2:
-        specifier: workspace:*
-        version: link:../state-mysql2
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-bun-sql:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      '@types/bun':
-        specifier: 1.4.5
-        version: 1.4.5
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-drizzle:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      drizzle-orm:
-        specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0)
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-knex:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      knex:
-        specifier: 3.3.0
-        version: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-kysely:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      kysely:
-        specifier: 0.29.9
-        version: 0.29.9
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-mariadb:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      mariadb:
-        specifier: 3.5.5
-        version: 3.5.5
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-mikro-orm:
-    devDependencies:
-      '@mikro-orm/core':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/mysql':
-        specifier: 7.2.13
-        version: 7.2.13(@mikro-orm/core@7.2.13)(@types/node@24.19.4)
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      kysely:
-        specifier: 0.29.9
-        version: 0.29.9
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-mysql2:
-    devDependencies:
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/mysql/state-prisma:
-    devDependencies:
-      '@prisma/adapter-mariadb':
-        specifier: 7.10.1
-        version: 7.10.1
-      '@prisma/client':
-        specifier: 7.10.1
-        version: 7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2)
-      '@queuert/mysql':
-        specifier: workspace:*
-        version: link:../../../packages/mysql
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      prisma:
-        specifier: 7.10.1
-        version: 7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
   examples/observability/dashboard:
     devDependencies:
       '@queuert/dashboard':
@@ -1288,36 +994,6 @@ importers:
       example-postgresql-state-bun-sql:
         specifier: workspace:*
         version: link:../state-bun-sql
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/postgresql/notify-nats:
-    devDependencies:
-      '@nats-io/transport-node':
-        specifier: 3.5.0
-        version: 3.5.0
-      '@queuert/nats':
-        specifier: workspace:*
-        version: link:../../../packages/nats
-      '@queuert/postgres':
-        specifier: workspace:*
-        version: link:../../../packages/postgres
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      '@types/pg':
-        specifier: 8.23.1
-        version: 8.23.1
-      example-postgresql-state-pg:
-        specifier: workspace:*
-        version: link:../state-pg
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
       queuert:
         specifier: workspace:*
         version: link:../../../packages/core
@@ -1545,7 +1221,7 @@ importers:
         version: 8.23.1
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0)
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -1566,7 +1242,7 @@ importers:
         version: link:../../../packages-internal/tsconfig
       knex:
         specifier: 3.3.0
-        version: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)
+        version: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -1703,66 +1379,6 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/core
 
-  examples/redis/multi-worker:
-    devDependencies:
-      '@queuert/redis':
-        specifier: workspace:*
-        version: link:../../../packages/redis
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      example-postgresql-notify-redis-redis:
-        specifier: workspace:*
-        version: link:../../postgresql/notify-redis-redis
-      example-redis-state-redis:
-        specifier: workspace:*
-        version: link:../state-redis
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-      redis:
-        specifier: 6.4.0
-        version: 6.4.0(@opentelemetry/api@1.10.0)
-
-  examples/redis/state-ioredis:
-    devDependencies:
-      '@queuert/redis':
-        specifier: workspace:*
-        version: link:../../../packages/redis
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      ioredis:
-        specifier: 6.1.0
-        version: 6.1.0
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-
-  examples/redis/state-redis:
-    devDependencies:
-      '@queuert/redis':
-        specifier: workspace:*
-        version: link:../../../packages/redis
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-      redis:
-        specifier: 6.4.0
-        version: 6.4.0(@opentelemetry/api@1.10.0)
-
   examples/sqlite/multi-worker:
     devDependencies:
       '@queuert/ipc':
@@ -1851,7 +1467,7 @@ importers:
         version: 13.2.0
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0)
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0)
       queuert:
         specifier: workspace:*
         version: link:../../../packages/core
@@ -1872,7 +1488,7 @@ importers:
         version: 13.2.0
       knex:
         specifier: 3.3.0
-        version: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)
+        version: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)
       queuert:
         specifier: workspace:*
         version: link:../../../packages/core
@@ -2131,9 +1747,6 @@ importers:
 
   packages-internal/testcontainers:
     dependencies:
-      '@testcontainers/nats':
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.4)
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
@@ -2143,9 +1756,6 @@ importers:
       dockerode:
         specifier: 5.0.1
         version: 5.0.1
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -2282,51 +1892,6 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/mysql:
-    devDependencies:
-      '@queuert/helpers':
-        specifier: workspace:*
-        version: link:../../packages-internal/helpers
-      '@queuert/sync-async':
-        specifier: workspace:*
-        version: link:../../packages-internal/sync-async
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../packages-internal/tsconfig
-      '@queuert/typed-sql':
-        specifier: workspace:*
-        version: link:../../packages-internal/typed-sql
-      mysql2:
-        specifier: 3.24.6
-        version: 3.24.6(@types/node@24.19.4)
-      queuert:
-        specifier: workspace:*
-        version: link:../core
-
-  packages/nats:
-    devDependencies:
-      '@nats-io/nats-core':
-        specifier: 3.5.0
-        version: 3.5.0
-      '@nats-io/transport-node':
-        specifier: 3.5.0
-        version: 3.5.0
-      '@queuert/helpers':
-        specifier: workspace:*
-        version: link:../../packages-internal/helpers
-      '@queuert/testcontainers':
-        specifier: workspace:*
-        version: link:../../packages-internal/testcontainers
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../packages-internal/tsconfig
-      queuert:
-        specifier: workspace:*
-        version: link:../core
-
   packages/otel:
     devDependencies:
       '@opentelemetry/api':
@@ -2383,18 +1948,12 @@ importers:
       '@queuert/helpers':
         specifier: workspace:*
         version: link:../../packages-internal/helpers
-      '@queuert/sync-async':
-        specifier: workspace:*
-        version: link:../../packages-internal/sync-async
       '@queuert/testcontainers':
         specifier: workspace:*
         version: link:../../packages-internal/testcontainers
       '@queuert/tsconfig':
         specifier: workspace:*
         version: link:../../packages-internal/tsconfig
-      '@queuert/typed-sql':
-        specifier: workspace:*
-        version: link:../../packages-internal/typed-sql
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
@@ -2700,12 +2259,6 @@ packages:
       dataloader:
         optional: true
 
-  '@mikro-orm/mysql@7.2.13':
-    resolution: {integrity: sha512-5VYZSzuTV0iHJTRRU4YBbMMla25nqbR1yI/vy+d84UT9o9bgmvW+SUixdgNggJulWxCQNTBooEmFxERRZ6J2zA==}
-    engines: {node: '>= 22.17.0'}
-    peerDependencies:
-      '@mikro-orm/core': 7.2.13
-
   '@mikro-orm/postgresql@7.2.13':
     resolution: {integrity: sha512-BSO860Mrzvmu7WCMNIvWFORD++Vrbn0DuCjqJVprCQyRexGBl/m9IhByAh6nodg1ZXYGq3RnguxdPlE7eZG9Lw==}
     engines: {node: '>= 22.17.0'}
@@ -2730,22 +2283,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-
-  '@nats-io/nats-core@3.5.0':
-    resolution: {integrity: sha512-iHsKhlzINdpL27pxvbHhBLRs4mnAKDfYrXMReBDNqvhKb/yVxz+Vz2rXujBAUiMsfOXFzixUK4Uu/qNnDRjZvA==}
-    engines: {node: '>= 22'}
-
-  '@nats-io/nkeys@2.1.0':
-    resolution: {integrity: sha512-vLMgwfPouG2Utp3hHUfdmMVEGEQ202tLES/pOAOfTJR5hwWGymm2mKuo3UMYv9kNw7awpcTBfEAljFqZcFm1lA==}
-    engines: {node: '>=18.0.0'}
-
-  '@nats-io/nuid@3.1.0':
-    resolution: {integrity: sha512-NC+JksVZl0zwpwsO6aIvsivqcqzgI2db0gCris/bSdZx56CdyniphijTfcjieUpR4HwZEiiid67NEviQ16sveA==}
-    engines: {node: '>= 20'}
-
-  '@nats-io/transport-node@3.5.0':
-    resolution: {integrity: sha512-5Ebt62tnQsrrb3p+aHJt0+zRHAkxbUhhD+8HnHNBTYRgXJ2X2LgvOD19EiiAISdW7yR4IQSmsdvpfX+I5oG5ew==}
-    engines: {node: '>= 22'}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -3346,9 +2883,6 @@ packages:
   '@prisma/adapter-better-sqlite3@7.10.1':
     resolution: {integrity: sha512-iD7UgO7/wSrslDdb0WvRSBS5v36KRCL3biTrCuGetbR/IIKL+PxyGgiZlfMyqY2yjAfS+tXWXkFVVkiESiXskQ==}
 
-  '@prisma/adapter-mariadb@7.10.1':
-    resolution: {integrity: sha512-wB7ZU1NpPlONqzMsCHMyXsNUwjNr2w72PAp3KimJVMCyXzrCmzhxdbxGgWFgT6N9RX+xnujYiWUN3AQF85TIQA==}
-
   '@prisma/adapter-pg@7.10.1':
     resolution: {integrity: sha512-EP9ruPYHjKP80WZlb5qVaEXKgZjJieBFjAxcBtQnDAHD6+16UN4keVmBh6L/RUpuDQT2FQRbvKNgq5d4Ix+IkQ==}
 
@@ -3442,20 +2976,8 @@ packages:
   '@quansync/fs@1.1.0':
     resolution: {integrity: sha512-qAPG/t3HqML1TlN7sY/pTbEjzFVAKsMjNNMGheyDosro+kT4iw2KCUoHcVdmliwWjorm4elZbgNQyU2eD97eDg==}
 
-  '@queuert/mysql@0.19.0':
-    resolution: {integrity: sha512-QIHQXYvZ9j2spy5rQYZySIuH8E2SL/J8hazKvY+BWfocZLLb6YuP1a4BkcW+pHS66SnkPVzQ+xqNu6oQk8+xJA==}
-    engines: {node: '>=24'}
-    peerDependencies:
-      queuert: 0.19.0
-
   '@queuert/postgres@0.19.0':
     resolution: {integrity: sha512-t8cra0uHIxkUu87hRPc9ZgVSJvnbXtQH5wIn8v3oXFkIE5EHRrnjlNWnxSiWsxiNz4UjwmO+VOUaBQPVADCAfg==}
-    engines: {node: '>=24'}
-    peerDependencies:
-      queuert: 0.19.0
-
-  '@queuert/redis@0.19.0':
-    resolution: {integrity: sha512-QBHefEOYcDng+wHs8bUXyWpeYBLw+reUBJN2oDaGRt/cpVg3kyT08SwuAwxl2NVr1DBKKa5W+JMle+97a/cI8g==}
     engines: {node: '>=24'}
     peerDependencies:
       queuert: 0.19.0
@@ -4208,9 +3730,6 @@ packages:
 
   '@tanstack/virtual-core@3.19.16':
     resolution: {integrity: sha512-bdHBFIYGLvR/yb7slnoR+PdbgxBnLG2emsjxpOrXBbY9scz6hNyCYJqA2oXEF/xOYcy8iyxO413qMgBbwkBjmQ==}
-
-  '@testcontainers/nats@12.2.2':
-    resolution: {integrity: sha512-vEzj4Wo7VqYpKiW0XP6/74kFVbl6+ZtLwfqcRjTz6aXkjobi8jCy3KymjrUXU5S0JV6a7h1a1RHLccgEmSFPyw==}
 
   '@testcontainers/postgresql@12.2.2':
     resolution: {integrity: sha512-ePhFeUswU6aHJ1HETznfnVKuR0KYtGkMfqE1DTltgSt21WokXFby/I+c7g/fPXSE9sfxfE+GtyoUeohejpVcSA==}
@@ -5805,10 +5324,6 @@ packages:
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
-  mariadb@3.5.4:
-    resolution: {integrity: sha512-3m0vdfgRkjle5/9hHl4R7rlVvnDA7QfuFSNkdIAQNROWKOS0J3b9IQK9HaZSCGEVKiDUbFXFiINfC+cmR5P/aA==}
-    engines: {node: '>= 20.0.0'}
-
   mariadb@3.5.5:
     resolution: {integrity: sha512-xvR622+h/ANbFvbi5SCkGnJWAFG2pGCUdSyISXXU3ObJ+P2X8KqdF8goCXquCD/lKnmqDeWfgTt1YY7dDI5i2Q==}
     engines: {node: '>= 20.0.0'}
@@ -6047,12 +5562,6 @@ packages:
 
   mysql2@3.24.4:
     resolution: {integrity: sha512-A2olluVlj0mvgyIRRISMEzXc51m+21mRtcMVjJyIpt2GG98+XrC9m9HzsqcMsX2LcnfccJvY5NB22g8fENBnOA==}
-    engines: {node: '>= 8.0'}
-    peerDependencies:
-      '@types/node': '>= 8'
-
-  mysql2@3.24.6:
-    resolution: {integrity: sha512-enu73KhbAua2L3dIxjc6qg6ZJ7H3pt1BImZASWNWY5xSsmJ1ZuUPULTDGXgmJbI61vb+nJAG19IZclIq19UidQ==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
@@ -6670,10 +6179,6 @@ packages:
   sql.js@1.17.0:
     resolution: {integrity: sha512-HNdo5+2eSTEm7iLcfXUd2mjZX3Oe+5mJ0uDgIpirS7gSLHhZIw9kWDWxNcDVeFGEIBxJlkgo525g0CZJoH8GgA==}
 
-  sqlstring@2.3.3:
-    resolution: {integrity: sha512-qC9iz2FlN7DQl3+wjwn3802RTyjCx7sDvfQEXchwa6CWOx07/WVfh91gBmQ9fahw8snwGEWU3xGzOt4tFyHLxg==}
-    engines: {node: '>= 0.6'}
-
   srvx@1.0.8:
     resolution: {integrity: sha512-ngFS/J6St4PJfHRHGjr78xkPPtbyXtdMOLNE4x/XZunEK3OhV7aGUWMHf9WTUEy6wm1U0W4okkd82ZFFWRVQTw==}
     engines: {node: '>=20.16.0'}
@@ -6892,9 +6397,6 @@ packages:
 
   tweetnacl@0.14.5:
     resolution: {integrity: sha512-KXXFFdAbFXY4geFIwoyNK+f5Z1b7swfXABfL7HXCmoIWMKU3dmS26672A4EeQtDzLKy7SXmfBu51JolvEKwtGA==}
-
-  tweetnacl@1.0.3:
-    resolution: {integrity: sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==}
 
   typedoc-plugin-markdown@4.14.1:
     resolution: {integrity: sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg==}
@@ -7606,16 +7108,6 @@ snapshots:
 
   '@mikro-orm/core@7.2.13': {}
 
-  '@mikro-orm/mysql@7.2.13(@mikro-orm/core@7.2.13)(@types/node@24.19.4)':
-    dependencies:
-      '@mikro-orm/core': 7.2.13
-      '@mikro-orm/sql': 7.2.13(@mikro-orm/core@7.2.13)
-      kysely: 0.29.9
-      mysql2: 3.24.6(@types/node@24.19.4)
-      sqlstring: 2.3.3
-    transitivePeerDependencies:
-      - '@types/node'
-
   '@mikro-orm/postgresql@7.2.13(@mikro-orm/core@7.2.13)':
     dependencies:
       '@mikro-orm/core': 7.2.13
@@ -7655,23 +7147,6 @@ snapshots:
       '@emnapi/runtime': 1.11.3
       '@tybys/wasm-util': 0.10.5
     optional: true
-
-  '@nats-io/nats-core@3.5.0':
-    dependencies:
-      '@nats-io/nkeys': 2.1.0
-      '@nats-io/nuid': 3.1.0
-
-  '@nats-io/nkeys@2.1.0':
-    dependencies:
-      tweetnacl: 1.0.3
-
-  '@nats-io/nuid@3.1.0': {}
-
-  '@nats-io/transport-node@3.5.0':
-    dependencies:
-      '@nats-io/nats-core': 3.5.0
-      '@nats-io/nkeys': 2.1.0
-      '@nats-io/nuid': 3.1.0
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -8009,11 +7484,6 @@ snapshots:
       '@prisma/driver-adapter-utils': 7.10.1
       better-sqlite3: 12.11.1
 
-  '@prisma/adapter-mariadb@7.10.1':
-    dependencies:
-      '@prisma/driver-adapter-utils': 7.10.1
-      mariadb: 3.5.4
-
   '@prisma/adapter-pg@7.10.1':
     dependencies:
       '@prisma/driver-adapter-utils': 7.10.1
@@ -8144,15 +7614,7 @@ snapshots:
     dependencies:
       quansync: 1.0.0
 
-  '@queuert/mysql@0.19.0(queuert@0.19.0)':
-    dependencies:
-      queuert: 0.19.0
-
   '@queuert/postgres@0.19.0(queuert@0.19.0)':
-    dependencies:
-      queuert: 0.19.0
-
-  '@queuert/redis@0.19.0(queuert@0.19.0)':
     dependencies:
       queuert: 0.19.0
 
@@ -8732,15 +8194,6 @@ snapshots:
       solid-js: 2.0.4
 
   '@tanstack/virtual-core@3.19.16': {}
-
-  '@testcontainers/nats@12.2.2(bare-buffer@3.7.4)':
-    dependencies:
-      testcontainers: 12.2.2(bare-buffer@3.7.4)
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - bare-buffer
-      - react-native-b4a
-      - supports-color
 
   '@testcontainers/postgresql@12.2.2(bare-buffer@3.7.4)':
     dependencies:
@@ -9556,7 +9009,7 @@ snapshots:
 
   dotenv@17.4.2: {}
 
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(typescript@7.0.2))(@types/better-sqlite3@9.6.0)(@types/pg@8.23.1)(@types/sql.js@1.16.1)(better-sqlite3@13.2.0)(bun-types@1.4.5)(knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1))(kysely@0.29.9)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)(postgres@4.2.0)(prisma@7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(sql.js@1.17.0):
     optionalDependencies:
       '@electric-sql/pglite': 0.6.1
       '@opentelemetry/api': 1.10.0
@@ -9566,9 +9019,9 @@ snapshots:
       '@types/sql.js': 1.16.1
       better-sqlite3: 13.2.0
       bun-types: 1.4.5
-      knex: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1)
+      knex: 3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)
       kysely: 0.29.9
-      mysql2: 3.24.6(@types/node@24.19.4)
+      mysql2: 3.24.4(@types/node@24.19.4)
       pg: 8.23.1
       postgres: 4.2.0
       prisma: 7.10.1(@types/node@24.19.4)(@types/react@19.3.3)(better-sqlite3@13.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
@@ -10042,7 +9495,7 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
-  knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.6(@types/node@24.19.4))(pg@8.23.1):
+  knex@3.3.0(better-sqlite3@13.2.0)(mariadb@3.5.5)(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1):
     dependencies:
       colorette: 2.0.19
       commander: 10.0.1
@@ -10061,7 +9514,7 @@ snapshots:
     optionalDependencies:
       better-sqlite3: 13.2.0
       mariadb: 3.5.5
-      mysql2: 3.24.6(@types/node@24.19.4)
+      mysql2: 3.24.4(@types/node@24.19.4)
       pg: 8.23.1
     transitivePeerDependencies:
       - supports-color
@@ -10159,7 +9612,8 @@ snapshots:
 
   lru-cache@10.4.3: {}
 
-  lru-cache@11.5.4: {}
+  lru-cache@11.5.4:
+    optional: true
 
   lru.min@1.1.5: {}
 
@@ -10173,14 +9627,6 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  mariadb@3.5.4:
-    dependencies:
-      '@types/geojson': 7946.0.16
-      '@types/node': 24.19.4
-      denque: 2.1.0
-      iconv-lite: 0.7.3
-      lru-cache: 11.5.4
-
   mariadb@3.5.5:
     dependencies:
       '@types/geojson': 7946.0.16
@@ -10188,6 +9634,7 @@ snapshots:
       denque: 2.1.0
       iconv-lite: 0.7.3
       lru-cache: 11.5.4
+    optional: true
 
   markdown-extensions@2.0.0: {}
 
@@ -10701,17 +10148,6 @@ snapshots:
   ms@2.1.3: {}
 
   mysql2@3.24.4(@types/node@24.19.4):
-    dependencies:
-      '@types/node': 24.19.4
-      aws-ssl-profiles: 1.1.2
-      generate-function: 2.3.1
-      iconv-lite: 0.7.3
-      long: 5.3.2
-      lru.min: 1.1.5
-      named-placeholders: 1.1.6
-      sql-escaper: 1.10.1
-
-  mysql2@3.24.6(@types/node@24.19.4):
     dependencies:
       '@types/node': 24.19.4
       aws-ssl-profiles: 1.1.2
@@ -11485,8 +10921,6 @@ snapshots:
 
   sql.js@1.17.0: {}
 
-  sqlstring@2.3.3: {}
-
   srvx@1.0.8: {}
 
   ssh2@1.17.0:
@@ -11735,8 +11169,6 @@ snapshots:
       safe-buffer: 5.2.1
 
   tweetnacl@0.14.5: {}
-
-  tweetnacl@1.0.3: {}
 
   typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.2)):
     dependencies:

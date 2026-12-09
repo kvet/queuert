@@ -2,7 +2,6 @@ export {
   endToEndAsyncGroups,
   endToEndBaseGroups,
   endToEndConcurrentTransactionGroups,
-  endToEndConcurrentTransactionLockWaitGroups,
   endToEndFlakyDbConcurrentTransactionGroups,
   endToEndFlakyDbGroups,
   endToEndNotifyConcurrentTransactionGroups,
@@ -26,10 +25,8 @@ export type {
 } from "./conformance.state-adapter/types.ts";
 export {
   stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
   stateAdapterBaseGroups,
   stateAdapterConcurrentTransactionGroups,
-  stateAdapterConcurrentTransactionLockWaitGroups,
   stateAdapterConcurrentTransactionTwoConnectionGroups,
   stateAdapterCountCapGroups,
   stateAdapterSavepointGroups,
@@ -40,26 +37,15 @@ export {
   observabilityCoverageGroups,
   operationalCoverageGroups,
 } from "./conformance.state-adapter/index-coverage-cases.ts";
+export { generateStateDump } from "./conformance.state-adapter/generate-state-dump.ts";
 export {
-  type SeedSentinels,
-  generateStateDump,
-  seedConfig,
-} from "./conformance.state-adapter/generate-state-dump.ts";
-export {
-  type StateCounts,
-  type StateRows,
   readStateCounts,
   readStateRows,
   toStateRows,
 } from "./conformance.state-adapter/read-state-rows.ts";
 export { createSeedStateAdapter } from "./conformance.state-adapter/seed-state-adapter.ts";
 export {
-  type DumpJobRow,
-  type DumpWorkerRow,
   type StateDump,
-  type StateDumpWorker,
-  chunkItems,
-  createDumpRowMapper,
   createSqlDumpRowMapper,
   shiftStateDump,
 } from "./state-adapter/state-dump.ts";

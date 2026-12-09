@@ -305,7 +305,7 @@ describe("createPgMigrator", () => {
     { timeout: 120_000 },
     async ({ database: { provider } }) => {
       const store = createPgMigratorStore({ stateProvider: provider });
-      await store.initialize?.();
+      await store.initialize();
       const expire = async (): Promise<void> => {
         await query(
           provider,

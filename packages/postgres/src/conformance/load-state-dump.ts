@@ -1,5 +1,6 @@
+import { chunk } from "@queuert/helpers/chunk";
 import type { BaseTxContext } from "queuert";
-import { type StateDump, chunkItems, createSqlDumpRowMapper } from "queuert/conformance-internal";
+import { type StateDump, createSqlDumpRowMapper } from "queuert/conformance-internal";
 
 import type { PgStateProvider } from "../state-provider/state-provider.pg.ts";
 
@@ -25,7 +26,7 @@ export const loadStateDump = async <TTxContext extends BaseTxContext>(
     toRow: (item: T) => Record<string, unknown>,
   ): Promise<void> => {
     const qualifiedTable = `${schema}.${tablePrefix}${table}`;
-    for (const batch of chunkItems(items, BATCH_SIZE)) {
+    for (const batch of chunk(items, BATCH_SIZE)) {
       await stateProvider.executeSql({
         sql: `INSERT INTO ${qualifiedTable} SELECT * FROM jsonb_populate_recordset(NULL::${qualifiedTable}, $1::jsonb)`,
         params: [JSON.stringify(batch.map(toRow))],

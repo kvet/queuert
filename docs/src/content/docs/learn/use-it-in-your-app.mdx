@@ -41,18 +41,6 @@ Create the state adapter from your database client through a state provider, and
     <ExampleCode example="sqlite/state-better-sqlite3" file="src/index.ts" region="adapter" />
 
   </TabItem>
-  <TabItem label="MySQL / MariaDB">
-    `db` is a `mysql2` pool. The provider comes from the [MySQL / MariaDB state adapter](/queuert/integrations/state-adapters/mysql/) page, which has one for each driver and ORM.
-
-    <ExampleCode example="mysql/state-mysql2" file="src/index.ts" region="adapter" />
-
-  </TabItem>
-  <TabItem label="Redis">
-    Queuert's state lives in Redis, apart from your application database. The provider comes from the [Redis state adapter](/queuert/integrations/state-adapters/redis/) page.
-
-    <ExampleCode example="redis/state-redis" file="src/index.ts" region="adapter" />
-
-  </TabItem>
 </PickedTabs>
 
 ## Process
@@ -72,18 +60,6 @@ Declare job types with `defineJobTypes` and write processors as in the lessons. 
     <ExampleCode example="sqlite/state-better-sqlite3" file="src/index.ts" region="process" />
 
   </TabItem>
-  <TabItem label="MySQL / MariaDB">
-    The provider's `withTransaction` opens the transaction on your pool and passes its context to `applyJobOutcome`.
-
-    <ExampleCode example="mysql/state-mysql2" file="src/index.ts" region="process" />
-
-  </TabItem>
-  <TabItem label="Redis">
-    The state adapter's `withTransaction` opens the transaction in Redis and passes its context to `applyJobOutcome`.
-
-    <ExampleCode example="redis/state-redis" file="src/index.ts" region="process" />
-
-  </TabItem>
 </PickedTabs>
 
 ## Start a chain
@@ -99,18 +75,6 @@ Declare job types with `defineJobTypes` and write processors as in the lessons. 
     `createChain` takes the transaction of your own write, here an insert into a `users` table, so the chain exists only if the write commits.
 
     <ExampleCode example="sqlite/state-better-sqlite3" file="src/index.ts" region="create-chain" />
-
-  </TabItem>
-  <TabItem label="MySQL / MariaDB">
-    `createChain` takes the transaction of your own write, here an insert into a `users` table, so the chain exists only if the write commits.
-
-    <ExampleCode example="mysql/state-mysql2" file="src/index.ts" region="create-chain" />
-
-  </TabItem>
-  <TabItem label="Redis">
-    `createChain` takes a Redis transaction of the state adapter. It does not commit together with writes to your application database.
-
-    <ExampleCode example="redis/state-redis" file="src/index.ts" region="transaction" />
 
   </TabItem>
 </PickedTabs>
@@ -130,12 +94,6 @@ Without a notify adapter, the client wakes its own worker runners in memory and 
     See the [Redis notify adapter](/queuert/integrations/notify-adapters/redis/) page for other clients and Redis Cluster.
 
     <ExampleCode example="postgresql/notify-redis-redis" file="src/index.ts" region="setup" />
-
-  </TabItem>
-  <TabItem label="NATS">
-    See the [NATS notify adapter](/queuert/integrations/notify-adapters/nats/) page.
-
-    <ExampleCode example="postgresql/notify-nats" file="src/index.ts" region="setup" />
 
   </TabItem>
   <TabItem label="IPC">

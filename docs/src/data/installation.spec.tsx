@@ -11,8 +11,8 @@ const commandFor = (stateLabel: string, notifyLabel: string) => {
 describe("installCommand", () => {
   it("installs queuert with the picked packages", () => {
     expect(commandFor("SQLite", "IPC")).toBe("npm install queuert @queuert/sqlite @queuert/ipc");
-    expect(commandFor("MySQL / MariaDB", "NATS")).toBe(
-      "npm install queuert @queuert/mysql @queuert/nats @nats-io/nats-core @nats-io/transport-node",
+    expect(commandFor("PostgreSQL", "Redis")).toBe(
+      "npm install queuert @queuert/postgres @queuert/redis",
     );
   });
 
@@ -20,7 +20,6 @@ describe("installCommand", () => {
     expect(commandFor("PostgreSQL", "PostgreSQL LISTEN/NOTIFY")).toBe(
       "npm install queuert @queuert/postgres",
     );
-    expect(commandFor("Redis", "Redis")).toBe("npm install queuert @queuert/redis");
   });
 
   it("adds nothing for no notify adapter", () => {

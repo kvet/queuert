@@ -39,6 +39,12 @@ const contextFields = (): FieldItem[] => [
     description:
       "Creates the notify adapter every client and worker runner of an end-to-end case shares. Without it, each case gets an in-process notify adapter.",
   },
+  {
+    name: "sharesProcessClock",
+    chips: ["optional"],
+    description:
+      "Whether the database shares this process's clock (Date.now), such as an in-process or WASM database. When true the cases that check a worker's lease follows the database clock pass without checking.",
+  },
 ];
 
 const Page = () => (
@@ -46,11 +52,10 @@ const Page = () => (
     <p>
       For an entirely different database engine, implement the <code>StateAdapter</code> interface
       yourself. The conformance suite validates that your implementation behaves correctly. To use
-      another client with PostgreSQL, SQLite or MySQL / MariaDB, write a provider instead: see{" "}
-      <a href={siteHref("/integrations/state-adapters/postgres/#state-provider")}>PostgreSQL</a>,{" "}
-      <a href={siteHref("/integrations/state-adapters/sqlite/#state-provider")}>SQLite</a> or{" "}
-      <a href={siteHref("/integrations/state-adapters/mysql/#state-provider")}>MySQL / MariaDB</a>,
-      each of which has its own conformance cases for providers.
+      another client with PostgreSQL or SQLite, write a provider instead: see{" "}
+      <a href={siteHref("/integrations/state-adapters/postgres/#state-provider")}>PostgreSQL</a> or{" "}
+      <a href={siteHref("/integrations/state-adapters/sqlite/#state-provider")}>SQLite</a>, each of
+      which has its own conformance cases for providers.
     </p>
 
     <h2>Write a state adapter</h2>

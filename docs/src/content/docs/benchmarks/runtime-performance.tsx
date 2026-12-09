@@ -87,9 +87,7 @@ const Page = () => {
         . The memory phase measures the heap the lifecycle holds; the profile phase samples CPU time
         and allocations while the jobs are created and processed.
       </p>
-      <StackFilter
-        backends={["postgres", "sqlite", "mysql", "mariadb", "redis", "nats", "ipc", "in-process"]}
-      />
+      <StackFilter backends={["postgres", "sqlite", "redis", "ipc", "in-process"]} />
       <KeyValueList title="Test setup" items={setup} />
       <h2 id="memory">Memory</h2>
       <p>
@@ -118,9 +116,8 @@ const Page = () => {
         job or per lifecycle.
       </p>
       <p>
-        Driver and connection cost (a node-redis client, a postgres.js or mysql2 pool, a NATS
-        connection) lives outside Queuert's lifecycle. The benchmark prints it per run but leaves it
-        out of these numbers.
+        Driver and connection cost (a node-redis client or a postgres.js pool) lives outside
+        Queuert's lifecycle. The benchmark prints it per run but leaves it out of these numbers.
       </p>
       <h2 id="cpu-and-allocations">CPU and allocations</h2>
       <p>

@@ -32,17 +32,6 @@ const adapters: OptionCard[] = [
     action: { label: "Redis notify adapter", href: "/integrations/notify-adapters/redis/" },
   },
   {
-    name: "NATS",
-    status: { label: "experimental", tone: "caution" },
-    pick: "Uses NATS core pub/sub. The adapter takes the NatsConnection directly.",
-    facts: [
-      { label: "Package", value: "@queuert/nats" },
-      { label: "Transport", value: "core pub/sub" },
-      { label: "Drivers", value: "@nats-io/transport-node" },
-    ],
-    action: { label: "NATS notify adapter", href: "/integrations/notify-adapters/nats/" },
-  },
-  {
     name: "IPC",
     status: { label: "experimental", tone: "caution" },
     pick: "For processes on one host, such as workers sharing a SQLite file. No server: processes find each other through a shared directory.",

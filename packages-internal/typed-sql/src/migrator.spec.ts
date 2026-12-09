@@ -92,6 +92,7 @@ const createMigratorHarness = (
   });
 
   const store: MigrationStore<TxCtx, Mode> = {
+    initialize: () => settle(() => undefined),
     runInTransaction: <T>(fn: (txCtx: TxCtx) => MaybePromise<T>) =>
       runInTransaction(fn) as MaybePromise<T>,
     getAppliedMigrationNames: () => settle(() => [...applied]),

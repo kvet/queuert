@@ -61,9 +61,7 @@ const Page = () => (
         </li>
       </ul>
     </Details>
-    <StackFilter
-      backends={["postgres", "sqlite", "mysql", "mariadb", "redis", "nats", "ipc", "in-process"]}
-    />
+    <StackFilter backends={["postgres", "sqlite", "redis", "ipc", "in-process"]} />
     <KeyValueList title="Test setup" items={setup} />
     <h2 id="creation">Creation</h2>
     <p>

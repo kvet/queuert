@@ -1688,13 +1688,6 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
           );
         },
       },
-    ],
-  };
-
-export const deletionConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "deletion",
-    cases: [
       {
         name: "refuses to delete a chain that gains a blocked chain while the delete waits on its lock",
         run: async ({ createStateAdapter }) => {

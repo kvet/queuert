@@ -2,18 +2,15 @@ import {
   endToEndAsyncGroups,
   endToEndBaseGroups,
   endToEndConcurrentTransactionGroups,
-  endToEndConcurrentTransactionLockWaitGroups,
   endToEndNotifyConcurrentTransactionGroups,
   endToEndNotifyGroups,
 } from "../conformance.end-to-end/groups.ts";
 import { type ConformanceTestCase, toConformanceTestCases } from "../conformance/suite.ts";
 import {
   stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
   stateAdapterBaseGroups,
   stateAdapterConcurrentTransactionGroups,
   stateAdapterConcurrentTransactionTwoConnectionGroups,
-  stateAdapterConcurrentTransactionLockWaitGroups,
 } from "./groups.ts";
 import type { StateAdapterConformanceContext } from "./types.ts";
 
@@ -74,12 +71,11 @@ export const createStateAdapterConformanceCases = ({
   toConformanceTestCases(
     [
       ...stateAdapterBaseGroups,
-      ...(mode === "async" ? [...stateAdapterAsyncGroups, ...stateAdapterAsyncLockWaitGroups] : []),
+      ...(mode === "async" ? stateAdapterAsyncGroups : []),
       ...(concurrent === true
         ? [
             ...stateAdapterConcurrentTransactionGroups,
             ...stateAdapterConcurrentTransactionTwoConnectionGroups,
-            ...stateAdapterConcurrentTransactionLockWaitGroups,
           ]
         : []),
     ],
@@ -105,11 +101,7 @@ export const createStateAdapterEndToEndConformanceCases = ({
       ...endToEndNotifyGroups,
       ...(mode === "async" ? endToEndAsyncGroups : []),
       ...(concurrent === true
-        ? [
-            ...endToEndConcurrentTransactionGroups,
-            ...endToEndConcurrentTransactionLockWaitGroups,
-            ...endToEndNotifyConcurrentTransactionGroups,
-          ]
+        ? [...endToEndConcurrentTransactionGroups, ...endToEndNotifyConcurrentTransactionGroups]
         : []),
     ],
     context,

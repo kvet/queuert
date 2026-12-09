@@ -6,10 +6,7 @@ import { createHydrated } from "./components/hydrated.ts";
 export const backends = [
   { id: "postgres", label: "PostgreSQL" },
   { id: "sqlite", label: "SQLite" },
-  { id: "mysql", label: "MySQL" },
-  { id: "mariadb", label: "MariaDB" },
   { id: "redis", label: "Redis" },
-  { id: "nats", label: "NATS" },
   { id: "ipc", label: "IPC" },
   { id: "in-process", label: "In-process" },
 ] as const;

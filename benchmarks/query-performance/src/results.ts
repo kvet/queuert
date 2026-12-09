@@ -6,7 +6,7 @@ import {
   operationalCoverageGroups,
 } from "queuert/conformance-internal";
 
-const backends = ["PostgreSQL", "SQLite", "MySQL", "MariaDB", "Redis", "In-process"] as const;
+const backends = ["PostgreSQL", "SQLite", "In-process"] as const;
 
 const sections = [
   { title: "Operational queries", groups: operationalCoverageGroups },

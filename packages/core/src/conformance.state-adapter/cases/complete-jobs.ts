@@ -939,84 +939,83 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
   ],
 };
 
-export const completeJobsHeldTransactionLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "completeJobs",
-    cases: [
-      {
-        name: "completing a tail waits while another transaction holds its chain head lock",
-        run: async ({ createStateAdapter }) => {
-          await using stateAdapter = await createStateAdapter();
+export const completeJobsHeldTransactionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
+  name: "completeJobs",
+  cases: [
+    {
+      name: "completing a tail waits while another transaction holds its chain head lock",
+      run: async ({ createStateAdapter }) => {
+        await using stateAdapter = await createStateAdapter();
 
-          const [headChain] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "complete-head-held",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          );
+        const [headChain] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "complete-head-held",
+                input: null,
+                priority: 0,
+              },
+            ],
+          }),
+        );
 
-          const [continued] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.continueJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "complete-head-held-step2",
-                  continueFromId: headChain.head.id,
-                  input: null,
-                },
-              ],
-            }),
-          );
-          const { continuation } = continued!;
+        const [continued] = await stateAdapter.withTransaction((txCtx) =>
+          stateAdapter.continueJobs({
+            txCtx,
+            jobs: [
+              {
+                id: stateAdapter.config.generateJobId(),
+                typeName: "complete-head-held-step2",
+                continueFromId: headChain.head.id,
+                input: null,
+              },
+            ],
+          }),
+        );
+        const { continuation } = continued!;
 
-          const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
-          const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
+        const { promise: holderGate, resolve: releaseHolder } = Promise.withResolvers<void>();
+        const { promise: lockHeld, resolve: signalLockHeld } = Promise.withResolvers<void>();
 
-          const holderTx = stateAdapter.withTransaction(async (txCtx) => {
-            await stateAdapter.getChains({
-              txCtx,
-              chainIds: [headChain.head.chainId],
-              lock: "exclusive",
-            });
-            signalLockHeld();
-            await holderGate;
+        const holderTx = stateAdapter.withTransaction(async (txCtx) => {
+          await stateAdapter.getChains({
+            txCtx,
+            chainIds: [headChain.head.chainId],
+            lock: "exclusive",
           });
+          signalLockHeld();
+          await holderGate;
+        });
 
-          await lockHeld;
+        await lockHeld;
 
-          const completerTx = Promise.resolve(
-            stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.completeJobs({
-                txCtx,
-                jobs: [{ jobId: continuation.id, output: { done: true } }],
-              }),
-            ),
-          );
+        const completerTx = Promise.resolve(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.completeJobs({
+              txCtx,
+              jobs: [{ jobId: continuation.id, output: { done: true } }],
+            }),
+          ),
+        );
 
-          assert.equal(
-            await Promise.race([
-              completerTx.then(() => "completed"),
-              sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
-            ]),
-            "waiting",
-          );
+        assert.equal(
+          await Promise.race([
+            completerTx.then(() => "completed"),
+            sleep(LOCK_BLOCK_OBSERVATION_MS).then(() => "waiting"),
+          ]),
+          "waiting",
+        );
 
-          releaseHolder();
-          await holderTx;
+        releaseHolder();
+        await holderTx;
 
-          const [completed] = await completerTx;
-          assert.equal(completed!.id, continuation.id);
-          assert.equal(completed!.status, "completed");
-          assert.equal(completed!.chain.status, "completed");
-        },
+        const [completed] = await completerTx;
+        assert.equal(completed!.id, continuation.id);
+        assert.equal(completed!.status, "completed");
+        assert.equal(completed!.chain.status, "completed");
       },
-    ],
-  };
+    },
+  ],
+};

@@ -101,9 +101,7 @@ export const compareTools: CompareTool[] = [
     name: "Queuert",
     category: "job-chain library",
     cells: {
-      storage: {
-        text: "Your database — PostgreSQL, SQLite, or MySQL/MariaDB and Redis (both experimental)",
-      },
+      storage: { text: "Your database — PostgreSQL or SQLite" },
       operate: { text: "None — your existing database" },
       enqueue: { mark: "yes", text: "createChain writes in your SQL transaction" },
       completion: { mark: "yes", text: "applyJobOutcome commits with your SQL domain writes" },
@@ -115,7 +113,7 @@ export const compareTools: CompareTool[] = [
       priority: { mark: "yes", text: "Chain priority from -5 to 5" },
       rateLimit: { mark: "no", text: "Not provided" },
       wakeup: {
-        text: "LISTEN/NOTIFY, Redis, NATS or IPC on one host — tens of ms; polling fallback",
+        text: "PostgreSQL LISTEN/NOTIFY, Redis or IPC on one host — tens of ms; polling fallback",
       },
       durableWaits: { mark: "no", text: "Schedule the next job instead" },
       languages: { text: "TypeScript on Node.js and Bun" },

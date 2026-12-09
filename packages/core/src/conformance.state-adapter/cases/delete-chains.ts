@@ -1177,13 +1177,6 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
           }
         },
       },
-    ],
-  };
-
-export const deleteChainsConcurrentTransactionsLockWaitGroup: ConformanceGroup<StateAdapterConformanceContext> =
-  {
-    name: "deleteChains",
-    cases: [
       {
         name: "keeps blocking on a blocker chain whose new reference committed while it waited on the blocker's head",
         run: async ({ createStateAdapter }) => {

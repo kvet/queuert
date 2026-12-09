@@ -34,10 +34,10 @@ describe("parseStack", () => {
 
 describe("shownInStack", () => {
   it("shows everything until the reader picks, and untagged rows always", () => {
-    expect(shownInStack("mysql", [])).toBe(true);
+    expect(shownInStack("sqlite", [])).toBe(true);
     expect(shownInStack(undefined, ["postgres"])).toBe(true);
     expect(shownInStack("postgres", ["postgres"])).toBe(true);
-    expect(shownInStack("mysql", ["postgres"])).toBe(false);
+    expect(shownInStack("sqlite", ["postgres"])).toBe(false);
   });
 });
 

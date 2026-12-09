@@ -2,14 +2,10 @@ import type { ConformanceGroup } from "../conformance/runner.ts";
 import {
   addJobsBlockersGroup,
   addJobsBlockersConcurrentTransactionsGroup,
-  addJobsBlockersConcurrentTransactionsLockWaitGroup,
   addJobsBlockersConcurrentTransactionsTwoConnectionGroup,
 } from "./cases/add-jobs-blockers.ts";
 import { closeGroup } from "./cases/close.ts";
-import {
-  completeJobsGroup,
-  completeJobsHeldTransactionLockWaitGroup,
-} from "./cases/complete-jobs.ts";
+import { completeJobsGroup, completeJobsHeldTransactionGroup } from "./cases/complete-jobs.ts";
 import { continueJobsGroup } from "./cases/continue-jobs.ts";
 import { countCapGroup } from "./cases/count-cap.ts";
 import { countChainsGroup } from "./cases/count-chains.ts";
@@ -20,7 +16,6 @@ import { createJobsGroup } from "./cases/create-jobs.ts";
 import {
   deleteChainsGroup,
   deleteChainsConcurrentTransactionsGroup,
-  deleteChainsConcurrentTransactionsLockWaitGroup,
 } from "./cases/delete-chains.ts";
 import {
   extendWorkerLeaseGroup,
@@ -28,13 +23,13 @@ import {
 } from "./cases/extend-worker-lease.ts";
 import {
   getChainTailsGroup,
-  getChainTailsHeldTransactionLockWaitGroup,
-  getChainTailsConcurrentTransactionsLockWaitGroup,
+  getChainTailsHeldTransactionGroup,
+  getChainTailsConcurrentTransactionsGroup,
 } from "./cases/get-chain-tails.ts";
 import { getChainTypeNamesGroup } from "./cases/get-chain-type-names.ts";
 import {
   getChainsGroup,
-  getChainsHeldTransactionLockWaitGroup,
+  getChainsHeldTransactionGroup,
   getChainsConcurrentTransactionsGroup,
 } from "./cases/get-chains.ts";
 import { getJobTypeNamesGroup } from "./cases/get-job-type-names.ts";
@@ -44,20 +39,15 @@ import {
 } from "./cases/get-jobs-blockers.ts";
 import {
   getJobsGroup,
-  getJobsHeldTransactionLockWaitGroup,
+  getJobsHeldTransactionGroup,
   getJobsConcurrentTransactionsGroup,
-  getJobsConcurrentTransactionsLockWaitGroup,
 } from "./cases/get-jobs.ts";
 import {
   getStartAttemptDelayMsGroup,
   getStartAttemptDelayMsConcurrentTransactionsGroup,
 } from "./cases/get-start-attempt-delay-ms.ts";
 import { getTransactionGroup } from "./cases/get-transaction.ts";
-import {
-  getWorkersGroup,
-  getWorkersHeldTransactionGroup,
-  getWorkersHeldTransactionLockWaitGroup,
-} from "./cases/get-workers.ts";
+import { getWorkersGroup, getWorkersHeldTransactionGroup } from "./cases/get-workers.ts";
 import {
   listBlockedJobsGroup,
   listBlockedJobsConcurrentTransactionsGroup,
@@ -75,7 +65,6 @@ import { schemaFenceConcurrentTransactionsGroup, schemaFenceGroup } from "./case
 import {
   startJobAttemptGroup,
   startJobAttemptHeldTransactionGroup,
-  startJobAttemptHeldTransactionLockWaitGroup,
   startJobAttemptConcurrentTransactionsGroup,
   startJobAttemptConcurrentTransactionsTwoConnectionGroup,
 } from "./cases/start-job-attempt.ts";
@@ -89,7 +78,6 @@ import {
 import {
   unblockJobsGroup,
   unblockJobsConcurrentTransactionsGroup,
-  unblockJobsConcurrentTransactionsLockWaitGroup,
   unblockJobsConcurrentTransactionsTwoConnectionGroup,
 } from "./cases/unblock-jobs.ts";
 import {
@@ -144,15 +132,10 @@ export const stateAdapterAsyncGroups: ConformanceGroup<StateAdapterConformanceCo
   txCallbacksAsyncCallbackGroup,
   getWorkersHeldTransactionGroup,
   startJobAttemptHeldTransactionGroup,
-];
-
-export const stateAdapterAsyncLockWaitGroups: ConformanceGroup<StateAdapterConformanceContext>[] = [
-  getChainsHeldTransactionLockWaitGroup,
-  getChainTailsHeldTransactionLockWaitGroup,
-  getJobsHeldTransactionLockWaitGroup,
-  completeJobsHeldTransactionLockWaitGroup,
-  getWorkersHeldTransactionLockWaitGroup,
-  startJobAttemptHeldTransactionLockWaitGroup,
+  getChainsHeldTransactionGroup,
+  getChainTailsHeldTransactionGroup,
+  getJobsHeldTransactionGroup,
+  completeJobsHeldTransactionGroup,
 ];
 
 export const stateAdapterConcurrentTransactionGroups: ConformanceGroup<StateAdapterConformanceContext>[] =
@@ -171,15 +154,7 @@ export const stateAdapterConcurrentTransactionGroups: ConformanceGroup<StateAdap
     listJobsConcurrentTransactionsGroup,
     listChainJobsConcurrentTransactionsGroup,
     listBlockedJobsConcurrentTransactionsGroup,
-  ];
-
-export const stateAdapterConcurrentTransactionLockWaitGroups: ConformanceGroup<StateAdapterConformanceContext>[] =
-  [
-    getChainTailsConcurrentTransactionsLockWaitGroup,
-    getJobsConcurrentTransactionsLockWaitGroup,
-    addJobsBlockersConcurrentTransactionsLockWaitGroup,
-    unblockJobsConcurrentTransactionsLockWaitGroup,
-    deleteChainsConcurrentTransactionsLockWaitGroup,
+    getChainTailsConcurrentTransactionsGroup,
   ];
 
 export const stateAdapterConcurrentTransactionTwoConnectionGroups: ConformanceGroup<StateAdapterConformanceContext>[] =

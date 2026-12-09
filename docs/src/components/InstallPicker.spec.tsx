@@ -30,11 +30,8 @@ describe("InstallPicker", () => {
     for (const link of [
       "/queuert/integrations/state-adapters/postgres/",
       "/queuert/integrations/state-adapters/sqlite/",
-      "/queuert/integrations/state-adapters/mysql/",
-      "/queuert/integrations/state-adapters/redis/",
       "/queuert/integrations/notify-adapters/postgres/",
       "/queuert/integrations/notify-adapters/redis/",
-      "/queuert/integrations/notify-adapters/nats/",
       "/queuert/integrations/notify-adapters/ipc/",
     ]) {
       expect(html).toContain(`href="${link}"`);
@@ -71,6 +68,6 @@ describe("pickStack", () => {
 
   it("falls back to the state adapter's first notify option when the picked one does not fit", () => {
     expect(picks({ state: "SQLite", notify: "Redis" }).notify.label).toBe("IPC");
-    expect(picks({ state: "MySQL / MariaDB", notify: "NATS" }).notify.label).toBe("NATS");
+    expect(picks({ state: "PostgreSQL", notify: "Redis" }).notify.label).toBe("Redis");
   });
 });

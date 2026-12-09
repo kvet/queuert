@@ -1,8 +1,8 @@
 import { siteHref } from "../../../docs/href.ts";
 import type { FieldItem } from "../../FieldList.tsx";
 
-/** Members of `PgStateProvider` / `SqliteStateProvider` / `MysqlStateProvider`, listed on each backend's page. */
-export const stateProviderMembers = (dialect: "postgres" | "sqlite" | "mysql"): FieldItem[] => [
+/** Members of `PgStateProvider` / `SqliteStateProvider`, listed on each backend's page. */
+export const stateProviderMembers = (dialect: "postgres" | "sqlite"): FieldItem[] => [
   ...(dialect === "sqlite"
     ? [
         {
@@ -26,14 +26,7 @@ export const stateProviderMembers = (dialect: "postgres" | "sqlite" | "mysql"): 
         transaction context representing an active transaction. A provider that carries{" "}
         <code>txHooks</code> in its context creates them here with <code>withTxHooks</code>, around
         the transaction, so they flush after COMMIT.
-        {dialect === "mysql" ? (
-          <>
-            {" "}
-            It runs <code>SET TRANSACTION ISOLATION LEVEL READ COMMITTED</code> and then{" "}
-            <code>START TRANSACTION</code> on the same connection, with nothing between them; see{" "}
-            <a href="#isolation-level">Isolation level</a>.
-          </>
-        ) : dialect === "postgres" ? (
+        {dialect === "postgres" ? (
           <>
             {" "}
             It opens the transaction at the connection's default level (a plain <code>BEGIN</code>)
@@ -100,13 +93,7 @@ export const stateProviderMembers = (dialect: "postgres" | "sqlite" | "mysql"): 
       <>
         Executes SQL statements. When a transaction context is provided, uses that connection; when
         omitted, acquires and releases its own connection.{" "}
-        {dialect === "mysql" ? (
-          <>
-            With an <code>id</code>, run the statement as a server-side prepared statement (mysql2's{" "}
-            <code>execute</code>); without one, the text protocol (<code>query</code>) is fine.
-            Placeholders are <code>?</code>. Never enable <code>multipleStatements</code>.
-          </>
-        ) : dialect === "postgres" ? (
+        {dialect === "postgres" ? (
           <>
             <code>readOnly</code> marks a statement that only reads; a provider may route it to a
             read replica or a separate reader pool.
@@ -125,13 +112,7 @@ export const stateProviderMembers = (dialect: "postgres" | "sqlite" | "mysql"): 
     description: (
       <>
         Returns <code>{'{ kind: "undefined_table", tableName }'}</code> for a{" "}
-        {dialect === "mysql" ? (
-          <>
-            missing-table error (<code>errno</code> 1146), with <code>tableName</code> set to the
-            qualified <code>{"<database>.<table>"}</code> from the{" "}
-            <code>{"Table '<database>.<table>' doesn't exist"}</code> message
-          </>
-        ) : dialect === "postgres" ? (
+        {dialect === "postgres" ? (
           <>
             missing-table error (SQLSTATE <code>42P01</code>; most drivers expose it as{" "}
             <code>code</code>), with <code>tableName</code> read from the{" "}
@@ -155,13 +136,6 @@ export const stateProviderMembers = (dialect: "postgres" | "sqlite" | "mysql"): 
             It returns <code>{'{ kind: "lock_not_available" }'}</code> for a lock that{" "}
             <code>lock_timeout</code> or <code>NOWAIT</code> gave up on (<code>55P03</code>), which
             the schema migrations retry.
-          </>
-        ) : dialect === "mysql" ? (
-          <>
-            {" "}
-            It returns <code>{'{ kind: "transaction_conflict" }'}</code> for a deadlock (error{" "}
-            <code>1213</code>) or a MariaDB snapshot conflict (<code>1020</code>), which the adapter
-            retries in the work it runs itself; see <a href="#isolation-level">Isolation level</a>.
           </>
         ) : null}
       </>

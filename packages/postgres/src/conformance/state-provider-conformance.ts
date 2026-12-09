@@ -7,11 +7,9 @@ import {
   type SchemaFenceConformanceContext,
   toConformanceTestCases,
   stateAdapterAsyncGroups,
-  stateAdapterAsyncLockWaitGroups,
   stateAdapterBaseGroups,
   stateAdapterSavepointGroups,
   stateAdapterConcurrentTransactionGroups,
-  stateAdapterConcurrentTransactionLockWaitGroups,
   stateAdapterConcurrentTransactionTwoConnectionGroups,
   stateAdapterSchemaFenceConcurrentTransactionGroups,
   stateAdapterSchemaFenceGroups,
@@ -318,10 +316,8 @@ const pgSingleConnectionStateAdapterConformanceGroups: ConformanceGroup<SchemaFe
   [
     ...stateAdapterBaseGroups,
     ...stateAdapterAsyncGroups,
-    ...stateAdapterAsyncLockWaitGroups,
     ...stateAdapterSchemaFenceGroups,
     ...stateAdapterConcurrentTransactionGroups,
-    ...stateAdapterConcurrentTransactionLockWaitGroups,
   ];
 
 const pgTwoConnectionStateAdapterConformanceGroups: ConformanceGroup<SchemaFenceConformanceContext>[] =
