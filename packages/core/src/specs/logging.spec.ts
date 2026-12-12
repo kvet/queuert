@@ -874,6 +874,83 @@ describe("Logging", () => {
     expect(notified.filter((typeName) => typeName === "main")).toEqual(["main"]);
   });
 
+  it("unblocks the dependents of a batch's completed blockers in one call, logging each unblock once", async ({
+    stateAdapter,
+    notifyAdapter,
+    withTransaction,
+    observabilityAdapter,
+    log,
+  }) => {
+    const jobTypes = defineJobTypes({
+      blocker: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+      main: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "blocker" }, { typeName: "blocker" }]>(),
+      },
+    });
+
+    const unblockCalls: string[][] = [];
+    const client = createClient({
+      stateAdapter: {
+        ...stateAdapter,
+        unblockJobs: async (args) => {
+          unblockCalls.push(args.blockedByChainIds);
+          return stateAdapter.unblockJobs(args);
+        },
+      },
+      notifyAdapter,
+      observabilityAdapter,
+      log,
+      jobTypes,
+    });
+
+    const [blockerA, blockerB, main] = await withTransaction(async (txCtx) => {
+      const [blockerA, blockerB] = await client.createChains({
+        ...txCtx,
+        items: [
+          { typeName: "blocker", input: null },
+          { typeName: "blocker", input: null },
+        ],
+      });
+      const main = await client.createChain({
+        ...txCtx,
+        typeName: "main",
+        input: null,
+        blockers: [blockerA, blockerB],
+      });
+      return [blockerA, blockerB, main];
+    });
+
+    log.mockClear();
+    await withTransaction(async (txCtx) =>
+      client.applyJobOutcomes({
+        ...txCtx,
+        items: [
+          { job: { id: blockerB.id, typeName: "blocker" }, output: null },
+          { job: { id: blockerA.id, typeName: "blocker" }, output: null },
+        ],
+      }),
+    );
+
+    expect(unblockCalls).toEqual([[blockerB.id, blockerA.id]]);
+    expect(
+      log.mock.calls.filter(([entry]) => entry.type === "job_unblocked").map(([entry]) => entry),
+    ).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({
+          chainId: main.id,
+          unblockedByChain: expect.objectContaining({ id: blockerA.id }),
+        }),
+      }),
+    ]);
+  });
+
   it("logs workerless completion", async ({
     stateAdapter,
     notifyAdapter,
@@ -2079,7 +2156,7 @@ describe("Logging rollback", () => {
         ...txCtx,
         typeName: "test",
         input: { value: 1 },
-        deduplication: { key: "existing", scope: "running" },
+        deduplication: { key: "existing", scope: "incomplete" },
       }),
     );
 
@@ -2090,7 +2167,7 @@ describe("Logging rollback", () => {
           {
             typeName: "test",
             input: { value: 2 },
-            deduplication: { key: "existing", scope: "running" },
+            deduplication: { key: "existing", scope: "incomplete" },
           },
           { typeName: "test", input: { value: 3 } },
         ],

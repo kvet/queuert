@@ -297,8 +297,8 @@ export const workerGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         yield* wait(client.awaitChain({ chain: notifyChain, ...completionOptions }));
         yield* wait(restWorkerRunner.close());
         assert.deepEqual(processed, ["images.notify:trace-1"]);
-        assert.equal((yield* step(client.getChain({ id: resizeChain.id })))?.status, "running");
-        assert.equal((yield* step(client.getChain({ id: chargeChain.id })))?.status, "running");
+        assert.equal((yield* step(client.getChain({ id: resizeChain.id })))?.status, "pending");
+        assert.equal((yield* step(client.getChain({ id: chargeChain.id })))?.status, "pending");
 
         yield* wait(dedicatedWorkerRunner.start());
         yield* wait(

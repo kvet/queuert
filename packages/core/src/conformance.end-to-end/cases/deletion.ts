@@ -68,7 +68,7 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           id: chain.id,
           typeName: "test",
           input: { value: 1 },
-          status: "running",
+          status: "pending",
         });
 
         const fetchedChain = yield* step(
@@ -282,7 +282,7 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           ),
         );
 
-        assert.equal(mainChain.status, "running");
+        assert.equal(mainChain.status, "blocked");
         const mainJob = yield* step(client.getJob({ id: mainChain.id }));
         assert.equal(mainJob!.status, "blocked");
 
@@ -293,19 +293,6 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                 client.deleteChains({
                   ...txCtx,
                   ids: [blockerChain.id],
-                }),
-              ),
-            BlockerReferenceError,
-          ),
-        );
-
-        yield* step(
-          assertRejects(
-            () =>
-              stateAdapter.withTransaction((txCtx) =>
-                client.deleteChains({
-                  ...txCtx,
-                  ids: [mainChain.id, blockerChain.id],
                 }),
               ),
             BlockerReferenceError,
@@ -335,13 +322,13 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           id: blockerChain.id,
           typeName: "blocker",
           input: { value: 1 },
-          status: "running",
+          status: "pending",
         });
         assert.partialDeepStrictEqual(deletedByType.main, {
           id: mainChain.id,
           typeName: "main",
           input: null,
-          status: "running",
+          status: "blocked",
         });
 
         const { fetchedBlocker, fetchedMain } = yield* step(
@@ -571,8 +558,8 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           ),
         );
 
-        assert.equal(mainA.status, "running");
-        assert.equal(mainB.status, "running");
+        assert.equal(mainA.status, "blocked");
+        assert.equal(mainB.status, "blocked");
         const jobA = yield* step(client.getJob({ id: mainA.id }));
         const jobB = yield* step(client.getJob({ id: mainB.id }));
         assert.equal(jobA!.status, "blocked");
@@ -722,7 +709,7 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           id: chain.id,
           typeName: "test",
           input: { value: 42 },
-          status: "running",
+          status: "pending",
         });
 
         const fetched = yield* step(client.getChain({ id: chain.id }));
@@ -1462,7 +1449,7 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
             assert.equal(await client.getChain({ id: middleChain.id }), undefined);
             const [completedRoot] = await stateAdapter.getChains({ chainIds: [rootChain.id] });
             assert.equal(completedRoot!.status, "completed");
-            assert.equal(completedRoot!.blocking, false);
+            assert.deepEqual((await client.listBlockedJobs({ chainId: rootChain.id })).items, []);
           }
         },
       },
@@ -1523,9 +1510,8 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
               chainIds: [rootChain.id, middleChain.id],
             });
             assert.equal(completedRoot!.status, "completed");
-            assert.equal(completedRoot!.blocking, true);
             assert.equal(unblockedMiddle!.head.status, "pending");
-            assert.equal(unblockedMiddle!.blocking, false);
+            assert.deepEqual((await client.listBlockedJobs({ chainId: middleChain.id })).items, []);
           }
         },
       },
@@ -1573,7 +1559,7 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
             assert.equal(await client.getChain({ id: stepChain.id }), undefined);
             const [completedRoot] = await stateAdapter.getChains({ chainIds: [rootChain.id] });
             assert.equal(completedRoot!.status, "completed");
-            assert.equal(completedRoot!.blocking, false);
+            assert.deepEqual((await client.listBlockedJobs({ chainId: rootChain.id })).items, []);
           }
         },
       },
@@ -1625,7 +1611,7 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
             assert.equal(await client.getChain({ id: stepChain.id }), undefined);
             const [completedRoot] = await stateAdapter.getChains({ chainIds: [rootChain.id] });
             assert.equal(completedRoot!.status, "completed");
-            assert.equal(completedRoot!.blocking, false);
+            assert.deepEqual((await client.listBlockedJobs({ chainId: rootChain.id })).items, []);
           }
         },
       },
@@ -1680,10 +1666,13 @@ export const deletionConcurrentTransactionsGroup: ConformanceGroup<StateAdapterC
               const remaining = await stateAdapter.getChains({
                 chainIds: [rootChain.id, middleChain.id, leafChain.id],
               });
-              assert.deepEqual(
-                remaining.map((chain) => chain?.blocking),
-                [true, true, false],
+              const blockedJobCounts = await Promise.all(
+                remaining.map(
+                  async (chain) =>
+                    (await client.listBlockedJobs({ chainId: chain!.id })).items.length,
+                ),
               );
+              assert.deepEqual(blockedJobCounts, [1, 1, 0]);
             }),
           );
         },

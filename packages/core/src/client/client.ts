@@ -190,7 +190,7 @@ type CreateChainsResult<
  * The public API for managing chains. Created via {@link createClient}.
  *
  * Methods are split into four categories:
- * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, SQLite), all but the deletions throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
+ * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, SQLite), they throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
  * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
  * - **Registry** — `describeJobTypes`. Reads the client's job types, not the state, and takes no transaction context.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
@@ -230,10 +230,11 @@ export type Client<
 
   /**
    * Wait for every chain to complete, with one notify adapter listener for all the chains and one
-   * read of the chains still running per poll. Returns the completed chains in input order; empty
+   * read of the incomplete chains per poll. Returns the completed chains in input order; empty
    * `chains` returns `[]`.
    *
-   * @throws {@link WaitChainsTimeoutError} on timeout or abort, listing the chains still running.
+   * @throws {@link WaitChainsTimeoutError} on timeout or abort, listing the chains that have not
+   * completed.
    * @throws {@link ChainsNotFoundError} if any chain disappears or never existed.
    * @throws {@link ChainsTypeMismatchError} if any chain's `typeName` is provided and does not match.
    */
@@ -263,7 +264,7 @@ export type Client<
    * @throws {@link ChainTypeMismatchError} if a blocker's `typeName` differs from the stored chain's.
    * @throws {@link JobTypeValidationError} if the job type rejects the entry, input, or blockers.
    * @throws {@link UnknownJobTypeError} if a merged registry owns no slice for the job type.
-   * @throws TypeError if `deduplication.scope` is missing or not `"running"` / `"any"`.
+   * @throws TypeError if `deduplication.scope` is missing or not `"incomplete"` / `"any"`.
    * @throws RangeError if `priority` is not an integer from -5 to 5.
    * @throws The state adapter's own error (e.g. a unique-constraint violation) if a caller-supplied `id` is already taken.
    */
@@ -288,7 +289,7 @@ export type Client<
    * @throws {@link ChainsTypeMismatchError} (listing every offending id) if any blocker's `typeName` differs from the stored chain's.
    * @throws {@link JobsTypeValidationError} (listing every offending item) if a job type rejects an item's entry, input, or blockers.
    * @throws {@link UnknownJobTypesError} (listing every offending item) if a merged registry owns no slice for an item's type.
-   * @throws TypeError if `deduplication.scope` is missing or not `"running"` / `"any"`.
+   * @throws TypeError if `deduplication.scope` is missing or not `"incomplete"` / `"any"`.
    * @throws RangeError if `priority` is not an integer from -5 to 5.
    * @throws The state adapter's own error (e.g. a unique-constraint violation) if a caller-supplied `id` is already taken.
    */
@@ -305,7 +306,7 @@ export type Client<
    * `job.signal` aborts. Locks the chain's head job and current tail first, as `getChainTailJob` with
    * `lock: "exclusive"` does.
    *
-   * @throws {@link BlockerReferenceError} if jobs wait on the chain as a blocker.
+   * @throws {@link BlockerReferenceError} if a job references the chain as a blocker.
    */
   deleteChain: <
     TEntryName extends JobTypeEntryNames<TJobTypeDefinitions> =
@@ -317,15 +318,14 @@ export type Client<
   ) => ModeResult<TMode, ResolvedChain<TJobId, TJobTypeDefinitions, TEntryName> | undefined>;
 
   /**
-   * Delete chains by ID. Missing IDs are silently skipped. Locks each chain's head job and current tail
-   * first, as `getChainTailJobs` with `lock: "exclusive"` does. To delete a chain together with its
-   * blockers, delete the waiting chain first and its blockers in a second call in the same
-   * transaction. The `applyJobOutcome` of a running job's attempt handler throws
-   * {@link JobNotFoundError}, and its attempt is notified as lost, so with a notify adapter its
-   * `job.signal` aborts.
+   * Delete chains by ID. Missing IDs are silently skipped. Locks each chain's head job first, a
+   * blocker before the chains in the call that wait on it, then their current tails. Pass a chain
+   * together with its blockers to delete them in one call. The `applyJobOutcome` of a running job's
+   * attempt handler throws {@link JobNotFoundError}, and its attempt is notified as lost, so with a
+   * notify adapter its `job.signal` aborts.
    *
-   * @throws {@link BlockerReferenceError} (listing every offending chain in `chainIds`) if jobs wait
-   * on any of the chains as a blocker, even jobs in chains of the same call.
+   * @throws {@link BlockerReferenceError} (listing every offending chain in `chainIds`) if a job
+   * outside the deleted chains references any of them as a blocker.
    */
   deleteChains: <
     TEntryName extends JobTypeEntryNames<TJobTypeDefinitions> =
@@ -362,6 +362,8 @@ export type Client<
    * and return the chains in input order. Their pending jobs are claimed in their new order from
    * the next claim on. Locks the chains' head and tail jobs first, as `getChainTailJobs` with
    * `lock: "exclusive"` does, so a continuation created at the same time gets the new priority too.
+   * The heads lock in ID order, so a call that includes a blocker and a chain waiting on it can
+   * deadlock with the blocker's completion; retry it on a deadlock error.
    *
    * @throws {@link ChainsNotFoundError} (listing every missing id) if any chain does not exist.
    * @throws {@link ChainsTypeMismatchError} (listing every offending id) if any item's `typeName` is provided and does not match.

@@ -47,7 +47,7 @@ Often the blocker chain was created earlier and only its ID was saved. Think of 
 
 <ExampleCode example="guides" file="src/job-blockers.ts" region="by-id-create" />
 
-Only keep the ID while the chain is still running: a completed chain can be removed by [cleanup](/queuert/guides/cleanup/), and a missing blocker chain throws [`ChainNotFoundError`](/queuert/api/core/classes/chainnotfounderror/), or [`ChainsNotFoundError`](/queuert/api/core/classes/chainsnotfounderror/) listing every missing chain from `createChains` and `applyJobOutcomes`.
+Only keep the ID while the chain has not completed: a completed chain can be removed by [cleanup](/queuert/guides/cleanup/), and a missing blocker chain throws [`ChainNotFoundError`](/queuert/api/core/classes/chainnotfounderror/), or [`ChainsNotFoundError`](/queuert/api/core/classes/chainsnotfounderror/) listing every missing chain from `createChains` and `applyJobOutcomes`.
 
 ## Blocker references
 

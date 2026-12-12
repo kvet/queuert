@@ -11,10 +11,13 @@ Nested Loop Left Join
   ->  Index Scan using queuert_job_pkey on queuert_job head_job
         Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
         Filter: (chain_index = 0)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChains/lock
@@ -27,10 +30,13 @@ LockRows
         ->  Index Scan using queuert_job_pkey on queuert_job head_job
               Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
               Filter: (chain_index = 0)
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                          Index Cond: (chain_id = head_job.id)
+        ->  Index Scan using queuert_job_pkey on queuert_job
+              Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+              Filter: (chain_index > 0)
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                            Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChains/batch100
@@ -44,10 +50,13 @@ Nested Loop Left Join
         Filter: (chain_index = 0)
         ->  Bitmap Index Scan on queuert_job_pkey
               Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChains/lockBatch100
@@ -60,10 +69,13 @@ LockRows
         ->  Index Scan using queuert_job_pkey on queuert_job head_job
               Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
               Filter: (chain_index = 0)
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                          Index Cond: (chain_id = head_job.id)
+        ->  Index Scan using queuert_job_pkey on queuert_job
+              Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+              Filter: (chain_index > 0)
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                            Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChainTails/default
@@ -75,10 +87,13 @@ Nested Loop Left Join
   ->  Index Scan using queuert_job_pkey on queuert_job head_job
         Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
         Filter: (chain_index = 0)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChainTails/lock
@@ -99,10 +114,14 @@ Result
   ->  Nested Loop Left Join
         ->  CTE Scan on head_job
         ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  LockRows
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: ((chain_id = head_job.id) AND (chain_index > 0))
+              ->  LockRows
+                    InitPlan 3
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 3).col1))
+                          Filter: (chain_index > 0)
 ```
 
 ## getChainTails/batch100
@@ -116,10 +135,13 @@ Nested Loop Left Join
         Filter: (chain_index = 0)
         ->  Bitmap Index Scan on queuert_job_pkey
               Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## getChainTails/lockBatch100
@@ -144,330 +166,14 @@ Result
   ->  Nested Loop Left Join
         ->  CTE Scan on head_job
         ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  LockRows
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: ((chain_id = head_job.id) AND (chain_index > 0))
-```
-
-## getChainTails/lockBlockers
-
-1. `lockChainHeadsBlockersFirst`
-
-```
-LockRows
-  CTE locked_heads
-    ->  Unique
-          ->  Sort
-                Sort Key: d.id
-                ->  Append
-                      ->  Function Scan on unnest d
-                      ->  Nested Loop
-                            ->  Bitmap Heap Scan on queuert_job m
-                                  Recheck Cond: ((id = ANY ('{<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  Filter: (((id = ANY ('{<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  ->  BitmapOr
-                                        ->  Bitmap Index Scan on queuert_job_pkey
-                                              Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
-                                        ->  Bitmap Index Scan on queuert_chain_index_idx
-                                              Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
-                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                                  Index Cond: (job_id = m.id)
-  CTE blocker_edges
-    ->  Unique
-          ->  Sort
-                Sort Key: jb_1.blocked_by_chain_id, l.id
-                ->  Hash Semi Join
-                      Hash Cond: (jb_1.blocked_by_chain_id = locked_heads.id)
-                      ->  Nested Loop
-                            ->  Nested Loop
-                                  ->  CTE Scan on locked_heads l
-                                  ->  Append
-                                        ->  Index Scan using queuert_job_pkey on queuert_job d_2
-                                              Index Cond: (id = l.id)
-                                              Filter: (chain_index = 0)
-                                        ->  Index Scan using queuert_chain_index_idx on queuert_job d_3
-                                              Index Cond: (chain_id = l.id)
-                            ->  Memoize
-                                  Cache Key: d_2.id
-                                  Cache Mode: logical
-                                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb_1
-                                        Index Cond: (job_id = d_2.id)
-                      ->  Hash
-                            ->  CTE Scan on locked_heads
-  CTE blocker_depths
-    ->  Recursive Union
-          ->  CTE Scan on locked_heads locked_heads_2
-          ->  Hash Join
-                Hash Cond: (b_1.id = e.blocker_id)
-                InitPlan 3
-                  ->  Aggregate
-                        ->  CTE Scan on locked_heads locked_heads_1
-                ->  WorkTable Scan on blocker_depths b_1
-                      Filter: (depth < (InitPlan 3).col1)
-                ->  Hash
-                      ->  CTE Scan on blocker_edges e
-  ->  Sort
-        Sort Key: b.depth, h.id
-        ->  Nested Loop
-              ->  Subquery Scan on b
-                    ->  HashAggregate
-                          Group Key: blocker_depths.id
-                          ->  CTE Scan on blocker_depths
-              ->  Index Scan using queuert_job_pkey on queuert_job h
-                    Index Cond: (id = b.id)
-                    Filter: (chain_index = 0)
-```
-
-2. `lockChainHeadsBlockersFirst`
-
-```
-LockRows
-  CTE locked_heads
-    ->  Unique
-          ->  Sort
-                Sort Key: d.id
-                ->  Append
-                      ->  Function Scan on unnest d
-                      ->  Nested Loop
-                            ->  Bitmap Heap Scan on queuert_job m
-                                  Recheck Cond: ((id = ANY ('{<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  Filter: (((id = ANY ('{<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  ->  BitmapOr
-                                        ->  Bitmap Index Scan on queuert_job_pkey
-                                              Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
-                                        ->  Bitmap Index Scan on queuert_chain_index_idx
-                                              Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
-                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                                  Index Cond: (job_id = m.id)
-  CTE blocker_edges
-    ->  Unique
-          ->  Sort
-                Sort Key: jb_1.blocked_by_chain_id, l.id
-                ->  Hash Semi Join
-                      Hash Cond: (jb_1.blocked_by_chain_id = locked_heads.id)
-                      ->  Nested Loop
-                            ->  Nested Loop
-                                  ->  CTE Scan on locked_heads l
-                                  ->  Append
-                                        ->  Index Scan using queuert_job_pkey on queuert_job d_2
-                                              Index Cond: (id = l.id)
-                                              Filter: (chain_index = 0)
-                                        ->  Index Scan using queuert_chain_index_idx on queuert_job d_3
-                                              Index Cond: (chain_id = l.id)
-                            ->  Memoize
-                                  Cache Key: d_2.id
-                                  Cache Mode: logical
-                                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb_1
-                                        Index Cond: (job_id = d_2.id)
-                      ->  Hash
-                            ->  CTE Scan on locked_heads
-  CTE blocker_depths
-    ->  Recursive Union
-          ->  CTE Scan on locked_heads locked_heads_2
-          ->  Hash Join
-                Hash Cond: (b_1.id = e.blocker_id)
-                InitPlan 3
-                  ->  Aggregate
-                        ->  CTE Scan on locked_heads locked_heads_1
-                ->  WorkTable Scan on blocker_depths b_1
-                      Filter: (depth < (InitPlan 3).col1)
-                ->  Hash
-                      ->  CTE Scan on blocker_edges e
-  ->  Sort
-        Sort Key: b.depth, h.id
-        ->  Nested Loop
-              ->  Subquery Scan on b
-                    ->  HashAggregate
-                          Group Key: blocker_depths.id
-                          ->  CTE Scan on blocker_depths
-              ->  Index Scan using queuert_job_pkey on queuert_job h
-                    Index Cond: (id = b.id)
-                    Filter: (chain_index = 0)
-```
-
-3. `getChainTailsLocked`
-
-```
-Result
-  One-Time Filter: ((InitPlan 2).col1 > 0)
-  CTE head_job
-    ->  LockRows
-          ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
-                Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
-                Filter: (chain_index = 0)
-  InitPlan 2
-    ->  Aggregate
-          ->  CTE Scan on head_job head_job_1
-  ->  Nested Loop Left Join
-        ->  CTE Scan on head_job
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  LockRows
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: ((chain_id = head_job.id) AND (chain_index > 0))
-```
-
-## getChainTails/lockBlockersBatch100
-
-1. `lockChainHeadsBlockersFirst`
-
-```
-LockRows
-  CTE locked_heads
-    ->  Unique
-          ->  Sort
-                Sort Key: d.id
-                ->  Append
-                      ->  Function Scan on unnest d
-                      ->  Nested Loop
-                            ->  Bitmap Heap Scan on queuert_job m
-                                  Recheck Cond: ((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  Filter: (((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  ->  BitmapOr
-                                        ->  Bitmap Index Scan on queuert_job_pkey
-                                              Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-                                        ->  Bitmap Index Scan on queuert_chain_index_idx
-                                              Index Cond: ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0))
-                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                                  Index Cond: (job_id = m.id)
-  CTE blocker_edges
-    ->  Unique
-          ->  Sort
-                Sort Key: jb_1.blocked_by_chain_id, l.id
-                ->  Hash Semi Join
-                      Hash Cond: (jb_1.blocked_by_chain_id = locked_heads.id)
-                      ->  Nested Loop
-                            ->  Nested Loop
-                                  ->  CTE Scan on locked_heads l
-                                  ->  Append
-                                        ->  Index Scan using queuert_job_pkey on queuert_job d_2
-                                              Index Cond: (id = l.id)
-                                              Filter: (chain_index = 0)
-                                        ->  Index Scan using queuert_chain_index_idx on queuert_job d_3
-                                              Index Cond: (chain_id = l.id)
-                            ->  Memoize
-                                  Cache Key: d_2.id
-                                  Cache Mode: logical
-                                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb_1
-                                        Index Cond: (job_id = d_2.id)
-                      ->  Hash
-                            ->  CTE Scan on locked_heads
-  CTE blocker_depths
-    ->  Recursive Union
-          ->  CTE Scan on locked_heads locked_heads_2
-          ->  Hash Join
-                Hash Cond: (b_1.id = e.blocker_id)
-                InitPlan 3
-                  ->  Aggregate
-                        ->  CTE Scan on locked_heads locked_heads_1
-                ->  WorkTable Scan on blocker_depths b_1
-                      Filter: (depth < (InitPlan 3).col1)
-                ->  Hash
-                      ->  CTE Scan on blocker_edges e
-  ->  Sort
-        Sort Key: b.depth, h.id
-        ->  Nested Loop
-              ->  Subquery Scan on b
-                    ->  HashAggregate
-                          Group Key: blocker_depths.id
-                          ->  CTE Scan on blocker_depths
-              ->  Index Scan using queuert_job_pkey on queuert_job h
-                    Index Cond: (id = b.id)
-                    Filter: (chain_index = 0)
-```
-
-2. `lockChainHeadsBlockersFirst`
-
-```
-LockRows
-  CTE locked_heads
-    ->  Unique
-          ->  Sort
-                Sort Key: d.id
-                ->  Append
-                      ->  Function Scan on unnest d
-                      ->  Nested Loop
-                            ->  Bitmap Heap Scan on queuert_job m
-                                  Recheck Cond: ((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  Filter: (((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
-                                  ->  BitmapOr
-                                        ->  Bitmap Index Scan on queuert_job_pkey
-                                              Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-                                        ->  Bitmap Index Scan on queuert_chain_index_idx
-                                              Index Cond: ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0))
-                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                                  Index Cond: (job_id = m.id)
-  CTE blocker_edges
-    ->  Unique
-          ->  Sort
-                Sort Key: jb_1.blocked_by_chain_id, l.id
-                ->  Hash Semi Join
-                      Hash Cond: (jb_1.blocked_by_chain_id = locked_heads.id)
-                      ->  Nested Loop
-                            ->  Nested Loop
-                                  ->  CTE Scan on locked_heads l
-                                  ->  Append
-                                        ->  Index Scan using queuert_job_pkey on queuert_job d_2
-                                              Index Cond: (id = l.id)
-                                              Filter: (chain_index = 0)
-                                        ->  Index Scan using queuert_chain_index_idx on queuert_job d_3
-                                              Index Cond: (chain_id = l.id)
-                            ->  Memoize
-                                  Cache Key: d_2.id
-                                  Cache Mode: logical
-                                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb_1
-                                        Index Cond: (job_id = d_2.id)
-                      ->  Hash
-                            ->  CTE Scan on locked_heads
-  CTE blocker_depths
-    ->  Recursive Union
-          ->  CTE Scan on locked_heads locked_heads_2
-          ->  Hash Join
-                Hash Cond: (b_1.id = e.blocker_id)
-                InitPlan 3
-                  ->  Aggregate
-                        ->  CTE Scan on locked_heads locked_heads_1
-                ->  WorkTable Scan on blocker_depths b_1
-                      Filter: (depth < (InitPlan 3).col1)
-                ->  Hash
-                      ->  CTE Scan on blocker_edges e
-  ->  Sort
-        Sort Key: b.depth, h.id
-        ->  Nested Loop
-              ->  Subquery Scan on b
-                    ->  HashAggregate
-                          Group Key: blocker_depths.id
-                          ->  CTE Scan on blocker_depths
-              ->  Index Scan using queuert_job_pkey on queuert_job h
-                    Index Cond: (id = b.id)
-                    Filter: (chain_index = 0)
-```
-
-3. `getChainTailsLocked`
-
-```
-Result
-  One-Time Filter: ((InitPlan 2).col1 > 0)
-  CTE head_job
-    ->  LockRows
-          ->  Sort
-                Sort Key: queuert_job_1.id
-                ->  Bitmap Heap Scan on queuert_job queuert_job_1
-                      Recheck Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-                      Filter: (chain_index = 0)
-                      ->  Bitmap Index Scan on queuert_job_pkey
-                            Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
-  InitPlan 2
-    ->  Aggregate
-          ->  CTE Scan on head_job head_job_1
-  ->  Nested Loop Left Join
-        ->  CTE Scan on head_job
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  LockRows
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: ((chain_id = head_job.id) AND (chain_index > 0))
+              ->  LockRows
+                    InitPlan 3
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 3).col1))
+                          Filter: (chain_index > 0)
 ```
 
 ## getJobs/default
@@ -625,10 +331,10 @@ Sort
                 Sort Key: id2.ord, j.created_at DESC
                 ->  Nested Loop
                       ->  CTE Scan on input_data id2
-                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'running'::text) OR (dedup_scope = 'any'::text)))
+                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Index Scan using queuert_chain_deduplication_idx on queuert_job j
                             Index Cond: (chain_deduplication_key = id2.dedup_key)
-                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'running'::text) AND (chain_status = 'running'::text)) OR (id2.dedup_scope = 'any'::text)))
+                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
   CTE to_insert_all
     ->  Nested Loop Anti Join
           Join Filter: (ed_1.ord = id2_1.ord)
@@ -651,10 +357,13 @@ Sort
   ->  Append
         ->  Nested Loop Left Join
               ->  CTE Scan on existing_deduplicated ed
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = ed.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(ed.chain_tail_id, (SubPlan 8)))
+                    Filter: (chain_index > 0)
+                    SubPlan 8
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = ed.id)
         ->  Nested Loop
               Join Filter: ((ti.chain_id = ij.chain_id) AND (ti.chain_index = ij.chain_index))
               ->  Nested Loop
@@ -687,10 +396,10 @@ Sort
                 Sort Key: id2.ord, j.created_at DESC
                 ->  Nested Loop
                       ->  CTE Scan on input_data id2
-                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'running'::text) OR (dedup_scope = 'any'::text)))
+                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Index Scan using queuert_chain_deduplication_idx on queuert_job j
                             Index Cond: (chain_deduplication_key = id2.dedup_key)
-                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'running'::text) AND (chain_status = 'running'::text)) OR (id2.dedup_scope = 'any'::text)))
+                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
   CTE to_insert_all
     ->  Nested Loop Anti Join
           Join Filter: (ed_1.ord = id2_1.ord)
@@ -713,10 +422,13 @@ Sort
   ->  Append
         ->  Nested Loop Left Join
               ->  CTE Scan on existing_deduplicated ed
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = ed.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(ed.chain_tail_id, (SubPlan 8)))
+                    Filter: (chain_index > 0)
+                    SubPlan 8
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = ed.id)
         ->  Nested Loop
               Join Filter: ((ti.chain_id = ij.chain_id) AND (ti.chain_index = ij.chain_index))
               ->  Nested Loop
@@ -750,10 +462,10 @@ Sort
                 Sort Key: id2.ord, j.created_at DESC
                 ->  Nested Loop
                       ->  CTE Scan on input_data id2
-                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'running'::text) OR (dedup_scope = 'any'::text)))
+                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Index Scan using queuert_chain_deduplication_idx on queuert_job j
                             Index Cond: (chain_deduplication_key = id2.dedup_key)
-                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'running'::text) AND (chain_status = 'running'::text)) OR (id2.dedup_scope = 'any'::text)))
+                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
   CTE to_insert_all
     ->  Hash Anti Join
           Hash Cond: (id2_1.ord = ed_1.ord)
@@ -777,10 +489,13 @@ Sort
   ->  Append
         ->  Nested Loop Left Join
               ->  CTE Scan on existing_deduplicated ed
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = ed.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(ed.chain_tail_id, (SubPlan 8)))
+                    Filter: (chain_index > 0)
+                    SubPlan 8
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = ed.id)
         ->  Hash Join
               Hash Cond: ((tia.dedup_key = ti.dedup_key) AND (tia.type_name = ti.type_name))
               Join Filter: (tia.ord <> ti.ord)
@@ -818,10 +533,10 @@ Sort
                 Sort Key: id2.ord, j.created_at DESC
                 ->  Nested Loop
                       ->  CTE Scan on input_data id2
-                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'running'::text) OR (dedup_scope = 'any'::text)))
+                            Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Index Scan using queuert_chain_deduplication_idx on queuert_job j
                             Index Cond: (chain_deduplication_key = id2.dedup_key)
-                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'running'::text) AND (chain_status = 'running'::text)) OR (id2.dedup_scope = 'any'::text)))
+                            Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
   CTE to_insert_all
     ->  Hash Anti Join
           Hash Cond: (id2_1.ord = ed_1.ord)
@@ -845,10 +560,13 @@ Sort
   ->  Append
         ->  Nested Loop Left Join
               ->  CTE Scan on existing_deduplicated ed
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = ed.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(ed.chain_tail_id, (SubPlan 8)))
+                    Filter: (chain_index > 0)
+                    SubPlan 8
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = ed.id)
         ->  Hash Join
               Hash Cond: ((tia.dedup_key = ti.dedup_key) AND (tia.type_name = ti.type_name))
               Join Filter: (tia.ord <> ti.ord)
@@ -876,13 +594,31 @@ Nested Loop
   Join Filter: (c.continued_to_id = i.id)
   CTE input_data
     ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c_1.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.continue_from_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c_1
+                                        Index Cond: (id = input_data.continue_from_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = c_1.chain_id)
   CTE completed
     ->  Update on queuert_job j
-          InitPlan 2
+          InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 2).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
                 ->  Nested Loop
                       ->  CTE Scan on input_data d
                       ->  Index Scan using queuert_job_pkey on queuert_job j
@@ -890,39 +626,38 @@ Nested Loop
                             Filter: ((status <> 'completed'::text) AND ((d.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d.attempt_token))))
   CTE inserted
     ->  Insert on queuert_job
-          InitPlan 4
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 4).col1)
-                ->  Nested Loop
-                      Join Filter: (d_1.continue_from_id = c_1.id)
-                      ->  CTE Scan on input_data d_1
-                      ->  CTE Scan on completed c_1
-  CTE head_due
-    ->  Update on queuert_job h_1
           InitPlan 6
             ->  Result
                   One-Time Filter: false
           ->  Result
                 One-Time Filter: (NOT (InitPlan 6).col1)
                 ->  Nested Loop
+                      Join Filter: (d_1.continue_from_id = c_2.id)
+                      ->  CTE Scan on input_data d_1
+                      ->  CTE Scan on completed c_2
+  CTE head_due
+    ->  Update on queuert_job h_2
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 8).col1)
+                ->  Nested Loop
                       Join Filter: (i_1.id = d_2.new_id)
                       ->  Nested Loop
                             ->  CTE Scan on inserted i_1
                                   Filter: (chain_index > 1)
-                            ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            ->  Index Scan using queuert_job_pkey on queuert_job h_2
                                   Index Cond: (id = i_1.chain_id)
                       ->  CTE Scan on input_data d_2
-                            Filter: ((sched_at IS NOT NULL) OR (sched_after_ms IS NOT NULL))
   ->  Nested Loop Left Join
         Join Filter: (ch.id = c.chain_id)
         ->  Nested Loop Left Join
               Join Filter: (hd.id = c.chain_id)
               ->  Nested Loop
+                    Join Filter: (c.chain_id = h.id)
                     ->  CTE Scan on completed c
-                    ->  Index Scan using queuert_job_pkey on queuert_job h
-                          Index Cond: (id = c.chain_id)
+                    ->  CTE Scan on locked_heads h
               ->  CTE Scan on head_due hd
         ->  CTE Scan on completed ch
   ->  CTE Scan on inserted i
@@ -937,13 +672,31 @@ Nested Loop
   Join Filter: (c.continued_to_id = i.id)
   CTE input_data
     ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c_1.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.continue_from_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c_1
+                                        Index Cond: (id = input_data.continue_from_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = c_1.chain_id)
   CTE completed
     ->  Update on queuert_job j
-          InitPlan 2
+          InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 2).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
                 ->  Nested Loop
                       ->  CTE Scan on input_data d
                       ->  Index Scan using queuert_job_pkey on queuert_job j
@@ -951,41 +704,41 @@ Nested Loop
                             Filter: ((status <> 'completed'::text) AND ((d.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d.attempt_token))))
   CTE inserted
     ->  Insert on queuert_job
-          InitPlan 4
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 4).col1)
-                ->  Hash Join
-                      Hash Cond: (d_1.continue_from_id = c_1.id)
-                      ->  CTE Scan on input_data d_1
-                      ->  Hash
-                            ->  CTE Scan on completed c_1
-  CTE head_due
-    ->  Update on queuert_job h_1
           InitPlan 6
             ->  Result
                   One-Time Filter: false
           ->  Result
                 One-Time Filter: (NOT (InitPlan 6).col1)
+                ->  Hash Join
+                      Hash Cond: (d_1.continue_from_id = c_2.id)
+                      ->  CTE Scan on input_data d_1
+                      ->  Hash
+                            ->  CTE Scan on completed c_2
+  CTE head_due
+    ->  Update on queuert_job h_2
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 8).col1)
                 ->  Nested Loop
                       ->  Hash Join
                             Hash Cond: (d_2.new_id = i_1.id)
                             ->  CTE Scan on input_data d_2
-                                  Filter: ((sched_at IS NOT NULL) OR (sched_after_ms IS NOT NULL))
                             ->  Hash
                                   ->  CTE Scan on inserted i_1
                                         Filter: (chain_index > 1)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_2
                             Index Cond: (id = i_1.chain_id)
   ->  Nested Loop Left Join
         Join Filter: (ch.id = c.chain_id)
         ->  Nested Loop Left Join
               Join Filter: (hd.id = c.chain_id)
-              ->  Nested Loop
-                    ->  CTE Scan on completed c
-                    ->  Index Scan using queuert_job_pkey on queuert_job h
-                          Index Cond: (id = c.chain_id)
+              ->  Hash Join
+                    Hash Cond: (h.id = c.chain_id)
+                    ->  CTE Scan on locked_heads h
+                    ->  Hash
+                          ->  CTE Scan on completed c
               ->  CTE Scan on head_due hd
         ->  CTE Scan on completed ch
   ->  CTE Scan on inserted i
@@ -996,8 +749,7 @@ Nested Loop
 1. `addJobsBlockers`
 
 ```
-Nested Loop Left Join
-  Join Filter: (h.id = d.blocked_by_chain_id)
+Result
   CTE input_data
     ->  Function Scan on t
   CTE locked_blocker_heads
@@ -1006,74 +758,130 @@ Nested Loop Left Join
                 ->  Subquery Scan on "ANY_subquery"
                       ->  Unique
                             ->  Sort
-                                  Sort Key: input_data_1.blocked_by_chain_id
-                                  ->  CTE Scan on input_data input_data_1
-                ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                                  Sort Key: input_data.blocked_by_chain_id
+                                  ->  CTE Scan on input_data
+                ->  Index Scan using queuert_job_pkey on queuert_job h
                       Index Cond: (id = "ANY_subquery".blocked_by_chain_id)
                       Filter: (chain_index = 0)
+  CTE locked_dependent_heads
+    ->  LockRows
+          InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_blocker_heads
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Result
+                      One-Time Filter: ((InitPlan 3).col1 >= 0)
+                      ->  Nested Loop
+                            ->  HashAggregate
+                                  Group Key: c.chain_id
+                                  ->  Nested Loop
+                                        ->  HashAggregate
+                                              Group Key: input_data_1.job_id
+                                              ->  CTE Scan on input_data input_data_1
+                                        ->  Index Scan using queuert_job_pkey on queuert_job c
+                                              Index Cond: (id = input_data_1.job_id)
+                            ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                                  Index Cond: (id = c.chain_id)
   CTE inserted_blockers
     ->  Insert on queuert_job_blocker
-          InitPlan 3
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (NOT (InitPlan 5).col1)
                 ->  Nested Loop
-                      Join Filter: (d_1.blocked_by_chain_id = h_2.id)
-                      ->  CTE Scan on input_data d_1
+                      Join Filter: (d.blocked_by_chain_id = h_2.id)
+                      ->  CTE Scan on input_data d
                       ->  CTE Scan on locked_blocker_heads h_2
   CTE incomplete_blocker_counts
     ->  HashAggregate
-          Group Key: d_2.job_id
+          Group Key: d_1.job_id
           ->  Nested Loop
-                Join Filter: (d_2.blocked_by_chain_id = h_3.id)
-                ->  CTE Scan on input_data d_2
+                Join Filter: (d_1.blocked_by_chain_id = h_3.id)
+                ->  CTE Scan on input_data d_1
                 ->  CTE Scan on locked_blocker_heads h_3
-                      Filter: (chain_status = 'running'::text)
+                      Filter: (chain_status <> 'completed'::text)
+  CTE blocked_heads
+    ->  Unique
+          ->  Sort
+                Sort Key: j.chain_id
+                ->  Nested Loop
+                      ->  CTE Scan on incomplete_blocker_counts c_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = c_1.job_id)
+                            Filter: (status = ANY ('{pending,blocked}'::text[]))
   CTE updated_jobs
     ->  Update on queuert_job j_1
-          InitPlan 8
+          InitPlan 13
+            ->  Aggregate
+                  ->  CTE Scan on locked_dependent_heads
+          InitPlan 14
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 8).col1)
-                ->  Nested Loop Left Join
-                      Join Filter: (c.job_id = t_1.id)
+                One-Time Filter: (((InitPlan 13).col1 >= 0) AND (NOT (InitPlan 14).col1))
+                ->  Nested Loop
+                      ->  Subquery Scan on t_1
+                            ->  HashAggregate
+                                  Group Key: locked_blocker_heads_3.id
+                                  ->  Append
+                                        ->  CTE Scan on locked_blocker_heads locked_blocker_heads_3
+                                        ->  CTE Scan on incomplete_blocker_counts
+                                        ->  CTE Scan on blocked_heads blocked_heads_2
+                      ->  Index Scan using queuert_job_pkey on queuert_job j_1
+                            Index Cond: (id = t_1.id)
+                            Filter: ((status = ANY ('{pending,blocked}'::text[])) OR (ANY (id = (hashed SubPlan 11).col1)) OR (ANY (id = (hashed SubPlan 12).col1)))
+                            SubPlan 11
+                              ->  CTE Scan on locked_blocker_heads locked_blocker_heads_2
+                            SubPlan 12
+                              ->  CTE Scan on blocked_heads blocked_heads_1
+                SubPlan 9
+                  ->  CTE Scan on blocked_heads
+                SubPlan 10
+                  ->  CTE Scan on locked_blocker_heads locked_blocker_heads_1
+  CTE final_jobs
+    ->  Append
+          ->  Hash Semi Join
+                Hash Cond: (updated_jobs_1.id = input_data_2.job_id)
+                ->  CTE Scan on updated_jobs updated_jobs_1
+                ->  Hash
+                      ->  CTE Scan on input_data input_data_2
+          ->  Nested Loop
+                ->  HashAggregate
+                      Group Key: input_data_3.job_id
+                      ->  CTE Scan on input_data input_data_3
+                ->  Index Scan using queuert_job_pkey on queuert_job j_2
+                      Index Cond: (id = input_data_3.job_id)
+                      Filter: (NOT (ANY (id = (hashed SubPlan 16).col1)))
+                      SubPlan 16
+                        ->  CTE Scan on updated_jobs
+  InitPlan 18
+    ->  Aggregate
+          ->  CTE Scan on final_jobs fj
+  InitPlan 20
+    ->  Aggregate
+          ->  Append
+                ->  Subquery Scan on "*SELECT* 1_1"
+                      ->  Hash Semi Join
+                            Hash Cond: (updated_jobs_3.id = final_jobs.chain_id)
+                            ->  CTE Scan on updated_jobs updated_jobs_3
+                            ->  Hash
+                                  ->  CTE Scan on final_jobs
+                ->  Subquery Scan on "*SELECT* 2"
                       ->  Nested Loop
-                            ->  Subquery Scan on t_1
-                                  ->  Unique
-                                        ->  Sort
-                                              Sort Key: locked_blocker_heads_2.id
-                                              ->  Append
-                                                    ->  CTE Scan on locked_blocker_heads locked_blocker_heads_2
-                                                    ->  CTE Scan on incomplete_blocker_counts
-                            ->  Index Scan using queuert_job_pkey on queuert_job j_1
-                                  Index Cond: (id = t_1.id)
-                                  Filter: ((status = ANY ('{pending,blocked}'::text[])) OR (ANY (id = (hashed SubPlan 7).col1)))
-                                  SubPlan 7
-                                    ->  CTE Scan on locked_blocker_heads locked_blocker_heads_1
-                      ->  CTE Scan on incomplete_blocker_counts c
-                SubPlan 6
-                  ->  CTE Scan on locked_blocker_heads
-  ->  Nested Loop
-        ->  Nested Loop
-              Join Filter: (d.job_id = updated_jobs.id)
-              ->  CTE Scan on input_data d
-              ->  Append
-                    ->  CTE Scan on updated_jobs
-                    ->  Subquery Scan on "*SELECT* 2"
-                          ->  Nested Loop Anti Join
-                                Join Filter: (uj.id = j.id)
-                                ->  Nested Loop
-                                      ->  HashAggregate
-                                            Group Key: input_data.job_id
-                                            ->  CTE Scan on input_data
-                                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                                            Index Cond: (id = input_data.job_id)
-                                ->  CTE Scan on updated_jobs uj
-        ->  Index Scan using queuert_job_pkey on queuert_job jh
-              Index Cond: (id = updated_jobs.chain_id)
-  ->  CTE Scan on locked_blocker_heads h
+                            ->  Unique
+                                  ->  Sort
+                                        Sort Key: final_jobs_1.chain_id
+                                        ->  CTE Scan on final_jobs final_jobs_1
+                            ->  Index Scan using queuert_job_pkey on queuert_job h_4
+                                  Index Cond: (id = final_jobs_1.chain_id)
+                                  Filter: (NOT (ANY (id = (hashed SubPlan 19).col1)))
+                                  SubPlan 19
+                                    ->  CTE Scan on updated_jobs updated_jobs_2
+  InitPlan 21
+    ->  Aggregate
+          ->  CTE Scan on locked_blocker_heads h_5
 ```
 
 ## addJobsBlockers/batch100
@@ -1081,8 +889,7 @@ Nested Loop Left Join
 1. `addJobsBlockers`
 
 ```
-Hash Left Join
-  Hash Cond: (d.blocked_by_chain_id = h.id)
+Result
   CTE input_data
     ->  Function Scan on t
   CTE locked_blocker_heads
@@ -1091,79 +898,131 @@ Hash Left Join
                 ->  Subquery Scan on "ANY_subquery"
                       ->  Unique
                             ->  Sort
-                                  Sort Key: input_data_1.blocked_by_chain_id
-                                  ->  CTE Scan on input_data input_data_1
-                ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                                  Sort Key: input_data.blocked_by_chain_id
+                                  ->  CTE Scan on input_data
+                ->  Index Scan using queuert_job_pkey on queuert_job h
                       Index Cond: (id = "ANY_subquery".blocked_by_chain_id)
                       Filter: (chain_index = 0)
+  CTE locked_dependent_heads
+    ->  LockRows
+          InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_blocker_heads
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Result
+                      One-Time Filter: ((InitPlan 3).col1 >= 0)
+                      ->  Nested Loop
+                            ->  HashAggregate
+                                  Group Key: c.chain_id
+                                  ->  Nested Loop
+                                        ->  HashAggregate
+                                              Group Key: input_data_1.job_id
+                                              ->  CTE Scan on input_data input_data_1
+                                        ->  Index Scan using queuert_job_pkey on queuert_job c
+                                              Index Cond: (id = input_data_1.job_id)
+                            ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                                  Index Cond: (id = c.chain_id)
   CTE inserted_blockers
     ->  Insert on queuert_job_blocker
-          InitPlan 3
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (NOT (InitPlan 5).col1)
                 ->  Hash Join
-                      Hash Cond: (d_1.blocked_by_chain_id = h_2.id)
-                      ->  CTE Scan on input_data d_1
+                      Hash Cond: (d.blocked_by_chain_id = h_2.id)
+                      ->  CTE Scan on input_data d
                       ->  Hash
                             ->  CTE Scan on locked_blocker_heads h_2
   CTE incomplete_blocker_counts
     ->  HashAggregate
-          Group Key: d_2.job_id
+          Group Key: d_1.job_id
           ->  Hash Join
-                Hash Cond: (d_2.blocked_by_chain_id = h_3.id)
-                ->  CTE Scan on input_data d_2
+                Hash Cond: (d_1.blocked_by_chain_id = h_3.id)
+                ->  CTE Scan on input_data d_1
                 ->  Hash
                       ->  CTE Scan on locked_blocker_heads h_3
-                            Filter: (chain_status = 'running'::text)
+                            Filter: (chain_status <> 'completed'::text)
+  CTE blocked_heads
+    ->  Unique
+          ->  Sort
+                Sort Key: j.chain_id
+                ->  Nested Loop
+                      ->  CTE Scan on incomplete_blocker_counts c_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = c_1.job_id)
+                            Filter: (status = ANY ('{pending,blocked}'::text[]))
   CTE updated_jobs
     ->  Update on queuert_job j_1
-          InitPlan 8
+          InitPlan 13
+            ->  Aggregate
+                  ->  CTE Scan on locked_dependent_heads
+          InitPlan 14
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 8).col1)
-                ->  Hash Left Join
-                      Hash Cond: (t_1.id = c.job_id)
+                One-Time Filter: (((InitPlan 13).col1 >= 0) AND (NOT (InitPlan 14).col1))
+                ->  Nested Loop
+                      ->  Subquery Scan on t_1
+                            ->  HashAggregate
+                                  Group Key: locked_blocker_heads_3.id
+                                  ->  Append
+                                        ->  CTE Scan on locked_blocker_heads locked_blocker_heads_3
+                                        ->  CTE Scan on incomplete_blocker_counts
+                                        ->  CTE Scan on blocked_heads blocked_heads_2
+                      ->  Index Scan using queuert_job_pkey on queuert_job j_1
+                            Index Cond: (id = t_1.id)
+                            Filter: ((status = ANY ('{pending,blocked}'::text[])) OR (ANY (id = (hashed SubPlan 11).col1)) OR (ANY (id = (hashed SubPlan 12).col1)))
+                            SubPlan 11
+                              ->  CTE Scan on locked_blocker_heads locked_blocker_heads_2
+                            SubPlan 12
+                              ->  CTE Scan on blocked_heads blocked_heads_1
+                SubPlan 9
+                  ->  CTE Scan on blocked_heads
+                SubPlan 10
+                  ->  CTE Scan on locked_blocker_heads locked_blocker_heads_1
+  CTE final_jobs
+    ->  Append
+          ->  Hash Semi Join
+                Hash Cond: (updated_jobs_1.id = input_data_2.job_id)
+                ->  CTE Scan on updated_jobs updated_jobs_1
+                ->  Hash
+                      ->  CTE Scan on input_data input_data_2
+          ->  Nested Loop
+                ->  HashAggregate
+                      Group Key: input_data_3.job_id
+                      ->  CTE Scan on input_data input_data_3
+                ->  Index Scan using queuert_job_pkey on queuert_job j_2
+                      Index Cond: (id = input_data_3.job_id)
+                      Filter: (NOT (ANY (id = (hashed SubPlan 16).col1)))
+                      SubPlan 16
+                        ->  CTE Scan on updated_jobs
+  InitPlan 18
+    ->  Aggregate
+          ->  CTE Scan on final_jobs fj
+  InitPlan 20
+    ->  Aggregate
+          ->  Append
+                ->  Subquery Scan on "*SELECT* 1_1"
+                      ->  Hash Semi Join
+                            Hash Cond: (updated_jobs_3.id = final_jobs.chain_id)
+                            ->  CTE Scan on updated_jobs updated_jobs_3
+                            ->  Hash
+                                  ->  CTE Scan on final_jobs
+                ->  Subquery Scan on "*SELECT* 2"
                       ->  Nested Loop
-                            ->  Subquery Scan on t_1
-                                  ->  HashAggregate
-                                        Group Key: locked_blocker_heads_2.id
-                                        ->  Append
-                                              ->  CTE Scan on locked_blocker_heads locked_blocker_heads_2
-                                              ->  CTE Scan on incomplete_blocker_counts
-                            ->  Index Scan using queuert_job_pkey on queuert_job j_1
-                                  Index Cond: (id = t_1.id)
-                                  Filter: ((status = ANY ('{pending,blocked}'::text[])) OR (ANY (id = (hashed SubPlan 7).col1)))
-                                  SubPlan 7
-                                    ->  CTE Scan on locked_blocker_heads locked_blocker_heads_1
-                      ->  Hash
-                            ->  CTE Scan on incomplete_blocker_counts c
-                SubPlan 6
-                  ->  CTE Scan on locked_blocker_heads
-  ->  Nested Loop
-        ->  Hash Join
-              Hash Cond: (updated_jobs.id = d.job_id)
-              ->  Append
-                    ->  CTE Scan on updated_jobs
-                    ->  Subquery Scan on "*SELECT* 2"
-                          ->  Hash Anti Join
-                                Hash Cond: (j.id = uj.id)
-                                ->  Nested Loop
-                                      ->  HashAggregate
-                                            Group Key: input_data.job_id
-                                            ->  CTE Scan on input_data
-                                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                                            Index Cond: (id = input_data.job_id)
-                                ->  Hash
-                                      ->  CTE Scan on updated_jobs uj
-              ->  Hash
-                    ->  CTE Scan on input_data d
-        ->  Index Scan using queuert_job_pkey on queuert_job jh
-              Index Cond: (id = updated_jobs.chain_id)
-  ->  Hash
-        ->  CTE Scan on locked_blocker_heads h
+                            ->  HashAggregate
+                                  Group Key: final_jobs_1.chain_id
+                                  ->  CTE Scan on final_jobs final_jobs_1
+                            ->  Index Scan using queuert_job_pkey on queuert_job h_4
+                                  Index Cond: (id = final_jobs_1.chain_id)
+                                  Filter: (NOT (ANY (id = (hashed SubPlan 19).col1)))
+                                  SubPlan 19
+                                    ->  CTE Scan on updated_jobs updated_jobs_2
+  InitPlan 21
+    ->  Aggregate
+          ->  CTE Scan on locked_blocker_heads h_5
 ```
 
 ## getJobsBlockers/default
@@ -1180,10 +1039,13 @@ Incremental Sort
                     Index Cond: (job_id = ANY ('{<uuid>}'::uuid[]))
               ->  Index Scan using queuert_job_pkey on queuert_job head_job
                     Index Cond: (id = b.blocked_by_chain_id)
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                          Index Cond: (chain_id = head_job.id)
+        ->  Index Scan using queuert_job_pkey on queuert_job
+              Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+              Filter: (chain_index > 0)
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                            Index Cond: (chain_id = head_job.id)
 ```
 
 ## getJobsBlockers/manyBlockers
@@ -1200,10 +1062,13 @@ Incremental Sort
                     Index Cond: (job_id = ANY ('{<uuid>}'::uuid[]))
               ->  Index Scan using queuert_job_pkey on queuert_job head_job
                     Index Cond: (id = b.blocked_by_chain_id)
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                          Index Cond: (chain_id = head_job.id)
+        ->  Index Scan using queuert_job_pkey on queuert_job
+              Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+              Filter: (chain_index > 0)
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                            Index Cond: (chain_id = head_job.id)
 ```
 
 ## getJobsBlockers/batch100
@@ -1223,10 +1088,13 @@ Incremental Sort
                     Cache Mode: logical
                     ->  Index Scan using queuert_job_pkey on queuert_job head_job
                           Index Cond: (id = b.blocked_by_chain_id)
-        ->  Subquery Scan on tail_job
-              ->  Limit
-                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                          Index Cond: (chain_id = head_job.id)
+        ->  Index Scan using queuert_job_pkey on queuert_job
+              Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+              Filter: (chain_index > 0)
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                            Index Cond: (chain_id = head_job.id)
 ```
 
 ## unblockJobs/default
@@ -1241,48 +1109,95 @@ Result
           ->  Sort
                 Sort Key: jb.job_id
                 ->  Bitmap Heap Scan on queuert_job_blocker jb
-                      Recheck Cond: (blocked_by_chain_id = '<uuid>'::uuid)
+                      Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
                       ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
-                            Index Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-  CTE locked_dependents
+                            Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+  CTE locked_dependent_heads
     ->  LockRows
-          ->  Nested Loop
-                ->  CTE Scan on dependent_blocker_counts c
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = c.job_id)
-                      Filter: (status = 'blocked'::text)
+          ->  Sort
+                Sort Key: h.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: d.chain_id
+                            ->  Nested Loop
+                                  ->  CTE Scan on dependent_blocker_counts c
+                                  ->  Subquery Scan on d
+                                        ->  Index Scan using queuert_job_pkey on queuert_job d_1
+                                              Index Cond: (id = c.job_id)
+                                              Filter: (status = 'blocked'::text)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = d.chain_id)
+  CTE locked_dependents
+    ->  Nested Loop
+          ->  CTE Scan on dependent_blocker_counts
+          ->  Subquery Scan on l
+                ->  LockRows
+                      InitPlan 3
+                        ->  Aggregate
+                              ->  CTE Scan on locked_dependent_heads
+                      ->  Result
+                            One-Time Filter: ((InitPlan 3).col1 >= 0)
+                            ->  Index Scan using queuert_job_pkey on queuert_job j
+                                  Index Cond: (id = dependent_blocker_counts.job_id)
+                                  Filter: (status = 'blocked'::text)
   CTE updated
     ->  Update on queuert_job j_1
-          InitPlan 3
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (NOT (InitPlan 5).col1)
                 ->  Nested Loop
-                      ->  CTE Scan on locked_dependents l
+                      ->  CTE Scan on locked_dependents l_1
                       ->  Index Scan using queuert_job_pkey on queuert_job j_1
-                            Index Cond: (id = l.id)
-                            Filter: (status = 'blocked'::text)
-  InitPlan 8
+                            Index Cond: (id = l_1.id)
+  CTE unblocked_heads
+    ->  Update on queuert_job h_1
+          InitPlan 7
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 7).col1)
+                ->  Nested Loop
+                      ->  CTE Scan on updated u
+                            Filter: ((chain_index > 0) AND (status = 'pending'::text))
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = u.chain_id)
+  InitPlan 15
     ->  Aggregate
           ->  Sort
                 Sort Key: jb_1.job_id, jb_1.index
-                ->  Bitmap Heap Scan on queuert_job_blocker jb_1
-                      Recheck Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-                      ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
-                            Index Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-          SubPlan 5
-            ->  CTE Scan on updated u
+                ->  Nested Loop
+                      ->  Bitmap Heap Scan on queuert_job_blocker jb_1
+                            Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                                  Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      ->  Index Scan using queuert_job_pkey on queuert_job d_4
+                            Index Cond: (id = jb_1.job_id)
+                            Filter: ((status <> 'blocked'::text) OR (ANY (chain_id = (hashed SubPlan 14).col1)))
+                            SubPlan 14
+                              ->  CTE Scan on locked_dependent_heads locked_dependent_heads_1
+          SubPlan 9
+            ->  CTE Scan on updated u_1
                   Filter: (id = jb_1.job_id)
-          SubPlan 6
+          SubPlan 10
             ->  Index Scan using queuert_job_pkey on queuert_job j_2
                   Index Cond: (id = jb_1.job_id)
-          SubPlan 7
+          SubPlan 11
+            ->  CTE Scan on updated u_2
+                  Filter: ((id = jb_1.job_id) AND (chain_index = 0))
+          SubPlan 12
             ->  Nested Loop
-                  ->  Index Scan using queuert_job_pkey on queuert_job d
+                  Join Filter: (uh.id = d_2.chain_id)
+                  ->  CTE Scan on unblocked_heads uh
+                  ->  Index Scan using queuert_job_pkey on queuert_job d_2
                         Index Cond: (id = jb_1.job_id)
-                  ->  Index Scan using queuert_job_pkey on queuert_job h
-                        Index Cond: (id = d.chain_id)
+          SubPlan 13
+            ->  Nested Loop
+                  ->  Index Scan using queuert_job_pkey on queuert_job d_3
+                        Index Cond: (id = jb_1.job_id)
+                  ->  Index Scan using queuert_job_pkey on queuert_job h_2
+                        Index Cond: (id = d_3.chain_id)
 ```
 
 ## unblockJobs/batch100
@@ -1297,48 +1212,95 @@ Result
           ->  Sort
                 Sort Key: jb.job_id
                 ->  Bitmap Heap Scan on queuert_job_blocker jb
-                      Recheck Cond: (blocked_by_chain_id = '<uuid>'::uuid)
+                      Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
                       ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
-                            Index Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-  CTE locked_dependents
+                            Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+  CTE locked_dependent_heads
     ->  LockRows
-          ->  Nested Loop
-                ->  CTE Scan on dependent_blocker_counts c
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = c.job_id)
-                      Filter: (status = 'blocked'::text)
+          ->  Sort
+                Sort Key: h.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: d.chain_id
+                            ->  Nested Loop
+                                  ->  CTE Scan on dependent_blocker_counts c
+                                  ->  Subquery Scan on d
+                                        ->  Index Scan using queuert_job_pkey on queuert_job d_1
+                                              Index Cond: (id = c.job_id)
+                                              Filter: (status = 'blocked'::text)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = d.chain_id)
+  CTE locked_dependents
+    ->  Nested Loop
+          ->  CTE Scan on dependent_blocker_counts
+          ->  Subquery Scan on l
+                ->  LockRows
+                      InitPlan 3
+                        ->  Aggregate
+                              ->  CTE Scan on locked_dependent_heads
+                      ->  Result
+                            One-Time Filter: ((InitPlan 3).col1 >= 0)
+                            ->  Index Scan using queuert_job_pkey on queuert_job j
+                                  Index Cond: (id = dependent_blocker_counts.job_id)
+                                  Filter: (status = 'blocked'::text)
   CTE updated
     ->  Update on queuert_job j_1
-          InitPlan 3
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (NOT (InitPlan 5).col1)
                 ->  Nested Loop
-                      ->  CTE Scan on locked_dependents l
+                      ->  CTE Scan on locked_dependents l_1
                       ->  Index Scan using queuert_job_pkey on queuert_job j_1
-                            Index Cond: (id = l.id)
-                            Filter: (status = 'blocked'::text)
-  InitPlan 8
+                            Index Cond: (id = l_1.id)
+  CTE unblocked_heads
+    ->  Update on queuert_job h_1
+          InitPlan 7
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 7).col1)
+                ->  Nested Loop
+                      ->  CTE Scan on updated u
+                            Filter: ((chain_index > 0) AND (status = 'pending'::text))
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = u.chain_id)
+  InitPlan 15
     ->  Aggregate
           ->  Sort
                 Sort Key: jb_1.job_id, jb_1.index
-                ->  Bitmap Heap Scan on queuert_job_blocker jb_1
-                      Recheck Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-                      ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
-                            Index Cond: (blocked_by_chain_id = '<uuid>'::uuid)
-          SubPlan 5
-            ->  CTE Scan on updated u
+                ->  Nested Loop
+                      ->  Bitmap Heap Scan on queuert_job_blocker jb_1
+                            Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                                  Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      ->  Index Scan using queuert_job_pkey on queuert_job d_4
+                            Index Cond: (id = jb_1.job_id)
+                            Filter: ((status <> 'blocked'::text) OR (ANY (chain_id = (hashed SubPlan 14).col1)))
+                            SubPlan 14
+                              ->  CTE Scan on locked_dependent_heads locked_dependent_heads_1
+          SubPlan 9
+            ->  CTE Scan on updated u_1
                   Filter: (id = jb_1.job_id)
-          SubPlan 6
+          SubPlan 10
             ->  Index Scan using queuert_job_pkey on queuert_job j_2
                   Index Cond: (id = jb_1.job_id)
-          SubPlan 7
+          SubPlan 11
+            ->  CTE Scan on updated u_2
+                  Filter: ((id = jb_1.job_id) AND (chain_index = 0))
+          SubPlan 12
             ->  Nested Loop
-                  ->  Index Scan using queuert_job_pkey on queuert_job d
+                  Join Filter: (uh.id = d_2.chain_id)
+                  ->  CTE Scan on unblocked_heads uh
+                  ->  Index Scan using queuert_job_pkey on queuert_job d_2
                         Index Cond: (id = jb_1.job_id)
-                  ->  Index Scan using queuert_job_pkey on queuert_job h
-                        Index Cond: (id = d.chain_id)
+          SubPlan 13
+            ->  Nested Loop
+                  ->  Index Scan using queuert_job_pkey on queuert_job d_3
+                        Index Cond: (id = jb_1.job_id)
+                  ->  Index Scan using queuert_job_pkey on queuert_job h_2
+                        Index Cond: (id = d_3.chain_id)
 ```
 
 ## startWorker/default
@@ -2712,31 +2674,51 @@ Nested Loop
 ```
 Nested Loop Left Join
   Join Filter: (dh.id = d.chain_id)
+  CTE input_data
+    ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.job_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c
+                                        Index Cond: (id = input_data.job_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = c.chain_id)
   CTE done
     ->  Update on queuert_job j
-          InitPlan 1
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 1).col1)
-                ->  Nested Loop
-                      ->  Function Scan on t
-                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                            Index Cond: (id = t.job_id)
-                            Filter: ((status <> 'completed'::text) AND ((t.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = t.attempt_token))))
-  CTE head_done
-    ->  Update on queuert_job h
           InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
+                ->  Nested Loop
+                      ->  CTE Scan on input_data d_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = d_1.job_id)
+                            Filter: ((status <> 'completed'::text) AND ((d_1.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d_1.attempt_token))))
+  CTE head_done
+    ->  Update on queuert_job h_1
+          InitPlan 6
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 6).col1)
                 ->  Nested Loop
                       ->  HashAggregate
                             Group Key: done.chain_id
                             ->  CTE Scan on done
                                   Filter: (chain_id <> id)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
                             Index Cond: (id = done.chain_id)
   ->  Nested Loop Left Join
         Join Filter: (hd.id = d.chain_id)
@@ -2752,31 +2734,51 @@ Nested Loop Left Join
 ```
 Nested Loop Left Join
   Join Filter: (dh.id = d.chain_id)
+  CTE input_data
+    ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.job_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c
+                                        Index Cond: (id = input_data.job_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = c.chain_id)
   CTE done
     ->  Update on queuert_job j
-          InitPlan 1
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 1).col1)
-                ->  Nested Loop
-                      ->  Function Scan on t
-                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                            Index Cond: (id = t.job_id)
-                            Filter: ((status <> 'completed'::text) AND ((t.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = t.attempt_token))))
-  CTE head_done
-    ->  Update on queuert_job h
           InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
+                ->  Nested Loop
+                      ->  CTE Scan on input_data d_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = d_1.job_id)
+                            Filter: ((status <> 'completed'::text) AND ((d_1.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d_1.attempt_token))))
+  CTE head_done
+    ->  Update on queuert_job h_1
+          InitPlan 6
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 6).col1)
                 ->  Nested Loop
                       ->  HashAggregate
                             Group Key: done.chain_id
                             ->  CTE Scan on done
                                   Filter: (chain_id <> id)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
                             Index Cond: (id = done.chain_id)
   ->  Nested Loop Left Join
         Join Filter: (hd.id = d.chain_id)
@@ -2894,34 +2896,54 @@ Result
 ```
 Nested Loop Left Join
   Join Filter: (hd.id = u.chain_id)
+  CTE input_data
+    ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.job_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c
+                                        Index Cond: (id = input_data.job_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = c.chain_id)
   CTE updated
     ->  Update on queuert_job j
-          InitPlan 1
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 1).col1)
-                ->  Nested Loop
-                      ->  Function Scan on t
-                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                            Index Cond: (id = t.job_id)
-                            Filter: ((status <> 'completed'::text) AND ((t.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = t.attempt_token))))
-  CTE head_due
-    ->  Update on queuert_job h_1
           InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
+                ->  Nested Loop
+                      ->  CTE Scan on input_data d
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = d.job_id)
+                            Filter: ((status <> 'completed'::text) AND ((d.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d.attempt_token))))
+  CTE head_due
+    ->  Update on queuert_job h_2
+          InitPlan 6
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 6).col1)
                 ->  Nested Loop
                       ->  CTE Scan on updated u_1
                             Filter: ((id <> chain_id) AND (consecutive_failures = 0))
-                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_2
                             Index Cond: (id = u_1.chain_id)
   ->  Nested Loop
+        Join Filter: (u.chain_id = h.id)
         ->  CTE Scan on updated u
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = u.chain_id)
+        ->  CTE Scan on locked_heads h
   ->  CTE Scan on head_due hd
 ```
 
@@ -2932,34 +2954,55 @@ Nested Loop Left Join
 ```
 Nested Loop Left Join
   Join Filter: (hd.id = u.chain_id)
+  CTE input_data
+    ->  Function Scan on t
+  CTE locked_heads
+    ->  LockRows
+          ->  Sort
+                Sort Key: h_1.id
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: c.chain_id
+                            ->  Nested Loop
+                                  ->  HashAggregate
+                                        Group Key: input_data.job_id
+                                        ->  CTE Scan on input_data
+                                  ->  Index Scan using queuert_job_pkey on queuert_job c
+                                        Index Cond: (id = input_data.job_id)
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                            Index Cond: (id = c.chain_id)
   CTE updated
     ->  Update on queuert_job j
-          InitPlan 1
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 1).col1)
-                ->  Nested Loop
-                      ->  Function Scan on t
-                      ->  Index Scan using queuert_job_pkey on queuert_job j
-                            Index Cond: (id = t.job_id)
-                            Filter: ((status <> 'completed'::text) AND ((t.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = t.attempt_token))))
-  CTE head_due
-    ->  Update on queuert_job h_1
           InitPlan 3
+            ->  Aggregate
+                  ->  CTE Scan on locked_heads
+          InitPlan 4
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 3).col1)
+                One-Time Filter: (((InitPlan 3).col1 >= 0) AND (NOT (InitPlan 4).col1))
+                ->  Nested Loop
+                      ->  CTE Scan on input_data d
+                      ->  Index Scan using queuert_job_pkey on queuert_job j
+                            Index Cond: (id = d.job_id)
+                            Filter: ((status <> 'completed'::text) AND ((d.attempt_token IS NULL) OR ((status = 'running'::text) AND (attempt_token = d.attempt_token))))
+  CTE head_due
+    ->  Update on queuert_job h_2
+          InitPlan 6
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: (NOT (InitPlan 6).col1)
                 ->  Nested Loop
                       ->  CTE Scan on updated u_1
                             Filter: ((id <> chain_id) AND (consecutive_failures = 0))
-                      ->  Index Scan using queuert_job_pkey on queuert_job h_1
+                      ->  Index Scan using queuert_job_pkey on queuert_job h_2
                             Index Cond: (id = u_1.chain_id)
-  ->  Nested Loop
-        ->  CTE Scan on updated u
-        ->  Index Scan using queuert_job_pkey on queuert_job h
-              Index Cond: (id = u.chain_id)
+  ->  Hash Join
+        Hash Cond: (h.id = u.chain_id)
+        ->  CTE Scan on locked_heads h
+        ->  Hash
+              ->  CTE Scan on updated u
   ->  CTE Scan on head_due hd
 ```
 
@@ -3031,7 +3074,70 @@ Nested Loop Left Join
 
 ## deleteChains/default
 
-1. `deleteChains`
+1. `deleteChainsLock`
+
+```
+Result
+  One-Time Filter: ((InitPlan 5).col1 > 0)
+  CTE blocker_edges
+    ->  Unique
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id, m.chain_id
+                ->  Result
+                      One-Time Filter: (NOT (InitPlan 1).col1)
+                      ->  Nested Loop
+                            ->  Bitmap Heap Scan on queuert_job m
+                                  Recheck Cond: ((id = ANY ('{<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                  Filter: (((id = ANY ('{<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                  ->  BitmapOr
+                                        ->  Bitmap Index Scan on queuert_job_pkey
+                                              Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                                        ->  Bitmap Index Scan on queuert_chain_index_idx
+                                              Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
+                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                                  Index Cond: ((job_id = m.id) AND (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[])))
+                                  Filter: (blocked_by_chain_id <> m.chain_id)
+  CTE blocker_depths
+    ->  Recursive Union
+          ->  Function Scan on unnest d
+          ->  Hash Join
+                Hash Cond: (b.id = e.blocker_id)
+                ->  WorkTable Scan on blocker_depths b
+                      Filter: (depth < 1)
+                ->  Hash
+                      ->  CTE Scan on blocker_edges e
+  CTE head_job
+    ->  LockRows
+          ->  Sort
+                Sort Key: b_1.depth, h.id
+                ->  Nested Loop
+                      ->  Subquery Scan on b_1
+                            ->  HashAggregate
+                                  Group Key: blocker_depths.id
+                                  ->  CTE Scan on blocker_depths
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = b_1.id)
+                            Filter: (chain_index = 0)
+  InitPlan 5
+    ->  Aggregate
+          ->  CTE Scan on head_job head_job_1
+  ->  Nested Loop Left Join
+        ->  CTE Scan on head_job
+        ->  Subquery Scan on tail_job
+              ->  LockRows
+                    InitPlan 6
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 6).col1))
+                          Filter: (chain_index > 0)
+```
+
+2. `deleteChains`
 
 ```
 Result
@@ -3044,78 +3150,123 @@ Result
                       Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
                 ->  Bitmap Index Scan on queuert_chain_index_idx
                       Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
+  CTE _referenced
+    ->  Unique
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id
+                ->  Bitmap Heap Scan on queuert_job_blocker jb
+                      Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      Filter: (NOT (ANY (job_id = (hashed SubPlan 2).col1)))
+                      ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                            Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      SubPlan 2
+                        ->  CTE Scan on _members
   CTE _deleted_blockers
     ->  Delete on queuert_job_blocker
-          InitPlan 2
+          InitPlan 4
+            ->  CTE Scan on _referenced
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 2).col1)
+                One-Time Filter: ((NOT (InitPlan 4).col1) AND (NOT (InitPlan 5).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: _members.id
-                            ->  CTE Scan on _members
+                            Group Key: _members_1.id
+                            ->  CTE Scan on _members _members_1
                       ->  Bitmap Heap Scan on queuert_job_blocker
-                            Recheck Cond: (job_id = _members.id)
+                            Recheck Cond: (job_id = _members_1.id)
                             ->  Bitmap Index Scan on queuert_job_blocker_pkey
-                                  Index Cond: (job_id = _members.id)
-  CTE _cleared_heads
-    ->  Update on queuert_job h
+                                  Index Cond: (job_id = _members_1.id)
+  CTE _deleted_jobs
+    ->  Delete on queuert_job queuert_job_1
+          InitPlan 7
+            ->  CTE Scan on _referenced _referenced_1
           InitPlan 8
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 8).col1)
+                One-Time Filter: ((NOT (InitPlan 7).col1) AND (NOT (InitPlan 8).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: queuert_job_blocker_1.blocked_by_chain_id
-                            ->  Nested Loop
-                                  ->  HashAggregate
-                                        Group Key: _members_3.id
-                                        ->  CTE Scan on _members _members_3
-                                  ->  Bitmap Heap Scan on queuert_job_blocker queuert_job_blocker_1
-                                        Recheck Cond: (job_id = _members_3.id)
-                                        ->  Bitmap Index Scan on queuert_job_blocker_pkey
-                                              Index Cond: (job_id = _members_3.id)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h
-                            Index Cond: (id = queuert_job_blocker_1.blocked_by_chain_id)
-                            Filter: ((NOT (ANY (id = (hashed SubPlan 7).col1))) AND (chain_index = 0))
-                            SubPlan 7
-                              ->  CTE Scan on _members _members_2
-                SubPlan 5
-                  ->  Index Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
-                        Index Cond: (blocked_by_chain_id = h.id)
-                        Filter: (NOT (ANY (job_id = (hashed SubPlan 4).col1)))
-                        SubPlan 4
-                          ->  CTE Scan on _members _members_1
-  CTE _deleted_jobs
-    ->  Delete on queuert_job queuert_job_1
-          InitPlan 10
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 10).col1)
-                ->  Nested Loop
-                      ->  HashAggregate
-                            Group Key: _members_4.id
-                            ->  CTE Scan on _members _members_4
+                            Group Key: _members_2.id
+                            ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
-                            Index Cond: (id = _members_4.id)
-  InitPlan 13
+                            Index Cond: (id = _members_2.id)
+  InitPlan 10
     ->  Aggregate
-          ->  CTE Scan on _deleted_jobs head_job
-                Filter: (chain_index = 0)
-          SubPlan 12
-            ->  Limit
-                  ->  Sort
-                        Sort Key: tail_job.chain_index DESC
-                        ->  CTE Scan on _deleted_jobs tail_job
-                              Filter: ((chain_index > 0) AND (chain_id = head_job.id))
+          ->  CTE Scan on _referenced _referenced_2
+  InitPlan 11
+    ->  Aggregate
+          ->  CTE Scan on _deleted_jobs
 ```
 
 ## deleteChains/multiJob
 
-1. `deleteChains`
+1. `deleteChainsLock`
+
+```
+Result
+  One-Time Filter: ((InitPlan 5).col1 > 0)
+  CTE blocker_edges
+    ->  Unique
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id, m.chain_id
+                ->  Result
+                      One-Time Filter: (NOT (InitPlan 1).col1)
+                      ->  Nested Loop
+                            ->  Bitmap Heap Scan on queuert_job m
+                                  Recheck Cond: ((id = ANY ('{<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                  Filter: (((id = ANY ('{<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                  ->  BitmapOr
+                                        ->  Bitmap Index Scan on queuert_job_pkey
+                                              Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                                        ->  Bitmap Index Scan on queuert_chain_index_idx
+                                              Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
+                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                                  Index Cond: ((job_id = m.id) AND (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[])))
+                                  Filter: (blocked_by_chain_id <> m.chain_id)
+  CTE blocker_depths
+    ->  Recursive Union
+          ->  Function Scan on unnest d
+          ->  Hash Join
+                Hash Cond: (b.id = e.blocker_id)
+                ->  WorkTable Scan on blocker_depths b
+                      Filter: (depth < 1)
+                ->  Hash
+                      ->  CTE Scan on blocker_edges e
+  CTE head_job
+    ->  LockRows
+          ->  Sort
+                Sort Key: b_1.depth, h.id
+                ->  Nested Loop
+                      ->  Subquery Scan on b_1
+                            ->  HashAggregate
+                                  Group Key: blocker_depths.id
+                                  ->  CTE Scan on blocker_depths
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = b_1.id)
+                            Filter: (chain_index = 0)
+  InitPlan 5
+    ->  Aggregate
+          ->  CTE Scan on head_job head_job_1
+  ->  Nested Loop Left Join
+        ->  CTE Scan on head_job
+        ->  Subquery Scan on tail_job
+              ->  LockRows
+                    InitPlan 6
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 6).col1))
+                          Filter: (chain_index > 0)
+```
+
+2. `deleteChains`
 
 ```
 Result
@@ -3128,78 +3279,127 @@ Result
                       Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
                 ->  Bitmap Index Scan on queuert_chain_index_idx
                       Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
+  CTE _referenced
+    ->  Unique
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id
+                ->  Bitmap Heap Scan on queuert_job_blocker jb
+                      Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      Filter: (NOT (ANY (job_id = (hashed SubPlan 2).col1)))
+                      ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                            Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      SubPlan 2
+                        ->  CTE Scan on _members
   CTE _deleted_blockers
     ->  Delete on queuert_job_blocker
-          InitPlan 2
+          InitPlan 4
+            ->  CTE Scan on _referenced
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 2).col1)
+                One-Time Filter: ((NOT (InitPlan 4).col1) AND (NOT (InitPlan 5).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: _members.id
-                            ->  CTE Scan on _members
+                            Group Key: _members_1.id
+                            ->  CTE Scan on _members _members_1
                       ->  Bitmap Heap Scan on queuert_job_blocker
-                            Recheck Cond: (job_id = _members.id)
+                            Recheck Cond: (job_id = _members_1.id)
                             ->  Bitmap Index Scan on queuert_job_blocker_pkey
-                                  Index Cond: (job_id = _members.id)
-  CTE _cleared_heads
-    ->  Update on queuert_job h
+                                  Index Cond: (job_id = _members_1.id)
+  CTE _deleted_jobs
+    ->  Delete on queuert_job queuert_job_1
+          InitPlan 7
+            ->  CTE Scan on _referenced _referenced_1
           InitPlan 8
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 8).col1)
+                One-Time Filter: ((NOT (InitPlan 7).col1) AND (NOT (InitPlan 8).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: queuert_job_blocker_1.blocked_by_chain_id
-                            ->  Nested Loop
-                                  ->  HashAggregate
-                                        Group Key: _members_3.id
-                                        ->  CTE Scan on _members _members_3
-                                  ->  Bitmap Heap Scan on queuert_job_blocker queuert_job_blocker_1
-                                        Recheck Cond: (job_id = _members_3.id)
-                                        ->  Bitmap Index Scan on queuert_job_blocker_pkey
-                                              Index Cond: (job_id = _members_3.id)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h
-                            Index Cond: (id = queuert_job_blocker_1.blocked_by_chain_id)
-                            Filter: ((NOT (ANY (id = (hashed SubPlan 7).col1))) AND (chain_index = 0))
-                            SubPlan 7
-                              ->  CTE Scan on _members _members_2
-                SubPlan 5
-                  ->  Index Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
-                        Index Cond: (blocked_by_chain_id = h.id)
-                        Filter: (NOT (ANY (job_id = (hashed SubPlan 4).col1)))
-                        SubPlan 4
-                          ->  CTE Scan on _members _members_1
-  CTE _deleted_jobs
-    ->  Delete on queuert_job queuert_job_1
-          InitPlan 10
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 10).col1)
-                ->  Nested Loop
-                      ->  HashAggregate
-                            Group Key: _members_4.id
-                            ->  CTE Scan on _members _members_4
+                            Group Key: _members_2.id
+                            ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
-                            Index Cond: (id = _members_4.id)
-  InitPlan 13
+                            Index Cond: (id = _members_2.id)
+  InitPlan 10
     ->  Aggregate
-          ->  CTE Scan on _deleted_jobs head_job
-                Filter: (chain_index = 0)
-          SubPlan 12
-            ->  Limit
-                  ->  Sort
-                        Sort Key: tail_job.chain_index DESC
-                        ->  CTE Scan on _deleted_jobs tail_job
-                              Filter: ((chain_index > 0) AND (chain_id = head_job.id))
+          ->  CTE Scan on _referenced _referenced_2
+  InitPlan 11
+    ->  Aggregate
+          ->  CTE Scan on _deleted_jobs
 ```
 
 ## deleteChains/batch100
 
-1. `deleteChains`
+1. `deleteChainsLock`
+
+```
+Result
+  One-Time Filter: ((InitPlan 5).col1 > 0)
+  CTE blocker_edges
+    ->  Unique
+          InitPlan 1
+            ->  Result
+                  One-Time Filter: false
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id, m.chain_id
+                ->  Result
+                      One-Time Filter: (NOT (InitPlan 1).col1)
+                      ->  Hash Join
+                            Hash Cond: (jb.job_id = m.id)
+                            Join Filter: (jb.blocked_by_chain_id <> m.chain_id)
+                            ->  Bitmap Heap Scan on queuert_job_blocker jb
+                                  Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                                  ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                                        Index Cond: (blocked_by_chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                            ->  Hash
+                                  ->  Bitmap Heap Scan on queuert_job m
+                                        Recheck Cond: ((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                        Filter: (((id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0)))
+                                        ->  BitmapOr
+                                              ->  Bitmap Index Scan on queuert_job_pkey
+                                                    Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                                              ->  Bitmap Index Scan on queuert_chain_index_idx
+                                                    Index Cond: ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0))
+  CTE blocker_depths
+    ->  Recursive Union
+          ->  Function Scan on unnest d
+          ->  Hash Join
+                Hash Cond: (b.id = e.blocker_id)
+                ->  WorkTable Scan on blocker_depths b
+                      Filter: (depth < 100)
+                ->  Hash
+                      ->  CTE Scan on blocker_edges e
+  CTE head_job
+    ->  LockRows
+          ->  Sort
+                Sort Key: b_1.depth, h.id
+                ->  Nested Loop
+                      ->  Subquery Scan on b_1
+                            ->  HashAggregate
+                                  Group Key: blocker_depths.id
+                                  ->  CTE Scan on blocker_depths
+                      ->  Index Scan using queuert_job_pkey on queuert_job h
+                            Index Cond: (id = b_1.id)
+                            Filter: (chain_index = 0)
+  InitPlan 5
+    ->  Aggregate
+          ->  CTE Scan on head_job head_job_1
+  ->  Nested Loop Left Join
+        ->  CTE Scan on head_job
+        ->  Subquery Scan on tail_job
+              ->  LockRows
+                    InitPlan 6
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 6).col1))
+                          Filter: (chain_index > 0)
+```
+
+2. `deleteChains`
 
 ```
 Result
@@ -3212,69 +3412,54 @@ Result
                       Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
                 ->  Bitmap Index Scan on queuert_chain_index_idx
                       Index Cond: ((chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])) AND (chain_index > 0))
+  CTE _referenced
+    ->  HashAggregate
+          Group Key: jb.blocked_by_chain_id
+          ->  Bitmap Heap Scan on queuert_job_blocker jb
+                Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                Filter: (NOT (ANY (job_id = (hashed SubPlan 2).col1)))
+                ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                      Index Cond: (blocked_by_chain_id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                SubPlan 2
+                  ->  CTE Scan on _members
   CTE _deleted_blockers
     ->  Delete on queuert_job_blocker
-          InitPlan 2
+          InitPlan 4
+            ->  CTE Scan on _referenced
+          InitPlan 5
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 2).col1)
+                One-Time Filter: ((NOT (InitPlan 4).col1) AND (NOT (InitPlan 5).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: _members.id
-                            ->  CTE Scan on _members
+                            Group Key: _members_1.id
+                            ->  CTE Scan on _members _members_1
                       ->  Index Scan using queuert_job_blocker_pkey on queuert_job_blocker
-                            Index Cond: (job_id = _members.id)
-  CTE _cleared_heads
-    ->  Update on queuert_job h
+                            Index Cond: (job_id = _members_1.id)
+  CTE _deleted_jobs
+    ->  Delete on queuert_job queuert_job_1
+          InitPlan 7
+            ->  CTE Scan on _referenced _referenced_1
           InitPlan 8
             ->  Result
                   One-Time Filter: false
           ->  Result
-                One-Time Filter: (NOT (InitPlan 8).col1)
+                One-Time Filter: ((NOT (InitPlan 7).col1) AND (NOT (InitPlan 8).col1))
                 ->  Nested Loop
                       ->  HashAggregate
-                            Group Key: queuert_job_blocker_1.blocked_by_chain_id
-                            ->  Nested Loop
-                                  ->  HashAggregate
-                                        Group Key: _members_3.id
-                                        ->  CTE Scan on _members _members_3
-                                  ->  Index Scan using queuert_job_blocker_pkey on queuert_job_blocker queuert_job_blocker_1
-                                        Index Cond: (job_id = _members_3.id)
-                      ->  Index Scan using queuert_job_pkey on queuert_job h
-                            Index Cond: (id = queuert_job_blocker_1.blocked_by_chain_id)
-                            Filter: ((NOT (ANY (id = (hashed SubPlan 7).col1))) AND (chain_index = 0))
-                            SubPlan 7
-                              ->  CTE Scan on _members _members_2
-                SubPlan 5
-                  ->  Index Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
-                        Index Cond: (blocked_by_chain_id = h.id)
-                        Filter: (NOT (ANY (job_id = (hashed SubPlan 4).col1)))
-                        SubPlan 4
-                          ->  CTE Scan on _members _members_1
-  CTE _deleted_jobs
-    ->  Delete on queuert_job queuert_job_1
-          InitPlan 10
-            ->  Result
-                  One-Time Filter: false
-          ->  Result
-                One-Time Filter: (NOT (InitPlan 10).col1)
-                ->  Nested Loop
-                      ->  HashAggregate
-                            Group Key: _members_4.id
-                            ->  CTE Scan on _members _members_4
+                            Group Key: _members_2.id
+                            ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
-                            Index Cond: (id = _members_4.id)
-  InitPlan 13
+                            Index Cond: (id = _members_2.id)
+  InitPlan 10
     ->  Aggregate
-          ->  CTE Scan on _deleted_jobs head_job
-                Filter: (chain_index = 0)
-          SubPlan 12
-            ->  Limit
-                  ->  Sort
-                        Sort Key: tail_job.chain_index DESC
-                        ->  CTE Scan on _deleted_jobs tail_job
-                              Filter: ((chain_index > 0) AND (chain_id = head_job.id))
+          ->  Sort
+                Sort Key: _referenced_2.id
+                ->  CTE Scan on _referenced _referenced_2
+  InitPlan 11
+    ->  Aggregate
+          ->  CTE Scan on _deleted_jobs
 ```
 
 ## getChainTypeNames/default
@@ -3316,7 +3501,7 @@ Result
   InitPlan 1
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
                       Index Cond: (type_name = 'seed:pending:order'::text)
   InitPlan 2
     ->  Aggregate
@@ -3326,7 +3511,7 @@ Result
   InitPlan 3
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_2
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
                       Index Cond: (type_name = 'seed:pending:payment'::text)
   InitPlan 4
     ->  Aggregate
@@ -3336,7 +3521,7 @@ Result
   InitPlan 5
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_4
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_4
                       Index Cond: (type_name = 'seed:pending:notify'::text)
   InitPlan 6
     ->  Aggregate
@@ -3346,7 +3531,7 @@ Result
   InitPlan 7
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_6
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_6
                       Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
   InitPlan 8
     ->  Aggregate
@@ -3392,502 +3577,502 @@ Result
   InitPlan 1
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job
                       Index Cond: (type_name = 'seed:throwaway:pending'::text)
   InitPlan 2
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_1
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_1
                       Index Cond: (type_name = 'idx:type:0'::text)
   InitPlan 3
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_2
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_2
                       Index Cond: (type_name = 'idx:type:1'::text)
   InitPlan 4
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_3
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_3
                       Index Cond: (type_name = 'idx:type:2'::text)
   InitPlan 5
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_4
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_4
                       Index Cond: (type_name = 'idx:type:3'::text)
   InitPlan 6
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_5
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_5
                       Index Cond: (type_name = 'idx:type:4'::text)
   InitPlan 7
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_6
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_6
                       Index Cond: (type_name = 'idx:type:5'::text)
   InitPlan 8
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_7
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_7
                       Index Cond: (type_name = 'idx:type:6'::text)
   InitPlan 9
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_8
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_8
                       Index Cond: (type_name = 'idx:type:7'::text)
   InitPlan 10
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_9
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_9
                       Index Cond: (type_name = 'idx:type:8'::text)
   InitPlan 11
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_10
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_10
                       Index Cond: (type_name = 'idx:type:9'::text)
   InitPlan 12
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_11
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_11
                       Index Cond: (type_name = 'idx:type:10'::text)
   InitPlan 13
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_12
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_12
                       Index Cond: (type_name = 'idx:type:11'::text)
   InitPlan 14
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_13
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_13
                       Index Cond: (type_name = 'idx:type:12'::text)
   InitPlan 15
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_14
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_14
                       Index Cond: (type_name = 'idx:type:13'::text)
   InitPlan 16
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_15
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_15
                       Index Cond: (type_name = 'idx:type:14'::text)
   InitPlan 17
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_16
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_16
                       Index Cond: (type_name = 'idx:type:15'::text)
   InitPlan 18
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_17
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_17
                       Index Cond: (type_name = 'idx:type:16'::text)
   InitPlan 19
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_18
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_18
                       Index Cond: (type_name = 'idx:type:17'::text)
   InitPlan 20
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_19
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_19
                       Index Cond: (type_name = 'idx:type:18'::text)
   InitPlan 21
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_20
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_20
                       Index Cond: (type_name = 'idx:type:19'::text)
   InitPlan 22
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_21
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_21
                       Index Cond: (type_name = 'idx:type:20'::text)
   InitPlan 23
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_22
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_22
                       Index Cond: (type_name = 'idx:type:21'::text)
   InitPlan 24
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_23
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_23
                       Index Cond: (type_name = 'idx:type:22'::text)
   InitPlan 25
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_24
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_24
                       Index Cond: (type_name = 'idx:type:23'::text)
   InitPlan 26
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_25
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_25
                       Index Cond: (type_name = 'idx:type:24'::text)
   InitPlan 27
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_26
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_26
                       Index Cond: (type_name = 'idx:type:25'::text)
   InitPlan 28
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_27
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_27
                       Index Cond: (type_name = 'idx:type:26'::text)
   InitPlan 29
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_28
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_28
                       Index Cond: (type_name = 'idx:type:27'::text)
   InitPlan 30
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_29
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_29
                       Index Cond: (type_name = 'idx:type:28'::text)
   InitPlan 31
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_30
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_30
                       Index Cond: (type_name = 'idx:type:29'::text)
   InitPlan 32
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_31
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_31
                       Index Cond: (type_name = 'idx:type:30'::text)
   InitPlan 33
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_32
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_32
                       Index Cond: (type_name = 'idx:type:31'::text)
   InitPlan 34
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_33
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_33
                       Index Cond: (type_name = 'idx:type:32'::text)
   InitPlan 35
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_34
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_34
                       Index Cond: (type_name = 'idx:type:33'::text)
   InitPlan 36
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_35
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_35
                       Index Cond: (type_name = 'idx:type:34'::text)
   InitPlan 37
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_36
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_36
                       Index Cond: (type_name = 'idx:type:35'::text)
   InitPlan 38
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_37
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_37
                       Index Cond: (type_name = 'idx:type:36'::text)
   InitPlan 39
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_38
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_38
                       Index Cond: (type_name = 'idx:type:37'::text)
   InitPlan 40
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_39
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_39
                       Index Cond: (type_name = 'idx:type:38'::text)
   InitPlan 41
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_40
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_40
                       Index Cond: (type_name = 'idx:type:39'::text)
   InitPlan 42
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_41
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_41
                       Index Cond: (type_name = 'idx:type:40'::text)
   InitPlan 43
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_42
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_42
                       Index Cond: (type_name = 'idx:type:41'::text)
   InitPlan 44
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_43
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_43
                       Index Cond: (type_name = 'idx:type:42'::text)
   InitPlan 45
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_44
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_44
                       Index Cond: (type_name = 'idx:type:43'::text)
   InitPlan 46
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_45
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_45
                       Index Cond: (type_name = 'idx:type:44'::text)
   InitPlan 47
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_46
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_46
                       Index Cond: (type_name = 'idx:type:45'::text)
   InitPlan 48
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_47
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_47
                       Index Cond: (type_name = 'idx:type:46'::text)
   InitPlan 49
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_48
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_48
                       Index Cond: (type_name = 'idx:type:47'::text)
   InitPlan 50
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_49
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_49
                       Index Cond: (type_name = 'idx:type:48'::text)
   InitPlan 51
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_50
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_50
                       Index Cond: (type_name = 'idx:type:49'::text)
   InitPlan 52
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_51
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_51
                       Index Cond: (type_name = 'idx:type:50'::text)
   InitPlan 53
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_52
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_52
                       Index Cond: (type_name = 'idx:type:51'::text)
   InitPlan 54
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_53
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_53
                       Index Cond: (type_name = 'idx:type:52'::text)
   InitPlan 55
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_54
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_54
                       Index Cond: (type_name = 'idx:type:53'::text)
   InitPlan 56
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_55
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_55
                       Index Cond: (type_name = 'idx:type:54'::text)
   InitPlan 57
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_56
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_56
                       Index Cond: (type_name = 'idx:type:55'::text)
   InitPlan 58
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_57
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_57
                       Index Cond: (type_name = 'idx:type:56'::text)
   InitPlan 59
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_58
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_58
                       Index Cond: (type_name = 'idx:type:57'::text)
   InitPlan 60
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_59
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_59
                       Index Cond: (type_name = 'idx:type:58'::text)
   InitPlan 61
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_60
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_60
                       Index Cond: (type_name = 'idx:type:59'::text)
   InitPlan 62
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_61
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_61
                       Index Cond: (type_name = 'idx:type:60'::text)
   InitPlan 63
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_62
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_62
                       Index Cond: (type_name = 'idx:type:61'::text)
   InitPlan 64
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_63
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_63
                       Index Cond: (type_name = 'idx:type:62'::text)
   InitPlan 65
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_64
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_64
                       Index Cond: (type_name = 'idx:type:63'::text)
   InitPlan 66
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_65
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_65
                       Index Cond: (type_name = 'idx:type:64'::text)
   InitPlan 67
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_66
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_66
                       Index Cond: (type_name = 'idx:type:65'::text)
   InitPlan 68
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_67
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_67
                       Index Cond: (type_name = 'idx:type:66'::text)
   InitPlan 69
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_68
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_68
                       Index Cond: (type_name = 'idx:type:67'::text)
   InitPlan 70
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_69
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_69
                       Index Cond: (type_name = 'idx:type:68'::text)
   InitPlan 71
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_70
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_70
                       Index Cond: (type_name = 'idx:type:69'::text)
   InitPlan 72
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_71
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_71
                       Index Cond: (type_name = 'idx:type:70'::text)
   InitPlan 73
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_72
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_72
                       Index Cond: (type_name = 'idx:type:71'::text)
   InitPlan 74
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_73
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_73
                       Index Cond: (type_name = 'idx:type:72'::text)
   InitPlan 75
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_74
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_74
                       Index Cond: (type_name = 'idx:type:73'::text)
   InitPlan 76
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_75
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_75
                       Index Cond: (type_name = 'idx:type:74'::text)
   InitPlan 77
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_76
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_76
                       Index Cond: (type_name = 'idx:type:75'::text)
   InitPlan 78
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_77
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_77
                       Index Cond: (type_name = 'idx:type:76'::text)
   InitPlan 79
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_78
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_78
                       Index Cond: (type_name = 'idx:type:77'::text)
   InitPlan 80
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_79
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_79
                       Index Cond: (type_name = 'idx:type:78'::text)
   InitPlan 81
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_80
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_80
                       Index Cond: (type_name = 'idx:type:79'::text)
   InitPlan 82
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_81
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_81
                       Index Cond: (type_name = 'idx:type:80'::text)
   InitPlan 83
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_82
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_82
                       Index Cond: (type_name = 'idx:type:81'::text)
   InitPlan 84
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_83
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_83
                       Index Cond: (type_name = 'idx:type:82'::text)
   InitPlan 85
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_84
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_84
                       Index Cond: (type_name = 'idx:type:83'::text)
   InitPlan 86
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_85
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_85
                       Index Cond: (type_name = 'idx:type:84'::text)
   InitPlan 87
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_86
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_86
                       Index Cond: (type_name = 'idx:type:85'::text)
   InitPlan 88
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_87
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_87
                       Index Cond: (type_name = 'idx:type:86'::text)
   InitPlan 89
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_88
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_88
                       Index Cond: (type_name = 'idx:type:87'::text)
   InitPlan 90
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_89
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_89
                       Index Cond: (type_name = 'idx:type:88'::text)
   InitPlan 91
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_90
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_90
                       Index Cond: (type_name = 'idx:type:89'::text)
   InitPlan 92
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_91
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_91
                       Index Cond: (type_name = 'idx:type:90'::text)
   InitPlan 93
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_92
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_92
                       Index Cond: (type_name = 'idx:type:91'::text)
   InitPlan 94
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_93
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_93
                       Index Cond: (type_name = 'idx:type:92'::text)
   InitPlan 95
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_94
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_94
                       Index Cond: (type_name = 'idx:type:93'::text)
   InitPlan 96
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_95
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_95
                       Index Cond: (type_name = 'idx:type:94'::text)
   InitPlan 97
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_96
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_96
                       Index Cond: (type_name = 'idx:type:95'::text)
   InitPlan 98
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_97
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_97
                       Index Cond: (type_name = 'idx:type:96'::text)
   InitPlan 99
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_98
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_98
                       Index Cond: (type_name = 'idx:type:97'::text)
   InitPlan 100
     ->  Aggregate
           ->  Limit
-                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_99
+                ->  Index Only Scan using queuert_chain_running_idx on queuert_job head_job_99
                       Index Cond: (type_name = 'idx:type:98'::text)
 ```
 
@@ -4005,477 +4190,398 @@ Result
   InitPlan 22
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_21
-                      Index Cond: (type_name = 'idx:type:0'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_21
+                      Index Cond: ((type_name = 'idx:type:0'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 23
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_22
-                      Index Cond: (type_name = 'idx:type:1'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_22
+                      Index Cond: ((type_name = 'idx:type:1'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 24
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_23
-                      Index Cond: (type_name = 'idx:type:2'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_23
+                      Index Cond: ((type_name = 'idx:type:2'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 25
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_24
-                      Index Cond: (type_name = 'idx:type:3'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_24
+                      Index Cond: ((type_name = 'idx:type:3'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 26
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_25
-                      Index Cond: (type_name = 'idx:type:4'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_25
+                      Index Cond: ((type_name = 'idx:type:4'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 27
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_26
-                      Index Cond: (type_name = 'idx:type:5'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_26
+                      Index Cond: ((type_name = 'idx:type:5'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 28
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_27
-                      Index Cond: (type_name = 'idx:type:6'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_27
+                      Index Cond: ((type_name = 'idx:type:6'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 29
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_28
-                      Index Cond: (type_name = 'idx:type:7'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_28
+                      Index Cond: ((type_name = 'idx:type:7'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 30
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_29
-                      Index Cond: (type_name = 'idx:type:8'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_29
+                      Index Cond: ((type_name = 'idx:type:8'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 31
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_30
-                      Index Cond: (type_name = 'idx:type:9'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_30
+                      Index Cond: ((type_name = 'idx:type:9'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 32
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_31
-                      Index Cond: (type_name = 'idx:type:10'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_31
+                      Index Cond: ((type_name = 'idx:type:10'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 33
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_32
-                      Index Cond: (type_name = 'idx:type:11'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_32
+                      Index Cond: ((type_name = 'idx:type:11'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 34
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_33
-                      Index Cond: (type_name = 'idx:type:12'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_33
+                      Index Cond: ((type_name = 'idx:type:12'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 35
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_34
-                      Index Cond: (type_name = 'idx:type:13'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_34
+                      Index Cond: ((type_name = 'idx:type:13'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 36
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_35
-                      Index Cond: (type_name = 'idx:type:14'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_35
+                      Index Cond: ((type_name = 'idx:type:14'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 37
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_36
-                      Index Cond: (type_name = 'idx:type:15'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_36
+                      Index Cond: ((type_name = 'idx:type:15'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 38
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_37
-                      Index Cond: (type_name = 'idx:type:16'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_37
+                      Index Cond: ((type_name = 'idx:type:16'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 39
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_38
-                      Index Cond: (type_name = 'idx:type:17'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_38
+                      Index Cond: ((type_name = 'idx:type:17'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 40
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_39
-                      Index Cond: (type_name = 'idx:type:18'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_39
+                      Index Cond: ((type_name = 'idx:type:18'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 41
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_40
-                      Index Cond: (type_name = 'idx:type:19'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_40
+                      Index Cond: ((type_name = 'idx:type:19'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 42
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_41
-                      Index Cond: (type_name = 'idx:type:20'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_41
+                      Index Cond: ((type_name = 'idx:type:20'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 43
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_42
-                      Index Cond: (type_name = 'idx:type:21'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_42
+                      Index Cond: ((type_name = 'idx:type:21'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 44
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_43
-                      Index Cond: (type_name = 'idx:type:22'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_43
+                      Index Cond: ((type_name = 'idx:type:22'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 45
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_44
-                      Index Cond: (type_name = 'idx:type:23'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_44
+                      Index Cond: ((type_name = 'idx:type:23'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 46
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_45
-                      Index Cond: (type_name = 'idx:type:24'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_45
+                      Index Cond: ((type_name = 'idx:type:24'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 47
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_46
-                      Index Cond: (type_name = 'idx:type:25'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_46
+                      Index Cond: ((type_name = 'idx:type:25'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 48
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_47
-                      Index Cond: (type_name = 'idx:type:26'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_47
+                      Index Cond: ((type_name = 'idx:type:26'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 49
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_48
-                      Index Cond: (type_name = 'idx:type:27'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_48
+                      Index Cond: ((type_name = 'idx:type:27'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 50
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_49
-                      Index Cond: (type_name = 'idx:type:28'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_49
+                      Index Cond: ((type_name = 'idx:type:28'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 51
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_50
-                      Index Cond: (type_name = 'idx:type:29'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_50
+                      Index Cond: ((type_name = 'idx:type:29'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 52
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_51
-                      Index Cond: (type_name = 'idx:type:30'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_51
+                      Index Cond: ((type_name = 'idx:type:30'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 53
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_52
-                      Index Cond: (type_name = 'idx:type:31'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_52
+                      Index Cond: ((type_name = 'idx:type:31'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 54
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_53
-                      Index Cond: (type_name = 'idx:type:32'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_53
+                      Index Cond: ((type_name = 'idx:type:32'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 55
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_54
-                      Index Cond: (type_name = 'idx:type:33'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_54
+                      Index Cond: ((type_name = 'idx:type:33'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 56
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_55
-                      Index Cond: (type_name = 'idx:type:34'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_55
+                      Index Cond: ((type_name = 'idx:type:34'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 57
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_56
-                      Index Cond: (type_name = 'idx:type:35'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_56
+                      Index Cond: ((type_name = 'idx:type:35'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 58
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_57
-                      Index Cond: (type_name = 'idx:type:36'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_57
+                      Index Cond: ((type_name = 'idx:type:36'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 59
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_58
-                      Index Cond: (type_name = 'idx:type:37'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_58
+                      Index Cond: ((type_name = 'idx:type:37'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 60
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_59
-                      Index Cond: (type_name = 'idx:type:38'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_59
+                      Index Cond: ((type_name = 'idx:type:38'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 61
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_60
-                      Index Cond: (type_name = 'idx:type:39'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_60
+                      Index Cond: ((type_name = 'idx:type:39'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 62
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_61
-                      Index Cond: (type_name = 'idx:type:40'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_61
+                      Index Cond: ((type_name = 'idx:type:40'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 63
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_62
-                      Index Cond: (type_name = 'idx:type:41'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_62
+                      Index Cond: ((type_name = 'idx:type:41'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 64
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_63
-                      Index Cond: (type_name = 'idx:type:42'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_63
+                      Index Cond: ((type_name = 'idx:type:42'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 65
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_64
-                      Index Cond: (type_name = 'idx:type:43'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_64
+                      Index Cond: ((type_name = 'idx:type:43'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 66
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_65
-                      Index Cond: (type_name = 'idx:type:44'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_65
+                      Index Cond: ((type_name = 'idx:type:44'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 67
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_66
-                      Index Cond: (type_name = 'idx:type:45'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_66
+                      Index Cond: ((type_name = 'idx:type:45'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 68
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_67
-                      Index Cond: (type_name = 'idx:type:46'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_67
+                      Index Cond: ((type_name = 'idx:type:46'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 69
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_68
-                      Index Cond: (type_name = 'idx:type:47'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_68
+                      Index Cond: ((type_name = 'idx:type:47'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 70
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_69
-                      Index Cond: (type_name = 'idx:type:48'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_69
+                      Index Cond: ((type_name = 'idx:type:48'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 71
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_70
-                      Index Cond: (type_name = 'idx:type:49'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_70
+                      Index Cond: ((type_name = 'idx:type:49'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 72
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_71
-                      Index Cond: (type_name = 'idx:type:50'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_71
+                      Index Cond: ((type_name = 'idx:type:50'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 73
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_72
-                      Index Cond: (type_name = 'idx:type:51'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_72
+                      Index Cond: ((type_name = 'idx:type:51'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 74
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_73
-                      Index Cond: (type_name = 'idx:type:52'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_73
+                      Index Cond: ((type_name = 'idx:type:52'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 75
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_74
-                      Index Cond: (type_name = 'idx:type:53'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_74
+                      Index Cond: ((type_name = 'idx:type:53'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 76
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_75
-                      Index Cond: (type_name = 'idx:type:54'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_75
+                      Index Cond: ((type_name = 'idx:type:54'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 77
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_76
-                      Index Cond: (type_name = 'idx:type:55'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_76
+                      Index Cond: ((type_name = 'idx:type:55'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 78
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_77
-                      Index Cond: (type_name = 'idx:type:56'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_77
+                      Index Cond: ((type_name = 'idx:type:56'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 79
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_78
-                      Index Cond: (type_name = 'idx:type:57'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_78
+                      Index Cond: ((type_name = 'idx:type:57'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 80
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_79
-                      Index Cond: (type_name = 'idx:type:58'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_79
+                      Index Cond: ((type_name = 'idx:type:58'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 81
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_80
-                      Index Cond: (type_name = 'idx:type:59'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_80
+                      Index Cond: ((type_name = 'idx:type:59'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 82
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_81
-                      Index Cond: (type_name = 'idx:type:60'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_81
+                      Index Cond: ((type_name = 'idx:type:60'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 83
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_82
-                      Index Cond: (type_name = 'idx:type:61'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_82
+                      Index Cond: ((type_name = 'idx:type:61'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 84
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_83
-                      Index Cond: (type_name = 'idx:type:62'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_83
+                      Index Cond: ((type_name = 'idx:type:62'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 85
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_84
-                      Index Cond: (type_name = 'idx:type:63'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_84
+                      Index Cond: ((type_name = 'idx:type:63'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 86
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_85
-                      Index Cond: (type_name = 'idx:type:64'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_85
+                      Index Cond: ((type_name = 'idx:type:64'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 87
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_86
-                      Index Cond: (type_name = 'idx:type:65'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_86
+                      Index Cond: ((type_name = 'idx:type:65'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 88
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_87
-                      Index Cond: (type_name = 'idx:type:66'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_87
+                      Index Cond: ((type_name = 'idx:type:66'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 89
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_88
-                      Index Cond: (type_name = 'idx:type:67'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_88
+                      Index Cond: ((type_name = 'idx:type:67'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 90
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_89
-                      Index Cond: (type_name = 'idx:type:68'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_89
+                      Index Cond: ((type_name = 'idx:type:68'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 91
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_90
-                      Index Cond: (type_name = 'idx:type:69'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_90
+                      Index Cond: ((type_name = 'idx:type:69'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 92
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_91
-                      Index Cond: (type_name = 'idx:type:70'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_91
+                      Index Cond: ((type_name = 'idx:type:70'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 93
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_92
-                      Index Cond: (type_name = 'idx:type:71'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_92
+                      Index Cond: ((type_name = 'idx:type:71'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 94
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_93
-                      Index Cond: (type_name = 'idx:type:72'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_93
+                      Index Cond: ((type_name = 'idx:type:72'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 95
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_94
-                      Index Cond: (type_name = 'idx:type:73'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_94
+                      Index Cond: ((type_name = 'idx:type:73'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 96
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_95
-                      Index Cond: (type_name = 'idx:type:74'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_95
+                      Index Cond: ((type_name = 'idx:type:74'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 97
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_96
-                      Index Cond: (type_name = 'idx:type:75'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_96
+                      Index Cond: ((type_name = 'idx:type:75'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 98
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_97
-                      Index Cond: (type_name = 'idx:type:76'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_97
+                      Index Cond: ((type_name = 'idx:type:76'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 99
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_98
-                      Index Cond: (type_name = 'idx:type:77'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_98
+                      Index Cond: ((type_name = 'idx:type:77'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
   InitPlan 100
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_chain_running_idx on queuert_job head_job_99
-                      Index Cond: (type_name = 'idx:type:78'::text)
-                      Filter: (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval))
+                ->  Index Only Scan using queuert_chain_due_idx on queuert_job head_job_99
+                      Index Cond: ((type_name = 'idx:type:78'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
 ```
 
 ## countJobs/default
@@ -5354,11 +5460,9 @@ Result
   InitPlan 15
     ->  Aggregate
           ->  Limit
-                ->  Bitmap Heap Scan on queuert_job j_14
-                      Recheck Cond: ((type_name = 'seed:bg:13'::text) AND (consecutive_failures > 0))
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_14
+                      Index Cond: (type_name = 'seed:bg:13'::text)
                       Filter: (consecutive_failures >= 2)
-                      ->  Bitmap Index Scan on queuert_job_failing_idx
-                            Index Cond: (type_name = 'seed:bg:13'::text)
   InitPlan 16
     ->  Aggregate
           ->  Limit
@@ -7766,10 +7870,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:pending:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/noStatus/nonBlocking
@@ -7784,11 +7891,17 @@ Limit
         ->  Nested Loop Left Join
               ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job
                     Index Cond: (type_name = 'seed:pending:order'::text)
-                    Filter: (NOT blocking)
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = head_job.id)
+                    Filter: ((NOT blocking) OR (NOT EXISTS(SubPlan 2)))
+                    SubPlan 2
+                      ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                            Index Cond: (blocked_by_chain_id = head_job.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+                    Filter: (chain_index > 0)
+                    SubPlan 1
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/noStatus/blocking
@@ -7799,15 +7912,22 @@ Limit
 Nested Loop Left Join
   ->  Subquery Scan on head_job
         ->  Limit
-              ->  Incremental Sort
+              ->  Sort
                     Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.created_at
-                    ->  Index Scan Backward using queuert_chain_blocking_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:pending:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:pending:order'::text) AND (chain_index = 0) AND blocking)
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:pending:order'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/noStatus/fromTo
@@ -7823,10 +7943,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
                           Index Cond: ((type_name = 'seed:pending:order'::text) AND (created_at >= '<timestamp>'::timestamp with time zone) AND (created_at < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/noStatus/cursor
@@ -7842,10 +7965,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:pending:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 2. `dynamic`
@@ -7860,10 +7986,247 @@ Nested Loop Left Join
                     ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:pending:order'::text)
                           Filter: ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
-  ->  Subquery Scan on tail_job
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/pending/default
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
         ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_pending_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:pending:order'::text)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/pending/nonBlocking
+
+1. `dynamic`
+
+```
+Limit
+  ->  Incremental Sort
+        Sort Key: head_job.created_at DESC, head_job.id DESC
+        Presorted Key: head_job.created_at
+        ->  Nested Loop Left Join
+              ->  Index Scan Backward using queuert_chain_pending_idx on queuert_job head_job
+                    Index Cond: (type_name = 'seed:pending:order'::text)
+                    Filter: ((NOT blocking) OR (NOT EXISTS(SubPlan 2)))
+                    SubPlan 2
+                      ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                            Index Cond: (blocked_by_chain_id = head_job.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+                    Filter: (chain_index > 0)
+                    SubPlan 1
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/pending/blocking
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:pending:order'::text) AND (chain_index = 0) AND blocking)
+                                Filter: (chain_status = 'pending'::text)
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:pending:order'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/pending/cursor
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_pending_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:pending:order'::text)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+2. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_pending_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:pending:order'::text)
+                          Filter: ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/blocked/default
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_blocked_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/blocked/nonBlocking
+
+1. `dynamic`
+
+```
+Limit
+  ->  Incremental Sort
+        Sort Key: head_job.created_at DESC, head_job.id DESC
+        Presorted Key: head_job.created_at
+        ->  Nested Loop Left Join
+              ->  Index Scan Backward using queuert_chain_blocked_idx on queuert_job head_job
+                    Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+                    Filter: ((NOT blocking) OR (NOT EXISTS(SubPlan 2)))
+                    SubPlan 2
+                      ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                            Index Cond: (blocked_by_chain_id = head_job.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+                    Filter: (chain_index > 0)
+                    SubPlan 1
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/blocked/blocking
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:blocked:fanin:1'::text) AND (chain_index = 0) AND blocking)
+                                Filter: (chain_status = 'blocked'::text)
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+## listChains/blocked/cursor
+
+1. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_blocked_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
+```
+
+2. `dynamic`
+
+```
+Nested Loop Left Join
+  ->  Subquery Scan on head_job
+        ->  Limit
+              ->  Incremental Sort
+                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
+                    Presorted Key: head_job_1.created_at
+                    ->  Index Scan Backward using queuert_chain_blocked_idx on queuert_job head_job_1
+                          Index Cond: (type_name = 'seed:blocked:fanin:1'::text)
+                          Filter: ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/running/default
@@ -7879,10 +8242,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:running:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/running/nonBlocking
@@ -7897,11 +8263,17 @@ Limit
         ->  Nested Loop Left Join
               ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job
                     Index Cond: (type_name = 'seed:running:order'::text)
-                    Filter: (NOT blocking)
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = head_job.id)
+                    Filter: ((NOT blocking) OR (NOT EXISTS(SubPlan 2)))
+                    SubPlan 2
+                      ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                            Index Cond: (blocked_by_chain_id = head_job.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+                    Filter: (chain_index > 0)
+                    SubPlan 1
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/running/blocking
@@ -7912,16 +8284,23 @@ Limit
 Nested Loop Left Join
   ->  Subquery Scan on head_job
         ->  Limit
-              ->  Incremental Sort
+              ->  Sort
                     Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.created_at
-                    ->  Index Scan Backward using queuert_chain_blocking_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:running:order'::text)
-                          Filter: (chain_status = 'running'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:running:order'::text) AND (chain_index = 0) AND blocking)
+                                Filter: (chain_status = 'running'::text)
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:running:order'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/running/cursor
@@ -7937,10 +8316,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.created_at
                     ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:running:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 2. `dynamic`
@@ -7955,13 +8337,16 @@ Nested Loop Left Join
                     ->  Index Scan Backward using queuert_chain_running_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:running:order'::text)
                           Filter: ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
-## listChains/running/overdue
+## listChains/noStatus/overdue
 
 1. `dynamic`
 
@@ -7974,13 +8359,16 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.chain_due_since
                     ->  Index Scan Backward using queuert_chain_due_idx on queuert_job head_job_1
                           Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
-## listChains/running/overdueBlocking
+## listChains/noStatus/overdueBlocking
 
 1. `dynamic`
 
@@ -7990,15 +8378,21 @@ Nested Loop Left Join
         ->  Limit
               ->  Sort
                     Sort Key: head_job_1.chain_due_since DESC, head_job_1.id DESC
-                    ->  Bitmap Heap Scan on queuert_job head_job_1
-                          Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_index = 0) AND blocking)
-                          Filter: ((chain_status = 'running'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
-                          ->  Bitmap Index Scan on queuert_chain_blocking_idx
-                                Index Cond: (type_name = 'seed:bg:0'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_index = 0) AND blocking)
+                                Filter: ((chain_status <> 'completed'::text) AND (chain_due_since < ('<timestamp>'::timestamp with time zone + '00:00:00.001'::interval)))
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:bg:0'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/completed/default
@@ -8014,10 +8408,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.chain_completed_at
                     ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:completed:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/completed/nonBlocking
@@ -8032,11 +8429,17 @@ Limit
         ->  Nested Loop Left Join
               ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job
                     Index Cond: (type_name = 'seed:completed:order'::text)
-                    Filter: (NOT blocking)
-              ->  Subquery Scan on tail_job
-                    ->  Limit
-                          ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                                Index Cond: (chain_id = head_job.id)
+                    Filter: ((NOT blocking) OR (NOT EXISTS(SubPlan 2)))
+                    SubPlan 2
+                      ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                            Index Cond: (blocked_by_chain_id = head_job.id)
+              ->  Index Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+                    Filter: (chain_index > 0)
+                    SubPlan 1
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/completed/blocking
@@ -8049,54 +8452,21 @@ Nested Loop Left Join
         ->  Limit
               ->  Sort
                     Sort Key: head_job_1.chain_completed_at DESC, head_job_1.id DESC
-                    ->  Bitmap Heap Scan on queuert_job head_job_1
-                          Recheck Cond: ((type_name = 'seed:completed:order'::text) AND (chain_index = 0) AND blocking)
-                          Filter: (chain_status = 'completed'::text)
-                          ->  Bitmap Index Scan on queuert_chain_blocking_idx
-                                Index Cond: (type_name = 'seed:completed:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-## listChains/completed/orderByCreatedAt
-
-1. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.created_at
-                    ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-                          Filter: (chain_status = 'completed'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-## listChains/completed/orderByCompletedAt
-
-1. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.chain_completed_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.chain_completed_at
-                    ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+                    ->  Nested Loop Semi Join
+                          ->  Bitmap Heap Scan on queuert_job head_job_1
+                                Recheck Cond: ((type_name = 'seed:completed:order'::text) AND (chain_index = 0) AND blocking)
+                                Filter: (chain_status = 'completed'::text)
+                                ->  Bitmap Index Scan on queuert_chain_blocking_idx
+                                      Index Cond: (type_name = 'seed:completed:order'::text)
+                          ->  Index Only Scan using queuert_job_blocker_chain_idx on queuert_job_blocker jb
+                                Index Cond: (blocked_by_chain_id = head_job_1.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChains/completed/cursor
@@ -8112,10 +8482,13 @@ Nested Loop Left Join
                     Presorted Key: head_job_1.chain_completed_at
                     ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:completed:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 2. `dynamic`
@@ -8130,85 +8503,13 @@ Nested Loop Left Join
                     ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
                           Index Cond: (type_name = 'seed:completed:order'::text)
                           Filter: ((chain_completed_at < '<timestamp>'::timestamp with time zone) OR ((chain_completed_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-## listChains/completed/orderByCreatedAtCursor
-
-1. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.created_at
-                    ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-                          Filter: (chain_status = 'completed'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-2. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.created_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.created_at
-                    ->  Index Scan Backward using queuert_chain_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-                          Filter: ((chain_status = 'completed'::text) AND ((created_at < '<timestamp>'::timestamp with time zone) OR ((created_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid))))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-## listChains/completed/orderByCompletedAtCursor
-
-1. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.chain_completed_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.chain_completed_at
-                    ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
-```
-
-2. `dynamic`
-
-```
-Nested Loop Left Join
-  ->  Subquery Scan on head_job
-        ->  Limit
-              ->  Incremental Sort
-                    Sort Key: head_job_1.chain_completed_at DESC, head_job_1.id DESC
-                    Presorted Key: head_job_1.chain_completed_at
-                    ->  Index Scan Backward using queuert_chain_completed_idx on queuert_job head_job_1
-                          Index Cond: (type_name = 'seed:completed:order'::text)
-                          Filter: ((chain_completed_at < '<timestamp>'::timestamp with time zone) OR ((chain_completed_at = '<timestamp>'::timestamp with time zone) AND (id < '<uuid>'::uuid)))
-  ->  Subquery Scan on tail_job
-        ->  Limit
-              ->  Index Scan Backward using queuert_chain_index_idx on queuert_job
-                    Index Cond: (chain_id = head_job.id)
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: (id = COALESCE(head_job.chain_tail_id, (SubPlan 1)))
+        Filter: (chain_index > 0)
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                      Index Cond: (chain_id = head_job.id)
 ```
 
 ## listChainJobs/default

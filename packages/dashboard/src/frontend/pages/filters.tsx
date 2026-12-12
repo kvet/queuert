@@ -43,12 +43,15 @@ export const StatusFilter = (props: {
   selected: string;
   counts: { status: AnyStatus; count: CappedCount }[] | undefined;
   allCount?: CappedCount;
+  clears?: string[];
 }) => {
   const location = useLocation();
   const href = (status: string) => {
     const params = new URLSearchParams(location.search);
-    if (status) params.set("status", status);
-    else params.delete("status");
+    if (status) {
+      params.set("status", status);
+      for (const name of props.clears ?? []) params.delete(name);
+    } else params.delete("status");
     params.delete("orderBy");
     return appHref(`${props.path}?${params}`);
   };
@@ -96,12 +99,15 @@ export const HealthFilter = (props: {
   options: { health: string; count?: CappedCount }[];
   selected: string;
   allCount?: CappedCount;
+  clears?: string[];
 }) => {
   const location = useLocation();
   const href = (health: string) => {
     const params = new URLSearchParams(location.search);
-    if (health) params.set("health", health);
-    else params.delete("health");
+    if (health) {
+      params.set("health", health);
+      for (const name of props.clears ?? []) params.delete(name);
+    } else params.delete("health");
     return appHref(`${props.path}?${params}`);
   };
 

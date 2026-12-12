@@ -1333,8 +1333,8 @@ export const blockerChainsGroup: ConformanceGroup<StateAdapterConformanceContext
           ),
         );
 
-        assert.equal(mainA.status, "running");
-        assert.equal(mainB.status, "running");
+        assert.equal(mainA.status, "blocked");
+        assert.equal(mainB.status, "blocked");
 
         const jobA = yield* step(client.getJob({ id: mainA.id }));
         const jobB = yield* step(client.getJob({ id: mainB.id }));

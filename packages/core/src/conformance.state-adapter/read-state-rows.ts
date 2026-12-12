@@ -109,7 +109,7 @@ export const readStateRows = (
 
 export type StateCounts = {
   jobs: Record<string, Record<StateJobStatus, StateCount>>;
-  chains: Record<string, Record<StateChainStatus, StateCount>>;
+  chains: Record<string, Record<StateChainStatus | "blocking", StateCount>>;
   workers: Record<"live" | "expired", StateCount>;
 };
 
@@ -134,8 +134,11 @@ export const readStateCounts = (
       const chainCounts = yield* step(
         stateAdapter.countChains({
           filters: chainTypeNames.flatMap((typeName) => [
+            { typeName, status: "pending", orderBy: "createdAt" } as const,
+            { typeName, status: "blocked", orderBy: "createdAt" } as const,
             { typeName, status: "running", orderBy: "createdAt" } as const,
-            { typeName, status: "completed", orderBy: "createdAt" } as const,
+            { typeName, status: "completed", orderBy: "completedAt" } as const,
+            { typeName, orderBy: "createdAt", blocking: true } as const,
           ]),
         }),
       );
@@ -157,7 +160,13 @@ export const readStateCounts = (
         chains: Object.fromEntries(
           chainTypeNames.map((typeName, index) => [
             typeName,
-            { running: chainCounts[index * 2], completed: chainCounts[index * 2 + 1] },
+            {
+              pending: chainCounts[index * 5],
+              blocked: chainCounts[index * 5 + 1],
+              running: chainCounts[index * 5 + 2],
+              completed: chainCounts[index * 5 + 3],
+              blocking: chainCounts[index * 5 + 4],
+            },
           ]),
         ),
         workers: { live: liveWorkers, expired: expiredWorkers },

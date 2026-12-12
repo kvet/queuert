@@ -71,6 +71,7 @@ const jobColumns = [
   "id",
   "chain_id",
   "continued_to_id",
+  "chain_tail_id",
   "status",
   "chain_status",
   "type_name",
@@ -103,7 +104,6 @@ const chainColumnsSelect = (alias: string): string =>
     `${alias}.chain_due_since AS c_due_since`,
     `${alias}.chain_deduplication_key AS c_deduplication_key`,
     `${alias}.chain_trace_context AS c_trace_context`,
-    `${alias}.blocking AS c_blocking`,
   ].join(", ");
 
 const chainColumnsReturning = (rowRef: string): string =>
@@ -112,16 +112,13 @@ const chainColumnsReturning = (rowRef: string): string =>
     ["chain_status", "c_status"],
     ["created_at", "c_created_at"],
     ["chain_completed_at", "c_completed_at"],
+    ["chain_due_since", "c_due_since"],
     ["chain_deduplication_key", "c_deduplication_key"],
     ["chain_trace_context", "c_trace_context"],
-    ["blocking", "c_blocking"],
   ]
     .map(
       ([column, alias]) =>
-        `(SELECT h.${column} FROM {{table_prefix}}job h WHERE h.id = ${rowRef}.chain_id) AS ${alias}`,
-    )
-    .concat(
-      `CASE WHEN ${rowRef}.id = ${rowRef}.chain_id THEN ${rowRef}.chain_due_since ELSE (SELECT h.chain_due_since FROM {{table_prefix}}job h WHERE h.id = ${rowRef}.chain_id) END AS c_due_since`,
+        `CASE WHEN ${rowRef}.id = ${rowRef}.chain_id THEN ${rowRef}.${column} ELSE (SELECT h.${column} FROM {{table_prefix}}job h WHERE h.id = ${rowRef}.chain_id) END AS ${alias}`,
     )
     .join(", ");
 
@@ -130,12 +127,8 @@ const chainMembers = (alias: string): string =>
 
 const tailJoin = (headAlias: string): string => `
 LEFT JOIN {{table_prefix}}job AS tail_job
-  ON tail_job.chain_id = ${headAlias}.id
-  AND tail_job.chain_index > 0
-  AND tail_job.chain_index = (
-    SELECT MAX(t.chain_index) FROM {{table_prefix}}job t
-    WHERE t.chain_id = ${headAlias}.id AND t.chain_index > 0
-  )`;
+  ON tail_job.id = ${headAlias}.chain_tail_id
+  AND tail_job.chain_index > 0`;
 
 const capCount = (count: number, countCap: number): StateCount => ({
   count: Math.min(count, countCap),
@@ -149,10 +142,11 @@ const jobStatusConditions: Record<StateJobStatus, string> = {
   completed: "j.status = 'completed'",
 };
 const chainStatusConditions: Record<StateChainStatus, string> = {
+  pending: "head_job.chain_status = 'pending'",
+  blocked: "head_job.chain_status = 'blocked'",
   running: "head_job.chain_status = 'running'",
   completed: "head_job.chain_status = 'completed'",
 };
-
 const idDataType = t.string();
 
 const dbJobColumns = {
@@ -161,6 +155,7 @@ const dbJobColumns = {
   chain_id: idDataType,
   chain_index: t.number(),
   continued_to_id: t["string?"](),
+  chain_tail_id: t["string?"](),
   input: t["string?"](),
   output: t["string?"](),
   status: t.string(),
@@ -194,7 +189,6 @@ const dbChainColumns = {
   c_deduplication_key: t["string?"](),
   c_due_since: t["string?"](),
   c_trace_context: t["string?"](),
-  c_blocking: t["number?"](),
 } as const;
 
 const dbWorkerColumns = {
@@ -214,6 +208,7 @@ const dbChainRowColumns = {
   tail_chain_id: t["string?"](),
   tail_chain_index: t["number?"](),
   tail_continued_to_id: t["string?"](),
+  tail_chain_tail_id: t["string?"](),
   tail_input: t["string?"](),
   tail_output: t["string?"](),
   tail_status: t["string?"](),
@@ -335,6 +330,7 @@ const chainFilterConditions = (
   const params: unknown[] = [];
   const paramTypes: DataType[] = [];
   if (status !== undefined) conditions.push(chainStatusConditions[status]);
+  else if (orderBy === "dueSince") conditions.push("head_job.chain_status <> 'completed'");
   conditions.push("head_job.type_name = ?");
   params.push(typeName);
   paramTypes.push(t.string());
@@ -406,7 +402,6 @@ const mapDbHeadToStateChain = (head: DbJob): StateChainInfo => ({
   dueSince: sqliteDate(head.chain_due_since ?? head.created_at),
   completedAt: head.chain_completed_at ? sqliteDate(head.chain_completed_at) : null,
   traceContext: head.chain_trace_context,
-  blocking: head.blocking === 1,
 });
 
 const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo => ({
@@ -418,7 +413,6 @@ const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo
   dueSince: sqliteDate(row.c_due_since ?? row.c_created_at!),
   completedAt: row.c_completed_at ? sqliteDate(row.c_completed_at) : null,
   traceContext: row.c_trace_context,
-  blocking: row.c_blocking === 1,
 });
 
 const mapDbJobRowToStateJob = (row: DbJob & DbChainColumns): StateJob => ({
@@ -868,7 +862,7 @@ JOIN {{table_prefix}}job AS head_job ON head_job.id = (
     AND h.chain_index = 0
     AND h.type_name = l.type_name
     AND (
-      (l.scope = 'running' AND h.chain_status = 'running')
+      (l.scope = 'incomplete' AND h.chain_status <> 'completed')
       OR (l.scope = 'any')
     )
   ORDER BY h.created_at DESC
@@ -953,13 +947,14 @@ WITH input_data AS (
     json_extract(je.value, '$.trace_context')           AS trace_context
   FROM json_each(?) AS je
 )
-INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
+INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_tail_id, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
 SELECT
   d.new_id,
   d.type_name,
   d.new_id,
   0,
-  'running',
+  d.new_id,
+  'pending',
   d.input,
   d.chain_deduplication_key,
   d.priority,
@@ -1088,26 +1083,32 @@ RETURNING *
         );
 
         const insertedIds = new Set(insertedRows.map((row) => row.id));
-        const scheduledIds = jobs
-          .filter((job) => job.schedule !== undefined && insertedIds.has(job.id))
-          .map((job) => job.id as string);
-        if (scheduledIds.length > 0) {
+        if (insertedIds.size > 0) {
           yield* step(
             execute(
               txCtx,
               prepared(
-                "moveContinuedChainsDueSince",
+                "advanceContinuedChains",
                 `
 UPDATE {{table_prefix}}job
-SET chain_due_since = c.scheduled_at
+SET chain_status = 'running',
+  chain_tail_id = c.id,
+  chain_due_since = CASE WHEN c.id IN (SELECT value FROM json_each(?)) THEN c.scheduled_at ELSE {{table_prefix}}job.chain_due_since END
 FROM {{table_prefix}}job AS c
 WHERE c.id IN (SELECT value FROM json_each(?))
   AND {{table_prefix}}job.id = c.chain_id
   AND ${FENCE_GUARD}
 `,
-                { params: [t.string()], columns: {} },
+                { params: [t.string(), t.string()], columns: {} },
               ),
-              [JSON.stringify(scheduledIds)],
+              [
+                JSON.stringify(
+                  jobs
+                    .filter((job) => job.schedule !== undefined && insertedIds.has(job.id))
+                    .map((job) => job.id as string),
+                ),
+                JSON.stringify([...insertedIds]),
+              ],
             ),
           );
         }
@@ -1234,7 +1235,7 @@ WHERE {{table_prefix}}job.id = e.id
   AND ${FENCE_GUARD}
 RETURNING *
 `,
-              { params: [t.string()], columns: { ...dbJobColumns } },
+              { params: [t.string()], columns: dbJobColumns },
             ),
             [payload],
           ),
@@ -1245,9 +1246,11 @@ RETURNING *
         return jobs.map((job) => {
           const row = rowById.get(job.jobId);
           if (!row) return undefined;
+          const head = rowById.get(row.chain_id)!;
           return {
             ...mapDbJobToStateJob(row),
-            chain: mapDbHeadToStateChain(rowById.get(row.chain_id)!),
+            chain: mapDbHeadToStateChain(head),
+            blocking: head.blocking === 1,
           };
         });
       }),
@@ -1450,15 +1453,48 @@ WHERE head_job.id IN (SELECT value FROM json_each(?))
             [chainIdsJson],
           ),
         );
-        const chainRowById = new Map(chainRows.map((row) => [row.id, row]));
+        if (chainRows.length === 0) return chainIds.map(() => undefined);
 
-        if (chainRows.length > 0) {
-          yield* step(
-            execute(
-              txCtx,
-              prepared(
-                "clearUnreferencedBlockerHeads",
-                `
+        const referencedRows = yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "getReferencedChainIds",
+              `
+SELECT DISTINCT jb.blocked_by_chain_id AS id
+FROM {{table_prefix}}job_blocker jb
+WHERE jb.blocked_by_chain_id IN (SELECT value FROM json_each(?))
+  AND jb.job_id NOT IN (
+    SELECT id FROM {{table_prefix}}job
+    WHERE (id IN (SELECT value FROM json_each(?)) AND chain_index = 0)
+       OR (chain_id IN (SELECT value FROM json_each(?)) AND chain_index > 0)
+  )
+`,
+              {
+                params: [t.string(), t.string(), t.string()],
+                columns: { id: idDataType },
+                readOnly: true,
+              },
+            ),
+            [chainIdsJson, chainIdsJson, chainIdsJson],
+          ),
+        );
+        const referenced = new Set(referencedRows.map((row) => row.id));
+        const chainRowById = new Map(chainRows.map((row) => [row.id, row]));
+        const chains = chainIds.map((chainId) => {
+          const row = chainRowById.get(chainId);
+          return row
+            ? { ...mapDbChainRowToStateChain(row), referenced: referenced.has(chainId) }
+            : undefined;
+        });
+        if (referenced.size > 0) return chains;
+
+        yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "clearUnreferencedBlockerHeads",
+              `
 WITH members AS (
   SELECT id FROM {{table_prefix}}job
   WHERE (id IN (SELECT value FROM json_each(?)) AND chain_index = 0)
@@ -1480,17 +1516,17 @@ WHERE blocking = 1
   )
   AND ${FENCE_GUARD}
 `,
-                { params: [t.string(), t.string()], columns: {} },
-              ),
-              [chainIdsJson, chainIdsJson],
+              { params: [t.string(), t.string()], columns: {} },
             ),
-          );
-          yield* step(
-            execute(
-              txCtx,
-              prepared(
-                "deleteBlockersByChainIds",
-                `
+            [chainIdsJson, chainIdsJson],
+          ),
+        );
+        yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "deleteBlockersByChainIds",
+              `
 DELETE FROM {{table_prefix}}job_blocker
 WHERE job_id IN (
   SELECT id FROM {{table_prefix}}job
@@ -1499,34 +1535,29 @@ WHERE job_id IN (
 )
   AND ${FENCE_GUARD}
 `,
-                { params: [t.string(), t.string()], columns: {} },
-              ),
-              [chainIdsJson, chainIdsJson],
+              { params: [t.string(), t.string()], columns: {} },
             ),
-          );
-          yield* step(
-            execute(
-              txCtx,
-              prepared(
-                "deleteChains",
-                `
+            [chainIdsJson, chainIdsJson],
+          ),
+        );
+        yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "deleteChains",
+              `
 DELETE FROM {{table_prefix}}job
 WHERE ((id IN (SELECT value FROM json_each(?)) AND chain_index = 0)
    OR (chain_id IN (SELECT value FROM json_each(?)) AND chain_index > 0))
   AND ${FENCE_GUARD}
 `,
-                { params: [t.string(), t.string()], columns: {} },
-              ),
-              [chainIdsJson, chainIdsJson],
+              { params: [t.string(), t.string()], columns: {} },
             ),
-          );
-        }
+            [chainIdsJson, chainIdsJson],
+          ),
+        );
 
-        return chainIds.map((chainId) => {
-          const row = chainRowById.get(chainId);
-          if (!row) return undefined;
-          return { ...mapDbChainRowToStateChain(row), blocking: false };
-        });
+        return chains;
       }),
     ),
 
@@ -1569,6 +1600,7 @@ acquired_batches AS (
 )
 UPDATE {{table_prefix}}job
 SET status = 'running',
+  chain_status = CASE WHEN chain_index = 0 AND chain_status = 'pending' THEN 'running' ELSE chain_status END,
   attempt = attempt + 1,
   attempt_at = datetime('now', 'subsec'),
   attempt_by = ?,
@@ -1676,6 +1708,25 @@ WHERE EXISTS (
           ),
         );
 
+        yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "flagBlockerHeads",
+              `
+UPDATE {{table_prefix}}job
+SET blocking = 1
+WHERE chain_index = 0
+  AND blocking = 0
+  AND id IN (SELECT json_extract(je.value, '$.blocked_by_chain_id') FROM json_each(?) AS je)
+  AND ${FENCE_GUARD}
+`,
+              { params: [t.string()], columns: {} },
+            ),
+            [payload],
+          ),
+        );
+
         const blockerRows = yield* step(
           execute(
             txCtx,
@@ -1708,9 +1759,8 @@ ORDER BY d.ord
 
         const blockerChains: (StateChainInfo | undefined)[] = blockerRows.map((row) => {
           if (row.c_type_name === null) return undefined;
-          return { ...mapDbChainColumns(row.blocked_by_chain_id, row), blocking: true };
+          return mapDbChainColumns(row.blocked_by_chain_id, row);
         });
-        const blockerHeadIds = new Set(rows.map((row) => row.blocked_by_chain_id));
 
         const blockersByJobId = new Map<string, (StateChainInfo | undefined)[]>();
         const jobIdsToBlock = new Set<string>();
@@ -1719,48 +1769,58 @@ ORDER BY d.ord
           const existing = blockersByJobId.get(row.job_id);
           if (existing) existing.push(chain);
           else blockersByJobId.set(row.job_id, [chain]);
-          if (chain?.status === "running") jobIdsToBlock.add(row.job_id);
+          if (chain !== undefined && chain.status !== "completed") jobIdsToBlock.add(row.job_id);
         }
 
         const jobIdsToBlockJson = JSON.stringify([...jobIdsToBlock]);
-        const blockerHeadIdsJson = JSON.stringify([...blockerHeadIds]);
+        if (jobIdsToBlock.size > 0) {
+          yield* step(
+            execute(
+              txCtx,
+              prepared(
+                "blockDependentChains",
+                `
+UPDATE {{table_prefix}}job
+SET chain_status = 'blocked'
+WHERE chain_index = 0
+  AND chain_status <> 'completed'
+  AND id IN (
+    SELECT chain_id FROM {{table_prefix}}job
+    WHERE id IN (SELECT value FROM json_each(?)) AND status IN ('pending', 'blocked')
+  )
+  AND ${FENCE_GUARD}
+`,
+                { params: [t.string()], columns: {} },
+              ),
+              [jobIdsToBlockJson],
+            ),
+          );
+        }
         const updated = yield* step(
           execute(
             txCtx,
             prepared(
-              "blockJobsAndFlagBlockerHeads",
+              "blockJobs",
               `
 UPDATE {{table_prefix}}job
-SET status = CASE
-    WHEN status = 'pending' AND id IN (SELECT value FROM json_each(?)) THEN 'blocked'
-    ELSE status
-  END,
-  blocking = CASE
-    WHEN chain_index = 0 AND id IN (SELECT value FROM json_each(?)) THEN 1
-    ELSE blocking
-  END
-WHERE (
-    (status = 'pending' AND id IN (SELECT value FROM json_each(?)))
-    OR (chain_index = 0 AND blocking = 0 AND id IN (SELECT value FROM json_each(?)))
-  )
+SET status = 'blocked'
+WHERE status = 'pending'
+  AND id IN (SELECT value FROM json_each(?))
   AND ${FENCE_GUARD}
 RETURNING *, ${chainColumnsReturning("{{table_prefix}}job")}
 `,
               {
-                params: [t.string(), t.string(), t.string(), t.string()],
+                params: [t.string()],
                 columns: { ...dbJobColumns, ...dbChainColumns },
               },
             ),
-            [jobIdsToBlockJson, blockerHeadIdsJson, jobIdsToBlockJson, blockerHeadIdsJson],
+            [jobIdsToBlockJson],
           ),
         );
         const jobRowById = new Map<string, DbJob & DbChainColumns>();
         for (const row of updated) {
           if (!blockersByJobId.has(row.id)) continue;
-          jobRowById.set(
-            row.id,
-            blockerHeadIds.has(row.chain_id) ? { ...row, c_blocking: 1 } : row,
-          );
+          jobRowById.set(row.id, row);
         }
 
         const remainingJobIds = [...blockersByJobId.keys()].filter((id) => !jobRowById.has(id));
@@ -1825,7 +1885,9 @@ ORDER BY b.job_id, b."index" ASC
     ),
 
     unblockJobs: pick(
-      syncAsync(function* ({ txCtx, blockedByChainId }) {
+      syncAsync(function* ({ txCtx, blockedByChainIds }) {
+        if (blockedByChainIds.length === 0) return [];
+        const blockedByChainIdsJson = JSON.stringify(blockedByChainIds);
         const [dependents] = yield* step(
           execute(
             txCtx,
@@ -1833,17 +1895,17 @@ ORDER BY b.job_id, b."index" ASC
               "hasChainDependents",
               `
 SELECT EXISTS (
-  SELECT 1 FROM {{table_prefix}}job_blocker jb WHERE jb.blocked_by_chain_id = ?
+  SELECT 1 FROM {{table_prefix}}job_blocker jb WHERE jb.blocked_by_chain_id IN (SELECT value FROM json_each(?))
 ) AS referenced
 `,
-              { params: [idDataType], columns: { referenced: t.number() }, readOnly: true },
+              { params: [t.string()], columns: { referenced: t.number() }, readOnly: true },
             ),
-            [blockedByChainId],
+            [blockedByChainIdsJson],
           ),
         );
         if (dependents.referenced === 0) return [];
 
-        yield* step(
+        const scheduled = yield* step(
           execute(
             txCtx,
             prepared(
@@ -1854,7 +1916,7 @@ SET status = 'pending',
   scheduled_at = MAX(scheduled_at, datetime('now', 'subsec'))
 WHERE status = 'blocked'
   AND id IN (
-    SELECT jb.job_id FROM {{table_prefix}}job_blocker jb WHERE jb.blocked_by_chain_id = ?
+    SELECT jb.job_id FROM {{table_prefix}}job_blocker jb WHERE jb.blocked_by_chain_id IN (SELECT value FROM json_each(?))
   )
   AND NOT EXISTS (
     SELECT 1
@@ -1864,12 +1926,49 @@ WHERE status = 'blocked'
       AND h.chain_status IS NOT 'completed'
   )
   AND ${FENCE_GUARD}
+RETURNING id, chain_id, chain_index, attempt
 `,
-              { params: [idDataType], columns: {} },
+              {
+                params: [t.string()],
+                columns: {
+                  id: idDataType,
+                  chain_id: idDataType,
+                  chain_index: t.number(),
+                  attempt: t.number(),
+                },
+              },
             ),
-            [blockedByChainId],
+            [blockedByChainIdsJson],
           ),
         );
+        if (scheduled.length > 0) {
+          yield* step(
+            execute(
+              txCtx,
+              prepared(
+                "unblockDependentChains",
+                `
+UPDATE {{table_prefix}}job
+SET chain_status = json_extract(je.value, '$.chain_status')
+FROM json_each(?) AS je
+WHERE {{table_prefix}}job.id = json_extract(je.value, '$.chain_id')
+  AND {{table_prefix}}job.chain_status = 'blocked'
+  AND ${FENCE_GUARD}
+`,
+                { params: [t.string()], columns: {} },
+              ),
+              [
+                JSON.stringify(
+                  scheduled.map((row) => ({
+                    chain_id: row.chain_id,
+                    chain_status:
+                      row.chain_index === 0 && row.attempt === 0 ? "pending" : "running",
+                  })),
+                ),
+              ],
+            ),
+          );
+        }
 
         const blockerRows = yield* step(
           execute(
@@ -1887,16 +1986,16 @@ SELECT
 FROM {{table_prefix}}job_blocker jb
 JOIN {{table_prefix}}job j ON j.id = jb.job_id
 JOIN {{table_prefix}}job h ON h.id = j.chain_id
-WHERE jb.blocked_by_chain_id = ?
+WHERE jb.blocked_by_chain_id IN (SELECT value FROM json_each(?))
 ORDER BY jb.job_id, jb."index"
 `,
               {
-                params: [idDataType],
+                params: [t.string()],
                 columns: { ...dbBlockerColumns, ...dbJobColumns, ...dbChainColumns },
                 readOnly: true,
               },
             ),
-            [blockedByChainId],
+            [blockedByChainIdsJson],
           ),
         );
 

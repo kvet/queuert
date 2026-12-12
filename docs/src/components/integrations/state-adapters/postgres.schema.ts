@@ -90,7 +90,13 @@ export const postgresTables: SchemaTable[] = [
         name: "chain_status",
         type: "text",
         head: true,
-        description: "running or completed (CHECK-constrained)",
+        description: "pending, blocked, running or completed (CHECK-constrained)",
+      },
+      {
+        name: "chain_tail_id",
+        type: sameAsId,
+        head: true,
+        description: "The id of the chain's tail, the job currently at its end",
       },
       {
         name: "chain_completed_at",
@@ -121,7 +127,7 @@ export const postgresTables: SchemaTable[] = [
         type: "boolean",
         head: true,
         description:
-          "Whether a job_blocker row references the chain; cleared when the last one is deleted",
+          "Set once a job_blocker row references the chain and never cleared; the blocking filter also requires an existing job_blocker row",
       },
       {
         name: "blockers_remaining",
@@ -283,6 +289,18 @@ export const postgresIndexes: SchemaIndex[] = [
     purpose: "Chains by type and time",
   },
   {
+    name: "chain_pending_idx",
+    table: "job",
+    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'pending'",
+    purpose: "Pending chain listing",
+  },
+  {
+    name: "chain_blocked_idx",
+    table: "job",
+    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'blocked'",
+    purpose: "Blocked chain listing",
+  },
+  {
     name: "chain_running_idx",
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'running'",
@@ -291,7 +309,8 @@ export const postgresIndexes: SchemaIndex[] = [
   {
     name: "chain_due_idx",
     table: "job",
-    definition: "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status = 'running'",
+    definition:
+      "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status <> 'completed'",
     purpose: "Overdue chain listing and counts",
   },
   {
@@ -305,7 +324,7 @@ export const postgresIndexes: SchemaIndex[] = [
     name: "chain_blocking_idx",
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND blocking",
-    purpose: "Listing chains that other jobs depend on",
+    purpose: "Listing chains a job references as a blocker",
   },
   {
     name: "job_blocker_chain_idx",

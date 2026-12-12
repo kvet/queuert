@@ -29,7 +29,7 @@ Deduplication prevents duplicate chains from being created. When you start a cha
   </Rows>
 </Diagram>
 
-Both calls below pass the same key while the first chain is still running, so the second returns the first chain: `secondSync.deduplicated` is `true` and `secondSync.id` equals `firstSync.id`.
+Both calls below pass the same key while the first chain has not completed, so the second returns the first chain: `secondSync.deduplicated` is `true` and `secondSync.id` equals `firstSync.id`.
 
 <ExampleCode example="guides" file="src/deduplication.ts" region="deduplicate" />
 
@@ -37,19 +37,19 @@ Both calls below pass the same key while the first chain is still running, so th
 
 The required `scope` option controls what chains to check for duplicates, and a missing or unknown value throws a `TypeError`:
 
-- **`running`** — Dedup against running chains only, so the same key creates a new chain once the previous one completes
+- **`incomplete`** — Dedup against chains that have not completed, whatever their status, so the same key creates a new chain once the previous one completes
 - **`any`** — Dedup against any existing chain with this key
 
-The `sync-user` chains above use `running`: once the first sync completes, the same key creates a new chain. A welcome email should go out once per user, so it uses `any`, and calling this again after the email was sent still returns the original chain:
+The `sync-user` chains above use `incomplete`: once the first sync completes, the same key creates a new chain. A welcome email should go out once per user, so it uses `any`, and calling this again after the email was sent still returns the original chain:
 
 <ExampleCode example="guides" file="src/deduplication.ts" region="scope-any" />
 
 ## Self-scheduling recurring chains
 
-A recurring chain schedules its next occurrence from its own terminal job. Under `scope: "running"` the ordering matters: complete **first**, then create the next chain in the same transaction. `applyJobOutcome({ output: ... })` applies the completion inside your transaction, so by the time `createChain` runs, the chain being completed already reads as completed and cannot match itself.
+A recurring chain schedules its next occurrence from its own terminal job. Under `scope: "incomplete"` the ordering matters: complete **first**, then create the next chain in the same transaction. `applyJobOutcome({ output: ... })` applies the completion inside your transaction, so by the time `createChain` runs, the chain being completed already reads as completed and cannot match itself.
 
 <ExampleCode example="guides" file="src/deduplication.ts" region="self-scheduling" />
 
-Scheduling _before_ completing matches the still-running chain and silently suppresses the next occurrence, ending the recurrence. The same applies to scheduling from a mid-chain job: that chain is genuinely still running, so schedule from the terminal job. Because the next occurrence is always the running chain under the key, starting the same health check from outside while its next occurrence is scheduled returns that running chain rather than starting a second recurrence.
+Scheduling _before_ completing matches the chain that has not completed yet and silently suppresses the next occurrence, ending the recurrence. The same applies to scheduling from a mid-chain job: that chain genuinely has not completed, so schedule from the terminal job. Because the next occurrence is always the incomplete chain under the key, starting the same health check from outside while its next occurrence is scheduled returns that chain rather than starting a second recurrence.
 
 The runnable code is in [examples/guides/src/deduplication.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/deduplication.ts). Related: [Scheduling](../scheduling/) and [Tx hooks](../tx-hooks/).

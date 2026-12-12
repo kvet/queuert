@@ -49,7 +49,7 @@ export const countCapGroup: ConformanceGroup<StateAdapterConformanceContext> = {
               filters: [
                 { typeName: "over-cap", orderBy: "createdAt" },
                 { typeName: "at-cap", orderBy: "createdAt" },
-                { typeName: "over-cap", status: "running", orderBy: "createdAt", to: new Date() },
+                { typeName: "over-cap", status: "pending", orderBy: "createdAt", to: new Date() },
               ],
             }),
           ),

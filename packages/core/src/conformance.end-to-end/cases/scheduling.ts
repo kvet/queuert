@@ -502,7 +502,7 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
                                 ...txCtx,
                                 typeName: "recurring",
                                 input: null,
-                                deduplication: { key: "recurring", scope: "running" },
+                                deduplication: { key: "recurring", scope: "incomplete" },
                               }),
                             );
                             assert.equal(next.deduplicated, false);
@@ -525,7 +525,7 @@ export const schedulingGroup: ConformanceGroup<StateAdapterConformanceContext> =
               ...txCtx,
               typeName: "recurring",
               input: null,
-              deduplication: { key: "recurring", scope: "running" },
+              deduplication: { key: "recurring", scope: "incomplete" },
             }),
           ),
         );

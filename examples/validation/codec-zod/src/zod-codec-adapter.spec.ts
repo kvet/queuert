@@ -125,7 +125,7 @@ test("validates structural blockers against the runtime form", () => {
     });
   });
 
-  expect(digest.status).toBe("running");
+  expect(digest.status).toBe("blocked");
 });
 
 describe("zod codec adapter conformance", () => {

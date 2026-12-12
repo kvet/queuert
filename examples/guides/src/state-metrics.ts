@@ -47,7 +47,10 @@ type StateSnapshot = {
       failing: number;
     }
   >;
-  chainTypes: Record<string, { running: number; overdue: number | null }>;
+  chainTypes: Record<
+    string,
+    { pending: number; blocked: number; running: number; overdue: number | null }
+  >;
   workers: { live: number; expired: number; capacity: number; runningJobs: number };
 };
 
@@ -105,6 +108,8 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
     oldestPending,
     liveWorkersByType,
     failingJobs,
+    pendingChains,
+    blockedChains,
     runningChains,
     overdueChains,
     workerCounts,
@@ -148,12 +153,17 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
       })),
     }),
     client.countChains({
+      filters: chainTypeNames.map((typeName) => ({ typeName, status: "pending" })),
+    }),
+    client.countChains({
+      filters: chainTypeNames.map((typeName) => ({ typeName, status: "blocked" })),
+    }),
+    client.countChains({
       filters: chainTypeNames.map((typeName) => ({ typeName, status: "running" })),
     }),
     client.countChains({
       filters: overdueChainTypes.map((typeName) => ({
         typeName,
-        status: "running",
         orderBy: "dueSince",
         to: new Date(now.getTime() - healthDefinitions[typeName].chainOverdueMs!),
       })),
@@ -203,6 +213,8 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
         return [
           typeName,
           {
+            pending: pendingChains[index].count,
+            blocked: blockedChains[index].count,
             running: runningChains[index].count,
             overdue: overdueIndex === -1 ? null : overdueChains[overdueIndex].count,
           },
@@ -256,7 +268,9 @@ const exportStateSnapshot = async (snapshot: StateSnapshot): Promise<void> => {
   }
   for (const [typeName, chain] of Object.entries(snapshot.chainTypes)) {
     const type = { "queuert.chain.type": typeName };
-    chainCount.record(chain.running, { ...type, "queuert.chain.status": "running" });
+    for (const status of ["pending", "blocked", "running"] as const) {
+      chainCount.record(chain[status], { ...type, "queuert.chain.status": status });
+    }
     if (chain.overdue !== null) chainOverdue.record(chain.overdue, type);
   }
   workerCount.record(snapshot.workers.live, { "queuert.worker.state": "live" });
@@ -286,7 +300,7 @@ const stateSnapshotProcessors = createProcessors({
             typeName: "queuert.state-snapshot",
             input: null,
             schedule: { afterMs: SNAPSHOT_INTERVAL_MS },
-            deduplication: { key: "queuert.state-snapshot", scope: "running" },
+            deduplication: { key: "queuert.state-snapshot", scope: "incomplete" },
           });
         });
       },
@@ -341,7 +355,7 @@ const scheduleStateSnapshot = async () =>
       ...txCtx,
       typeName: "queuert.state-snapshot",
       input: null,
-      deduplication: { key: "queuert.state-snapshot", scope: "running" },
+      deduplication: { key: "queuert.state-snapshot", scope: "incomplete" },
     }),
   );
 // #endregion
@@ -373,6 +387,17 @@ assert.deepEqual(pointsOf("queuert.state.job.failing"), [
   { attributes: { "queuert.job.type": "queuert.state-snapshot" }, value: 0 },
   { attributes: emailType, value: 1 },
 ]);
+const emailChainType = { "queuert.chain.type": "send-welcome-email" };
+assert.deepEqual(
+  pointsOf("queuert.state.chain.count").filter(
+    (point) => point.attributes["queuert.chain.type"] === "send-welcome-email",
+  ),
+  [
+    { attributes: { ...emailChainType, "queuert.chain.status": "pending" }, value: 1 },
+    { attributes: { ...emailChainType, "queuert.chain.status": "blocked" }, value: 0 },
+    { attributes: { ...emailChainType, "queuert.chain.status": "running" }, value: 1 },
+  ],
+);
 assert.deepEqual(pointsOf("queuert.state.chain.overdue"), [
   { attributes: { "queuert.chain.type": "send-welcome-email" }, value: 1 },
 ]);

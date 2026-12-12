@@ -40,7 +40,7 @@ import {
   takeFromSortedList,
 } from "./sorted-list.ts";
 
-type ChainState = { readonly info: StateChainInfo };
+type ChainState = { readonly info: StateChainInfo; readonly referenced: boolean };
 
 type BlockerRow = {
   readonly blockedByChainId: string;
@@ -436,8 +436,10 @@ export const createInProcessState = (
     if (index === undefined) {
       index = createSlotIndex<ChainSlot, ChainState>({
         bucketOf: (chain) =>
-          (status === undefined || chain.info.status === status) &&
-          (blocking === undefined || chain.info.blocking === blocking)
+          (status === undefined
+            ? orderBy !== "dueSince" || chain.info.status !== "completed"
+            : chain.info.status === status) &&
+          (blocking === undefined || chain.referenced === blocking)
             ? chain.info.typeName
             : undefined,
         keyOf: chainKeys[orderBy],
@@ -533,7 +535,7 @@ export const createInProcessState = (
       }
       let counts = chainCounts.get(next.info.typeName);
       if (counts === undefined) {
-        counts = { running: 0, completed: 0 };
+        counts = { pending: 0, blocked: 0, running: 0, completed: 0 };
         chainCounts.set(next.info.typeName, counts);
       }
       counts[next.info.status]++;
@@ -561,10 +563,10 @@ export const createInProcessState = (
   const compareDependents = (a: JobSlot, b: JobSlot): number =>
     a.state!.createdAt.getTime() - b.state!.createdAt.getTime() || compareIds(a, b);
 
-  const setBlocking = (chain: ChainSlot, blocking: boolean): void => {
+  const setReferenced = (chain: ChainSlot, referenced: boolean): void => {
     const state = chain.state;
-    if (state !== undefined && state.info.blocking !== blocking) {
-      applyChain(chain, { info: { ...state.info, blocking } });
+    if (state !== undefined && state.referenced !== referenced) {
+      applyChain(chain, { ...state, referenced });
     }
   };
 
@@ -577,14 +579,14 @@ export const createInProcessState = (
       deleteFromSortedList(chain.dependents!, slot);
       if (chain.dependents!.size === 0) {
         chain.dependents = undefined;
-        setBlocking(chain, false);
+        setReferenced(chain, false);
       }
     }
     for (const chain of nextChains) {
       if (prevChains.has(chain)) continue;
       if (chain.dependents === undefined) {
         chain.dependents = createSortedList(compareDependents);
-        setBlocking(chain, true);
+        setReferenced(chain, true);
       }
       insertIntoSortedList(chain.dependents, slot);
     }
@@ -710,6 +712,15 @@ export const createInProcessState = (
 
   const jobView = (slot: JobSlot): StateJob => ({ ...slot.state!, chain: slot.chain.state!.info });
 
+  const setChainInfo = (
+    journal: UndoEntry[],
+    slot: ChainSlot,
+    info: Partial<StateChainInfo>,
+  ): void => {
+    const state = slot.state!;
+    setChain(journal, slot, { ...state, info: { ...state.info, ...info } });
+  };
+
   const chainView = (slot: ChainSlot): StateChain => {
     const chainJobs = slot.jobs;
     return {
@@ -735,7 +746,7 @@ export const createInProcessState = (
     let best: ChainSlot | undefined;
     for (const chain of matches) {
       const info = chain.state!.info;
-      if (deduplication.scope === "running" && info.status !== "running") continue;
+      if (deduplication.scope === "incomplete" && info.status === "completed") continue;
       if (best === undefined || info.createdAt > best.state!.info.createdAt) best = chain;
     }
     return best;
@@ -812,15 +823,14 @@ export const createInProcessState = (
             const info: StateChainInfo = {
               id,
               typeName,
-              status: "running",
+              status: "pending",
               deduplicationKey: deduplication?.key ?? null,
               createdAt: now,
               dueSince: resolveScheduledAt(schedule, now),
               completedAt: null,
               traceContext: chainTraceContext ?? null,
-              blocking: false,
             };
-            setChain(journal, chain, { info });
+            setChain(journal, chain, { info, referenced: false });
             const head = newJobState({
               id,
               typeName,
@@ -873,11 +883,10 @@ export const createInProcessState = (
             now,
           });
           setJob(journal, createJobSlot(chain, id), continuation);
-          if (schedule !== undefined) {
-            setChain(journal, chain, {
-              info: { ...chain.state!.info, dueSince: continuation.scheduledAt },
-            });
-          }
+          setChainInfo(journal, chain, {
+            status: "running",
+            ...(schedule !== undefined ? { dueSince: continuation.scheduledAt } : {}),
+          });
           const completed: StateJobInfo = {
             ...parent.state,
             status: "completed",
@@ -925,13 +934,10 @@ export const createInProcessState = (
           };
           setJob(journal, slot!, completed);
           const chain = slot!.chain;
-          const chainState = chain.state!;
-          if (chainState.info.status !== "completed") {
-            setChain(journal, chain, {
-              info: { ...chainState.info, status: "completed", completedAt: now },
-            });
+          if (chain.state!.info.status !== "completed") {
+            setChainInfo(journal, chain, { status: "completed", completedAt: now });
           }
-          return { ...completed, chain: chain.state!.info };
+          return { ...completed, chain: chain.state!.info, blocking: chain.state!.referenced };
         });
       }),
 
@@ -965,9 +971,7 @@ export const createInProcessState = (
             };
             setJob(journal, slot!, rescheduled);
             if (!failed) {
-              setChain(journal, slot!.chain, {
-                info: { ...slot!.chain.state!.info, dueSince: rescheduled.scheduledAt },
-              });
+              setChainInfo(journal, slot!.chain, { dueSince: rescheduled.scheduledAt });
             }
             result = jobView(slot!);
           }
@@ -990,17 +994,22 @@ export const createInProcessState = (
 
     deleteChains: ({ txCtx, chainIds }) =>
       write(txCtx, (journal) => {
-        const uniqueChainIds = new Set(chainIds);
-        const results = chainIds.map((chainId) => {
-          const chain = chains.get(chainId);
-          return chain === undefined ? undefined : { ...chainView(chain), blocking: false };
-        });
-
         const deleted: ChainSlot[] = [];
-        for (const chainId of uniqueChainIds) {
+        for (const chainId of new Set(chainIds)) {
           const chain = chains.get(chainId);
           if (chain !== undefined) deleted.push(chain);
         }
+        const deletedSet = new Set(deleted);
+        const results = chainIds.map((chainId) => {
+          const chain = chains.get(chainId);
+          if (chain === undefined) return undefined;
+          const referenced =
+            chain.dependents !== undefined &&
+            sortedListToArray(chain.dependents).some((slot) => !deletedSet.has(slot.chain));
+          return { ...chainView(chain), referenced };
+        });
+        if (results.some((result) => result?.referenced)) return results;
+
         for (const chain of deleted) {
           for (const slot of chain.jobs) {
             if (slot !== undefined && slot.blockers.length > 0) {
@@ -1063,6 +1072,9 @@ export const createInProcessState = (
               attemptToken: crypto.randomUUID(),
             };
             setJob(journal, slot, running);
+            if (state.chainIndex === 0 && slot.chain.state!.info.status === "pending") {
+              setChainInfo(journal, slot.chain, { status: "running" });
+            }
             acquired.push({
               ...running,
               chain: slot.chain.state!.info,
@@ -1116,7 +1128,7 @@ export const createInProcessState = (
             );
             if (existing === -1) rows.push(row);
             else rows[existing] = row;
-            return { ...chain.state!.info, blocking: true };
+            return chain.state!.info;
           });
           if (rows.length > 0) {
             setBlockers(
@@ -1127,8 +1139,12 @@ export const createInProcessState = (
           }
 
           const state = slot.state!;
-          if (state.status === "pending" && blockers.some((info) => info?.status === "running")) {
+          if (
+            state.status === "pending" &&
+            blockers.some((info) => info !== undefined && info.status !== "completed")
+          ) {
             setJob(journal, slot, { ...state, status: "blocked" });
+            setChainInfo(journal, slot.chain, { status: "blocked" });
           }
           return { slot, blockers };
         });
@@ -1146,13 +1162,18 @@ export const createInProcessState = (
         }),
       ),
 
-    unblockJobs: ({ txCtx, blockedByChainId }) =>
+    unblockJobs: ({ txCtx, blockedByChainIds }) =>
       write(txCtx, (journal) => {
-        const dependents = chains.get(blockedByChainId)?.dependents;
-        if (dependents === undefined) return [];
+        const blockerChainIds = new Set(blockedByChainIds);
+        const dependents = new Set(
+          blockedByChainIds.flatMap((blockedByChainId) => {
+            const chainDependents = chains.get(blockedByChainId)?.dependents;
+            return chainDependents === undefined ? [] : sortedListToArray(chainDependents);
+          }),
+        );
         const now = new Date(clock());
         const result: StateDependentJob[] = [];
-        for (const slot of sortedListToArray(dependents)) {
+        for (const slot of dependents) {
           const state = slot.state!;
           if (
             state.status === "blocked" &&
@@ -1163,13 +1184,16 @@ export const createInProcessState = (
               status: "pending",
               scheduledAt: state.scheduledAt.getTime() > now.getTime() ? state.scheduledAt : now,
             });
+            setChainInfo(journal, slot.chain, {
+              status: state.chainIndex === 0 && state.attempt === 0 ? "pending" : "running",
+            });
           }
           const job = jobView(slot);
           for (const row of slot.blockers) {
-            if (row.blockedByChainId !== blockedByChainId) continue;
+            if (!blockerChainIds.has(row.blockedByChainId)) continue;
             result.push({
               jobId: slot.id,
-              blockedByChainId,
+              blockedByChainId: row.blockedByChainId,
               index: row.index,
               traceContext: row.traceContext,
               job,
@@ -1220,7 +1244,9 @@ export const createInProcessState = (
     getChainTypeNames: ({ txCtx }) =>
       read(txCtx, () =>
         [...chainCounts]
-          .filter(([, counts]) => counts.running + counts.completed > 0)
+          .filter(
+            ([, counts]) => counts.pending + counts.blocked + counts.running + counts.completed > 0,
+          )
           .map(([typeName]) => typeName),
       ),
 
@@ -1243,9 +1269,12 @@ export const createInProcessState = (
           ) {
             const counts = chainCounts.get(filter.typeName);
             return capCount(
-              filter.status === undefined
-                ? (counts?.running ?? 0) + (counts?.completed ?? 0)
-                : (counts?.[filter.status] ?? 0),
+              filter.status !== undefined
+                ? (counts?.[filter.status] ?? 0)
+                : (counts?.pending ?? 0) +
+                    (counts?.blocked ?? 0) +
+                    (counts?.running ?? 0) +
+                    (filter.orderBy === "dueSince" ? 0 : (counts?.completed ?? 0)),
               countCap,
             );
           }
@@ -1462,7 +1491,7 @@ export const createInProcessState = (
         jobs: [],
         dependents: undefined,
       };
-      applyChain(chain, { info: shiftStateChain(info, offsetMs) });
+      applyChain(chain, { info: shiftStateChain(info, offsetMs), referenced: false });
     }
     for (const job of dump.jobs) {
       applyJob(createJobSlot(chains.get(job.chainId)!, job.id), shiftStateJob(job, offsetMs));

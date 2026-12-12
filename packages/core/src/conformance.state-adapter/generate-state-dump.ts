@@ -600,7 +600,7 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
           },
         ],
       });
-      return stateAdapter.unblockJobs({ txCtx, blockedByChainId: job.chainId });
+      return stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [job.chainId] });
     });
     const unblocked = new Map(dependents.map((dependent) => [dependent.jobId, dependent.job]));
     for (const dependent of unblocked.values()) {
@@ -624,7 +624,7 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
       random() < background.deduplicationProbability
         ? {
             key: `key-${Math.floor(random() * background.deduplicationKeysPerType)}`,
-            scope: random() < 0.5 ? ("running" as const) : ("any" as const),
+            scope: random() < 0.5 ? ("incomplete" as const) : ("any" as const),
           }
         : undefined;
     const schedule =

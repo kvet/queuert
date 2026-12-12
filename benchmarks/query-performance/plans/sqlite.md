@@ -8,11 +8,9 @@ Plans of every statement each query-performance case runs, at scale 100, without
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChains/lock
@@ -27,11 +25,9 @@ SCAN queuert_write_lock
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChains/batch100
@@ -40,11 +36,9 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChains/lockBatch100
@@ -59,11 +53,9 @@ SCAN queuert_write_lock
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChainTails/default
@@ -72,11 +64,9 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChainTails/lock
@@ -91,11 +81,9 @@ SCAN queuert_write_lock
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChainTails/batch100
@@ -104,11 +92,9 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getChainTails/lockBatch100
@@ -123,49 +109,9 @@ SCAN queuert_write_lock
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## getChainTails/lockBlockers
-
-1. `takeWriteLock`
-
-```
-SCAN queuert_write_lock
-```
-
-2. `getChains`
-
-```
-SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
-SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## getChainTails/lockBlockersBatch100
-
-1. `takeWriteLock`
-
-```
-SCAN queuert_write_lock
-```
-
-2. `getChains`
-
-```
-SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
-SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## getJobs/default
@@ -300,9 +246,7 @@ SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 2
 SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 3
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 2. `insertChains`
@@ -334,9 +278,7 @@ SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 2
 SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 3
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 2. `insertChains`
@@ -360,7 +302,21 @@ SEARCH p USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-2. `completeContinuedJobs`
+2. `advanceContinuedChains`
+
+```
+SEARCH c USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 3
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+CREATE BLOOM FILTER
+```
+
+3. `completeContinuedJobs`
 
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -383,8 +339,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 11
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -400,7 +354,21 @@ SEARCH p USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-2. `completeContinuedJobs`
+2. `advanceContinuedChains`
+
+```
+SEARCH c USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 3
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+CREATE BLOOM FILTER
+```
+
+3. `completeContinuedJobs`
 
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -424,8 +392,6 @@ CORRELATED SCALAR SUBQUERY 9
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 10
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 11
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
 ## addJobsBlockers/default
@@ -439,7 +405,17 @@ SCAN queuert_schema_fence_v3
 SEARCH h EXISTS USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
-2. `getBlockerChains`
+2. `flagBlockerHeads`
+
+```
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+```
+
+3. `getBlockerChains`
 
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -447,26 +423,32 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-3. `blockJobsAndFlagBlockerHeads`
+4. `blockDependentChains`
 
 ```
-MULTI-INDEX OR
-INDEX 1
-LIST SUBQUERY 3
-SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-INDEX 2
-LIST SUBQUERY 4
-SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 2
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-SCALAR SUBQUERY 5
-SCAN queuert_schema_fence_v3
 LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-CREATE BLOOM FILTER
-LIST SUBQUERY 2
+SCALAR SUBQUERY 3
+SCAN queuert_schema_fence_v3
+```
+
+5. `blockJobs`
+
+```
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-CREATE BLOOM FILTER
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 3
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 4
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 5
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 6
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 7
@@ -474,14 +456,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 8
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 11
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 12
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -496,7 +470,17 @@ SCAN queuert_schema_fence_v3
 SEARCH h EXISTS USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
-2. `getBlockerChains`
+2. `flagBlockerHeads`
+
+```
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+```
+
+3. `getBlockerChains`
 
 ```
 SCAN je VIRTUAL TABLE INDEX 1:
@@ -504,26 +488,32 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-3. `blockJobsAndFlagBlockerHeads`
+4. `blockDependentChains`
 
 ```
-MULTI-INDEX OR
-INDEX 1
-LIST SUBQUERY 3
-SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-INDEX 2
-LIST SUBQUERY 4
-SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 2
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-SCALAR SUBQUERY 5
-SCAN queuert_schema_fence_v3
 LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-CREATE BLOOM FILTER
-LIST SUBQUERY 2
+SCALAR SUBQUERY 3
+SCAN queuert_schema_fence_v3
+```
+
+5. `blockJobs`
+
+```
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-CREATE BLOOM FILTER
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 3
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 4
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 5
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 6
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 7
@@ -531,14 +521,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 8
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 11
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 12
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 13
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -548,12 +530,10 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 SEARCH b USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 ```
 
@@ -563,12 +543,10 @@ USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 
 ```
 SEARCH b USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 ```
 
@@ -578,12 +556,10 @@ USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 
 ```
 SEARCH b USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 ```
 
@@ -593,19 +569,23 @@ USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 
 ```
 SCAN CONSTANT ROW
-SCALAR SUBQUERY 1
+SCALAR SUBQUERY 2
 SEARCH jb USING COVERING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
 ```
 
 2. `scheduleBlockedJobs`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 1
+LIST SUBQUERY 2
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
-SCALAR SUBQUERY 3
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
 SCAN queuert_schema_fence_v3
-CORRELATED SCALAR SUBQUERY 2
+CORRELATED SCALAR SUBQUERY 3
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
@@ -614,6 +594,8 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 
 ```
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
@@ -625,27 +607,42 @@ USE TEMP B-TREE FOR ORDER BY
 
 ```
 SCAN CONSTANT ROW
-SCALAR SUBQUERY 1
+SCALAR SUBQUERY 2
 SEARCH jb USING COVERING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
 ```
 
 2. `scheduleBlockedJobs`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 1
+LIST SUBQUERY 2
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
-SCALAR SUBQUERY 3
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 4
 SCAN queuert_schema_fence_v3
-CORRELATED SCALAR SUBQUERY 2
+CORRELATED SCALAR SUBQUERY 3
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-3. `getChainJobBlockersWithJobs`
+3. `unblockDependentChains`
+
+```
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 1
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+4. `getChainJobBlockersWithJobs`
 
 ```
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 USE TEMP B-TREE FOR ORDER BY
@@ -699,7 +696,7 @@ SCAN queuert_schema_fence_v3
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -714,7 +711,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -740,8 +737,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -753,7 +748,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -768,7 +763,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -794,8 +789,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -807,7 +800,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -822,7 +815,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -848,8 +841,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -861,7 +852,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -876,7 +867,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -902,8 +893,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -915,7 +904,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -930,7 +919,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -956,8 +945,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -969,7 +956,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -984,7 +971,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -1010,8 +997,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -1023,7 +1008,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -1038,7 +1023,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -1064,8 +1049,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -1077,7 +1060,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 LIST SUBQUERY 9
 MATERIALIZE candidate_jobs
-CO-ROUTINE (subquery-20)
+CO-ROUTINE (subquery-19)
 MATERIALIZE pending_levels
 SETUP
 SCAN t VIRTUAL TABLE INDEX 1:
@@ -1092,7 +1075,7 @@ SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED LIST SUBQUERY 5
 SEARCH p USING INDEX queuert_job_pending_idx (type_name=? AND priority=? AND scheduled_at<?)
 USE TEMP B-TREE FOR ORDER BY
-SCAN (subquery-20)
+SCAN (subquery-19)
 MATERIALIZE acquired_batches
 SCAN candidate_jobs
 USE TEMP B-TREE FOR ORDER BY
@@ -1118,8 +1101,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 17
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 18
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 19
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
 
@@ -1304,8 +1285,6 @@ CORRELATED SCALAR SUBQUERY 8
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
 ## rescheduleJobs/batch100
@@ -1330,8 +1309,6 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 8
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 9
-SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-CORRELATED SCALAR SUBQUERY 10
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
@@ -1359,11 +1336,9 @@ SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## setChainPriorities/batch100
@@ -1390,11 +1365,9 @@ SEARCH queuert_job USING COVERING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## deleteChains/default
@@ -1403,14 +1376,31 @@ SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_inde
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-2. `clearUnreferencedBlockerHeads`
+2. `getReferencedChainIds`
+
+```
+SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 4
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 3
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+```
+
+3. `clearUnreferencedBlockerHeads`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -1454,7 +1444,7 @@ SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_ind
 CREATE BLOOM FILTER
 ```
 
-3. `deleteBlockersByChainIds`
+4. `deleteBlockersByChainIds`
 
 ```
 SEARCH queuert_job_blocker USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
@@ -1472,7 +1462,7 @@ SCALAR SUBQUERY 4
 SCAN queuert_schema_fence_v3
 ```
 
-4. `deleteChains`
+5. `deleteChains`
 
 ```
 MULTI-INDEX OR
@@ -1494,14 +1484,31 @@ SCAN queuert_schema_fence_v3
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-2. `clearUnreferencedBlockerHeads`
+2. `getReferencedChainIds`
+
+```
+SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 4
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 3
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+```
+
+3. `clearUnreferencedBlockerHeads`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -1545,7 +1552,7 @@ SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_ind
 CREATE BLOOM FILTER
 ```
 
-3. `deleteBlockersByChainIds`
+4. `deleteBlockersByChainIds`
 
 ```
 SEARCH queuert_job_blocker USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
@@ -1563,7 +1570,7 @@ SCALAR SUBQUERY 4
 SCAN queuert_schema_fence_v3
 ```
 
-4. `deleteChains`
+5. `deleteChains`
 
 ```
 MULTI-INDEX OR
@@ -1585,14 +1592,31 @@ SCAN queuert_schema_fence_v3
 
 ```
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
+LIST SUBQUERY 1
 SCAN json_each VIRTUAL TABLE INDEX 1:
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 1
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-2. `clearUnreferencedBlockerHeads`
+2. `getReferencedChainIds`
+
+```
+SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 4
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 3
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+```
+
+3. `clearUnreferencedBlockerHeads`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -1636,7 +1660,7 @@ SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_ind
 CREATE BLOOM FILTER
 ```
 
-3. `deleteBlockersByChainIds`
+4. `deleteBlockersByChainIds`
 
 ```
 SEARCH queuert_job_blocker USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
@@ -1654,7 +1678,7 @@ SCALAR SUBQUERY 4
 SCAN queuert_schema_fence_v3
 ```
 
-4. `deleteChains`
+5. `deleteChains`
 
 ```
 MULTI-INDEX OR
@@ -1708,7 +1732,7 @@ SCAN types
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
@@ -1716,7 +1740,7 @@ SEARCH head_job USING COVERING INDEX queuert_chain_completed_idx (type_name=?)
 SCAN (subquery-3)
 SCALAR SUBQUERY 6
 CO-ROUTINE (subquery-5)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-5)
 SCALAR SUBQUERY 8
 CO-ROUTINE (subquery-7)
@@ -1724,7 +1748,7 @@ SEARCH head_job USING COVERING INDEX queuert_chain_completed_idx (type_name=?)
 SCAN (subquery-7)
 SCALAR SUBQUERY 10
 CO-ROUTINE (subquery-9)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-9)
 SCALAR SUBQUERY 12
 CO-ROUTINE (subquery-11)
@@ -1732,7 +1756,7 @@ SEARCH head_job USING COVERING INDEX queuert_chain_completed_idx (type_name=?)
 SCAN (subquery-11)
 SCALAR SUBQUERY 14
 CO-ROUTINE (subquery-13)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-13)
 SCALAR SUBQUERY 16
 CO-ROUTINE (subquery-15)
@@ -1748,19 +1772,19 @@ SCAN (subquery-15)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-3)
 SCALAR SUBQUERY 6
 CO-ROUTINE (subquery-5)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-5)
 SCALAR SUBQUERY 8
 CO-ROUTINE (subquery-7)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-7)
 ```
 
@@ -1772,403 +1796,403 @@ SCAN (subquery-7)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH head_job USING INDEX queuert_job_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-3)
 SCALAR SUBQUERY 6
 CO-ROUTINE (subquery-5)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-5)
 SCALAR SUBQUERY 8
 CO-ROUTINE (subquery-7)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-7)
 SCALAR SUBQUERY 10
 CO-ROUTINE (subquery-9)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-9)
 SCALAR SUBQUERY 12
 CO-ROUTINE (subquery-11)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-11)
 SCALAR SUBQUERY 14
 CO-ROUTINE (subquery-13)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-13)
 SCALAR SUBQUERY 16
 CO-ROUTINE (subquery-15)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-15)
 SCALAR SUBQUERY 18
 CO-ROUTINE (subquery-17)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-17)
 SCALAR SUBQUERY 20
 CO-ROUTINE (subquery-19)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-19)
 SCALAR SUBQUERY 22
 CO-ROUTINE (subquery-21)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-21)
 SCALAR SUBQUERY 24
 CO-ROUTINE (subquery-23)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-23)
 SCALAR SUBQUERY 26
 CO-ROUTINE (subquery-25)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-25)
 SCALAR SUBQUERY 28
 CO-ROUTINE (subquery-27)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-27)
 SCALAR SUBQUERY 30
 CO-ROUTINE (subquery-29)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-29)
 SCALAR SUBQUERY 32
 CO-ROUTINE (subquery-31)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-31)
 SCALAR SUBQUERY 34
 CO-ROUTINE (subquery-33)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-33)
 SCALAR SUBQUERY 36
 CO-ROUTINE (subquery-35)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-35)
 SCALAR SUBQUERY 38
 CO-ROUTINE (subquery-37)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-37)
 SCALAR SUBQUERY 40
 CO-ROUTINE (subquery-39)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-39)
 SCALAR SUBQUERY 42
 CO-ROUTINE (subquery-41)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-41)
 SCALAR SUBQUERY 44
 CO-ROUTINE (subquery-43)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-43)
 SCALAR SUBQUERY 46
 CO-ROUTINE (subquery-45)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-45)
 SCALAR SUBQUERY 48
 CO-ROUTINE (subquery-47)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-47)
 SCALAR SUBQUERY 50
 CO-ROUTINE (subquery-49)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-49)
 SCALAR SUBQUERY 52
 CO-ROUTINE (subquery-51)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-51)
 SCALAR SUBQUERY 54
 CO-ROUTINE (subquery-53)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-53)
 SCALAR SUBQUERY 56
 CO-ROUTINE (subquery-55)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-55)
 SCALAR SUBQUERY 58
 CO-ROUTINE (subquery-57)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-57)
 SCALAR SUBQUERY 60
 CO-ROUTINE (subquery-59)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-59)
 SCALAR SUBQUERY 62
 CO-ROUTINE (subquery-61)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-61)
 SCALAR SUBQUERY 64
 CO-ROUTINE (subquery-63)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-63)
 SCALAR SUBQUERY 66
 CO-ROUTINE (subquery-65)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-65)
 SCALAR SUBQUERY 68
 CO-ROUTINE (subquery-67)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-67)
 SCALAR SUBQUERY 70
 CO-ROUTINE (subquery-69)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-69)
 SCALAR SUBQUERY 72
 CO-ROUTINE (subquery-71)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-71)
 SCALAR SUBQUERY 74
 CO-ROUTINE (subquery-73)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-73)
 SCALAR SUBQUERY 76
 CO-ROUTINE (subquery-75)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-75)
 SCALAR SUBQUERY 78
 CO-ROUTINE (subquery-77)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-77)
 SCALAR SUBQUERY 80
 CO-ROUTINE (subquery-79)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-79)
 SCALAR SUBQUERY 82
 CO-ROUTINE (subquery-81)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-81)
 SCALAR SUBQUERY 84
 CO-ROUTINE (subquery-83)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-83)
 SCALAR SUBQUERY 86
 CO-ROUTINE (subquery-85)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-85)
 SCALAR SUBQUERY 88
 CO-ROUTINE (subquery-87)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-87)
 SCALAR SUBQUERY 90
 CO-ROUTINE (subquery-89)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-89)
 SCALAR SUBQUERY 92
 CO-ROUTINE (subquery-91)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-91)
 SCALAR SUBQUERY 94
 CO-ROUTINE (subquery-93)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-93)
 SCALAR SUBQUERY 96
 CO-ROUTINE (subquery-95)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-95)
 SCALAR SUBQUERY 98
 CO-ROUTINE (subquery-97)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-97)
 SCALAR SUBQUERY 100
 CO-ROUTINE (subquery-99)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-99)
 SCALAR SUBQUERY 102
 CO-ROUTINE (subquery-101)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-101)
 SCALAR SUBQUERY 104
 CO-ROUTINE (subquery-103)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-103)
 SCALAR SUBQUERY 106
 CO-ROUTINE (subquery-105)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-105)
 SCALAR SUBQUERY 108
 CO-ROUTINE (subquery-107)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-107)
 SCALAR SUBQUERY 110
 CO-ROUTINE (subquery-109)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-109)
 SCALAR SUBQUERY 112
 CO-ROUTINE (subquery-111)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-111)
 SCALAR SUBQUERY 114
 CO-ROUTINE (subquery-113)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-113)
 SCALAR SUBQUERY 116
 CO-ROUTINE (subquery-115)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-115)
 SCALAR SUBQUERY 118
 CO-ROUTINE (subquery-117)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-117)
 SCALAR SUBQUERY 120
 CO-ROUTINE (subquery-119)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-119)
 SCALAR SUBQUERY 122
 CO-ROUTINE (subquery-121)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-121)
 SCALAR SUBQUERY 124
 CO-ROUTINE (subquery-123)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-123)
 SCALAR SUBQUERY 126
 CO-ROUTINE (subquery-125)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-125)
 SCALAR SUBQUERY 128
 CO-ROUTINE (subquery-127)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-127)
 SCALAR SUBQUERY 130
 CO-ROUTINE (subquery-129)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-129)
 SCALAR SUBQUERY 132
 CO-ROUTINE (subquery-131)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-131)
 SCALAR SUBQUERY 134
 CO-ROUTINE (subquery-133)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-133)
 SCALAR SUBQUERY 136
 CO-ROUTINE (subquery-135)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-135)
 SCALAR SUBQUERY 138
 CO-ROUTINE (subquery-137)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-137)
 SCALAR SUBQUERY 140
 CO-ROUTINE (subquery-139)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-139)
 SCALAR SUBQUERY 142
 CO-ROUTINE (subquery-141)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-141)
 SCALAR SUBQUERY 144
 CO-ROUTINE (subquery-143)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-143)
 SCALAR SUBQUERY 146
 CO-ROUTINE (subquery-145)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-145)
 SCALAR SUBQUERY 148
 CO-ROUTINE (subquery-147)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-147)
 SCALAR SUBQUERY 150
 CO-ROUTINE (subquery-149)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-149)
 SCALAR SUBQUERY 152
 CO-ROUTINE (subquery-151)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-151)
 SCALAR SUBQUERY 154
 CO-ROUTINE (subquery-153)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-153)
 SCALAR SUBQUERY 156
 CO-ROUTINE (subquery-155)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-155)
 SCALAR SUBQUERY 158
 CO-ROUTINE (subquery-157)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-157)
 SCALAR SUBQUERY 160
 CO-ROUTINE (subquery-159)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-159)
 SCALAR SUBQUERY 162
 CO-ROUTINE (subquery-161)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-161)
 SCALAR SUBQUERY 164
 CO-ROUTINE (subquery-163)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-163)
 SCALAR SUBQUERY 166
 CO-ROUTINE (subquery-165)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-165)
 SCALAR SUBQUERY 168
 CO-ROUTINE (subquery-167)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-167)
 SCALAR SUBQUERY 170
 CO-ROUTINE (subquery-169)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-169)
 SCALAR SUBQUERY 172
 CO-ROUTINE (subquery-171)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-171)
 SCALAR SUBQUERY 174
 CO-ROUTINE (subquery-173)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-173)
 SCALAR SUBQUERY 176
 CO-ROUTINE (subquery-175)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-175)
 SCALAR SUBQUERY 178
 CO-ROUTINE (subquery-177)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-177)
 SCALAR SUBQUERY 180
 CO-ROUTINE (subquery-179)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-179)
 SCALAR SUBQUERY 182
 CO-ROUTINE (subquery-181)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-181)
 SCALAR SUBQUERY 184
 CO-ROUTINE (subquery-183)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-183)
 SCALAR SUBQUERY 186
 CO-ROUTINE (subquery-185)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-185)
 SCALAR SUBQUERY 188
 CO-ROUTINE (subquery-187)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-187)
 SCALAR SUBQUERY 190
 CO-ROUTINE (subquery-189)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-189)
 SCALAR SUBQUERY 192
 CO-ROUTINE (subquery-191)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-191)
 SCALAR SUBQUERY 194
 CO-ROUTINE (subquery-193)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-193)
 SCALAR SUBQUERY 196
 CO-ROUTINE (subquery-195)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-195)
 SCALAR SUBQUERY 198
 CO-ROUTINE (subquery-197)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-197)
 SCALAR SUBQUERY 200
 CO-ROUTINE (subquery-199)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=?)
+SEARCH head_job USING COVERING INDEX queuert_chain_running_idx (type_name=?)
 SCAN (subquery-199)
 ```
 
@@ -2180,403 +2204,403 @@ SCAN (subquery-199)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-3)
 SCALAR SUBQUERY 6
 CO-ROUTINE (subquery-5)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-5)
 SCALAR SUBQUERY 8
 CO-ROUTINE (subquery-7)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-7)
 SCALAR SUBQUERY 10
 CO-ROUTINE (subquery-9)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-9)
 SCALAR SUBQUERY 12
 CO-ROUTINE (subquery-11)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-11)
 SCALAR SUBQUERY 14
 CO-ROUTINE (subquery-13)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-13)
 SCALAR SUBQUERY 16
 CO-ROUTINE (subquery-15)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-15)
 SCALAR SUBQUERY 18
 CO-ROUTINE (subquery-17)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-17)
 SCALAR SUBQUERY 20
 CO-ROUTINE (subquery-19)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-19)
 SCALAR SUBQUERY 22
 CO-ROUTINE (subquery-21)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-21)
 SCALAR SUBQUERY 24
 CO-ROUTINE (subquery-23)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-23)
 SCALAR SUBQUERY 26
 CO-ROUTINE (subquery-25)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-25)
 SCALAR SUBQUERY 28
 CO-ROUTINE (subquery-27)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-27)
 SCALAR SUBQUERY 30
 CO-ROUTINE (subquery-29)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-29)
 SCALAR SUBQUERY 32
 CO-ROUTINE (subquery-31)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-31)
 SCALAR SUBQUERY 34
 CO-ROUTINE (subquery-33)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-33)
 SCALAR SUBQUERY 36
 CO-ROUTINE (subquery-35)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-35)
 SCALAR SUBQUERY 38
 CO-ROUTINE (subquery-37)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-37)
 SCALAR SUBQUERY 40
 CO-ROUTINE (subquery-39)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-39)
 SCALAR SUBQUERY 42
 CO-ROUTINE (subquery-41)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-41)
 SCALAR SUBQUERY 44
 CO-ROUTINE (subquery-43)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-43)
 SCALAR SUBQUERY 46
 CO-ROUTINE (subquery-45)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-45)
 SCALAR SUBQUERY 48
 CO-ROUTINE (subquery-47)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-47)
 SCALAR SUBQUERY 50
 CO-ROUTINE (subquery-49)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-49)
 SCALAR SUBQUERY 52
 CO-ROUTINE (subquery-51)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-51)
 SCALAR SUBQUERY 54
 CO-ROUTINE (subquery-53)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-53)
 SCALAR SUBQUERY 56
 CO-ROUTINE (subquery-55)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-55)
 SCALAR SUBQUERY 58
 CO-ROUTINE (subquery-57)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-57)
 SCALAR SUBQUERY 60
 CO-ROUTINE (subquery-59)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-59)
 SCALAR SUBQUERY 62
 CO-ROUTINE (subquery-61)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-61)
 SCALAR SUBQUERY 64
 CO-ROUTINE (subquery-63)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-63)
 SCALAR SUBQUERY 66
 CO-ROUTINE (subquery-65)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-65)
 SCALAR SUBQUERY 68
 CO-ROUTINE (subquery-67)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-67)
 SCALAR SUBQUERY 70
 CO-ROUTINE (subquery-69)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-69)
 SCALAR SUBQUERY 72
 CO-ROUTINE (subquery-71)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-71)
 SCALAR SUBQUERY 74
 CO-ROUTINE (subquery-73)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-73)
 SCALAR SUBQUERY 76
 CO-ROUTINE (subquery-75)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-75)
 SCALAR SUBQUERY 78
 CO-ROUTINE (subquery-77)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-77)
 SCALAR SUBQUERY 80
 CO-ROUTINE (subquery-79)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-79)
 SCALAR SUBQUERY 82
 CO-ROUTINE (subquery-81)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-81)
 SCALAR SUBQUERY 84
 CO-ROUTINE (subquery-83)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-83)
 SCALAR SUBQUERY 86
 CO-ROUTINE (subquery-85)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-85)
 SCALAR SUBQUERY 88
 CO-ROUTINE (subquery-87)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-87)
 SCALAR SUBQUERY 90
 CO-ROUTINE (subquery-89)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-89)
 SCALAR SUBQUERY 92
 CO-ROUTINE (subquery-91)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-91)
 SCALAR SUBQUERY 94
 CO-ROUTINE (subquery-93)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-93)
 SCALAR SUBQUERY 96
 CO-ROUTINE (subquery-95)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-95)
 SCALAR SUBQUERY 98
 CO-ROUTINE (subquery-97)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-97)
 SCALAR SUBQUERY 100
 CO-ROUTINE (subquery-99)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-99)
 SCALAR SUBQUERY 102
 CO-ROUTINE (subquery-101)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-101)
 SCALAR SUBQUERY 104
 CO-ROUTINE (subquery-103)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-103)
 SCALAR SUBQUERY 106
 CO-ROUTINE (subquery-105)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-105)
 SCALAR SUBQUERY 108
 CO-ROUTINE (subquery-107)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-107)
 SCALAR SUBQUERY 110
 CO-ROUTINE (subquery-109)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-109)
 SCALAR SUBQUERY 112
 CO-ROUTINE (subquery-111)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-111)
 SCALAR SUBQUERY 114
 CO-ROUTINE (subquery-113)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-113)
 SCALAR SUBQUERY 116
 CO-ROUTINE (subquery-115)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-115)
 SCALAR SUBQUERY 118
 CO-ROUTINE (subquery-117)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-117)
 SCALAR SUBQUERY 120
 CO-ROUTINE (subquery-119)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-119)
 SCALAR SUBQUERY 122
 CO-ROUTINE (subquery-121)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-121)
 SCALAR SUBQUERY 124
 CO-ROUTINE (subquery-123)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-123)
 SCALAR SUBQUERY 126
 CO-ROUTINE (subquery-125)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-125)
 SCALAR SUBQUERY 128
 CO-ROUTINE (subquery-127)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-127)
 SCALAR SUBQUERY 130
 CO-ROUTINE (subquery-129)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-129)
 SCALAR SUBQUERY 132
 CO-ROUTINE (subquery-131)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-131)
 SCALAR SUBQUERY 134
 CO-ROUTINE (subquery-133)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-133)
 SCALAR SUBQUERY 136
 CO-ROUTINE (subquery-135)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-135)
 SCALAR SUBQUERY 138
 CO-ROUTINE (subquery-137)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-137)
 SCALAR SUBQUERY 140
 CO-ROUTINE (subquery-139)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-139)
 SCALAR SUBQUERY 142
 CO-ROUTINE (subquery-141)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-141)
 SCALAR SUBQUERY 144
 CO-ROUTINE (subquery-143)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-143)
 SCALAR SUBQUERY 146
 CO-ROUTINE (subquery-145)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-145)
 SCALAR SUBQUERY 148
 CO-ROUTINE (subquery-147)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-147)
 SCALAR SUBQUERY 150
 CO-ROUTINE (subquery-149)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-149)
 SCALAR SUBQUERY 152
 CO-ROUTINE (subquery-151)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-151)
 SCALAR SUBQUERY 154
 CO-ROUTINE (subquery-153)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-153)
 SCALAR SUBQUERY 156
 CO-ROUTINE (subquery-155)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-155)
 SCALAR SUBQUERY 158
 CO-ROUTINE (subquery-157)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-157)
 SCALAR SUBQUERY 160
 CO-ROUTINE (subquery-159)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-159)
 SCALAR SUBQUERY 162
 CO-ROUTINE (subquery-161)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-161)
 SCALAR SUBQUERY 164
 CO-ROUTINE (subquery-163)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-163)
 SCALAR SUBQUERY 166
 CO-ROUTINE (subquery-165)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-165)
 SCALAR SUBQUERY 168
 CO-ROUTINE (subquery-167)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-167)
 SCALAR SUBQUERY 170
 CO-ROUTINE (subquery-169)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-169)
 SCALAR SUBQUERY 172
 CO-ROUTINE (subquery-171)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-171)
 SCALAR SUBQUERY 174
 CO-ROUTINE (subquery-173)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-173)
 SCALAR SUBQUERY 176
 CO-ROUTINE (subquery-175)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-175)
 SCALAR SUBQUERY 178
 CO-ROUTINE (subquery-177)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-177)
 SCALAR SUBQUERY 180
 CO-ROUTINE (subquery-179)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-179)
 SCALAR SUBQUERY 182
 CO-ROUTINE (subquery-181)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-181)
 SCALAR SUBQUERY 184
 CO-ROUTINE (subquery-183)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-183)
 SCALAR SUBQUERY 186
 CO-ROUTINE (subquery-185)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-185)
 SCALAR SUBQUERY 188
 CO-ROUTINE (subquery-187)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-187)
 SCALAR SUBQUERY 190
 CO-ROUTINE (subquery-189)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-189)
 SCALAR SUBQUERY 192
 CO-ROUTINE (subquery-191)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-191)
 SCALAR SUBQUERY 194
 CO-ROUTINE (subquery-193)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-193)
 SCALAR SUBQUERY 196
 CO-ROUTINE (subquery-195)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-195)
 SCALAR SUBQUERY 198
 CO-ROUTINE (subquery-197)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-197)
 SCALAR SUBQUERY 200
 CO-ROUTINE (subquery-199)
-SEARCH head_job USING COVERING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
+SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 SCAN (subquery-199)
 ```
 
@@ -5325,9 +5349,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/noStatus/nonBlocking
@@ -5339,9 +5361,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/noStatus/blocking
@@ -5353,9 +5373,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/noStatus/fromTo
@@ -5367,9 +5385,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_idx (type_name=? AND created_at>? AND created_at<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/noStatus/cursor
@@ -5381,9 +5397,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 2. `dynamic`
@@ -5393,9 +5407,123 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/pending/default
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_pending_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/pending/nonBlocking
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_pending_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/pending/blocking
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/pending/cursor
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_pending_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+2. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_pending_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/blocked/default
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/blocked/nonBlocking
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/blocked/blocking
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+## listChains/blocked/cursor
+
+1. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+2. `dynamic`
+
+```
+CO-ROUTINE head_job
+SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+SCAN head_job
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/running/default
@@ -5407,9 +5535,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/running/nonBlocking
@@ -5421,9 +5547,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/running/blocking
@@ -5435,9 +5559,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/running/cursor
@@ -5449,9 +5571,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 2. `dynamic`
@@ -5461,12 +5581,10 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_running_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-## listChains/running/overdue
+## listChains/noStatus/overdue
 
 1. `dynamic`
 
@@ -5475,12 +5593,10 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-## listChains/running/overdueBlocking
+## listChains/noStatus/overdueBlocking
 
 1. `dynamic`
 
@@ -5489,9 +5605,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_due_idx (type_name=? AND chain_due_since<?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/completed/default
@@ -5503,9 +5617,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/completed/nonBlocking
@@ -5517,9 +5629,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/completed/blocking
@@ -5531,37 +5641,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
 USE TEMP B-TREE FOR ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## listChains/completed/orderByCreatedAt
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## listChains/completed/orderByCompletedAt
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChains/completed/cursor
@@ -5573,9 +5653,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 2. `dynamic`
@@ -5585,61 +5663,7 @@ CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## listChains/completed/orderByCreatedAtCursor
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-2. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-## listChains/completed/orderByCompletedAtCursor
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
-```
-
-2. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_completed_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
-CORRELATED SCALAR SUBQUERY 2
-SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
 ## listChainJobs/default

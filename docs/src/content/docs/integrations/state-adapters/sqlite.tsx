@@ -446,9 +446,10 @@ const Page = () => (
           of older versions, so code older than the schema fails each write with{" "}
           <code>SchemaFencedError</code> and changes nothing, instead of corrupting state.{" "}
           <code>002_schema_v2</code> also converts <code>last_attempt_error</code> to plain text, so
-          code older than it fails to read a job that holds an error. Older workers report the
-          errors through <code>workerError</code> and keep retrying, so a rolling deployment
-          replaces them without stopping them first.
+          code older than it fails to read a job that holds an error. <code>003_schema_v3</code>{" "}
+          rebuilds the job table in one transaction, so other writers wait until it commits. Older
+          workers report the errors through <code>workerError</code> and keep retrying, so a rolling
+          deployment replaces them without stopping them first.
         </p>
       </Details>
       <Details summary={<span id="testing-your-provider">Testing your provider</span>}>

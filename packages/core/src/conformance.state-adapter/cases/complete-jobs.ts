@@ -445,7 +445,7 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "completing the only job in a chain completes the chain",
+      name: "completing the only job in a chain completes the chain, a blocked one too",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -480,7 +480,7 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(completed!.chain.id, createdChain.head.chainId);
         assert.equal(completed!.chain.status, "completed");
         assert.ok(completed!.chain.completedAt instanceof Date);
-        assert.equal(completed!.chain.blocking, false);
+        assert.equal(completed!.blocking, false);
 
         const [chain] = yield* step(
           stateAdapter.getChains({
@@ -492,6 +492,41 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(chain!.head.completedBy, null);
         assert.deepEqual(chain!.head.output, { done: true });
         assert.ok(chain!.completedAt instanceof Date);
+
+        const [blockedChain, blockerChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: ["one-job-chain", "one-job-chain:blocker"].map((typeName) => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName,
+                input: null,
+                priority: 0 as const,
+              })),
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: blockedChain.head.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        const [completedBlocked] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.completeJobs({
+              txCtx,
+              jobs: [{ jobId: blockedChain.head.id, output: null }],
+            }),
+          ),
+        );
+        assert.equal(completedBlocked!.chain.status, "completed");
+        const [storedBlocked] = yield* step(
+          stateAdapter.getChains({ chainIds: [blockedChain.id] }),
+        );
+        assert.equal(storedBlocked!.status, "completed");
       }),
     },
     {
@@ -553,7 +588,7 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(completed!.chain.id, headChain.head.chainId);
         assert.equal(completed!.chain.status, "completed");
         assert.ok(completed!.chain.completedAt instanceof Date);
-        assert.equal(completed!.chain.blocking, false);
+        assert.equal(completed!.blocking, false);
 
         const [chain] = yield* step(
           stateAdapter.getChains({
@@ -639,8 +674,8 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(completedHead!.chain.blocking, true);
-        assert.equal(completedTail!.chain.blocking, true);
+        assert.equal(completedHead!.blocking, true);
+        assert.equal(completedTail!.blocking, true);
       }),
     },
     {
@@ -881,59 +916,6 @@ export const completeJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         const [stored] = yield* step(stateAdapter.getJobs({ jobIds: [chainId] }));
         assert.equal(stored!.status, "running");
         assert.equal(stored!.attemptToken, recreated.attemptToken);
-      }),
-    },
-    {
-      name: "reports blocking false for a chain whose dependents were deleted",
-      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
-        const stateAdapter = yield* resource(createStateAdapter());
-
-        const [blockerChain, dependentChain] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "blocker",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "dependent",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [
-                { jobId: dependentChain.head.id, blockedByChainIds: [blockerChain.id] },
-              ],
-            }),
-          ),
-        );
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
-          ),
-        );
-
-        const [completed] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.completeJobs({
-              txCtx,
-              jobs: [{ jobId: blockerChain.head.id, output: null }],
-            }),
-          ),
-        );
-        assert.equal(completed!.chain.blocking, false);
       }),
     },
   ],

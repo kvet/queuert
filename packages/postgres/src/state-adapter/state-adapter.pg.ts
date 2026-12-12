@@ -54,6 +54,7 @@ type DbJob = {
   chain_id: string;
   chain_index: number;
   continued_to_id: string | null;
+  chain_tail_id: string | null;
 
   input: unknown;
   output: unknown;
@@ -105,7 +106,6 @@ type DbChainColumns = {
   c_due_since: string | null;
   c_deduplication_key: string | null;
   c_trace_context: string | null;
-  c_blocking: boolean | null;
 };
 
 type DbChainRow = { head_job: DbJob; tail_job: DbJob | null };
@@ -125,6 +125,7 @@ const DB_JOB_COLUMNS = [
   "type_name",
   "chain_index",
   "continued_to_id",
+  "chain_tail_id",
   "input",
   "output",
   "status",
@@ -154,8 +155,12 @@ const DB_JOB_COLUMNS = [
 const jobColumnsSelect = (alias: string): string =>
   DB_JOB_COLUMNS.map((column) => `${alias}.${column}`).join(", ");
 
-const chainColumnsSelect = (alias: string, dueSince = `${alias}.chain_due_since`): string =>
-  `${alias}.type_name AS c_type_name, ${alias}.chain_status AS c_status, ${alias}.created_at AS c_created_at, ${alias}.chain_completed_at AS c_completed_at, ${dueSince} AS c_due_since, ${alias}.chain_deduplication_key AS c_deduplication_key, ${alias}.chain_trace_context AS c_trace_context, ${alias}.blocking AS c_blocking`;
+const chainColumnsSelect = (
+  alias: string,
+  dueSince = `${alias}.chain_due_since`,
+  status = `${alias}.chain_status`,
+): string =>
+  `${alias}.type_name AS c_type_name, ${status} AS c_status, ${alias}.created_at AS c_created_at, ${alias}.chain_completed_at AS c_completed_at, ${dueSince} AS c_due_since, ${alias}.chain_deduplication_key AS c_deduplication_key, ${alias}.chain_trace_context AS c_trace_context`;
 
 const chainMembers = (alias: string, chainIdExpr: string): string =>
   `((${alias}.id = ${chainIdExpr} AND ${alias}.chain_index = 0) OR (${alias}.chain_id = ${chainIdExpr} AND ${alias}.chain_index > 0))`;
@@ -202,9 +207,30 @@ const chainOrderColumns = {
   dueSince: "chain_due_since",
 } as const;
 const chainStatusConditions: Record<StateChainStatus, string> = {
+  pending: "head_job.chain_status = 'pending'",
+  blocked: "head_job.chain_status = 'blocked'",
   running: "head_job.chain_status = 'running'",
   completed: "head_job.chain_status = 'completed'",
 };
+
+const tailIdOf = (headAlias: string): string =>
+  `COALESCE(${headAlias}.chain_tail_id, (SELECT x.id FROM {{schema}}.{{table_prefix}}job x WHERE x.chain_id = ${headAlias}.id AND x.chain_index > 0 ORDER BY x.chain_index DESC LIMIT 1))`;
+
+const lockedHeadsOf = (jobIds: string): string => `locked_heads AS MATERIALIZED (
+  SELECT h.*
+  FROM {{schema}}.{{table_prefix}}job h
+  WHERE h.id IN (SELECT c.chain_id FROM {{schema}}.{{table_prefix}}job c WHERE c.id IN (${jobIds}))
+  ORDER BY h.id
+  FOR UPDATE
+)`;
+
+const headsLocked = (lockedHeads: string): string => `(SELECT count(*) FROM ${lockedHeads}) >= 0`;
+
+const HEADS_LOCKED = headsLocked("locked_heads");
+
+const hasStaleTail = (row: { head_job: DbJob; tail_job: DbJob | null }): boolean =>
+  row.head_job.chain_tail_id !== null &&
+  (row.tail_job ?? row.head_job).id !== row.head_job.chain_tail_id;
 
 const capCount = (count: number, countCap: number): StateCount => ({
   count: Math.min(count, countCap),
@@ -249,7 +275,6 @@ const mapDbHeadToStateChainInfo = (head: DbJob): StateChainInfo => ({
   dueSince: new Date(head.chain_due_since ?? head.created_at),
   completedAt: head.chain_completed_at ? new Date(head.chain_completed_at) : null,
   traceContext: head.chain_trace_context,
-  blocking: head.blocking,
 });
 
 const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo => ({
@@ -261,7 +286,6 @@ const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo
   dueSince: new Date(row.c_due_since ?? row.c_created_at!),
   completedAt: row.c_completed_at ? new Date(row.c_completed_at) : null,
   traceContext: row.c_trace_context,
-  blocking: row.c_blocking!,
 });
 
 const mapDbJobRowToStateJob = (row: DbJob & DbChainColumns): StateJob => ({
@@ -436,6 +460,7 @@ export const createPgStateAdapter = <
     type_name: t.string(),
     chain_index: t.number(),
     continued_to_id: idNullableDataType,
+    chain_tail_id: idNullableDataType,
     input: t.json(),
     output: t.json(),
     status: t.string(),
@@ -470,7 +495,6 @@ export const createPgStateAdapter = <
     c_due_since: t["string?"](),
     c_deduplication_key: t["string?"](),
     c_trace_context: t["string?"](),
-    c_blocking: t["boolean?"](),
   } as const;
 
   const dbStateJobColumns = { ...dbJobColumns, ...dbChainColumns } as const;
@@ -555,7 +579,7 @@ export const createPgStateAdapter = <
     }
   };
 
-  const tailLateralInline = ` LEFT JOIN LATERAL (SELECT * FROM ${schema}.${tablePrefix}job WHERE chain_id = head_job.id AND chain_index > 0 ORDER BY chain_index DESC LIMIT 1) tail_job ON TRUE`;
+  const tailLateralInline = ` LEFT JOIN LATERAL (SELECT * FROM {{schema}}.{{table_prefix}}job WHERE id = ${tailIdOf("head_job")} AND chain_index > 0) tail_job ON TRUE`;
 
   const jobFilterConditions = (
     filter: StateJobFilter,
@@ -598,9 +622,18 @@ export const createPgStateAdapter = <
     params.push(filter.typeName);
     paramTypes.push(t.string());
     const conditions = ["head_job.chain_index = 0", `head_job.type_name = $${params.length}::text`];
-    if (filter.status !== undefined) conditions.push(chainStatusConditions[filter.status]);
+    if (filter.status !== undefined) {
+      conditions.push(chainStatusConditions[filter.status]);
+    } else if (filter.orderBy === "dueSince") {
+      conditions.push("head_job.chain_status <> 'completed'");
+    }
     if (filter.blocking !== undefined) {
-      conditions.push(`${filter.blocking ? "" : "NOT "}head_job.blocking`);
+      const referenced = `EXISTS (SELECT 1 FROM {{schema}}.{{table_prefix}}job_blocker jb WHERE jb.blocked_by_chain_id = head_job.id)`;
+      conditions.push(
+        filter.blocking
+          ? `head_job.blocking AND ${referenced}`
+          : `(NOT head_job.blocking OR NOT ${referenced})`,
+      );
     }
     if (filter.from) {
       params.push(filter.from);
@@ -621,9 +654,7 @@ export const createPgStateAdapter = <
 LEFT JOIN LATERAL (
   SELECT *
   FROM {{schema}}.{{table_prefix}}job
-  WHERE chain_id = ${headAlias}.id AND chain_index > 0
-  ORDER BY chain_index DESC
-  LIMIT 1${lockClause}
+  WHERE id = ${tailIdOf(headAlias)} AND chain_index > 0${lockClause}
 ) AS tail_job ON TRUE`;
 
   const chainsSelect = (locked: boolean) =>
@@ -672,7 +703,7 @@ WITH locked_heads AS MATERIALIZED (
 locked_jobs AS MATERIALIZED (
   SELECT j.*
   FROM {{schema}}.{{table_prefix}}job j
-  WHERE j.id = ANY($1::{{job_id_type}}[]) AND (SELECT count(*) FROM locked_heads) >= 0
+  WHERE j.id = ANY($1::{{job_id_type}}[]) AND ${HEADS_LOCKED}
   ORDER BY j.id
   FOR UPDATE
 )
@@ -686,90 +717,6 @@ SELECT *, lease_until <= statement_timestamp() AS expired
 FROM {{schema}}.{{table_prefix}}worker
 WHERE id = ANY($1::{{worker_id_type}}[])${locked ? "\nORDER BY id\nFOR UPDATE" : ""}
 `;
-
-  const lockChainHeadsBlockersFirst = async (
-    txCtx: TTxContext | undefined,
-    chainIds: string[],
-    lockedHeadIds: string[] = [],
-  ): Promise<void> => {
-    const rows = await execute(
-      txCtx,
-      prepared(
-        "lockChainHeadsBlockersFirst",
-        `
-WITH RECURSIVE locked_heads AS MATERIALIZED (
-  SELECT d.id FROM unnest($1::{{job_id_type}}[]) AS d(id)
-  UNION
-  SELECT jb.blocked_by_chain_id
-  FROM {{schema}}.{{table_prefix}}job m
-  JOIN {{schema}}.{{table_prefix}}job_blocker jb ON jb.job_id = m.id
-  WHERE (m.id = ANY($1::{{job_id_type}}[]) AND m.chain_index = 0)
-     OR (m.chain_id = ANY($1::{{job_id_type}}[]) AND m.chain_index > 0)
-),
-blocker_edges AS MATERIALIZED (
-  SELECT DISTINCT jb.blocked_by_chain_id AS blocker_id, l.id AS dependent_id
-  FROM locked_heads l
-  CROSS JOIN LATERAL (
-    SELECT d.id FROM {{schema}}.{{table_prefix}}job d
-    WHERE d.id = l.id AND d.chain_index = 0
-    UNION ALL
-    SELECT d.id FROM {{schema}}.{{table_prefix}}job d
-    WHERE d.chain_id = l.id AND d.chain_index > 0
-  ) d
-  JOIN {{schema}}.{{table_prefix}}job_blocker jb ON jb.job_id = d.id
-  WHERE jb.blocked_by_chain_id IN (SELECT id FROM locked_heads)
-),
-blocker_depths AS (
-  SELECT id, 0 AS depth FROM locked_heads
-  UNION
-  SELECT e.dependent_id, b.depth + 1
-  FROM blocker_depths b
-  JOIN blocker_edges e ON e.blocker_id = b.id
-  WHERE b.depth < (SELECT count(*) FROM locked_heads)
-)
-SELECT h.id
-FROM {{schema}}.{{table_prefix}}job h
-JOIN (SELECT id, max(depth) AS depth FROM blocker_depths GROUP BY id) b ON b.id = h.id
-WHERE h.chain_index = 0
-ORDER BY b.depth, h.id
-FOR UPDATE OF h
-`,
-        { params: [t.array()], columns: { id: idDataType } },
-      ),
-      [chainIds],
-    );
-    if (rows.every((row) => lockedHeadIds.includes(row.id))) return;
-    await lockChainHeadsBlockersFirst(
-      txCtx,
-      chainIds,
-      rows.map((row) => row.id),
-    );
-  };
-
-  const followContinuedTails = async (
-    txCtx: TTxContext | undefined,
-    tails: (StateJob | undefined)[],
-  ): Promise<(StateJob | undefined)[]> => {
-    const continuedToIds = tails.flatMap((tail) =>
-      tail?.continuedToId != null ? [tail.continuedToId] : [],
-    );
-    if (continuedToIds.length === 0) return tails;
-    const rows = await execute(
-      txCtx,
-      prepared("getJobsLocked", jobsLockedSelect, {
-        params: [t.array()],
-        columns: dbStateJobColumns,
-      }),
-      [continuedToIds],
-    );
-    const continuations = new Map(rows.map((row) => [row.id, mapDbJobRowToStateJob(row)]));
-    return followContinuedTails(
-      txCtx,
-      tails.map((tail) =>
-        tail?.continuedToId != null ? continuations.get(tail.continuedToId) : tail,
-      ),
-    );
-  };
 
   const close = async (): Promise<void> => {
     if (!closed.trip()) return;
@@ -801,8 +748,7 @@ FOR UPDATE OF h
       lock?: "exclusive";
     }) => {
       if (chainIds.length === 0) return [];
-      const rows = await execute(
-        txCtx,
+      const query =
         lock === "exclusive"
           ? prepared("getChainsLocked", chainsSelect(true), {
               params: [t.array()],
@@ -812,9 +758,12 @@ FOR UPDATE OF h
               params: [t.array()],
               columns: rowToJsonJobColumns,
               readOnly: true,
-            }),
-        [chainIds as string[]],
-      );
+            });
+      const firstRows = await execute(txCtx, query, [chainIds as string[]]);
+      const rows =
+        lock === "exclusive" && firstRows.some(hasStaleTail)
+          ? await execute(txCtx, query, [chainIds as string[]])
+          : firstRows;
       const byId = new Map(rows.map((row) => [row.head_job.id, mapDbChainRowToStateChain(row)]));
       return chainIds.map((id) => byId.get(id));
     },
@@ -823,19 +772,13 @@ FOR UPDATE OF h
       txCtx,
       chainIds,
       lock,
-      lockBlockers,
     }: {
       txCtx?: TTxContext;
       chainIds: TJobId[];
       lock?: "exclusive";
-      lockBlockers?: boolean;
     }) => {
       if (chainIds.length === 0) return [];
-      if (lock === "exclusive" && lockBlockers === true) {
-        await lockChainHeadsBlockersFirst(txCtx, chainIds);
-      }
-      const rows = await execute(
-        txCtx,
+      const query =
         lock === "exclusive"
           ? prepared("getChainTailsLocked", chainTailsLockedSelect, {
               params: [t.array()],
@@ -845,9 +788,12 @@ FOR UPDATE OF h
               params: [t.array()],
               columns: rowToJsonJobColumns,
               readOnly: true,
-            }),
-        [chainIds as string[]],
-      );
+            });
+      const firstRows = await execute(txCtx, query, [chainIds as string[]]);
+      const rows =
+        lock === "exclusive" && firstRows.some(hasStaleTail)
+          ? await execute(txCtx, query, [chainIds as string[]])
+          : firstRows;
       const byId = new Map(
         rows.map((row) => [
           row.head_job.id,
@@ -857,8 +803,7 @@ FOR UPDATE OF h
           },
         ]),
       );
-      const tails = chainIds.map((id) => byId.get(id));
-      return lock === "exclusive" ? followContinuedTails(txCtx, tails) : tails;
+      return chainIds.map((id) => byId.get(id));
     },
 
     getJobs: async ({
@@ -960,7 +905,7 @@ existing_deduplicated AS (
     AND j.chain_index = 0
     AND j.type_name = id2.type_name
     AND (
-      (id2.dedup_scope = 'running' AND j.chain_status = 'running')
+      (id2.dedup_scope = 'incomplete' AND j.chain_status <> 'completed')
       OR (id2.dedup_scope = 'any')
     )
   ORDER BY id2.ord, j.created_at DESC
@@ -980,10 +925,10 @@ to_insert AS (
     )
 ),
 inserted_jobs AS (
-  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
+  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, chain_tail_id, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
   SELECT
     ti.id, ti.type_name, ti.chain_id,
-    ti.chain_index, 'running', ti.input::jsonb, ti.dedup_key, ti.priority,
+    ti.chain_index, 'pending', ti.id, ti.input::jsonb, ti.dedup_key, ti.priority,
     GREATEST(COALESCE(ti.scheduled_at, statement_timestamp() + (ti.schedule_after_ms * interval '1 millisecond'), statement_timestamp()), statement_timestamp()),
     GREATEST(COALESCE(ti.scheduled_at, statement_timestamp() + (ti.schedule_after_ms * interval '1 millisecond'), statement_timestamp()), statement_timestamp()),
     ti.chain_trace_context, ti.trace_context
@@ -1070,6 +1015,7 @@ WITH input_data AS (
     attempt_token, worker_id
   )
 ),
+${lockedHeadsOf("SELECT continue_from_id FROM input_data")},
 completed AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = 'completed',
@@ -1085,11 +1031,15 @@ completed AS (
     attempt_token = NULL,
     chain_due_since = CASE WHEN j.id = j.chain_id AND (d.sched_at IS NOT NULL OR d.sched_after_ms IS NOT NULL)
                         THEN GREATEST(COALESCE(d.sched_at, statement_timestamp() + (d.sched_after_ms * interval '1 millisecond'), statement_timestamp()), statement_timestamp())
-                        ELSE j.chain_due_since END
+                        WHEN j.id = j.chain_id THEN COALESCE(j.chain_due_since, j.created_at)
+                        ELSE j.chain_due_since END,
+    chain_tail_id = CASE WHEN j.id = j.chain_id THEN d.new_id ELSE j.chain_tail_id END,
+    chain_status = CASE WHEN j.id = j.chain_id THEN 'running' ELSE j.chain_status END
   FROM input_data d
   WHERE j.id = d.continue_from_id
     AND j.status <> 'completed'
     AND (d.attempt_token IS NULL OR (j.status = 'running' AND j.attempt_token = d.attempt_token))
+    AND ${HEADS_LOCKED}
     AND ${FENCE_GUARD}
   RETURNING j.*
 ),
@@ -1106,12 +1056,14 @@ inserted AS (
 ),
 head_due AS (
   UPDATE {{schema}}.{{table_prefix}}job h
-  SET chain_due_since = i.scheduled_at
+  SET chain_tail_id = i.id,
+    chain_status = 'running',
+    chain_due_since = CASE WHEN d.sched_at IS NOT NULL OR d.sched_after_ms IS NOT NULL
+                        THEN i.scheduled_at ELSE COALESCE(h.chain_due_since, h.created_at) END
   FROM inserted i
   JOIN input_data d ON d.new_id = i.id
   WHERE h.id = i.chain_id
     AND i.chain_index > 1
-    AND (d.sched_at IS NOT NULL OR d.sched_after_ms IS NOT NULL)
     AND ${FENCE_GUARD}
   RETURNING h.*
 )
@@ -1121,7 +1073,7 @@ SELECT
   COALESCE(row_to_json(hd), row_to_json(ch), row_to_json(h)) AS head_job,
   row_to_json(i)       AS continuation_row
 FROM completed c
-JOIN {{schema}}.{{table_prefix}}job h ON h.id = c.chain_id
+JOIN locked_heads h ON h.id = c.chain_id
 LEFT JOIN head_due hd ON hd.id = c.chain_id
 LEFT JOIN completed ch ON ch.id = c.chain_id
 JOIN inserted i ON i.id = c.continued_to_id
@@ -1185,6 +1137,7 @@ WITH input_data AS (
   FROM unnest($1::{{job_id_type}}[], $2::text[], $3::uuid[], $4::{{worker_id_type}}[])
     AS t(job_id, output, attempt_token, worker_id)
 ),
+${lockedHeadsOf("SELECT job_id FROM input_data")},
 done AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = 'completed',
@@ -1204,6 +1157,7 @@ done AS (
   WHERE j.id = d.job_id
     AND j.status <> 'completed'
     AND (d.attempt_token IS NULL OR (j.status = 'running' AND j.attempt_token = d.attempt_token))
+    AND ${HEADS_LOCKED}
     AND ${FENCE_GUARD}
   RETURNING j.*
 ),
@@ -1247,6 +1201,7 @@ LEFT JOIN done dh ON dh.id = d.chain_id
           ? {
               ...mapDbJobToStateJobInfo(row.job_row),
               chain: mapDbHeadToStateChainInfo(row.head_job),
+              blocking: row.head_job.blocking,
             }
           : undefined;
       });
@@ -1264,6 +1219,7 @@ WITH input_data AS (
   FROM unnest($1::{{job_id_type}}[], $2::timestamptz[], $3::double precision[], $4::text[], $5::text[], $6::uuid[])
     AS t(job_id, at, after_ms, error, reason, attempt_token)
 ),
+${lockedHeadsOf("SELECT job_id FROM input_data")},
 updated AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = CASE WHEN j.status = 'running' THEN 'pending' ELSE j.status END,
@@ -1282,6 +1238,7 @@ updated AS (
   WHERE j.id = d.job_id
     AND j.status <> 'completed'
     AND (d.attempt_token IS NULL OR (j.status = 'running' AND j.attempt_token = d.attempt_token))
+    AND ${HEADS_LOCKED}
     AND ${FENCE_GUARD}
   RETURNING j.*
 ),
@@ -1297,7 +1254,7 @@ head_due AS (
 )
 SELECT u.*, ${chainColumnsSelect("h", "COALESCE(hd.chain_due_since, CASE WHEN u.id = u.chain_id THEN u.chain_due_since END, h.chain_due_since)")}
 FROM updated u
-JOIN {{schema}}.{{table_prefix}}job h ON h.id = u.chain_id
+JOIN locked_heads h ON h.id = u.chain_id
 LEFT JOIN head_due hd ON hd.id = u.chain_id
 `,
           {
@@ -1372,6 +1329,47 @@ WHERE head_job.chain_index = 0
 
     deleteChains: async ({ txCtx, chainIds }) => {
       if (chainIds.length === 0) return [];
+      const lockQuery = prepared(
+        "deleteChainsLock",
+        `
+WITH RECURSIVE blocker_edges AS MATERIALIZED (
+  SELECT DISTINCT jb.blocked_by_chain_id AS blocker_id, m.chain_id AS dependent_id
+  FROM {{schema}}.{{table_prefix}}job m
+  JOIN {{schema}}.{{table_prefix}}job_blocker jb ON jb.job_id = m.id
+  WHERE ((m.id = ANY($1::{{job_id_type}}[]) AND m.chain_index = 0)
+     OR (m.chain_id = ANY($1::{{job_id_type}}[]) AND m.chain_index > 0))
+    AND jb.blocked_by_chain_id = ANY($1::{{job_id_type}}[])
+    AND jb.blocked_by_chain_id <> m.chain_id
+    AND ${FENCE_GUARD}
+),
+blocker_depths AS (
+  SELECT d.id, 0 AS depth FROM unnest($1::{{job_id_type}}[]) AS d(id)
+  UNION
+  SELECT e.dependent_id, b.depth + 1
+  FROM blocker_depths b
+  JOIN blocker_edges e ON e.blocker_id = b.id
+  WHERE b.depth < cardinality($1::{{job_id_type}}[])
+),
+head_job AS MATERIALIZED (
+  SELECT h.*
+  FROM {{schema}}.{{table_prefix}}job h
+  JOIN (SELECT id, max(depth) AS depth FROM blocker_depths GROUP BY id) b ON b.id = h.id
+  WHERE h.chain_index = 0
+  ORDER BY b.depth, h.id
+  FOR UPDATE OF h
+)
+SELECT
+  row_to_json(head_job) AS head_job,
+  row_to_json(tail_job) AS tail_job
+FROM head_job${tailLateral("head_job", "\n  FOR UPDATE")}
+WHERE (SELECT count(*) FROM head_job) > 0
+`,
+        { params: [t.array()], columns: rowToJsonJobColumns },
+      );
+      const firstLockedRows = await execute(txCtx, lockQuery, [chainIds]);
+      const lockedRows = firstLockedRows.some(hasStaleTail)
+        ? await execute(txCtx, lockQuery, [chainIds])
+        : firstLockedRows;
       const [row] = await execute(
         txCtx,
         prepared(
@@ -1382,57 +1380,48 @@ WITH _members AS (
   WHERE ((id = ANY($1::{{job_id_type}}[]) AND chain_index = 0)
      OR (chain_id = ANY($1::{{job_id_type}}[]) AND chain_index > 0))
 ),
+_referenced AS MATERIALIZED (
+  SELECT DISTINCT jb.blocked_by_chain_id AS id
+  FROM {{schema}}.{{table_prefix}}job_blocker jb
+  WHERE jb.blocked_by_chain_id = ANY($1::{{job_id_type}}[])
+    AND jb.job_id NOT IN (SELECT id FROM _members)
+),
 _deleted_blockers AS (
   DELETE FROM {{schema}}.{{table_prefix}}job_blocker
   WHERE job_id IN (SELECT id FROM _members)
-    AND ${FENCE_GUARD}
-),
-_cleared_heads AS (
-  UPDATE {{schema}}.{{table_prefix}}job h
-  SET blocking = h.blocking AND EXISTS (
-    SELECT 1 FROM {{schema}}.{{table_prefix}}job_blocker jb
-    WHERE jb.blocked_by_chain_id = h.id AND jb.job_id NOT IN (SELECT id FROM _members)
-  )
-  WHERE h.chain_index = 0
-    AND h.id IN (
-      SELECT blocked_by_chain_id FROM {{schema}}.{{table_prefix}}job_blocker
-      WHERE job_id IN (SELECT id FROM _members)
-    )
-    AND h.id NOT IN (SELECT id FROM _members)
+    AND NOT EXISTS (SELECT 1 FROM _referenced)
     AND ${FENCE_GUARD}
 ),
 _deleted_jobs AS (
   DELETE FROM {{schema}}.{{table_prefix}}job
   WHERE id IN (SELECT id FROM _members)
+    AND NOT EXISTS (SELECT 1 FROM _referenced)
     AND ${FENCE_GUARD}
-  RETURNING *
+  RETURNING id
 )
 SELECT
-  COALESCE((
-    SELECT json_agg(json_build_object(
-      'head_job', row_to_json(head_job),
-      'tail_job', (
-        SELECT row_to_json(tail_job)
-        FROM _deleted_jobs tail_job
-        WHERE tail_job.chain_id = head_job.id AND tail_job.chain_index > 0
-        ORDER BY tail_job.chain_index DESC
-        LIMIT 1
-      )
-    ))
-    FROM _deleted_jobs head_job
-    WHERE head_job.chain_index = 0
-  ), '[]'::json) AS deleted
+  COALESCE((SELECT json_agg(id ORDER BY id) FROM _referenced), '[]'::json) AS referenced,
+  (SELECT count(*) FROM _deleted_jobs)::integer AS deleted
 `,
-          { params: [t.array()], columns: { deleted: t.json<DbChainRow[]>() } },
+          {
+            params: [t.array()],
+            columns: { referenced: t.json<string[]>(), deleted: t.number() },
+          },
         ),
         [chainIds],
       );
 
-      const deletedById = new Map(row.deleted.map((deleted) => [deleted.head_job.id, deleted]));
-      return chainIds.map((chainId) => {
-        const deleted = deletedById.get(chainId);
-        return deleted ? { ...mapDbChainRowToStateChain(deleted), blocking: false } : undefined;
-      });
+      const referenced = new Set(row.referenced);
+      const lockedById = new Map(
+        lockedRows.map((lockedRow) => [
+          lockedRow.head_job.id,
+          {
+            ...mapDbChainRowToStateChain(lockedRow),
+            referenced: referenced.has(lockedRow.head_job.id),
+          },
+        ]),
+      );
+      return chainIds.map((chainId) => lockedById.get(chainId));
     },
 
     startJobAttempts: async ({ txCtx, batchLimits, workerId, workerToken, limit }) => {
@@ -1570,7 +1559,9 @@ updated AS (
     attempt = job.attempt + 1,
     attempt_at = statement_timestamp(),
     attempt_by = $2::{{worker_id_type}},
-    attempt_token = gen_random_uuid()
+    attempt_token = gen_random_uuid(),
+    chain_status = CASE WHEN job.chain_index = 0 AND job.chain_status = 'pending'
+                     THEN 'running' ELSE job.chain_status END
   FROM (${multiType ? "SELECT id FROM claimed_jobs UNION ALL SELECT id FROM leftover_jobs" : "SELECT id FROM claimed_jobs"}) c
   WHERE job.id = c.id
     AND ${FENCE_GUARD}
@@ -1578,7 +1569,7 @@ updated AS (
 )
 SELECT
   u.*,
-  ${chainColumnsSelect("h")},
+  ${chainColumnsSelect("h", "h.chain_due_since", "CASE WHEN u.chain_index = 0 THEN u.chain_status ELSE h.chain_status END")},
   EXISTS (
     SELECT 1 FROM {{schema}}.{{table_prefix}}job_blocker jb WHERE jb.job_id = u.id
   ) AS has_blockers
@@ -1666,7 +1657,7 @@ WHERE delay_ms IS NOT NULL
         })),
       );
 
-      const results = await execute(
+      const [result] = await execute(
         txCtx,
         prepared(
           "addJobsBlockers",
@@ -1683,6 +1674,16 @@ locked_blocker_heads AS (
   ORDER BY h.id
   FOR UPDATE
 ),
+locked_dependent_heads AS MATERIALIZED (
+  SELECT h.id
+  FROM {{schema}}.{{table_prefix}}job h
+  WHERE h.id IN (
+    SELECT c.chain_id FROM {{schema}}.{{table_prefix}}job c WHERE c.id IN (SELECT job_id FROM input_data)
+  )
+    AND ${headsLocked("locked_blocker_heads")}
+  ORDER BY h.id
+  FOR UPDATE
+),
 inserted_blockers AS (
   INSERT INTO {{schema}}.{{table_prefix}}job_blocker (job_id, blocked_by_chain_id, "index", trace_context)
   SELECT d.job_id, d.blocked_by_chain_id, d."index", d.trace_context
@@ -1695,59 +1696,76 @@ incomplete_blocker_counts AS (
   SELECT d.job_id, count(*)::integer AS blockers_remaining
   FROM input_data d
   JOIN locked_blocker_heads h ON h.id = d.blocked_by_chain_id
-  WHERE h.chain_status = 'running'
+  WHERE h.chain_status <> 'completed'
   GROUP BY d.job_id
 ),
+blocked_heads AS (
+  SELECT DISTINCT j.chain_id AS id
+  FROM {{schema}}.{{table_prefix}}job j
+  JOIN incomplete_blocker_counts c ON c.job_id = j.id
+  WHERE j.status IN ('pending', 'blocked')
+),
 update_targets AS (
-  SELECT id FROM locked_blocker_heads
-  UNION
-  SELECT job_id FROM incomplete_blocker_counts
+  SELECT id, max(blockers_remaining) AS blockers_remaining
+  FROM (
+    SELECT id, NULL::integer AS blockers_remaining FROM locked_blocker_heads
+    UNION ALL
+    SELECT job_id, blockers_remaining FROM incomplete_blocker_counts
+    UNION ALL
+    SELECT id, NULL::integer FROM blocked_heads
+  ) targets
+  GROUP BY id
 ),
 updated_jobs AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = CASE
-      WHEN j.status = 'pending' AND c.job_id IS NOT NULL
+      WHEN j.status = 'pending' AND t.blockers_remaining IS NOT NULL
       THEN 'blocked' ELSE j.status END,
     blockers_remaining = CASE
-      WHEN c.job_id IS NULL THEN j.blockers_remaining
-      WHEN j.status = 'pending' THEN c.blockers_remaining
-      WHEN j.status = 'blocked' THEN j.blockers_remaining + c.blockers_remaining
+      WHEN t.blockers_remaining IS NULL THEN j.blockers_remaining
+      WHEN j.status = 'pending' THEN t.blockers_remaining
+      WHEN j.status = 'blocked' THEN j.blockers_remaining + t.blockers_remaining
       ELSE j.blockers_remaining END,
-    blocking = j.blocking OR j.id IN (SELECT id FROM locked_blocker_heads)
+    blocking = j.blocking OR j.id IN (SELECT id FROM locked_blocker_heads),
+    chain_status = CASE WHEN j.id IN (SELECT id FROM blocked_heads) THEN 'blocked' ELSE j.chain_status END
   FROM update_targets t
-  LEFT JOIN incomplete_blocker_counts c ON c.job_id = t.id
   WHERE j.id = t.id
-    AND (j.status IN ('pending', 'blocked') OR j.id IN (SELECT id FROM locked_blocker_heads))
+    AND (
+      j.status IN ('pending', 'blocked')
+      OR j.id IN (SELECT id FROM locked_blocker_heads)
+      OR j.id IN (SELECT id FROM blocked_heads)
+    )
+    AND ${headsLocked("locked_dependent_heads")}
     AND ${FENCE_GUARD}
   RETURNING j.*
 ),
-distinct_job_ids AS (
-  SELECT DISTINCT job_id FROM input_data
-),
 final_jobs AS (
   SELECT * FROM updated_jobs
+  WHERE id IN (SELECT job_id FROM input_data)
   UNION ALL
   SELECT j.* FROM {{schema}}.{{table_prefix}}job j
-  JOIN distinct_job_ids dj ON dj.job_id = j.id
-  WHERE NOT EXISTS (SELECT 1 FROM updated_jobs uj WHERE uj.id = j.id)
+  WHERE j.id IN (SELECT job_id FROM input_data)
+    AND j.id NOT IN (SELECT id FROM updated_jobs)
+),
+final_heads AS (
+  SELECT * FROM updated_jobs
+  WHERE id IN (SELECT chain_id FROM final_jobs)
+  UNION ALL
+  SELECT h.* FROM {{schema}}.{{table_prefix}}job h
+  WHERE h.id IN (SELECT chain_id FROM final_jobs)
+    AND h.id NOT IN (SELECT id FROM updated_jobs)
 )
 SELECT
-  d.blocked_by_chain_id,
-  row_to_json(fj) AS job_row,
-  row_to_json(h) AS head_job,
-  row_to_json(jh) AS job_chain_head
-FROM input_data d
-JOIN final_jobs fj ON fj.id = d.job_id
-JOIN {{schema}}.{{table_prefix}}job jh ON jh.id = fj.chain_id
-LEFT JOIN locked_blocker_heads h ON h.id = d.blocked_by_chain_id
+  (SELECT json_agg(row_to_json(fj)) FROM final_jobs fj) AS jobs,
+  (SELECT json_agg(row_to_json(fh)) FROM final_heads fh) AS job_chain_heads,
+  (SELECT json_agg(row_to_json(h)) FROM locked_blocker_heads h) AS blocker_heads
 `,
           {
             params: [t.array(), t.array(), t.array<string | null>(), t.array<number>()],
             columns: {
-              blocked_by_chain_id: idDataType,
-              job_row: t.json<DbJob>(),
-              head_job: t["json?"]<DbJob>(),
-              job_chain_head: t.json<DbJob>(),
+              jobs: t["json?"]<DbJob[]>(),
+              job_chain_heads: t["json?"]<DbJob[]>(),
+              blocker_heads: t["json?"]<DbJob[]>(),
             },
           },
         ),
@@ -1760,26 +1778,19 @@ LEFT JOIN locked_blocker_heads h ON h.id = d.blocked_by_chain_id
       );
 
       const blockerChainsById = new Map(
-        results.flatMap((row) =>
-          row.head_job
-            ? [
-                [
-                  row.blocked_by_chain_id,
-                  { ...mapDbHeadToStateChainInfo(row.head_job), blocking: true },
-                ] as const,
-              ]
-            : [],
+        (result.blocker_heads ?? []).map(
+          (head) => [head.id, mapDbHeadToStateChainInfo(head)] as const,
         ),
       );
+      const jobChainHeadsById = new Map(
+        (result.job_chain_heads ?? []).map((head) => [head.id, head] as const),
+      );
       const jobsById = new Map(
-        results.map((row) => [
-          row.job_row.id,
+        (result.jobs ?? []).map((job) => [
+          job.id,
           {
-            ...mapDbJobToStateJobInfo(row.job_row),
-            chain: {
-              ...mapDbHeadToStateChainInfo(row.job_chain_head),
-              blocking: row.job_chain_head.blocking || blockerChainsById.has(row.job_chain_head.id),
-            },
+            ...mapDbJobToStateJobInfo(job),
+            chain: mapDbHeadToStateChainInfo(jobChainHeadsById.get(job.chain_id)!),
           },
         ]),
       );
@@ -1819,7 +1830,8 @@ ORDER BY b.job_id, b.index ASC
       return jobIds.map((jobId) => (rowsByJobId.get(jobId) ?? []).map(mapDbChainRowToStateChain));
     },
 
-    unblockJobs: async ({ txCtx, blockedByChainId }) => {
+    unblockJobs: async ({ txCtx, blockedByChainIds }) => {
+      if (blockedByChainIds.length === 0) return [];
       const [result] = await execute(
         txCtx,
         prepared(
@@ -1828,16 +1840,34 @@ ORDER BY b.job_id, b.index ASC
 WITH dependent_blocker_counts AS MATERIALIZED (
   SELECT jb.job_id, count(*)::integer AS blocker_count
   FROM {{schema}}.{{table_prefix}}job_blocker jb
-  WHERE jb.blocked_by_chain_id = $1
+  WHERE jb.blocked_by_chain_id = ANY($1::{{job_id_type}}[])
   GROUP BY jb.job_id
 ),
+locked_dependent_heads AS MATERIALIZED (
+  SELECT h.id
+  FROM {{schema}}.{{table_prefix}}job h
+  WHERE h.id IN (
+    SELECT d.chain_id
+    FROM dependent_blocker_counts c
+    CROSS JOIN LATERAL (
+      SELECT d.chain_id FROM {{schema}}.{{table_prefix}}job d
+      WHERE d.id = c.job_id AND d.status = 'blocked'
+      OFFSET 0
+    ) d
+  )
+  ORDER BY h.id
+  FOR UPDATE
+),
 locked_dependents AS MATERIALIZED (
-  SELECT j.id, c.blocker_count
-  FROM {{schema}}.{{table_prefix}}job j
-  JOIN dependent_blocker_counts c ON c.job_id = j.id
-  WHERE j.status = 'blocked'
-  ORDER BY j.id
-  FOR UPDATE OF j
+  SELECT l.id, c.blocker_count
+  FROM (SELECT * FROM dependent_blocker_counts ORDER BY job_id) c
+  CROSS JOIN LATERAL (
+    SELECT j.id FROM {{schema}}.{{table_prefix}}job j
+    WHERE j.id = c.job_id
+      AND j.status = 'blocked'
+      AND ${headsLocked("locked_dependent_heads")}
+    FOR UPDATE
+  ) l
 ),
 updated AS (
   UPDATE {{schema}}.{{table_prefix}}job j
@@ -1845,17 +1875,32 @@ updated AS (
     status = CASE WHEN j.blockers_remaining - l.blocker_count <= 0 THEN 'pending' ELSE j.status END,
     scheduled_at = CASE
       WHEN j.blockers_remaining - l.blocker_count <= 0
-      THEN GREATEST(j.scheduled_at, statement_timestamp()) ELSE j.scheduled_at END
+      THEN GREATEST(j.scheduled_at, statement_timestamp()) ELSE j.scheduled_at END,
+    chain_status = CASE
+      WHEN j.chain_index = 0 AND j.blockers_remaining - l.blocker_count <= 0
+      THEN CASE WHEN j.attempt = 0 THEN 'pending' ELSE 'running' END
+      ELSE j.chain_status END
   FROM locked_dependents l
   WHERE j.id = l.id
-    AND j.status = 'blocked'
     AND ${FENCE_GUARD}
   RETURNING j.*
+),
+unblocked_heads AS (
+  UPDATE {{schema}}.{{table_prefix}}job h
+  SET chain_status = 'running'
+  FROM updated u
+  WHERE h.id = u.chain_id
+    AND u.chain_index > 0
+    AND u.status = 'pending'
+    AND ${FENCE_GUARD}
+  RETURNING h.*
 ),
 blocker_rows AS (
   SELECT jb.job_id, jb.blocked_by_chain_id, jb."index", jb.trace_context
   FROM {{schema}}.{{table_prefix}}job_blocker jb
-  WHERE jb.blocked_by_chain_id = $1
+  JOIN {{schema}}.{{table_prefix}}job d ON d.id = jb.job_id
+  WHERE jb.blocked_by_chain_id = ANY($1::{{job_id_type}}[])
+    AND (d.status <> 'blocked' OR d.chain_id IN (SELECT id FROM locked_dependent_heads))
   ORDER BY jb.job_id, jb."index"
 )
 SELECT COALESCE((
@@ -1868,22 +1913,31 @@ SELECT COALESCE((
       (SELECT row_to_json(u) FROM updated u WHERE u.id = b.job_id),
       (SELECT row_to_json(j) FROM {{schema}}.{{table_prefix}}job j WHERE j.id = b.job_id)
     ),
-    'head', (
-      SELECT row_to_json(h)
-      FROM {{schema}}.{{table_prefix}}job h
-      JOIN {{schema}}.{{table_prefix}}job d ON h.id = d.chain_id
-      WHERE d.id = b.job_id
+    'head', COALESCE(
+      (SELECT row_to_json(u) FROM updated u WHERE u.id = b.job_id AND u.chain_index = 0),
+      (
+        SELECT row_to_json(uh)
+        FROM unblocked_heads uh
+        JOIN {{schema}}.{{table_prefix}}job d ON uh.id = d.chain_id
+        WHERE d.id = b.job_id
+      ),
+      (
+        SELECT row_to_json(h)
+        FROM {{schema}}.{{table_prefix}}job h
+        JOIN {{schema}}.{{table_prefix}}job d ON h.id = d.chain_id
+        WHERE d.id = b.job_id
+      )
     )
   ) ORDER BY b.job_id, b."index")
   FROM blocker_rows b
 ), '[]'::json) AS blockers;
 `,
           {
-            params: [idDataType],
+            params: [t.array()],
             columns: { blockers: t.json<(DbBlocker & { job: DbJob; head: DbJob })[]>() },
           },
         ),
-        [blockedByChainId],
+        [blockedByChainIds as string[]],
       );
       return result.blockers.map((blocker): StateDependentJob => ({
         ...mapDbBlockerToStateBlockedJob(blocker),

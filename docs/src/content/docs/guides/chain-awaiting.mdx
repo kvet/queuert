@@ -38,11 +38,11 @@ Create the chain, then await it once the transaction has committed. `awaitChain`
 
 <ExampleCode example="guides" file="src/chain-awaiting.ts" region="await-one" />
 
-`awaitChains` takes `chains` in place of `chain`, with the same options, reads the chains still running in one query per poll, and returns the completed chains in input order:
+`awaitChains` takes `chains` in place of `chain`, with the same options, reads the incomplete chains in one query per poll, and returns the completed chains in input order:
 
 <ExampleCode example="guides" file="src/chain-awaiting.ts" region="await-many" />
 
-`signal` accepts an `AbortSignal`, such as the signal of the incoming request that is waiting for the result. Both a timeout and an abort throw `WaitChainTimeoutError`, or `WaitChainsTimeoutError` listing the chains still running from `awaitChains`, and the chains keep running. Here `laterChain` is a `fetch-price` chain created with a one-minute [deferred start](../scheduling/), so the worker has not reached it yet and the request gives up on it:
+`signal` accepts an `AbortSignal`, such as the signal of the incoming request that is waiting for the result. Both a timeout and an abort throw `WaitChainTimeoutError`, or `WaitChainsTimeoutError` listing the chains that have not completed from `awaitChains`, and the chains are not affected. Here `laterChain` is a `fetch-price` chain created with a one-minute [deferred start](../scheduling/), so the worker has not reached it yet and the request gives up on it:
 
 <ExampleCode example="guides" file="src/chain-awaiting.ts" region="await-abort" />
 

@@ -193,12 +193,14 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           unrecognized: [],
         });
         expect(await names(provider, "SELECT name FROM sqlite_master ORDER BY name")).toEqual([
+          "queuert_chain_blocked_idx",
           "queuert_chain_blocking_idx",
           "queuert_chain_completed_idx",
           "queuert_chain_deduplication_idx",
           "queuert_chain_due_idx",
           "queuert_chain_idx",
           "queuert_chain_index_idx",
+          "queuert_chain_pending_idx",
           "queuert_chain_running_idx",
           "queuert_job",
           "queuert_job_attempt_by_idx",
@@ -283,7 +285,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
 
   describe("upgrading from 001_schema_v1", () => {
     it(
-      "flags the chains that blocker rows reference, dates each running chain's dueSince from its unstarted, never blocked head's schedule or else its creation, and replaces the write fence",
+      "flags the chains that blocker rows reference, dates each incomplete chain's dueSince from its unstarted, never blocked head's schedule or else its creation, sets each chain's status and tail, and replaces the write fence",
       { timeout: 60_000 },
       async ({ database: { provider, adapter } }) => {
         await migrateThroughHistory(provider, "queuert_", [INSTALL]);
@@ -342,6 +344,28 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         expect(completedChain!.dueSince).toEqual(completedChain!.createdAt);
         expect(unblockedChain!.head.scheduledAt).toEqual(new Date("2026-01-01T00:30:00.000Z"));
         expect(unblockedChain!.dueSince).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+        expect(
+          [deferredChain, startedChain, completedChain, unblockedChain].map(
+            (chain) => chain!.status,
+          ),
+        ).toEqual(["pending", "running", "completed", "pending"]);
+        const [blockerChain, continuedBlockerChain, unreferencedChain, dependentChain] =
+          await adapter.getChains({
+            chainIds: [blockerChainId, continuedBlockerChainId, unreferencedChainId, dependentId],
+          });
+        expect(
+          [blockerChain, continuedBlockerChain, unreferencedChain, dependentChain].map(
+            (chain) => chain!.status,
+          ),
+        ).toEqual(["pending", "running", "pending", "blocked"]);
+        expect(continuedBlockerChain!.tail!.id).toBe(continuedBlockerTailId);
+        expect(blockerChain!.tail).toBeUndefined();
+        expect(
+          await names(
+            provider,
+            "SELECT id AS name FROM queuert_job WHERE chain_index = 0 AND chain_tail_id IS NULL",
+          ),
+        ).toEqual([]);
         expect(
           await names(
             provider,

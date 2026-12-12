@@ -60,6 +60,13 @@ export const createSqlDumpRowMapper = (
   worker: (worker: StateDumpWorker) => Record<string, unknown>;
 } => {
   const chainsById = new Map(dump.chains.map((chain) => [chain.id, chain]));
+  const blockingChainIds = new Set(dump.blockers.map((blocker) => blocker.blockedByChainId));
+  const tailsByChainId = new Map<string, StateJobInfo>();
+  for (const job of dump.jobs) {
+    const tail = tailsByChainId.get(job.chainId);
+    if (tail === undefined || job.chainIndex > tail.chainIndex)
+      tailsByChainId.set(job.chainId, job);
+  }
   const timestamp = (date: Date | null): unknown =>
     date === null ? null : encoding.timestamp(date.getTime() + offsetMs);
   const json = (value: unknown): unknown => (value === null ? null : encoding.json(value));
@@ -74,6 +81,7 @@ export const createSqlDumpRowMapper = (
         continued_to_id: job.continuedToId,
         status: job.status,
         chain_status: chain?.status ?? null,
+        chain_tail_id: chain === undefined ? null : tailsByChainId.get(job.chainId)!.id,
         chain_deduplication_key: chain?.deduplicationKey ?? null,
         chain_trace_context: chain?.traceContext ?? null,
         trace_context: job.traceContext,
@@ -94,7 +102,7 @@ export const createSqlDumpRowMapper = (
         attempt_at: timestamp(job.attemptAt),
         chain_completed_at: timestamp(chain?.completedAt ?? null),
         chain_due_since: timestamp(chain?.dueSince ?? null),
-        blocking: chain?.blocking ?? false,
+        blocking: chain !== undefined && blockingChainIds.has(job.chainId),
       };
     },
     blocker: (blocker) => ({

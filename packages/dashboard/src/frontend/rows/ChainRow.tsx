@@ -39,7 +39,7 @@ export const ChainRow = (props: {
         ? props.chain.dueSince
         : props.chain.createdAt;
   const overdueAt = () =>
-    props.chain.status === "running" &&
+    props.chain.status !== "completed" &&
     props.chain.overdueAt !== null &&
     props.chain.overdueAt.getTime() <= now()
       ? props.chain.overdueAt

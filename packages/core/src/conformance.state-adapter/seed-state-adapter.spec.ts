@@ -78,7 +78,7 @@ it("loads a dump shifted by the offset into a state that answers like the origin
           id: "duplicate",
           typeName: deduplicated.typeName,
           input: null,
-          deduplication: { key: deduplicated.deduplicationKey!, scope: "running" },
+          deduplication: { key: deduplicated.deduplicationKey!, scope: "incomplete" },
           priority: 0,
         },
       ],

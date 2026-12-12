@@ -42,6 +42,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
             }),
           ),
         );
+        assert.equal(deleted!.referenced, false);
 
         const deletedChain = deleted!;
         assert.equal(deletedChain.id, stateChain.id);
@@ -167,7 +168,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "deleting a dependent chain alone releases its blocker references",
+      name: "deleting a dependent chain alone releases its blocker references, so completing the blocker unblocks nothing",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -219,7 +220,20 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.deepEqual(
           yield* step(
             stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.unblockJobs({ txCtx, blockedByChainId: blockerChain.id }),
+              runInModeOf(
+                stateAdapter,
+                syncAsync(function* () {
+                  yield* step(
+                    stateAdapter.completeJobs({
+                      txCtx,
+                      jobs: [{ jobId: blockerChain.head.id, output: null }],
+                    }),
+                  );
+                  return yield* step(
+                    stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] }),
+                  );
+                }),
+              ),
             ),
           ),
           [],
@@ -230,6 +244,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
           ),
         );
+        assert.equal(deletedBlocker!.referenced, false);
         assert.equal(deletedBlocker!.id, blockerChain.id);
       }),
     },
@@ -291,8 +306,16 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         );
 
         assert.equal(results.length, 2);
+        assert.deepEqual(
+          results.map((chain) => chain!.referenced),
+          [false, false],
+        );
         assert.equal(results[0]!.id, mainChain.id);
         assert.equal(results[1]!.id, blockerChain.id);
+        assert.deepEqual(
+          yield* step(stateAdapter.getJobs({ jobIds: [mainChain.id, blockerChain.id] })),
+          [undefined, undefined],
+        );
       }),
     },
     {
@@ -383,7 +406,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
             stateAdapter.countChains({
               filters: [
                 { typeName: "delete-repeated", status: "running", orderBy: "createdAt" },
-                { typeName: "delete-repeated", status: "completed", orderBy: "createdAt" },
+                { typeName: "delete-repeated", status: "completed", orderBy: "completedAt" },
               ],
             }),
           ),
@@ -399,7 +422,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
                 { typeName: "delete-repeated:step", status: "blocked", orderBy: "createdAt" },
                 { typeName: "delete-repeated:step", status: "pending", orderBy: "createdAt" },
                 { typeName: "delete-repeated:step", status: "running", orderBy: "createdAt" },
-                { typeName: "delete-repeated:step", status: "completed", orderBy: "createdAt" },
+                { typeName: "delete-repeated:step", status: "completed", orderBy: "completedAt" },
               ],
             }),
           ),
@@ -526,7 +549,7 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "keeps blocking while a dependent remains and clears it when the last one is deleted",
+      name: "refuses a chain a job outside the call waits on, deleting nothing, until its last dependent is deleted",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -572,117 +595,56 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
+        const refused = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id, firstDependent.id] }),
+          ),
+        );
+        assert.deepEqual(
+          refused.map((chain) => [chain!.id, chain!.referenced]),
+          [
+            [blockerChain.id, true],
+            [firstDependent.id, false],
+          ],
+        );
+        assert.deepEqual(
+          (yield* step(stateAdapter.getJobs({ jobIds: [blockerChain.id, firstDependent.id] }))).map(
+            (job) => job?.id,
+          ),
+          [blockerChain.id, firstDependent.id],
+        );
+
         yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.deleteChains({ txCtx, chainIds: [firstDependent.id] }),
           ),
         );
-        const [stillBlocking] = yield* step(
-          stateAdapter.getChains({ chainIds: [blockerChain.id] }),
+        const [stillReferenced] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          ),
         );
-        assert.equal(stillBlocking!.blocking, true);
+        assert.equal(stillReferenced!.referenced, true);
 
         yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.deleteChains({ txCtx, chainIds: [secondDependent.id] }),
           ),
         );
-        const [cleared] = yield* step(stateAdapter.getChains({ chainIds: [blockerChain.id] }));
-        assert.equal(cleared!.blocking, false);
-        const [blockerHead] = yield* step(stateAdapter.getJobs({ jobIds: [blockerChain.head.id] }));
-        assert.equal(blockerHead!.chain.blocking, false);
-        const blockingChains = yield* step(
-          stateAdapter.listChains({
-            typeName: "blocker",
-            blocking: true,
-            orderBy: "createdAt",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
+        const [deleted] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          ),
         );
-        assert.deepEqual(blockingChains.items, []);
-        const nonBlockingChains = yield* step(
-          stateAdapter.listChains({
-            typeName: "blocker",
-            blocking: false,
-            orderBy: "createdAt",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
-        );
-        assert.deepEqual(
-          nonBlockingChains.items.map((chain) => chain.id),
-          [blockerChain.id],
-        );
+        assert.equal(deleted!.referenced, false);
+        assert.equal(deleted!.id, blockerChain.id);
+        assert.deepEqual(yield* step(stateAdapter.getJobs({ jobIds: [blockerChain.id] })), [
+          undefined,
+        ]);
       }),
     },
     {
-      name: "clears blocking only on the chains the deleted blocker rows were the last to reference",
-      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
-        const stateAdapter = yield* resource(createStateAdapter());
-
-        const [onlyDeleted, sharedBlocker, deletedDependent, keptDependent] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "blocker",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "blocker",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "dependent",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "dependent",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [
-                {
-                  jobId: deletedDependent.head.id,
-                  blockedByChainIds: [onlyDeleted.id, sharedBlocker.id],
-                },
-                { jobId: keptDependent.head.id, blockedByChainIds: [sharedBlocker.id] },
-              ],
-            }),
-          ),
-        );
-
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.deleteChains({ txCtx, chainIds: [deletedDependent.id] }),
-          ),
-        );
-        const [onlyDeletedRead, sharedBlockerRead] = yield* step(
-          stateAdapter.getChains({ chainIds: [onlyDeleted.id, sharedBlocker.id] }),
-        );
-        assert.equal(onlyDeletedRead!.blocking, false);
-        assert.equal(sharedBlockerRead!.blocking, true);
-      }),
-    },
-    {
-      name: "clears blocking when the deleted blocker rows belong to a continuation",
+      name: "refuses a chain a continuation outside the call waits on",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -733,17 +695,28 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
+        const [refused] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          ),
+        );
+        assert.equal(refused!.referenced, true);
+
         yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
           ),
         );
-        const [blockerRead] = yield* step(stateAdapter.getChains({ chainIds: [blockerChain.id] }));
-        assert.equal(blockerRead!.blocking, false);
+        const [deleted] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          ),
+        );
+        assert.equal(deleted!.referenced, false);
       }),
     },
     {
-      name: "keeps blocking when the delete rolls back",
+      name: "keeps a reference when the dependent's delete rolls back",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -797,54 +770,12 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        const [blockerRead] = yield* step(stateAdapter.getChains({ chainIds: [blockerChain.id] }));
-        assert.equal(blockerRead!.blocking, true);
-      }),
-    },
-    {
-      name: "returns deleted chains with blocking false, including a blocker deleted with its dependent",
-      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
-        const stateAdapter = yield* resource(createStateAdapter());
-
-        const [blockerChain, dependentChain] = yield* step(
+        const [refused] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "blocker",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "dependent",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
           ),
         );
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [
-                { jobId: dependentChain.head.id, blockedByChainIds: [blockerChain.id] },
-              ],
-            }),
-          ),
-        );
-
-        const [deletedBlocker, deletedDependent] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id, dependentChain.id] }),
-          ),
-        );
-        assert.equal(deletedBlocker!.blocking, false);
-        assert.equal(deletedDependent!.blocking, false);
+        assert.equal(refused!.referenced, true);
       }),
     },
   ],
@@ -855,7 +786,7 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
     name: "deleteChains",
     cases: [
       {
-        name: "concurrent deletes of a blocker chain's last dependents clear its blocking",
+        name: "concurrent deletes of a blocker chain's last dependents leave it deletable",
         run: async ({ createStateAdapter }) => {
           await using stateAdapter = await createStateAdapter();
 
@@ -892,26 +823,27 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
             return created;
           });
 
-          await Promise.all(
+          const deletes = await Promise.all(
             dependentChains.map(async (dependentChain) =>
-              stateAdapter.withTransaction(async (txCtx) => {
-                await stateAdapter.getChainTails({
-                  txCtx,
-                  chainIds: [dependentChain.id],
-                  lock: "exclusive",
-                  lockBlockers: true,
-                });
-                return stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] });
-              }),
+              stateAdapter.withTransaction(async (txCtx) =>
+                stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
+              ),
             ),
           );
+          assert.deepEqual(
+            deletes.map(([chain]) => chain!.referenced),
+            dependentChains.map(() => false),
+          );
 
-          const [blockerRead] = await stateAdapter.getChains({ chainIds: [blockerChain.id] });
-          assert.equal(blockerRead!.blocking, false);
+          const [deleted] = await stateAdapter.withTransaction(async (txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          );
+          assert.equal(deleted!.referenced, false);
+          assert.equal(deleted!.id, blockerChain.id);
         },
       },
       {
-        name: "deletes racing attaches on the same blocker chain keep its blocking while a dependent remains",
+        name: "deletes racing attaches on the same blocker chain keep it referenced while a dependent remains",
         run: async ({ createStateAdapter }) => {
           await using stateAdapter = await createStateAdapter();
 
@@ -951,15 +883,9 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
           const [, attached] = await Promise.all([
             Promise.all(
               existingDependents.map(async (dependentChain) =>
-                stateAdapter.withTransaction(async (txCtx) => {
-                  await stateAdapter.getChainTails({
-                    txCtx,
-                    chainIds: [dependentChain.id],
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  });
-                  return stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] });
-                }),
+                stateAdapter.withTransaction(async (txCtx) =>
+                  stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
+                ),
               ),
             ),
             Promise.all(
@@ -986,24 +912,22 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
             ),
           ]);
 
-          const [whileAttached] = await stateAdapter.getChains({ chainIds: [blockerChain.id] });
-          assert.equal(whileAttached!.blocking, true);
+          const [whileAttached] = await stateAdapter.withTransaction(async (txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          );
+          assert.equal(whileAttached!.referenced, true);
 
           await Promise.all(
             attached.map(async (dependentChain) =>
-              stateAdapter.withTransaction(async (txCtx) => {
-                await stateAdapter.getChainTails({
-                  txCtx,
-                  chainIds: [dependentChain.id],
-                  lock: "exclusive",
-                  lockBlockers: true,
-                });
-                return stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] });
-              }),
+              stateAdapter.withTransaction(async (txCtx) =>
+                stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
+              ),
             ),
           );
-          const [afterAll] = await stateAdapter.getChains({ chainIds: [blockerChain.id] });
-          assert.equal(afterAll!.blocking, false);
+          const [afterAll] = await stateAdapter.withTransaction(async (txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+          );
+          assert.equal(afterAll!.referenced, false);
         },
       },
       {
@@ -1048,23 +972,17 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
 
           await Promise.all([
             ...deletedChains.map(async (dependentChain) =>
-              stateAdapter.withTransaction(async (txCtx) => {
-                await stateAdapter.getChainTails({
-                  txCtx,
-                  chainIds: [dependentChain.id],
-                  lock: "exclusive",
-                  lockBlockers: true,
-                });
-                return stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] });
-              }),
+              stateAdapter.withTransaction(async (txCtx) =>
+                stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] }),
+              ),
             ),
             stateAdapter.withTransaction(async (txCtx) => {
               const [completed] = await stateAdapter.completeJobs({
                 txCtx,
                 jobs: [{ jobId: blockerChain.head.id, output: null }],
               });
-              if (completed!.chain.blocking) {
-                await stateAdapter.unblockJobs({ txCtx, blockedByChainId: blockerChain.id });
+              if (completed!.blocking) {
+                await stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] });
               }
             }),
           ]);
@@ -1076,12 +994,14 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
             kept.map((job) => job!.status),
             keptChains.map(() => "pending"),
           );
-          const [blockerRead] = await stateAdapter.getChains({ chainIds: [blockerChain.id] });
-          assert.equal(blockerRead!.blocking, true);
+          assert.deepEqual(
+            kept.map((job) => job!.chain.status),
+            keptChains.map(() => "pending"),
+          );
         },
       },
       {
-        name: "concurrent deletes and completions across a blocker graph neither deadlock nor leave blocking stale",
+        name: "concurrent deletes and completions across a blocker graph neither deadlock nor leave the blocking filter stale",
         run: async ({ createStateAdapter }) => {
           await using stateAdapter = await createStateAdapter();
 
@@ -1091,7 +1011,13 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
                 await stateAdapter.withTransaction((txCtx) =>
                   stateAdapter.createJobs({
                     txCtx,
-                    jobs: ["root", "middle", "leaf", "fan", "fan"].map((typeName) => ({
+                    jobs: [
+                      "graph-root",
+                      "graph-middle",
+                      "graph-leaf",
+                      "graph-fan",
+                      "graph-fan",
+                    ].map((typeName) => ({
                       id: stateAdapter.config.generateJobId(),
                       typeName,
                       input: null,
@@ -1112,46 +1038,25 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
               );
 
               const settled = await Promise.allSettled([
-                stateAdapter.withTransaction(async (txCtx) => {
-                  await stateAdapter.getChainTails({
-                    txCtx,
-                    chainIds: [leafChain.id],
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  });
-                  return stateAdapter.deleteChains({ txCtx, chainIds: [leafChain.id] });
-                }),
-                stateAdapter.withTransaction(async (txCtx) => {
-                  await stateAdapter.getChainTails({
-                    txCtx,
-                    chainIds: [fanChain.id, otherFanChain.id],
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  });
-                  return stateAdapter.deleteChains({
-                    txCtx,
-                    chainIds: [fanChain.id, otherFanChain.id],
-                  });
-                }),
-                stateAdapter.withTransaction(async (txCtx) => {
-                  await stateAdapter.getChainTails({
+                stateAdapter.withTransaction(async (txCtx) =>
+                  stateAdapter.deleteChains({ txCtx, chainIds: [leafChain.id] }),
+                ),
+                stateAdapter.withTransaction(async (txCtx) =>
+                  stateAdapter.deleteChains({ txCtx, chainIds: [fanChain.id, otherFanChain.id] }),
+                ),
+                stateAdapter.withTransaction(async (txCtx) =>
+                  stateAdapter.deleteChains({
                     txCtx,
                     chainIds: [middleChain.id, otherFanChain.id],
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  });
-                  return stateAdapter.deleteChains({
-                    txCtx,
-                    chainIds: [middleChain.id, otherFanChain.id],
-                  });
-                }),
+                  }),
+                ),
                 stateAdapter.withTransaction(async (txCtx) => {
                   const [completed] = await stateAdapter.completeJobs({
                     txCtx,
                     jobs: [{ jobId: rootChain.head.id, output: null }],
                   });
-                  if (completed!.chain.blocking) {
-                    await stateAdapter.unblockJobs({ txCtx, blockedByChainId: rootChain.id });
+                  if (completed!.blocking) {
+                    await stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [rootChain.id] });
                   }
                 }),
               ]);
@@ -1172,17 +1077,28 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
                 orderDirection: "asc",
                 page: { limit: 10 },
               });
-              assert.equal(chain.blocking, blockedJobs.items.length > 0, chain.typeName);
+              const blockingChains = await stateAdapter.listChains({
+                typeName: chain.typeName,
+                blocking: true,
+                orderBy: "createdAt",
+                orderDirection: "asc",
+                page: { limit: 100 },
+              });
+              assert.equal(
+                blockingChains.items.some((item) => item.id === chain.id),
+                blockedJobs.items.length > 0,
+                chain.typeName,
+              );
             }
           }
         },
       },
       {
-        name: "keeps blocking on a blocker chain whose new reference committed while it waited on the blocker's head",
+        name: "refuses a blocker chain whose new reference committed while it waited on the blocker's head",
         run: async ({ createStateAdapter }) => {
           await using stateAdapter = await createStateAdapter();
 
-          const [blockerChain, dependentChain] = await stateAdapter.withTransaction((txCtx) =>
+          const [blockerChain] = await stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
               jobs: [
@@ -1192,19 +1108,7 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
                   input: null,
                   priority: 0,
                 },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "late-dependent",
-                  input: null,
-                  priority: 0,
-                },
               ],
-            }),
-          );
-          await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [{ jobId: dependentChain.id, blockedByChainIds: [blockerChain.id] }],
             }),
           );
 
@@ -1237,15 +1141,9 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
 
           let deleteSettled = false;
           const deleteTx = Promise.resolve(
-            stateAdapter.withTransaction(async (txCtx) => {
-              await stateAdapter.getChainTails({
-                txCtx,
-                chainIds: [dependentChain.id],
-                lock: "exclusive",
-                lockBlockers: true,
-              });
-              return stateAdapter.deleteChains({ txCtx, chainIds: [dependentChain.id] });
-            }),
+            stateAdapter.withTransaction(async (txCtx) =>
+              stateAdapter.deleteChains({ txCtx, chainIds: [blockerChain.id] }),
+            ),
           ).finally(() => {
             deleteSettled = true;
           });
@@ -1258,11 +1156,8 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
           }
           const lateChain = await adderTx;
 
-          const [deleted] = await deleteTx;
-          assert.equal(deleted?.id, dependentChain.id);
-
-          const [blockerRead] = await stateAdapter.getChains({ chainIds: [blockerChain.id] });
-          assert.equal(blockerRead!.blocking, true);
+          const [refused] = await deleteTx;
+          assert.equal(refused!.referenced, true);
           const blockedJobs = await stateAdapter.listBlockedJobs({
             chainId: blockerChain.id,
             orderDirection: "asc",
@@ -1298,7 +1193,6 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
             Promise.withResolvers<void>();
 
           const continuerTx = stateAdapter.withTransaction(async (txCtx) => {
-            await stateAdapter.getJobs({ txCtx, jobIds: [stateChain.head.id], lock: "exclusive" });
             const [result] = await stateAdapter.continueJobs({
               txCtx,
               jobs: [
@@ -1319,15 +1213,9 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
 
           let deleteSettled = false;
           const deleteTx = Promise.resolve(
-            stateAdapter.withTransaction(async (txCtx) => {
-              await stateAdapter.getChainTails({
-                txCtx,
-                chainIds: [stateChain.id],
-                lock: "exclusive",
-                lockBlockers: true,
-              });
-              return stateAdapter.deleteChains({ txCtx, chainIds: [stateChain.id] });
-            }),
+            stateAdapter.withTransaction(async (txCtx) =>
+              stateAdapter.deleteChains({ txCtx, chainIds: [stateChain.id] }),
+            ),
           ).finally(() => {
             deleteSettled = true;
           });

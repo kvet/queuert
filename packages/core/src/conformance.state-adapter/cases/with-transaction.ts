@@ -378,24 +378,24 @@ export const withTransactionGroup: ConformanceGroup<StateAdapterConformanceConte
         assert.equal(aAfter?.completedAt, null);
         assert.equal(aAfter?.output, null);
         assert.equal(aAfter?.attemptAt, null);
-        assert.equal(aAfter?.chain.status, "running");
+        assert.equal(aAfter?.chain.status, "pending");
         assert.equal(aAfter?.chain.completedAt, null);
         assert.equal(bAfter?.status, "pending");
         assert.equal(bAfter?.completedAt, null);
         assert.equal(bAfter?.attemptAt, null);
-        assert.equal(bAfter?.chain.status, "running");
+        assert.equal(bAfter?.chain.status, "pending");
 
-        const runningChains = yield* step(
+        const pendingChains = yield* step(
           stateAdapter.listChains({
             typeName: "mixed-rollback",
-            status: "running",
+            status: "pending",
             orderBy: "createdAt",
             orderDirection: "asc",
             page: { limit: 10 },
           }),
         );
         assert.deepEqual(
-          runningChains.items.map((chain) => chain.id).toSorted(),
+          pendingChains.items.map((chain) => chain.id).toSorted(),
           [aChain.id, bChain.id].toSorted(),
         );
 
@@ -498,7 +498,7 @@ export const withTransactionGroup: ConformanceGroup<StateAdapterConformanceConte
           stateAdapter.countChains({
             filters: [
               { typeName: "tail-rollback", status: "running", orderBy: "createdAt" },
-              { typeName: "tail-rollback", status: "completed", orderBy: "createdAt" },
+              { typeName: "tail-rollback", status: "completed", orderBy: "completedAt" },
             ],
           }),
         );

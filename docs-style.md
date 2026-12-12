@@ -81,7 +81,7 @@ Each topic is owned by exactly one page. Every other page that touches it says o
 
 - Verify every claim against the source in `packages/*/src` (and `design/` where it exists) before writing it: option names, defaults, thrown error classes, status transitions, ordering. If the docs and the code disagree, the code wins; fix the docs, or report the bug.
 - Code samples compile against the current API. Prefer copying the shape of the matching example over writing from memory.
-- Use the domain vocabulary from Code Style: `head`/`tail`, `attempt`, `reschedule`, `continueWith`, and the four job statuses. No synonyms in prose or figure labels.
+- Use the domain vocabulary from Code Style: `head`/`tail`, `attempt`, `reschedule`, `continueWith`, the four job statuses and the four chain statuses `pending`, `blocked`, `running` and `completed`. No synonyms in prose or figure labels.
 - Write the current behavior only, never "now" or "no longer".
 
 ## Verifying a Docs Change

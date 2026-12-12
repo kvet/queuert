@@ -152,9 +152,15 @@ const phasesOf = (transactions: Transaction[]) => {
     /CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*job_pending_v3_idx/,
   );
   const dueIndex = transactionWith(/CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_due_idx/);
-  const backfill = transactions.filter(({ statements }) =>
-    statements.some(({ sql }) => /SET chain_due_since/.test(sql)),
+  const statusIndexes = transactions.filter(({ statements }) =>
+    statements.some(({ sql }) =>
+      /CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_(pending|blocked)_idx/.test(sql),
+    ),
   );
+  const backfill = transactions.filter(({ statements }) =>
+    statements.some(({ sql }) => /SET chain_tail_id/.test(sql)),
+  );
+  const validate = transactionWith(/VALIDATE CONSTRAINT/);
   const fence = transactionWith(/schema_fence_v3/);
   const indexDrop = transactionWith(/DROP INDEX CONCURRENTLY IF EXISTS/);
   const rename = transactionWith(/RENAME TO/);
@@ -166,7 +172,9 @@ const phasesOf = (transactions: Transaction[]) => {
     indexDropMs: indexDrop.end - indexDrop.start,
     renameMs: rename.end - rename.start,
     dueIndexMs: dueIndex.end - dueIndex.start,
+    statusIndexMs: statusIndexes.reduce((sum, { start, end }) => sum + end - start, 0),
     backfillMs: backfill.length === 0 ? 0 : backfill.at(-1)!.end - backfill[0].start,
+    validateMs: validate.end - validate.start,
   };
 };
 
@@ -283,7 +291,7 @@ const run = async (seed: Seed, template: string, withWriters: boolean) => {
 
   const phases = phasesOf(transactions.filter(({ start: from }) => from >= attemptStart));
   report(
-    `    migrateToLatest ${seconds(totalMs)}s: fence ${millis(phases.fenceMs)}ms, index build ${seconds(phases.indexEnd - phases.indexStart)}s, index drop ${millis(phases.indexDropMs)}ms, rename ${millis(phases.renameMs)}ms, due index ${seconds(phases.dueIndexMs)}s, backfill ${seconds(phases.backfillMs)}s`,
+    `    migrateToLatest ${seconds(totalMs)}s: fence ${millis(phases.fenceMs)}ms, index build ${seconds(phases.indexEnd - phases.indexStart)}s, index drop ${millis(phases.indexDropMs)}ms, rename ${millis(phases.renameMs)}ms, due index ${seconds(phases.dueIndexMs)}s, status indexes ${seconds(phases.statusIndexMs)}s, backfill ${seconds(phases.backfillMs)}s, validate ${seconds(phases.validateMs)}s`,
   );
   set(tableSpecs.postgresPhases, label, {
     "Fence (ms)": millis(phases.fenceMs),
@@ -292,6 +300,8 @@ const run = async (seed: Seed, template: string, withWriters: boolean) => {
     "Rename (ms)": millis(phases.renameMs),
     "Due index (s)": seconds(phases.dueIndexMs),
     "Backfill (s)": seconds(phases.backfillMs),
+    "Status indexes (s)": seconds(phases.statusIndexMs),
+    "Validate (s)": seconds(phases.validateMs),
   });
 
   let stallMs: number | undefined;

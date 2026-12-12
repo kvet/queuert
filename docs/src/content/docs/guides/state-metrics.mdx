@@ -14,7 +14,7 @@ The snapshot job runs on one worker at a time and exports the gauges itself, und
 <Diagram label="Each queuert.state-snapshot run counts the state with the client, exports the gauges once through its own meter provider, then completes and schedules the next run">
   <Flow>
     <Loop label="schedules the next run">
-      <Node sub="deduplication scope running">queuert.state-snapshot</Node>
+      <Node sub="deduplication scope incomplete">queuert.state-snapshot</Node>
     </Loop>
     <Arrow label="counts with the client" />
     <Node sub="service.name queuert-state">meter provider</Node>
@@ -41,7 +41,7 @@ Key patterns used:
 
 - **Batched counts** — `countJobs`, `countChains` and `countWorkers` take one filter per job or chain type and return the counts in input order, one round trip per question
 - **Due work** — pending jobs with `orderBy: "scheduledAt"` and `to: now` are due and not picked up; a reschedule moves `scheduledAt` forward, so a rescheduled job is not waiting
-- **Failing and overdue from the definitions** — `healthDefinitions[typeName]` returns a type's thresholds with the `healthDefault` filling the ones it leaves out; `minConsecutiveFailures` on the job filters, and `status: "running"` with `orderBy: "dueSince"` and `to` for overdue chains
+- **Failing and overdue from the definitions** — `healthDefinitions[typeName]` returns a type's thresholds with the `healthDefault` filling the ones it leaves out; `minConsecutiveFailures` on the job filters, and `orderBy: "dueSince"` and `to` for overdue chains
 - **Capacity** — `listWorkers({ expired: false })` pages through the live workers, sums their `concurrency`, and counts their running jobs with `countWorkerJobs`; utilization divides the two, so jobs still held by an expired worker don't count as load
 
 Counts stop at the state adapter's `countCap` (10,000 by default), so a snapshot count is a lower bound once it reaches it.
@@ -66,7 +66,7 @@ A collector that adds pod attributes to everything it receives, such as the Kube
 | `queuert.state.job.wait`           | `queuert.job.type`                        | Seconds the oldest due job has waited                 |
 | `queuert.state.job.workers`        | `queuert.job.type`                        | Live workers that process the type                    |
 | `queuert.state.job.failing`        | `queuert.job.type`                        | Failing jobs                                          |
-| `queuert.state.chain.count`        | `queuert.chain.type`, `queuert.chain.status` | Running chains                                     |
+| `queuert.state.chain.count`        | `queuert.chain.type`, `queuert.chain.status` | Pending, blocked and running chains                |
 | `queuert.state.chain.overdue`      | `queuert.chain.type`                      | Overdue chains, for types with `chainOverdueMs`       |
 | `queuert.state.worker.count`       | `queuert.worker.state` (`live`, `expired`) | Workers                                               |
 | `queuert.state.worker.utilization` |                                           | Live workers' running jobs over their concurrency     |
@@ -82,7 +82,7 @@ The processor exports the snapshot, then completes and schedules the next run in
 <ExampleCode example="guides" file="src/state-metrics.ts" region="processor" />
 
 - **Export before completing** — a failed export throws before the transaction, so the attempt is rescheduled and retried instead of completing without exporting
-- **`deduplication`** with `scope: "running"` — ensures only one snapshot chain is active at a time, as in [Cleanup](../cleanup/); completed snapshot chains are left to Cleanup
+- **`deduplication`** with `scope: "incomplete"` — ensures only one snapshot chain is incomplete at a time, as in [Cleanup](../cleanup/); completed snapshot chains are left to Cleanup
 
 ## Schedule the first run
 

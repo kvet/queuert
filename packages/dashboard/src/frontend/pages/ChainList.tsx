@@ -26,14 +26,17 @@ const roles = [
 
 const ChainListForType = (props: { typeName: string }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = () => CHAIN_STATUSES.find((value) => value === searchParams.status) ?? "";
+  const health = (): "overdue" | undefined =>
+    searchParams.health === "overdue" ? "overdue" : undefined;
+  const status = () =>
+    health() === undefined
+      ? (CHAIN_STATUSES.find((value) => value === searchParams.status) ?? "")
+      : "";
   const blockingParam = () => searchParams.blocking as string | undefined;
   const blocking = () => {
     const value = blockingParam();
     return value === "true" || value === "false" ? value === "true" : undefined;
   };
-  const health = (): "overdue" | undefined =>
-    searchParams.health === "overdue" ? "overdue" : undefined;
   const orderBy = () => (searchParams.orderBy ?? "") as string;
   const orderDirection = (): "asc" | "desc" =>
     searchParams.orderDirection === "asc" ? "asc" : "desc";
@@ -41,10 +44,7 @@ const ChainListForType = (props: { typeName: string }) => {
   const orderByOptions = createMemo(
     (): readonly { value: "createdAt" | "completedAt" | "dueSince"; label: string }[] =>
       status() === "completed"
-        ? [
-            { value: "completedAt", label: "Completed" },
-            { value: "createdAt", label: "Created" },
-          ]
+        ? [{ value: "completedAt", label: "Completed" }]
         : health() === "overdue"
           ? [{ value: "dueSince", label: "Due" }]
           : [{ value: "createdAt", label: "Created" }],
@@ -95,6 +95,7 @@ const ChainListForType = (props: { typeName: string }) => {
           statuses={CHAIN_STATUSES}
           selected={status()}
           counts={statusCounts()}
+          clears={["health"]}
         />
         <HealthFilter
           path="/chains"
@@ -109,6 +110,7 @@ const ChainListForType = (props: { typeName: string }) => {
                 ]
           }
           selected={health() ?? ""}
+          clears={["status", "orderBy"]}
         />
         <div class="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
           <div class="flex shrink-0 items-center gap-2">

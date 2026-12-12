@@ -159,6 +159,8 @@ export const tableSpecs = {
       "Rename (ms)",
       "Due index (s)",
       "Backfill (s)",
+      "Status indexes (s)",
+      "Validate (s)",
     ],
     rows: perScale(["", ", 0.19 writers"]),
   },

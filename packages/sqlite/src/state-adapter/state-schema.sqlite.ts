@@ -22,11 +22,12 @@ CREATE TABLE {{table_prefix}}job (
   id                            {{job_id_type}} PRIMARY KEY,
   chain_id                      {{job_id_type}} NOT NULL,
   continued_to_id               {{job_id_type}},
+  chain_tail_id                 {{job_id_type}},
 
   status                        TEXT NOT NULL DEFAULT 'pending'
                                 CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   chain_status                  TEXT
-                                CHECK (chain_status IN ('running', 'completed')),
+                                CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')),
   type_name                     TEXT NOT NULL,
   completed_by                  TEXT,
   attempt_by                    TEXT,
@@ -70,6 +71,14 @@ WHERE status = 'running'`),
 CREATE INDEX {{table_prefix}}chain_idx
 ON {{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0`),
+  sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_pending_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'pending'`),
+  sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_blocked_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'blocked'`),
   sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_running_idx
 ON {{table_prefix}}job (type_name, created_at)
@@ -116,7 +125,7 @@ WHERE status = 'pending'`),
   sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_due_idx
 ON {{table_prefix}}job (type_name, chain_due_since)
-WHERE chain_index = 0 AND chain_status = 'running'`),
+WHERE chain_index = 0 AND chain_status <> 'completed'`),
   sql(/* sql */ `
 CREATE TABLE {{table_prefix}}schema_fence_v${SCHEMA_VERSION} (id INTEGER PRIMARY KEY)`),
 ];

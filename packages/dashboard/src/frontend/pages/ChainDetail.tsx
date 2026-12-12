@@ -468,7 +468,7 @@ const ChainDetailBody = (props: { id: string }) => {
             <Show when={detail.data.currentJob}>{(job) => <CurrentJobChip job={job()} />}</Show>
             <Show
               when={
-                chain().status === "running" &&
+                chain().status !== "completed" &&
                 chain().overdueAt !== null &&
                 chain().overdueAt!.getTime() <= now()
                   ? chain().overdueAt

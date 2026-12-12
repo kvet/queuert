@@ -67,60 +67,120 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Index Scan using queuert_chain_due_idx on queuert_job
-                      Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-                      Filter: ((chain_index = 0) AND (chain_status = 'running'::text))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Hash Join
+              Hash Cond: (b.id = j.id)
+              ->  Function Scan on unnest b
+              ->  Hash
+                    ->  Seq Scan on queuert_job j
+                          Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+15. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+16. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+17. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -129,7 +189,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-12. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+18. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock
@@ -202,61 +262,120 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Hash Join
+              Hash Cond: (b.id = j.id)
+              ->  Function Scan on unnest b
+              ->  Hash
+                    ->  Seq Scan on queuert_job j
+                          Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+15. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+16. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+17. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -265,7 +384,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-12. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+18. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock
@@ -338,61 +457,120 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Hash Join
+              Hash Cond: (b.id = j.id)
+              ->  Function Scan on unnest b
+              ->  Hash
+                    ->  Seq Scan on queuert_job j
+                          Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+15. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+16. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+17. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -401,7 +579,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-12. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+18. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock
@@ -474,61 +652,119 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Nested Loop
+              ->  Function Scan on unnest b
+              ->  Index Scan using queuert_job_pkey on queuert_job j
+                    Index Cond: (id = b.id)
+                    Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+15. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+16. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+```
+
+17. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -537,7 +773,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-12. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+18. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock
@@ -610,38 +846,89 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `UPDATE public.queuert_migration_lock SET locked_until = now() + ($2::double precision * interval '1 millisecon`
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+```
+
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Nested Loop
+              ->  Function Scan on unnest b
+              ->  Index Scan using queuert_job_pkey on queuert_job j
+                    Index Cond: (id = b.id)
+                    Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+        Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+```
+
+15. `UPDATE public.queuert_migration_lock SET locked_until = now() + ($2::double precision * interval '1 millisecon`
 
 ```
 Update on queuert_migration_lock
@@ -649,30 +936,29 @@ Update on queuert_migration_lock
         Filter: ((id = 1) AND (locked_by = '<uuid>'::text))
 ```
 
-11. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+16. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
 ```
 
-12. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+17. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+        Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+```
+
+18. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -681,7 +967,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-13. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+19. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock
@@ -754,38 +1040,89 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-8. `SELECT DISTINCT type_name FROM public.queuert_job WHERE chain_index = 0 AND chain_status = 'running' AND chain`
+8. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_pending`
 
 ```
-Unique
-  ->  Index Only Scan using queuert_chain_due_idx on queuert_job
-        Index Cond: (chain_due_since IS NULL)
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_pending_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-9. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+Result
+  InitPlan 1
+    ->  Index Scan using pg_index_indexrelid_index on pg_index
+          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
+          Filter: (NOT indisvalid)
 ```
 
-10. `UPDATE public.queuert_migration_lock SET locked_until = now() + ($2::double precision * interval '1 millisecon`
+10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+```
+
+11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+
+```
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
+```
+
+12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
+
+```
+Update on queuert_job j
+  ->  Nested Loop Left Join
+        ->  Nested Loop
+              ->  Function Scan on unnest b
+              ->  Index Scan using queuert_job_pkey on queuert_job j
+                    Index Cond: (id = b.id)
+                    Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+        ->  Subquery Scan on t
+              ->  Limit
+                    ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                          Index Cond: (chain_id = b.id)
+        SubPlan 1
+          ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                Index Cond: (job_id = j.id)
+```
+
+13. `SELECT id FROM ( SELECT id FROM public.queuert_job WHERE id > $1::uuid ORDER BY id LIMIT 1000 ) r ORDER BY id `
+
+```
+Limit
+  ->  Sort
+        Sort Key: queuert_job.id DESC
+        ->  Limit
+              ->  Index Only Scan using queuert_job_pkey on queuert_job
+                    Index Cond: (id > '<uuid>'::uuid)
+```
+
+14. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+        Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+```
+
+15. `UPDATE public.queuert_migration_lock SET locked_until = now() + ($2::double precision * interval '1 millisecon`
 
 ```
 Update on queuert_migration_lock
@@ -793,30 +1130,29 @@ Update on queuert_migration_lock
         Filter: ((id = 1) AND (locked_by = '<uuid>'::text))
 ```
 
-11. `WITH batch AS ( SELECT id FROM public.queuert_job WHERE type_name = $1 AND chain_index = 0 AND chain_status = `
+16. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
-Aggregate
-  CTE batch
-    ->  Limit
-          ->  LockRows
-                ->  Bitmap Heap Scan on queuert_job
-                      Recheck Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL) AND (chain_index = 0) AND (chain_status = 'running'::text))
-                      ->  Bitmap Index Scan on queuert_chain_due_idx
-                            Index Cond: ((type_name = 'seed:bg:0'::text) AND (chain_due_since IS NULL))
-  CTE updated
-    ->  Update on queuert_job j
-          ->  Nested Loop
-                ->  CTE Scan on batch
-                ->  Index Scan using queuert_job_pkey on queuert_job j
-                      Index Cond: (id = batch.id)
-                SubPlan 2
-                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
-                        Index Cond: (job_id = j.id)
-  ->  CTE Scan on updated
+LockRows
+  ->  Sort
+        Sort Key: id
+        ->  Bitmap Heap Scan on queuert_job
+              Recheck Cond: (id <= '<uuid>'::uuid)
+              Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+              ->  Bitmap Index Scan on queuert_job_pkey
+                    Index Cond: (id <= '<uuid>'::uuid)
 ```
 
-12. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
+17. `SELECT id FROM public.queuert_job WHERE id > $1::uuid AND id <= $2::uuid AND chain_index = 0 AND chain_tail_id`
+
+```
+LockRows
+  ->  Index Scan using queuert_job_pkey on queuert_job
+        Index Cond: ((id > '<uuid>'::uuid) AND (id <= '<uuid>'::uuid))
+        Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
+```
+
+18. `INSERT INTO public.queuert_migration (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`
 
 ```
 Insert on queuert_migration
@@ -825,7 +1161,7 @@ Insert on queuert_migration
   ->  Result
 ```
 
-13. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
+19. `DELETE FROM public.queuert_migration_lock WHERE id = 1 AND locked_by = $1`
 
 ```
 Delete on queuert_migration_lock

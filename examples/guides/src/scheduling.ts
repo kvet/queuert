@@ -220,9 +220,9 @@ const firstDigest = await stateAdapter.withTransaction(async (txCtx) =>
   client.createChain({ ...txCtx, typeName: "daily-digest", input: { userId: "user-1" } }),
 );
 await client.awaitChain({ chain: firstDigest, timeoutMs: 5000 });
-const runningDigests = async () =>
-  (await client.listChains({ typeName: "daily-digest", status: "running" })).items;
-const [secondDigest] = await runningDigests();
+const pendingDigests = async () =>
+  (await client.listChains({ typeName: "daily-digest", status: "pending" })).items;
+const [secondDigest] = await pendingDigests();
 assert.notEqual(secondDigest.id, firstDigest.id);
 
 await stateAdapter.withTransaction(async (txCtx) => {
@@ -234,5 +234,5 @@ await stateAdapter.withTransaction(async (txCtx) => {
   });
 });
 await client.awaitChain({ chain: secondDigest, timeoutMs: 5000 });
-assert.deepEqual(await runningDigests(), []);
+assert.deepEqual(await pendingDigests(), []);
 assert.deepEqual(sentEmails, ["Weekly standup", "digest for user-1", "digest for user-1"]);

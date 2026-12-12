@@ -28,7 +28,7 @@ A job is failing while its `consecutiveFailures` are at or above the `minConsecu
 
 ## Overdue
 
-A running chain is overdue `chainOverdueMs` after its `dueSince`; `chainOverdueMs` is accepted only on entry types. A chain's `dueSince` is the head's `scheduledAt` at creation, then the `scheduledAt` that a `continueWith` with a `schedule` or a [reschedule](../scheduling/) outcome, from a handler or a client, sets. A failed or reclaimed attempt's backoff, a `continueWith` without a `schedule`, time blocked on other chains and time waiting for a worker leave it unchanged, so the limit counts them and a deferred start does not. A handler that keeps asking to come back later, or a client reschedule of a failing chain, starts the limit again:
+A chain that has not completed is overdue `chainOverdueMs` after its `dueSince`; `chainOverdueMs` is accepted only on entry types. A chain's `dueSince` is the head's `scheduledAt` at creation, then the `scheduledAt` that a `continueWith` with a `schedule` or a [reschedule](../scheduling/) outcome, from a handler or a client, sets. A failed or reclaimed attempt's backoff, a `continueWith` without a `schedule`, time blocked on other chains and time waiting for a worker leave it unchanged, so the limit counts them and a deferred start does not. A handler that keeps asking to come back later, or a client reschedule of a failing chain, starts the limit again:
 
 <Diagram label="The render-invoice-pdf chain is overdue once chainOverdueMs has passed since its dueSince, the time its deferred head is due, through a failed attempt's backoff, until it completes">
   <Timeline lanes={["render-invoice-pdf"]}>
@@ -69,7 +69,7 @@ Health definitions are typed against a slice's job types like `createProcessors`
 <ExampleCode example="guides" file="src/state-metrics.ts" region="health-definitions" />
 
 - **`minConsecutiveFailures`** — a job is failing while its `consecutiveFailures` are at or above it
-- **`chainOverdueMs`** — a running chain is overdue this long after its `dueSince`
+- **`chainOverdueMs`** — a chain that has not completed is overdue this long after its `dueSince`
 - **`healthDefault`** — the thresholds of every job type, in any slice, that its own definition leaves out; and the slices that set it must agree. A job type whose definition and `healthDefault` both leave `minConsecutiveFailures` out is failing from its first failed attempt, so every job type is measured for failing
 
 `createHealthDefinitions` throws a `TypeError` when a `minConsecutiveFailures` is not a positive integer or a `chainOverdueMs` is not a finite non-negative number, in a definition or the `healthDefault`. `mergeHealthDefinitions` throws a `DuplicateJobTypeError` when two slices define the same job type, and a `TypeError` when two slices set different `healthDefault`s. The example sets `minConsecutiveFailures` to `1` and `chainOverdueMs` to `0` so every signal shows at once.

@@ -187,28 +187,148 @@ DROP TABLE {{table_prefix}}schema_fence_v1`),
   const upSchemaV3 = syncAsync(function* (txCtx: TTxContext) {
     for (const statement of [
       sql(/* sql */ `
-ALTER TABLE {{table_prefix}}job ADD COLUMN priority INTEGER NOT NULL DEFAULT 0`),
+ALTER TABLE {{table_prefix}}job RENAME TO {{table_prefix}}job_v2`),
       sql(/* sql */ `
-DROP INDEX {{table_prefix}}job_pending_idx`),
+CREATE TABLE {{table_prefix}}job (
+  created_at                    TEXT NOT NULL DEFAULT (datetime('now', 'subsec')),
+  scheduled_at                  TEXT NOT NULL DEFAULT (datetime('now', 'subsec')),
+  completed_at                  TEXT,
+  last_attempt_at               TEXT,
+  attempt_at                    TEXT,
+  chain_completed_at            TEXT,
+  chain_due_since               TEXT,
+
+  chain_index                   INTEGER NOT NULL,
+  attempt                       INTEGER NOT NULL DEFAULT 0,
+  consecutive_failures          INTEGER NOT NULL DEFAULT 0,
+  priority                      INTEGER NOT NULL DEFAULT 0,
+  blocking                      INTEGER NOT NULL DEFAULT 0,
+
+  id                            {{job_id_type}} PRIMARY KEY,
+  chain_id                      {{job_id_type}} NOT NULL,
+  continued_to_id               {{job_id_type}},
+  chain_tail_id                 {{job_id_type}},
+
+  status                        TEXT NOT NULL DEFAULT 'pending'
+                                CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
+  chain_status                  TEXT
+                                CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')),
+  type_name                     TEXT NOT NULL,
+  completed_by                  TEXT,
+  attempt_by                    TEXT,
+  chain_deduplication_key       TEXT,
+  chain_trace_context           TEXT,
+  trace_context                 TEXT,
+  last_attempt_error            TEXT,
+  last_reschedule_reason        TEXT,
+  input                         TEXT,
+  output                        TEXT,
+  attempt_token                 TEXT
+)`),
+      sql(/* sql */ `
+INSERT INTO {{table_prefix}}job (
+  created_at, scheduled_at, completed_at, last_attempt_at, attempt_at, chain_completed_at, chain_due_since,
+  chain_index, attempt, consecutive_failures, priority, blocking,
+  id, chain_id, continued_to_id, chain_tail_id,
+  status, chain_status, type_name, completed_by, attempt_by, chain_deduplication_key,
+  chain_trace_context, trace_context, last_attempt_error, last_reschedule_reason, input, output, attempt_token
+)
+SELECT
+  j.created_at, j.scheduled_at, j.completed_at, j.last_attempt_at, j.attempt_at, j.chain_completed_at,
+  CASE WHEN j.chain_index = 0 AND j.chain_status = 'running' THEN
+    CASE
+      WHEN j.status IN ('pending', 'blocked') AND j.attempt = 0 AND NOT EXISTS (
+        SELECT 1 FROM {{table_prefix}}job_blocker jb WHERE jb.job_id = j.id
+      ) THEN j.scheduled_at
+      ELSE j.created_at
+    END
+  END,
+  j.chain_index, j.attempt, j.consecutive_failures, 0, j.blocking,
+  j.id, j.chain_id, j.continued_to_id,
+  CASE WHEN j.chain_index = 0 THEN COALESCE(t.id, j.id) END,
+  j.status,
+  CASE
+    WHEN j.chain_index > 0 OR j.chain_status IS NOT 'running' THEN j.chain_status
+    WHEN COALESCE(t.status, j.status) = 'blocked' THEN 'blocked'
+    WHEN t.id IS NULL AND j.attempt = 0 THEN 'pending'
+    ELSE 'running'
+  END,
+  j.type_name, j.completed_by, j.attempt_by, j.chain_deduplication_key,
+  j.chain_trace_context, j.trace_context, j.last_attempt_error, j.last_reschedule_reason, j.input, j.output, j.attempt_token
+FROM {{table_prefix}}job_v2 j
+LEFT JOIN {{table_prefix}}job_v2 t
+  ON j.chain_index = 0
+  AND t.chain_id = j.id
+  AND t.chain_index > 0
+  AND t.chain_index = (
+    SELECT MAX(x.chain_index) FROM {{table_prefix}}job_v2 x
+    WHERE x.chain_id = j.id AND x.chain_index > 0
+  )`),
+      sql(/* sql */ `
+DROP TABLE {{table_prefix}}job_v2`),
+      sql(/* sql */ `
+CREATE UNIQUE INDEX {{table_prefix}}chain_index_idx
+ON {{table_prefix}}job (chain_id, chain_index)
+WHERE chain_index > 0`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_deduplication_idx
+ON {{table_prefix}}job (chain_deduplication_key, created_at DESC)
+WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_idx
+ON {{table_prefix}}job (type_name, created_at)`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_blocked_idx
+ON {{table_prefix}}job (type_name, scheduled_at)
+WHERE status = 'blocked'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_running_idx
+ON {{table_prefix}}job (type_name, attempt_at)
+WHERE status = 'running'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_completed_idx
+ON {{table_prefix}}job (type_name, completed_at)
+WHERE status = 'completed'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_attempt_by_idx
+ON {{table_prefix}}job (attempt_by, attempt_at)
+WHERE status = 'running'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_pending_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'pending'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_blocked_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'blocked'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_running_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'running'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_completed_idx
+ON {{table_prefix}}job (type_name, chain_completed_at)
+WHERE chain_index = 0 AND chain_status = 'completed'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_blocking_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND blocking = 1`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}job_failing_idx
+ON {{table_prefix}}job (type_name, created_at)
+WHERE consecutive_failures > 0`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_pending_idx
 ON {{table_prefix}}job (type_name, priority, scheduled_at)
 WHERE status = 'pending'`),
       sql(/* sql */ `
-ALTER TABLE {{table_prefix}}job ADD COLUMN chain_due_since TEXT`),
-      sql(/* sql */ `
-UPDATE {{table_prefix}}job
-SET chain_due_since = CASE
-  WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXISTS (
-    SELECT 1 FROM {{table_prefix}}job_blocker jb WHERE jb.job_id = {{table_prefix}}job.id
-  ) THEN scheduled_at
-  ELSE created_at
-END
-WHERE chain_index = 0 AND chain_status = 'running'`),
-      sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_due_idx
 ON {{table_prefix}}job (type_name, chain_due_since)
-WHERE chain_index = 0 AND chain_status = 'running'`),
+WHERE chain_index = 0 AND chain_status <> 'completed'`),
       sql(/* sql */ `
 DROP TABLE {{table_prefix}}schema_fence_v2`),
       sql(/* sql */ `

@@ -31,7 +31,6 @@ export type MigratedJob = {
     completedAt: Date | null;
     deduplicationKey: string | null;
     traceContext: string | null;
-    blocking: boolean;
   };
 };
 
@@ -71,8 +70,23 @@ export const createFailures = () => {
 const time = (date: Date | null) => (date === null ? null : date.getTime());
 
 /**
+ * The status 003 gives a chain: `completed` stays, a chain whose tail is blocked is `blocked`, one
+ * whose head never started an attempt is `pending`, and the rest are `running`.
+ */
+export const migratedChainStatus = (
+  status: string,
+  tail: { status: string; chainIndex: number; attempt: number },
+): string => {
+  if (status === "completed") return "completed";
+  if (tail.status === "blocked") return "blocked";
+  if (tail.chainIndex === 0 && tail.attempt === 0) return "pending";
+  return "running";
+};
+
+/**
  * Reads every seeded job back through the current adapter and compares it with the schema v2 dump:
- * every field must be unchanged, and the priority 003 adds must be 0.
+ * every field must be unchanged, the priority 003 adds must be 0, and each chain's status must be
+ * the one {@link migratedChainStatus} derives from its tail.
  */
 export const verifySeedReadback = async ({
   readJobs,
@@ -85,6 +99,10 @@ export const verifySeedReadback = async ({
 }): Promise<Check[]> => {
   const { dump, offsetMs } = seed;
   const chains = new Map(dump.chains.map((chain) => [chain.id, chain]));
+  const tails = new Map<string, (typeof dump.jobs)[number]>();
+  for (const job of dump.jobs) {
+    if (job.chainIndex >= (tails.get(job.chainId)?.chainIndex ?? -1)) tails.set(job.chainId, job);
+  }
   const shifted = (date: Date | null) => (date === null ? null : date.getTime() + offsetMs);
   const { compared, fail, checks } = createFailures();
   for (let start = 0; start < dump.jobs.length; start += batchSize) {
@@ -124,11 +142,14 @@ export const verifySeedReadback = async ({
       compare("attemptToken", actual.attemptToken, expected.attemptToken);
       compare("traceContext", actual.traceContext, expected.traceContext);
       compare("priority", actual.priority, 0);
-      compare("chain.status", actual.chain.status, chain.status);
+      compare(
+        "chain.status",
+        actual.chain.status,
+        migratedChainStatus(chain.status, tails.get(expected.chainId)!),
+      );
       compare("chain.completedAt", time(actual.chain.completedAt), shifted(chain.completedAt));
       compare("chain.deduplicationKey", actual.chain.deduplicationKey, chain.deduplicationKey);
       compare("chain.traceContext", actual.chain.traceContext, chain.traceContext);
-      compare("chain.blocking", actual.chain.blocking, chain.blocking);
     }
   }
   const blockerChainIds = new Map<string, string[]>();

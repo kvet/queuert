@@ -39,14 +39,30 @@ The continuation job is created in the same transaction that completes the curre
 
 ## Storage
 
-There is no separate chain table. A chain's own facts (type name, status, deduplication key, trace context, due time, completion time, whether other jobs depend on it) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
+There is no separate chain table. A chain's own facts (type name, status, deduplication key, trace context, due time, completion time, the id of its tail) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
 
 ## Status
 
-A job moves through `blocked` (only when it has unfinished blockers), `pending`, `running` and `completed`. A chain is `running` until its last job completes, then `completed`. Both use the same words, so a status read from a job or from a chain means the same thing.
+A job moves through `blocked` (only when it has incomplete blockers), `pending`, `running` and `completed`. A chain uses the same four words with meanings of its own:
+
+- **`pending`** — created, and its head has not started an attempt
+- **`blocked`** — its current job waits on a blocker chain that has not completed
+- **`running`** — its head has started an attempt, or it has continued, it has not completed, and its current job is not blocked
+- **`completed`** — its last job completed without continuing
+
+## Lock order
+
+The head job is the chain's lock. Every write that changes a chain locks heads before any other job, and a blocker's head before the heads of the chains that wait on it:
+
+- Within a chain, the head before its other jobs: completing, continuing or rescheduling a job locks its chain's head first.
+- Across chains, the blocker before the dependent: adding blockers locks the blocker heads before the dependent's head, completing a chain unblocks its dependents while it holds its own head, and deleting chains locks them in blocker order. Heads at the same level, such as the dependents of the chains one batch completes, lock in ascending ID order.
+
+A transaction that already holds a chain's head, such as one that called [`fenceJob`](/queuert/how-it-works/job-processing/#fencejob), and then locks other chains' heads, by continuing with blockers or deleting chains, takes heads against this order and can deadlock; the database aborts one of the two transactions.
+
+On PostgreSQL a worker claims jobs with `SKIP LOCKED` and never waits on these locks.
 
 ## Blockers
 
 A chain can wait for other chains to complete before it starts.
 
-Blockers are declared at the type level and passed in the `blockers` array when creating a chain, either as chains or by id. A `continueWith` outcome takes `blockers` the same way, next to its `typeName` and `input`, so a continuation can wait on other chains too. The main job starts `blocked` while any blocker chain is still running, otherwise `pending`, and becomes `pending` once all blockers complete. The [Job blockers](/queuert/guides/job-blockers/) guide shows how to declare and read them.
+Blockers are declared at the type level and passed in the `blockers` array when creating a chain, either as chains or by id. A `continueWith` outcome takes `blockers` the same way, next to its `typeName` and `input`, so a continuation can wait on other chains too. The main job starts `blocked` while any blocker chain has not completed, otherwise `pending`, and becomes `pending` once all blockers complete. The [Job blockers](/queuert/guides/job-blockers/) guide shows how to declare and read them.

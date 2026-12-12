@@ -140,7 +140,7 @@ export const priorityGroup: ConformanceGroup<StateAdapterConformanceContext> = {
                 typeName: "test",
                 input: null,
                 priority,
-                deduplication: { key: "priority-key", scope: "running" },
+                deduplication: { key: "priority-key", scope: "incomplete" },
               }),
             ),
           );
@@ -361,7 +361,7 @@ export const priorityGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         const stored = yield* step(client.getChains({ ids: waiting.map((chain) => chain.id) }));
         assert.deepEqual(
           stored.map((chain) => chain!.status),
-          ["running", "running"],
+          ["pending", "pending"],
         );
       }),
     },

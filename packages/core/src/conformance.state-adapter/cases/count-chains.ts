@@ -17,7 +17,7 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
       }),
     },
     {
-      name: "countChains counts the chains of each status and blocking filter in input order",
+      name: "countChains counts the chains of each status, blocking filter and dueSince in input order",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -57,7 +57,7 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             stateAdapter.completeJobs({ txCtx, jobs: [{ jobId: acquired.id, output: null }] }),
           ),
         );
-        const [blockerChain, blockedChain] = yield* step(
+        const [blockerChain, blockedChain, runningChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -73,6 +73,27 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                   typeName: "chain-count",
                   input: null,
                   priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-count",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-count:step",
+                  input: null,
+                  continueFromId: runningChain.id,
                 },
               ],
             }),
@@ -93,10 +114,14 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           stateAdapter.countChains({
             filters: [
               { typeName: "chain-count", status: "completed", orderBy: "completedAt" },
+              { typeName: "chain-count", status: "pending", orderBy: "createdAt" },
+              { typeName: "chain-count", status: "blocked", orderBy: "createdAt" },
               { typeName: "chain-count", status: "running", orderBy: "createdAt" },
               { typeName: "chain-count", orderBy: "createdAt" },
+              { typeName: "chain-count", orderBy: "dueSince" },
               { typeName: "chain-count", orderBy: "createdAt", blocking: true },
-              { typeName: "chain-count", status: "running", orderBy: "createdAt", blocking: false },
+              { typeName: "chain-count", status: "blocked", orderBy: "createdAt", blocking: false },
+              { typeName: "chain-count", status: "pending", orderBy: "createdAt", blocking: false },
               { typeName: "chain-missing", orderBy: "createdAt" },
             ],
           }),
@@ -108,16 +133,20 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         });
         assert.deepEqual(result, [
           capped(1),
-          capped(2),
+          capped(1),
+          capped(1),
+          capped(1),
+          capped(4),
           capped(3),
           capped(1),
           capped(1),
+          capped(0),
           capped(0),
         ]);
       }),
     },
     {
-      name: "countChains bounds the orderBy timestamp by from and to, and a completed chain leaves the running dueSince count and list",
+      name: "countChains bounds the orderBy timestamp by from and to, and a completed chain leaves the dueSince count and list",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -156,10 +185,10 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         const result = yield* step(
           stateAdapter.countChains({
             filters: [
-              { typeName: "chain-range", status: "running", orderBy: "createdAt", to: new Date(0) },
+              { typeName: "chain-range", status: "pending", orderBy: "createdAt", to: new Date(0) },
               {
                 typeName: "chain-range",
-                status: "running",
+                status: "pending",
                 orderBy: "createdAt",
                 to: chain.createdAt,
               },
@@ -170,19 +199,17 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
               },
               {
                 typeName: "chain-due-range",
-                status: "running",
+                status: "pending",
                 orderBy: "createdAt",
                 to: deferredChain.createdAt,
               },
               {
                 typeName: "chain-due-range",
-                status: "running",
                 orderBy: "dueSince",
                 to: deferredChain.createdAt,
               },
               {
                 typeName: "chain-due-range",
-                status: "running",
                 orderBy: "dueSince",
                 to: deferredChain.dueSince,
               },
@@ -217,7 +244,6 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
               filters: [
                 {
                   typeName: "chain-due-range",
-                  status: "running",
                   orderBy: "dueSince",
                   to: deferredChain.dueSince,
                 },
@@ -230,7 +256,6 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           (yield* step(
             stateAdapter.listChains({
               typeName: "chain-due-range",
-              status: "running",
               orderBy: "dueSince",
               orderDirection: "asc",
               page: { limit: 10 },

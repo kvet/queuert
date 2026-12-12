@@ -170,7 +170,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "handles null values correctly",
+      name: "creates a pending chain with null values whose head is its tail",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -207,8 +207,15 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.equal(created.id, job.chainId);
         assert.equal(created.typeName, job.typeName);
         assert.equal(created.deduplicationKey, null);
-        assert.equal(created.status, "running");
+        assert.equal(created.status, "pending");
         assert.equal(created.completedAt, null);
+        assert.equal(created.tail, undefined);
+
+        const [stored] = yield* step(stateAdapter.getChains({ chainIds: [created.id] }));
+        assert.equal(stored!.status, "pending");
+        const [tail] = yield* step(stateAdapter.getChainTails({ chainIds: [created.id] }));
+        assert.equal(tail!.id, created.id);
+        assert.equal(tail!.chain.status, "pending");
       }),
     },
     {
@@ -267,7 +274,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: 1 },
-                  deduplication: { key: "same-key", scope: "running" },
+                  deduplication: { key: "same-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -284,7 +291,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: 2 },
-                  deduplication: { key: "same-key", scope: "running" },
+                  deduplication: { key: "same-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -306,7 +313,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: 3 },
-                  deduplication: { key: "different-key", scope: "running" },
+                  deduplication: { key: "different-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -331,7 +338,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-scope-a",
                   input: null,
-                  deduplication: { key: "shared-key", scope: "running" },
+                  deduplication: { key: "shared-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -348,7 +355,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-scope-b",
                   input: null,
-                  deduplication: { key: "shared-key", scope: "running" },
+                  deduplication: { key: "shared-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -364,7 +371,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "deduplication scope 'running' does not match completed jobs",
+      name: "deduplication scope 'incomplete' does not match completed jobs",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -377,7 +384,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "scope-test",
                   input: null,
-                  deduplication: { key: "scope-key", scope: "running" },
+                  deduplication: { key: "scope-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -403,7 +410,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "scope-test",
                   input: null,
-                  deduplication: { key: "scope-key", scope: "running" },
+                  deduplication: { key: "scope-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -460,7 +467,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "deduplication scope 'running' matches multi-step chains that have continued",
+      name: "deduplication scope 'incomplete' matches multi-step chains that have continued",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -481,7 +488,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "step1",
                   input: null,
-                  deduplication: { key: "multi-key", scope: "running" },
+                  deduplication: { key: "multi-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -532,7 +539,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "step1",
                   input: null,
-                  deduplication: { key: "multi-key", scope: "running" },
+                  deduplication: { key: "multi-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -560,7 +567,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "step1",
                   input: null,
-                  deduplication: { key: "multi-key", scope: "running" },
+                  deduplication: { key: "multi-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -664,7 +671,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "deduplication scope 'running' picks running chain when completed chain exists with same key",
+      name: "deduplication scope 'incomplete' picks the incomplete chain when a completed chain exists with the same key",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -677,7 +684,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "coexist",
                   input: null,
-                  deduplication: { key: "coexist-key", scope: "running" },
+                  deduplication: { key: "coexist-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -703,7 +710,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "coexist",
                   input: null,
-                  deduplication: { key: "coexist-key", scope: "running" },
+                  deduplication: { key: "coexist-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -722,7 +729,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "coexist",
                   input: null,
-                  deduplication: { key: "coexist-key", scope: "running" },
+                  deduplication: { key: "coexist-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -990,7 +997,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: "existing" },
-                  deduplication: { key: "dup-key-1", scope: "running" },
+                  deduplication: { key: "dup-key-1", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1007,14 +1014,14 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: "new-1" },
-                  deduplication: { key: "dup-key-1", scope: "running" },
+                  deduplication: { key: "dup-key-1", scope: "incomplete" },
                   priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-test",
                   input: { value: "new-2" },
-                  deduplication: { key: "dup-key-unique", scope: "running" },
+                  deduplication: { key: "dup-key-unique", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1043,7 +1050,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-repeated",
                   input: null,
-                  deduplication: { key: "repeated-key", scope: "running" },
+                  deduplication: { key: "repeated-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1059,7 +1066,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                 id: stateAdapter.config.generateJobId(),
                 typeName: "dedup-repeated",
                 input: null,
-                deduplication: { key: "repeated-key", scope: "running" as const },
+                deduplication: { key: "repeated-key", scope: "incomplete" as const },
                 priority: 0,
               })),
             }),
@@ -1089,14 +1096,14 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-intra-batch",
                   input: { value: "first" },
-                  deduplication: { key: "intra-batch-key", scope: "running" },
+                  deduplication: { key: "intra-batch-key", scope: "incomplete" },
                   priority: 0,
                 },
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "dedup-intra-batch",
                   input: { value: "second" },
-                  deduplication: { key: "intra-batch-key", scope: "running" },
+                  deduplication: { key: "intra-batch-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1173,7 +1180,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   id: stateAdapter.config.generateJobId(),
                   typeName: "id-dedup",
                   input: null,
-                  deduplication: { key: "dedup-id-key", scope: "running" },
+                  deduplication: { key: "dedup-id-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1191,7 +1198,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   typeName: "id-dedup",
                   id: userId,
                   input: null,
-                  deduplication: { key: "dedup-id-key", scope: "running" },
+                  deduplication: { key: "dedup-id-key", scope: "incomplete" },
                   priority: 0,
                 },
               ],
@@ -1319,6 +1326,81 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
               }),
             ),
           ),
+        );
+      }),
+    },
+    {
+      name: "deduplication scope 'incomplete' matches pending, blocked and running chains",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [blockerChain, pendingChain, blockedChain, runningChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "status-dedup-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                ...["pending", "blocked", "running"].map((key) => ({
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "status-dedup",
+                  input: null,
+                  priority: 0 as const,
+                  deduplication: { key, scope: "incomplete" as const },
+                })),
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: blockedChain.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "status-dedup:step",
+                  input: null,
+                  continueFromId: runningChain.id,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const matched = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: ["pending", "blocked", "running"].map((key) => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName: "status-dedup",
+                input: null,
+                priority: 0 as const,
+                deduplication: { key, scope: "incomplete" as const },
+              })),
+            }),
+          ),
+        );
+        assert.deepEqual(
+          matched.map((chain) => [chain.id, chain.status, chain.deduplicated]),
+          [
+            [pendingChain.id, "pending", true],
+            [blockedChain.id, "blocked", true],
+            [runningChain.id, "running", true],
+          ],
         );
       }),
     },

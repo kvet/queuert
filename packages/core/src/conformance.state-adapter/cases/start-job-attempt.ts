@@ -1655,6 +1655,59 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
         assert.equal(claimed.attemptBy, workerId);
       }),
     },
+    {
+      name: "a head's first attempt makes its pending chain running, and its chain stays running after a reschedule",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["status-claim"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [created] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "status-claim",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+
+        const [acquired] = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "status-claim": 1 },
+            limit: 1,
+          }),
+        );
+        assert.equal(acquired.id, created.id);
+        assert.equal(acquired.chain.status, "running");
+        const [afterClaim] = yield* step(stateAdapter.getChains({ chainIds: [created.id] }));
+        assert.equal(afterClaim!.status, "running");
+
+        const [rescheduled] = yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [{ jobId: created.id, attemptToken: acquired.attemptToken!, error: "failed" }],
+          }),
+        );
+        assert.equal(rescheduled!.status, "pending");
+        assert.equal(rescheduled!.chain.status, "running");
+        const [afterReschedule] = yield* step(stateAdapter.getChains({ chainIds: [created.id] }));
+        assert.equal(afterReschedule!.status, "running");
+      }),
+    },
   ],
 };
 

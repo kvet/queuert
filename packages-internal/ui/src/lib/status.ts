@@ -22,4 +22,4 @@ export const statusClasses: Record<AnyStatus, { pill: string; dot: string }> = {
 };
 
 export const JOB_STATUSES: JobStatus[] = ["blocked", "pending", "running", "completed"];
-export const CHAIN_STATUSES: ChainStatus[] = ["running", "completed"];
+export const CHAIN_STATUSES: ChainStatus[] = ["blocked", "pending", "running", "completed"];

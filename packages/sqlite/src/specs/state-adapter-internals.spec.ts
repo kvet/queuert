@@ -48,7 +48,7 @@ describe("deduplication lookup", () => {
             id: adapter.config.generateJobId(),
             typeName: "t",
             input: null,
-            deduplication: { key: "k", scope: "running" },
+            deduplication: { key: "k", scope: "incomplete" },
             priority: 0,
           },
         ],
@@ -70,9 +70,7 @@ describe("deduplication lookup", () => {
       "SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)",
       "CORRELATED SCALAR SUBQUERY 2",
       "SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)",
-      "SEARCH tail_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN",
-      "CORRELATED SCALAR SUBQUERY 3",
-      "SEARCH t USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)",
+      "SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN",
     ]);
   });
 });

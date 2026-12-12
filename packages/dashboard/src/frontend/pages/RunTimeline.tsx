@@ -89,7 +89,7 @@ const spanTitle = (span: TimelineSpan) => {
   return `${span.typeName}${span.jobs.length > 1 ? ` ×${span.jobs.length}` : ""}\n${parts.join("\n")}`;
 };
 
-const StatusSquare = (props: { status: UnknownJob["status"] | UnknownChain["status"] }) => (
+const StatusSquare = (props: { status: UnknownJob["status"] }) => (
   <span
     class={["size-[9px] shrink-0 rounded-[1.5px]", statusClasses[props.status].dot]}
     title={props.status}
@@ -663,9 +663,9 @@ export const RunTimeline = (props: {
                                   blockerRow().open ? "h-0.5 bg-status-completed-dot/45" : "h-2.5",
                                   blockerRow().open
                                     ? undefined
-                                    : chain().status === "running"
-                                      ? "bg-status-running-dot"
-                                      : "bg-status-completed-dot/75",
+                                    : chain().status === "completed"
+                                      ? "bg-status-completed-dot/75"
+                                      : statusClasses[chain().status].dot,
                                 ]}
                                 style={{
                                   left: `${scale().x(lane().start)}px`,

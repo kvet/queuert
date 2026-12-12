@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 
 import { appHref } from "../base.ts";
-import { formatCount } from "../domain/counts.ts";
+import { formatCount, sumCounts } from "../domain/counts.ts";
 import { schemaShape } from "../domain/jsonSchema.ts";
 import {
   LABEL_CHAR,
@@ -330,7 +330,14 @@ export const RegistryMap = () => {
         return {
           chain,
           causes,
-          running: chainEntry?.counts.find((count) => count.status === "running")?.count,
+          incomplete:
+            chainEntry === undefined
+              ? undefined
+              : sumCounts(
+                  chainEntry.counts
+                    .filter((count) => count.status !== "completed")
+                    .map((count) => count.count),
+                ),
           steps,
           layers: layerSteps(steps),
           boxes: { compact: stepBox(steps, false), typed: stepBox(steps, true) },
@@ -563,7 +570,7 @@ export const RegistryMap = () => {
 
   const metaOf = (chainType: ReturnType<typeof chainTypes>[number]) => {
     const state = health(chainType);
-    const base = `${chainType.running === undefined ? "0" : formatCount(chainType.running)} running`;
+    const base = `${chainType.incomplete === undefined ? "0" : formatCount(chainType.incomplete)} incomplete`;
     return state === "attention"
       ? `${base} · ${chainType.causes.has("failing") ? "failing" : "no live workers"}`
       : state === "overdue"

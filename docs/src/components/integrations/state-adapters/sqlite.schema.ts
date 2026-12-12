@@ -88,7 +88,13 @@ export const sqliteTables: SchemaTable[] = [
         name: "chain_status",
         type: "TEXT",
         head: true,
-        description: "running or completed (CHECK-constrained)",
+        description: "pending, blocked, running or completed (CHECK-constrained)",
+      },
+      {
+        name: "chain_tail_id",
+        type: sameAsId,
+        head: true,
+        description: "The id of the chain's tail, the job currently at its end",
       },
       {
         name: "chain_completed_at",
@@ -258,6 +264,18 @@ export const sqliteIndexes: SchemaIndex[] = [
     purpose: "Chains by type and time",
   },
   {
+    name: "chain_pending_idx",
+    table: "job",
+    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'pending'",
+    purpose: "Pending chain listing",
+  },
+  {
+    name: "chain_blocked_idx",
+    table: "job",
+    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'blocked'",
+    purpose: "Blocked chain listing",
+  },
+  {
     name: "chain_running_idx",
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'running'",
@@ -273,7 +291,8 @@ export const sqliteIndexes: SchemaIndex[] = [
   {
     name: "chain_due_idx",
     table: "job",
-    definition: "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status = 'running'",
+    definition:
+      "(type_name, chain_due_since) WHERE chain_index = 0 AND chain_status <> 'completed'",
     purpose: "Overdue chain listing and counts",
   },
   {

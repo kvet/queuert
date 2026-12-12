@@ -19,7 +19,6 @@ import type {
   ChainFields,
   ChainRef,
   CompletedChainFields,
-  RunningChainFields,
 } from "../entities/chain.types.ts";
 import type { DeduplicationOptions } from "../entities/deduplication.ts";
 import type {
@@ -355,16 +354,6 @@ export type ResolvedCompletedChain<
 > = TJobTypeName extends any
   ? ChainFields<TJobId, TJobTypeName, JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "input">> &
       CompletedChainFields<ResolvedChainOutput<TJobTypeDefinitions, TJobTypeName>>
-  : never;
-
-/** The `running` variant of `ResolvedChain`, assembled directly rather than `Extract`-ed. */
-export type ResolvedRunningChain<
-  TJobId,
-  TJobTypeDefinitions extends BaseJobTypeDefinitions,
-  TJobTypeName extends string,
-> = TJobTypeName extends any
-  ? ChainFields<TJobId, TJobTypeName, JobTypeProperty<TJobTypeDefinitions, TJobTypeName, "input">> &
-      RunningChainFields
   : never;
 
 /** Union of all resolved {@link Job} types reachable within a chain starting from the given entry type. */

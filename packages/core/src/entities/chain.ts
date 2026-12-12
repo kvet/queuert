@@ -22,7 +22,7 @@ export const mapStateChainToChain = (
     dueSince: stateChain.dueSince,
   };
 
-  if (stateChain.status === "running") return { ...base, status: "running" };
+  if (stateChain.status !== "completed") return { ...base, status: stateChain.status };
 
   const tail = stateChain.tail ?? stateChain.head;
   return {
@@ -60,6 +60,12 @@ export const assertChainsTypeName = (
   );
 };
 
+const chainFilterStatusesByOrderBy: Partial<Record<string, (string | undefined)[]>> = {
+  createdAt: [undefined, "pending", "blocked", "running"],
+  dueSince: [undefined],
+  completedAt: ["completed"],
+};
+
 export const toStateChainFilter = (filter: {
   typeName: string;
   blocking?: boolean;
@@ -67,12 +73,19 @@ export const toStateChainFilter = (filter: {
   to?: Date;
   status?: string;
   orderBy?: string;
-}): StateChainFilter =>
-  ({
+}): StateChainFilter => {
+  const orderBy = filter.orderBy ?? (filter.status === "completed" ? "completedAt" : "createdAt");
+  if (!chainFilterStatusesByOrderBy[orderBy]?.includes(filter.status)) {
+    throw new Error(
+      `Invalid chain filter: orderBy ${JSON.stringify(orderBy)} with status ${JSON.stringify(filter.status)}`,
+    );
+  }
+  return {
     typeName: filter.typeName,
     blocking: filter.blocking,
     from: filter.from,
     to: filter.to,
     status: filter.status,
-    orderBy: filter.orderBy ?? (filter.status === "completed" ? "completedAt" : "createdAt"),
-  }) as StateChainFilter;
+    orderBy,
+  } as StateChainFilter;
+};

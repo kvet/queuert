@@ -53,7 +53,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
 
         assert.equal(chain.typeName, "test");
         assert.deepEqual(chain.input, { value: 42 });
-        assert.equal(chain.status, "running");
+        assert.equal(chain.status, "pending");
         const initialJob = yield* step(client.getJob({ id: chain.id }));
         assert.equal(initialJob!.status, "pending");
         assert.equal(chain.deduplicated, false);
@@ -81,7 +81,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
               ...txCtx,
               typeName: "test",
               input: { value: 1 },
-              deduplication: { key: "dup-key", scope: "running" },
+              deduplication: { key: "dup-key", scope: "incomplete" },
             }),
           ),
         );
@@ -92,7 +92,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
               ...txCtx,
               typeName: "test",
               input: { value: 2 },
-              deduplication: { key: "dup-key", scope: "running" },
+              deduplication: { key: "dup-key", scope: "incomplete" },
             }),
           ),
         );
@@ -145,7 +145,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(main.status, "running");
+        assert.equal(main.status, "blocked");
 
         const mainJob = yield* step(client.getJob({ id: main.id }));
         assert.equal(mainJob!.status, "blocked");
@@ -352,7 +352,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(chain.status, "running");
+        assert.equal(chain.status, "pending");
         const scheduledJob = yield* step(client.getJob({ id: chain.id }));
         assert.equal(scheduledJob!.status, "pending");
       }),
@@ -482,7 +482,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         for (let i = 0; i < 3; i++) {
           assert.equal(chains[i].typeName, "test");
           assert.deepEqual(chains[i].input, { value: i + 1 });
-          assert.equal(chains[i].status, "running");
+          assert.equal(chains[i].status, "pending");
           const initialJob = yield* step(client.getJob({ id: chains[i].id }));
           assert.equal(initialJob!.status, "pending");
           assert.equal(chains[i].deduplicated, false);
@@ -542,7 +542,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
               ...txCtx,
               typeName: "test",
               input: { value: 100 },
-              deduplication: { key: "existing-key", scope: "running" },
+              deduplication: { key: "existing-key", scope: "incomplete" },
             }),
           ),
         );
@@ -555,12 +555,12 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
                 {
                   typeName: "test",
                   input: { value: 1 },
-                  deduplication: { key: "existing-key", scope: "running" },
+                  deduplication: { key: "existing-key", scope: "incomplete" },
                 },
                 {
                   typeName: "test",
                   input: { value: 2 },
-                  deduplication: { key: "new-key", scope: "running" },
+                  deduplication: { key: "new-key", scope: "incomplete" },
                 },
               ],
             }),
@@ -627,8 +627,8 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         );
 
         assert.equal(chains.length, 2);
-        assert.equal(chains[0].status, "running");
-        assert.equal(chains[1].status, "running");
+        assert.equal(chains[0].status, "blocked");
+        assert.equal(chains[1].status, "blocked");
 
         const job0 = yield* step(client.getJob({ id: chains[0].id }));
         const job1 = yield* step(client.getJob({ id: chains[1].id }));
@@ -668,7 +668,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
 
         assert.equal(chains.length, 3);
         for (const jc of chains) {
-          assert.equal(jc.status, "running");
+          assert.equal(jc.status, "pending");
           const job = yield* step(client.getJob({ id: jc.id }));
           assert.equal(job!.status, "pending");
         }
@@ -763,8 +763,8 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(blockedChain.status, "running");
-        assert.equal(unblockedChain.status, "running");
+        assert.equal(blockedChain.status, "blocked");
+        assert.equal(unblockedChain.status, "pending");
 
         const blockedJob = yield* step(client.getJob({ id: blockedChain.id }));
         const unblockedJob = yield* step(client.getJob({ id: unblockedChain.id }));
@@ -818,7 +818,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         );
 
         for (const chain of chains) {
-          assert.equal(chain.status, "running");
+          assert.equal(chain.status, "blocked");
           const job = yield* step(client.getJob({ id: chain.id }));
           assert.equal(job!.status, "blocked");
         }

@@ -1,6 +1,6 @@
 # Schema migration
 
-Last run 2026-12-06 · commit b9ef3265 · load average 4.01 · Redis at scales 1, 10, 100
+Last run 2026-12-09 · commit 11d4aa48 · load average 3.99 · SQLite at scales 1, 10, 100
 
 ## Dataset
 
@@ -14,36 +14,36 @@ Last run 2026-12-06 · commit b9ef3265 · load average 4.01 · Redis at scales 1
 
 | Run       | PostgreSQL | SQLite |
 | --------- | ---------: | -----: |
-| Scale 1   |       0.31 |   0.02 |
-| Scale 10  |       1.69 |   0.23 |
-| Scale 100 |      21.67 |   3.22 |
+| Scale 1   |       0.25 |   0.06 |
+| Scale 10  |       3.70 |   0.74 |
+| Scale 100 |      31.96 |  10.94 |
 
 ## Migration time, with 0.19 writers (s)
 
 | Run       | PostgreSQL |
 | --------- | ---------: |
-| Scale 1   |       0.58 |
-| Scale 10  |       2.10 |
-| Scale 100 |      22.34 |
+| Scale 1   |       0.88 |
+| Scale 10  |       2.87 |
+| Scale 100 |      34.76 |
 
 ## Longest 0.19 write stall (ms)
 
 | Run       | PostgreSQL |
 | --------- | ---------: |
-| Scale 1   |        4.0 |
-| Scale 10  |        4.1 |
-| Scale 100 |        4.8 |
+| Scale 1   |        4.7 |
+| Scale 10  |        4.4 |
+| Scale 100 |        7.6 |
 
 ## PostgreSQL phases
 
-| Run                     | Fence (ms) | Index build (s) | Index drop (ms) | Rename (ms) | Due index (s) | Backfill (s) |
-| ----------------------- | ---------: | --------------: | --------------: | ----------: | ------------: | -----------: |
-| Scale 1                 |        3.2 |            0.00 |             0.7 |         1.0 |          0.00 |         0.28 |
-| Scale 1, 0.19 writers   |        4.9 |            0.02 |             0.8 |         0.5 |          0.01 |         0.52 |
-| Scale 10                |        2.4 |            0.03 |             0.7 |         0.8 |          0.03 |         1.61 |
-| Scale 10, 0.19 writers  |        4.3 |            0.04 |             1.8 |         1.1 |          0.05 |         1.98 |
-| Scale 100               |        2.5 |            0.31 |             1.1 |         1.0 |          0.35 |        20.95 |
-| Scale 100, 0.19 writers |        5.6 |            0.34 |             1.3 |         1.0 |          0.36 |        21.57 |
+| Run                     | Fence (ms) | Index build (s) | Index drop (ms) | Rename (ms) | Due index (s) | Backfill (s) | Status indexes (s) | Validate (s) |
+| ----------------------- | ---------: | --------------: | --------------: | ----------: | ------------: | -----------: | -----------------: | -----------: |
+| Scale 1                 |        3.3 |            0.00 |             0.7 |         0.9 |          0.00 |         0.19 |               0.00 |         0.00 |
+| Scale 1, 0.19 writers   |        5.2 |            0.02 |             0.8 |         0.6 |          0.01 |         0.75 |               0.01 |         0.00 |
+| Scale 10                |        3.5 |            0.03 |             0.8 |         1.0 |          0.03 |         3.37 |               0.02 |         0.01 |
+| Scale 10, 0.19 writers  |        4.6 |            0.04 |             1.2 |         0.7 |          0.04 |         2.44 |               0.03 |         0.01 |
+| Scale 100               |        2.9 |            0.30 |             1.0 |         1.0 |          0.33 |        27.22 |               0.20 |         0.12 |
+| Scale 100, 0.19 writers |        7.8 |            0.33 |             1.2 |         1.1 |          0.36 |        29.56 |               0.22 |         0.12 |
 
 ## Environment
 
@@ -53,4 +53,4 @@ Last run 2026-12-06 · commit b9ef3265 · load average 4.01 · Redis at scales 1
 | Power mode |                              High power |
 | OS         |                            macOS 26.7.3 |
 | Runtime    |                        Node.js v24.22.1 |
-| Containers | Docker Desktop 4.101.0 (247714) 29.10.1 |
+| Containers | Docker Desktop 4.102.0 (247973) 29.10.1 |

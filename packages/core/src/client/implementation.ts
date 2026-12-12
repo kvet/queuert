@@ -266,8 +266,8 @@ const addJobsBlockers = syncAsync(function* (
   return itemsWithBlockerSpans.map((item) => {
     const updatedRow = isBlocked(item) ? rows.next().value : undefined;
     if (updatedRow === undefined) return item;
-    const { chain: _chain, blockers: _blockers, ...updatedJob } = updatedRow;
-    return { ...item, job: updatedJob };
+    const { chain, blockers: _blockers, ...updatedJob } = updatedRow;
+    return { ...item, job: updatedJob, chain };
   });
 });
 
@@ -355,9 +355,9 @@ export const runCreateChains: SyncAsync<
 
   for (const chain of chains) {
     const scope: unknown = chain.deduplication?.scope;
-    if (chain.deduplication != null && scope !== "running" && scope !== "any") {
+    if (chain.deduplication != null && scope !== "incomplete" && scope !== "any") {
       throw new TypeError(
-        `Invalid deduplication scope ${JSON.stringify(scope)}: expected "running" or "any" ("incomplete" was renamed to "running")`,
+        `Invalid deduplication scope ${JSON.stringify(scope)}: expected "incomplete" or "any" ("running" was renamed to "incomplete")`,
       );
     }
     if (chain.priority !== undefined) assertChainPriority(chain.priority);
@@ -396,11 +396,23 @@ export const runCreateChains: SyncAsync<
       }),
     });
     reportCreatedJobs(helpers, created, { isChainHead: true, effects });
+    const blockedChainItems = new Map(
+      created.flatMap((item) => (item.chain.status === "blocked" ? [[item.chain.id, item]] : [])),
+    );
     const chainsCreated = createdChains.map(
-      (createdChain): Chain<string, string, unknown, unknown> & { deduplicated: boolean } => ({
-        ...mapStateChainToChain(createdChain, helpers.jobTypes),
-        deduplicated: createdChain.deduplicated,
-      }),
+      (
+        createdChain,
+        index,
+      ): Chain<string, string, unknown, unknown> & { deduplicated: boolean } => {
+        const item = blockedChainItems.get(createdChain.id) ?? created[index];
+        return {
+          ...mapStateChainToChain(
+            { ...createdChain, ...item.chain, head: item.job },
+            helpers.jobTypes,
+          ),
+          deduplicated: createdChain.deduplicated,
+        };
+      },
     );
     registerTxEffects(helpers, txCtx, effects);
     return chainsCreated;
@@ -420,22 +432,19 @@ export const runDeleteChains: SyncAsync<
   helpers: Helpers,
   { chainIds, txCtx }: { chainIds: string[]; txCtx: BaseTxContext },
 ) {
-  const lockedTails = yield* step(
-    helpers.stateAdapter.getChainTails({
-      txCtx,
-      chainIds: [...new Set(chainIds)],
-      lock: "exclusive",
-      lockBlockers: true,
-    }),
-  );
-
   const effects = createTxEffects();
-  effects.notify({
-    lockedPendingJobs: lockedTails.flatMap((tail) => (tail?.status === "pending" ? [tail] : [])),
-  });
   try {
-    const referencedChainIds = lockedTails.flatMap((tail) =>
-      tail?.chain.blocking ? [tail.chainId] : [],
+    const chains = yield* step(
+      helpers.stateAdapter.deleteChains({ txCtx, chainIds: [...new Set(chainIds)] }),
+    );
+    effects.notify({
+      lockedPendingJobs: chains.flatMap((stateChain) => {
+        const tail = stateChain?.tail ?? stateChain?.head;
+        return tail?.status === "pending" ? [tail] : [];
+      }),
+    });
+    const referencedChainIds = chains.flatMap((stateChain) =>
+      stateChain?.referenced ? [stateChain.id] : [],
     );
     if (referencedChainIds.length > 0) {
       throw new BlockerReferenceError(
@@ -444,8 +453,11 @@ export const runDeleteChains: SyncAsync<
       );
     }
 
-    const deleted = yield* step(helpers.stateAdapter.deleteChains({ txCtx, chainIds }));
-    const deletedChains = deleted.filter((chain) => chain !== undefined);
+    const deletedChains = chains.flatMap((stateChain) => {
+      if (stateChain === undefined) return [];
+      const { referenced: _referenced, ...deletedChain } = stateChain;
+      return [deletedChain];
+    });
     for (const stateChain of deletedChains) {
       effects.onCommit(() => {
         helpers.observabilityHelper.chainDeleted(stateChain);
@@ -468,63 +480,57 @@ export const runDeleteChains: SyncAsync<
   }
 });
 
-const reportCompletedJob = syncAsync(function* (
+const reportCompletedJob = (
   helpers: Helpers,
   {
     completed,
     encodedOutput,
-    txCtx,
     effects,
-  }: { completed: StateJob; encodedOutput: unknown; txCtx: BaseTxContext; effects: TxEffects },
-) {
-  const { chain } = completed;
-
+  }: { completed: StateJob; encodedOutput: unknown; effects: TxEffects },
+): void => {
   effects.onCommit(() => {
     helpers.observabilityHelper.jobCompleted(completed, { output: encodedOutput });
   });
   effects.onCommit(() => {
-    helpers.observabilityHelper.chainCompleted(chain, { output: encodedOutput });
+    helpers.observabilityHelper.chainCompleted(completed.chain, { output: encodedOutput });
   });
   effects.notify({ chainsCompleted: [completed.chainId] });
-
-  if (!chain.blocking) return;
-  const dependentJobs = yield* step(
-    helpers.stateAdapter.unblockJobs({
-      txCtx,
-      blockedByChainId: chain.id,
-    }),
-  );
-  reportUnblockedJobs(helpers, { chain, dependentJobs, effects });
-});
+};
 
 const reportUnblockedJobs = (
   helpers: Helpers,
   {
-    chain,
+    chains,
     dependentJobs,
     effects,
-  }: { chain: StateChainInfo; dependentJobs: StateDependentJob[]; effects: TxEffects },
+  }: {
+    chains: Map<string, StateChainInfo>;
+    dependentJobs: StateDependentJob[];
+    effects: TxEffects;
+  },
 ): void => {
   if (dependentJobs.length === 0) return;
-  for (const { traceContext } of dependentJobs) {
+  for (const { traceContext, blockedByChainId } of dependentJobs) {
     if (traceContext === null) continue;
     effects.onCommit(() => {
-      helpers.observabilityHelper.completeBlockerSpan(traceContext, chain);
+      helpers.observabilityHelper.completeBlockerSpan(traceContext, chains.get(blockedByChainId)!);
     });
   }
 
-  const unblockedJobs = new Map(
-    dependentJobs
-      .filter((dependentJob) => dependentJob.job.status === "pending")
-      .map((dependentJob) => [dependentJob.job.id, dependentJob.job]),
-  );
+  const unblockedJobs = new Map<string, StateDependentJob>();
+  for (const dependentJob of dependentJobs) {
+    if (dependentJob.job.status !== "pending" || unblockedJobs.has(dependentJob.jobId)) continue;
+    unblockedJobs.set(dependentJob.jobId, dependentJob);
+  }
 
   effects.notify({
-    jobsScheduled: [...unblockedJobs.values()].map((stateJob) => stateJob.typeName),
+    jobsScheduled: [...unblockedJobs.values()].map(({ job }) => job.typeName),
   });
-  for (const stateJob of unblockedJobs.values()) {
+  for (const { job, blockedByChainId } of unblockedJobs.values()) {
     effects.onCommit(() => {
-      helpers.observabilityHelper.jobUnblocked(stateJob, { unblockedByChain: chain });
+      helpers.observabilityHelper.jobUnblocked(job, {
+        unblockedByChain: chains.get(blockedByChainId)!,
+      });
     });
   }
 };
@@ -596,12 +602,18 @@ const completeOutputItems = syncAsync(function* (
   );
   for (const [index, completed] of completedJobs.entries()) {
     if (completed === undefined) continue;
-    yield* reportCompletedJob.steps(helpers, {
-      completed,
-      encodedOutput: encodedOutputs[index],
-      txCtx,
-      effects,
-    });
+    reportCompletedJob(helpers, { completed, encodedOutput: encodedOutputs[index], effects });
+  }
+  const blockingChains = new Map(
+    completedJobs.flatMap((completed) =>
+      completed?.blocking ? [[completed.chainId, completed.chain] as const] : [],
+    ),
+  );
+  if (blockingChains.size > 0) {
+    const dependentJobs = yield* step(
+      helpers.stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [...blockingChains.keys()] }),
+    );
+    reportUnblockedJobs(helpers, { chains: blockingChains, dependentJobs, effects });
   }
   return completedJobs;
 });

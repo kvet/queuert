@@ -11,7 +11,6 @@ import type {
   ResolvedChain,
   ResolvedCompletedChain,
   ResolvedJob,
-  ResolvedRunningChain,
   ResolvedRunningJob,
 } from "./job-types.resolvers.ts";
 
@@ -230,28 +229,25 @@ describe("ResolvedChain variants", () => {
     expectTypeOf<Result["output"]>().toEqualTypeOf<{ done: true }>();
   });
 
-  it("ResolvedRunningChain has no output", () => {
-    type Result = ResolvedRunningChain<string, ContinuingOnlyDefs, "head">;
-    expectTypeOf<Result["status"]>().toEqualTypeOf<"running">();
+  it("ResolvedChain has no output until it completes", () => {
+    type Result = Exclude<
+      ResolvedChain<string, ContinuingOnlyDefs, "head">,
+      { status: "completed" }
+    >;
+    expectTypeOf<Result["status"]>().toEqualTypeOf<"pending" | "blocked" | "running">();
     expectTypeOf<Result>().not.toHaveProperty("output");
   });
 
-  it("both distribute over a union of entry type names", () => {
+  it("ResolvedCompletedChain distributes over a union of entry type names", () => {
     type Completed = ResolvedCompletedChain<string, BlockerDefs, "fetchA" | "fetchB">;
     expectTypeOf<Extract<Completed, { typeName: "fetchB" }>["output"]>().toEqualTypeOf<{
       b: number;
     }>();
-    type Running = ResolvedRunningChain<string, BlockerDefs, "fetchA" | "fetchB">;
-    expectTypeOf<Running["typeName"]>().toEqualTypeOf<"fetchA" | "fetchB">();
   });
 
-  it("variants are the members of ResolvedChain", () => {
-    type Chain = ResolvedChain<string, ContinuingOnlyDefs, "head">;
-    expectTypeOf<ResolvedCompletedChain<string, ContinuingOnlyDefs, "head">>().toExtend<Chain>();
-    expectTypeOf<ResolvedRunningChain<string, ContinuingOnlyDefs, "head">>().toExtend<Chain>();
-    expectTypeOf<Chain>().toExtend<
-      | ResolvedCompletedChain<string, ContinuingOnlyDefs, "head">
-      | ResolvedRunningChain<string, ContinuingOnlyDefs, "head">
+  it("ResolvedCompletedChain is the completed member of ResolvedChain", () => {
+    expectTypeOf<ResolvedCompletedChain<string, ContinuingOnlyDefs, "head">>().toEqualTypeOf<
+      Extract<ResolvedChain<string, ContinuingOnlyDefs, "head">, { status: "completed" }>
     >();
   });
 });

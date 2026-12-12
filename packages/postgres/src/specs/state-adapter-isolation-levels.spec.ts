@@ -84,8 +84,8 @@ describe.each([
         txCtx,
         jobs: [{ jobId: blockerChain.head.id, output: null }],
       });
-      if (completed!.chain.blocking) {
-        await waiter.unblockJobs({ txCtx, blockedByChainId: blockerChain.id });
+      if (completed!.blocking) {
+        await waiter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] });
       }
     });
     expect(

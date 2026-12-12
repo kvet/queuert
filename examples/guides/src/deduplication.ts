@@ -11,7 +11,7 @@ import {
 
 const jobTypes = defineJobTypes({
   /*
-   * sync-user (one running chain per user)
+   * sync-user (one incomplete chain per user)
    */
   "sync-user": {
     entry: true,
@@ -45,7 +45,7 @@ const firstSync = await stateAdapter.withTransaction(async (txCtx) =>
     ...txCtx,
     typeName: "sync-user",
     input: { userId: "123" },
-    deduplication: { key: "sync:user:123", scope: "running" },
+    deduplication: { key: "sync:user:123", scope: "incomplete" },
   }),
 );
 
@@ -54,7 +54,7 @@ const secondSync = await stateAdapter.withTransaction(async (txCtx) =>
     ...txCtx,
     typeName: "sync-user",
     input: { userId: "123" },
-    deduplication: { key: "sync:user:123", scope: "running" },
+    deduplication: { key: "sync:user:123", scope: "incomplete" },
   }),
 );
 // #endregion
@@ -96,7 +96,7 @@ await using workerRunner = createWorkerRunner({
               typeName: "health-check",
               input: { serviceId: job.input.serviceId },
               schedule: { afterMs: 5 * 60 * 1000 },
-              deduplication: { key: `health:${job.input.serviceId}`, scope: "running" },
+              deduplication: { key: `health:${job.input.serviceId}`, scope: "incomplete" },
             });
           });
         },
@@ -113,7 +113,7 @@ const syncAfterCompletion = await stateAdapter.withTransaction(async (txCtx) =>
     ...txCtx,
     typeName: "sync-user",
     input: { userId: "123" },
-    deduplication: { key: "sync:user:123", scope: "running" },
+    deduplication: { key: "sync:user:123", scope: "incomplete" },
   }),
 );
 assert.equal(syncAfterCompletion.deduplicated, false);
@@ -142,7 +142,7 @@ const startHealthCheck = async () =>
       ...txCtx,
       typeName: "health-check",
       input: { serviceId: "api-server" },
-      deduplication: { key: "health:api-server", scope: "running" },
+      deduplication: { key: "health:api-server", scope: "incomplete" },
     }),
   );
 const firstHealthCheck = await startHealthCheck();

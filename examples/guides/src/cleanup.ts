@@ -104,7 +104,7 @@ const cleanupProcessors = createProcessors({
             typeName: "queuert.cleanup",
             input: null,
             schedule: { afterMs: CLEANUP_INTERVAL_MS },
-            deduplication: { key: "queuert.cleanup", scope: "running" },
+            deduplication: { key: "queuert.cleanup", scope: "incomplete" },
           });
         });
       },
@@ -155,7 +155,7 @@ const scheduleCleanup = async () =>
       ...txCtx,
       typeName: "queuert.cleanup",
       input: null,
-      deduplication: { key: "queuert.cleanup", scope: "running" },
+      deduplication: { key: "queuert.cleanup", scope: "incomplete" },
     }),
   );
 // #endregion

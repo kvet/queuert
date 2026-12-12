@@ -693,7 +693,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "extends a chain across multiple sequential continuations, moving its dueSince only for a scheduled one",
+      name: "extends a running chain across multiple sequential continuations, the last one its tail read with or without lock, moving its dueSince only for a scheduled one",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -733,6 +733,7 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         const { continuation: cont1 } = continuedCont1!;
         assert.equal(cont1.chainId, headChain.head.chainId);
         assert.equal(cont1.chainIndex, 1);
+        assert.equal(continuedCont1!.chain.status, "running");
         assert.equal(continuedCont1!.chain.dueSince.getTime(), headChain.dueSince.getTime());
 
         const [continuedCont2] = yield* step(
@@ -755,9 +756,22 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(cont2.chainId, headChain.head.chainId);
         assert.equal(cont2.chainIndex, 2);
         assert.notEqual(cont2.id, cont1.id);
+        assert.equal(continuedCont2!.chain.status, "running");
         assert.equal(continuedCont2!.chain.dueSince.getTime(), cont2.scheduledAt.getTime());
         const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [headChain.id] }));
         assert.equal(storedChain!.dueSince.getTime(), cont2.scheduledAt.getTime());
+        assert.equal(storedChain!.tail?.id, cont2.id);
+
+        const [unlocked] = yield* step(stateAdapter.getChainTails({ chainIds: [headChain.id] }));
+        assert.equal(unlocked!.id, cont2.id);
+        assert.equal(unlocked!.chain.status, "running");
+        const [locked] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.getChainTails({ txCtx, chainIds: [headChain.id], lock: "exclusive" }),
+          ),
+        );
+        assert.equal(locked!.id, cont2.id);
+        assert.equal(locked!.chain.status, "running");
       }),
     },
     {
@@ -1190,6 +1204,55 @@ export const continueJobsGroup: ConformanceGroup<StateAdapterConformanceContext>
         const [stored] = yield* step(stateAdapter.getJobs({ jobIds: [chainId] }));
         assert.equal(stored!.status, "running");
         assert.equal(stored!.attemptToken, recreated.attemptToken);
+      }),
+    },
+    {
+      name: "continuing a blocked head makes its chain running with the continuation as its tail",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const [blockedChain, blockerChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: ["status-continue", "status-continue:blocker"].map((typeName) => ({
+                id: stateAdapter.config.generateJobId(),
+                typeName,
+                input: null,
+                priority: 0 as const,
+              })),
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: blockedChain.head.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        const [continuedBlocked] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "status-continue:step",
+                  input: null,
+                  continueFromId: blockedChain.head.id,
+                },
+              ],
+            }),
+          ),
+        );
+        assert.equal(continuedBlocked!.chain.status, "running");
+        const [storedBlocked] = yield* step(
+          stateAdapter.getChains({ chainIds: [blockedChain.id] }),
+        );
+        assert.equal(storedBlocked!.status, "running");
+        assert.equal(storedBlocked!.tail?.id, continuedBlocked!.continuation.id);
       }),
     },
   ],

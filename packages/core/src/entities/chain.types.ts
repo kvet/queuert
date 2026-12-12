@@ -2,8 +2,11 @@ import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
 import type { JobTypeEntryNames } from "../job-types/job-types.resolvers.ts";
 import type { ChainPriority } from "./priority.ts";
 
-/** Possible statuses of a chain. */
-export type ChainStatus = "running" | "completed";
+/**
+ * Possible statuses of a chain: `pending` until it starts, `blocked` while its current job waits on
+ * blockers, `running` once started, and `completed` once its last job completed.
+ */
+export type ChainStatus = "pending" | "blocked" | "running" | "completed";
 
 /**
  * A chain. Discriminated union on {@link Chain.status | status}.
@@ -20,7 +23,7 @@ export type Chain<TJobId, TChainTypeName, TInput, TOutput> = ChainFields<
   TChainTypeName,
   TInput
 > &
-  (RunningChainFields | CompletedChainFields<TOutput>);
+  (PendingChainFields | BlockedChainFields | RunningChainFields | CompletedChainFields<TOutput>);
 
 /** Fields shared by every {@link Chain} status variant. */
 export type ChainFields<TJobId, TChainTypeName, TInput> = {
@@ -41,6 +44,12 @@ export type ChainFields<TJobId, TChainTypeName, TInput> = {
   dueSince: Date;
   createdAt: Date;
 };
+
+/** Status fields of a `pending` {@link Chain}. @inline */
+export type PendingChainFields = { status: "pending" };
+
+/** Status fields of a `blocked` {@link Chain}. @inline */
+export type BlockedChainFields = { status: "blocked" };
 
 /** Status fields of a `running` {@link Chain}. @inline */
 export type RunningChainFields = { status: "running" };
@@ -75,6 +84,8 @@ export type ChainRef<TJobId, TChainTypeName extends string> = {
 /**
  * The chains `listChains` and `countChains` match. `from` and `to` bound the `orderBy` timestamp,
  * which defaults to `completedAt` when `status` is `"completed"` and to `createdAt` otherwise.
+ * `orderBy: "dueSince"` takes no `status` and matches every chain that has not completed.
+ * `blocking` matches the chains a job references as a blocker.
  */
 export type ChainFilter<
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
@@ -86,7 +97,7 @@ export type ChainFilter<
   from?: Date;
   to?: Date;
 } & (
-  | { status?: undefined; orderBy?: "createdAt" }
-  | { status: "running"; orderBy?: "createdAt" | "dueSince" }
-  | { status: "completed"; orderBy?: "createdAt" | "completedAt" }
+  | { status?: "pending" | "blocked" | "running"; orderBy?: "createdAt" }
+  | { status?: undefined; orderBy: "dueSince" }
+  | { status: "completed"; orderBy?: "completedAt" }
 );

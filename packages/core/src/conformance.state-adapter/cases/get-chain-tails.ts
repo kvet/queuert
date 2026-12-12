@@ -65,7 +65,7 @@ export const getChainTailsGroup: ConformanceGroup<StateAdapterConformanceContext
         assert.equal(singleTail!.status, "pending");
         assert.equal(singleTail!.chain.id, singleChain.head.chainId);
         assert.equal(singleTail!.chain.typeName, "tails-single");
-        assert.equal(singleTail!.chain.status, "running");
+        assert.equal(singleTail!.chain.status, "pending");
         assert.equal(continuedTail!.id, continuation.id);
         assert.equal(continuedTail!.typeName, "tails-continued-step2");
         assert.equal(continuedTail!.chainId, continuedChain.head.chainId);
@@ -391,6 +391,82 @@ export const getChainTailsConcurrentTransactionsGroup: ConformanceGroup<StateAda
           const [tail] = await tailRead;
           assert.equal(tail!.id, continuationId);
           assert.equal(tail!.continuedToId, null);
+        },
+      },
+      {
+        name: "an outcome on a continued chain's tail waits on the head a priority writer holds, and the writer does not retry",
+        run: async ({ createStateAdapter }) => {
+          await using stateAdapter = await createStateAdapter();
+
+          const [chain] = await stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "outcome-vs-priority",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          );
+          const [continued] = await stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "outcome-vs-priority-step2",
+                  continueFromId: chain.head.id,
+                  input: null,
+                },
+              ],
+            }),
+          );
+          const tailId = continued!.continuation.id;
+
+          const headLocked = Promise.withResolvers<void>();
+          const writerGate = Promise.withResolvers<void>();
+          let writerTries = 0;
+          const priorityWriter = stateAdapter.withTransaction(async (txCtx) => {
+            writerTries++;
+            await stateAdapter.getChains({ txCtx, chainIds: [chain.id], lock: "exclusive" });
+            headLocked.resolve();
+            await writerGate.promise;
+            await stateAdapter.getChainTails({ txCtx, chainIds: [chain.id], lock: "exclusive" });
+            return stateAdapter.setChainPriorities({
+              txCtx,
+              chains: [{ chainId: chain.id, priority: 5 }],
+            });
+          });
+          await headLocked.promise;
+
+          const outcome = Promise.resolve(
+            stateAdapter.withTransaction(async (txCtx) =>
+              stateAdapter.completeJobs({
+                txCtx,
+                jobs: [{ jobId: tailId, output: null }],
+              }),
+            ),
+          );
+          assert.equal(
+            await raceWithSleep(
+              outcome.then(() => "settled"),
+              LOCK_BLOCK_OBSERVATION_MS,
+            ),
+            undefined,
+          );
+
+          writerGate.resolve();
+          const [prioritized] = await priorityWriter;
+          const [completed] = await outcome;
+          assert.equal(prioritized!.head.priority, 5);
+          assert.equal(completed!.status, "completed");
+          assert.equal(writerTries, 1);
+          const [stored] = await stateAdapter.getChains({ chainIds: [chain.id] });
+          assert.equal(stored!.status, "completed");
+          assert.equal(stored!.head.priority, 5);
         },
       },
     ],

@@ -19,8 +19,8 @@ Use `deleteChain` to target a single chain — it returns the deleted chain or `
 
 ## Blocker safety
 
-<Diagram label="Two fetch-data chains block generate-report; deleting a fetch-data chain while generate-report waits on it is rejected; deleting generate-report first, then the fetch-data chains, succeeds">
-  <Group title="one transaction" dashed>
+<Diagram label="Two fetch-data chains block generate-report; deleting a fetch-data chain that generate-report references as a blocker is rejected; deleting generate-report together with the fetch-data chains in one call succeeds">
+  <Group title="one deleteChains call" dashed>
     <Flow>
       <Rows spine="end" columns="auto minmax(2.5rem, auto)">
         <Flow>
@@ -37,20 +37,20 @@ Use `deleteChain` to target a single chain — it returns the deleted chain or `
   </Group>
 </Diagram>
 
-Before deleting, `deleteChains` locks the target chains and checks whether any of them is still a blocker: a chain with `blocking: true` has at least one job waiting on it. Such a chain is rejected with `BlockerReferenceError`, whose `chainIds` lists the blocking chains, and nothing is deleted, even when the waiting jobs belong to chains in the same call. This prevents orphaning blocked chains that would never unblock. Deleting a `fetch-data` chain is rejected while `generate-report` still waits on it:
+Before deleting, `deleteChains` locks the target chains, blockers before the chains that reference them as blockers, and checks whether a job outside the call references any of them as a blocker, even a job that has completed. Such a chain is rejected with `BlockerReferenceError`, whose `chainIds` lists the referenced chains, and nothing is deleted. Jobs of chains in the same call do not count, so a chain and its blocker chains can be deleted together. This prevents orphaning blocked chains that would never unblock. Deleting a `fetch-data` chain is rejected while `generate-report` references it as a blocker:
 
 <ExampleCode example="guides" file="src/chain-deletion.ts" region="blocker-safety" />
 
 ## Deleting a chain with its blockers
 
-Deletion never follows blocker relationships on its own. To remove a chain together with the chains it waits on, collect its blocker chains with `getJobBlockers`, delete the chain, and then delete the blockers in a second `deleteChains` call in the same transaction. Deleting the dependent chain removes its blocker references, which clears `blocking` on each blocker it was the last to reference:
+Deletion never follows blocker relationships on its own. To remove a chain together with its blocker chains, collect them with `getJobBlockers` and pass them with the chain to one `deleteChains` call:
 
 <ExampleCode example="guides" file="src/chain-deletion.ts" region="co-delete" />
 
-`getJobBlockers` takes a job ID: a chain's head job has the chain's ID, and a continuation declared with its own `blockers` has to be queried separately (list the chain's jobs with `listChainJobs`). Repeat the lookup on each blocker chain to reach blockers of blockers. If a blocker is still a blocker of another job — for example, one shared with another report — the second call throws `BlockerReferenceError` and deletes nothing; leave that chain out, or delete its other dependents first.
+`getJobBlockers` takes a job ID: a chain's head job has the chain's ID, and a continuation declared with its own `blockers` has to be queried separately (list the chain's jobs with `listChainJobs`). Repeat the lookup on each blocker chain to reach blockers of blockers. If a blocker is still a blocker of another job — for example, one shared with another report — the call throws `BlockerReferenceError` and deletes nothing; leave that chain out, or delete its other dependents first.
 
 ## What gets deleted
 
-Given a list of `ids`, the operation deletes all jobs in each chain (every job where `job.chainId` matches a provided ID, including the head and continuations), together with the blocker references those jobs hold on other chains. A chain that other jobs still wait on is never deleted — it makes the whole call fail.
+Given a list of `ids`, the operation deletes all jobs in each chain (every job where `job.chainId` matches a provided ID, including the head and continuations), together with the blocker references those jobs hold on other chains. A chain that a job outside the call references as a blocker is never deleted — it makes the whole call fail.
 
 The runnable code is in [examples/guides/src/chain-deletion.ts](https://github.com/kvet/queuert/blob/main/examples/guides/src/chain-deletion.ts). Related: [Tx hooks](../tx-hooks/) and [Job blockers](../job-blockers/).

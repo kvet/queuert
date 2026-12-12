@@ -1106,7 +1106,7 @@ export const applyJobOutcomesGroup: ConformanceGroup<StateAdapterConformanceCont
           (yield* step(
             client.getChains({ ids: [rescheduledChain.id, paidChain.id, shippedChain.id] }),
           )).map((chain) => chain!.status),
-          ["running", "completed", "running"],
+          ["pending", "completed", "running"],
         );
       }),
     },

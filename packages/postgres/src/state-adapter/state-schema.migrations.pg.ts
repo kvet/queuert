@@ -636,7 +636,23 @@ DROP TABLE IF EXISTS {{schema}}.{{table_prefix}}schema_fence_v1`),
                 sql(/* sql */ `
 ALTER TABLE {{schema}}.{{table_prefix}}job
   ADD COLUMN IF NOT EXISTS priority smallint NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS chain_due_since timestamptz`),
+  ADD COLUMN IF NOT EXISTS chain_due_since timestamptz,
+  ADD COLUMN IF NOT EXISTS chain_tail_id {{job_id_type}}`),
+                sql(/* sql */ `
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = '{{schema}}.{{table_prefix}}job'::regclass
+      AND conname = '{{table_prefix}}job_chain_status_check'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%pending%'
+  ) THEN
+    ALTER TABLE {{schema}}.{{table_prefix}}job
+      DROP CONSTRAINT IF EXISTS {{table_prefix}}job_chain_status_check,
+      ADD CONSTRAINT {{table_prefix}}job_chain_status_check
+        CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')) NOT VALID;
+  END IF;
+END $$`),
                 sql(/* sql */ `
 CREATE TABLE IF NOT EXISTS {{schema}}.{{table_prefix}}schema_fence_v3 (id integer PRIMARY KEY)`),
                 sql(/* sql */ `
@@ -756,72 +772,183 @@ SELECT EXISTS (
           sql(/* sql */ `
 CREATE INDEX CONCURRENTLY IF NOT EXISTS {{table_prefix}}chain_due_idx
 ON {{schema}}.{{table_prefix}}job (type_name, chain_due_since)
-WHERE chain_index = 0 AND chain_status = 'running'`),
+WHERE chain_index = 0 AND chain_status <> 'completed'`),
         );
 
-        const dueTypeNames = await exec({
-          sql: applyTemplate(
-            sql(
-              /* sql */ `
-SELECT DISTINCT type_name FROM {{schema}}.{{table_prefix}}job
-WHERE chain_index = 0 AND chain_status = 'running' AND chain_due_since IS NULL`,
-              { columns: { type_name: t.string() } },
+        for (const status of ["pending", "blocked"] as const) {
+          const [{ invalid }] = await exec({
+            sql: applyTemplate(
+              sql(
+                /* sql */ `
+SELECT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_index
+  WHERE indexrelid = to_regclass('{{schema}}.{{table_prefix}}chain_${status}_idx')
+    AND NOT indisvalid
+) AS invalid`,
+                { columns: { invalid: t.boolean() } },
+              ),
             ),
+          });
+          assertLockHeld();
+          if (invalid) {
+            await execute(
+              undefined,
+              sql(
+                /* sql */ `DROP INDEX CONCURRENTLY {{schema}}.{{table_prefix}}chain_${status}_idx`,
+              ),
+            );
+          }
+          assertLockHeld();
+          await execute(
+            undefined,
+            sql(/* sql */ `
+CREATE INDEX CONCURRENTLY IF NOT EXISTS {{table_prefix}}chain_${status}_idx
+ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = '${status}'`),
+          );
+        }
+
+        const tailFirstRangeEnd = applyTemplate(
+          sql(
+            /* sql */ `
+SELECT id FROM (
+  SELECT id FROM {{schema}}.{{table_prefix}}job ORDER BY id LIMIT 1000
+) r
+ORDER BY id DESC
+LIMIT 1`,
+            { columns: { id: t.string() } },
           ),
-        });
-        const dueBatch = (skipLocked: boolean) =>
+        );
+        const tailNextRangeEnd = applyTemplate(
+          sql(
+            /* sql */ `
+SELECT id FROM (
+  SELECT id FROM {{schema}}.{{table_prefix}}job WHERE id > $1::{{job_id_type}} ORDER BY id LIMIT 1000
+) r
+ORDER BY id DESC
+LIMIT 1`,
+            { params: [t.string()], columns: { id: t.string() } },
+          ),
+        );
+        const tailFirstBatchLock = (skipLocked: boolean) =>
           applyTemplate(
             sql(
               /* sql */ `
-WITH batch AS (
-  SELECT id FROM {{schema}}.{{table_prefix}}job
-  WHERE type_name = $1 AND chain_index = 0 AND chain_status = 'running' AND chain_due_since IS NULL
-  LIMIT 1000
-  FOR UPDATE${skipLocked ? " SKIP LOCKED" : ""}
-),
-updated AS (
-  UPDATE {{schema}}.{{table_prefix}}job j
-  SET chain_due_since = CASE
+SELECT id FROM {{schema}}.{{table_prefix}}job
+WHERE id <= $1::{{job_id_type}} AND chain_index = 0 AND chain_tail_id IS NULL
+ORDER BY id
+FOR UPDATE${skipLocked ? " SKIP LOCKED" : ""}`,
+              { params: [t.string()], columns: { id: t.string() } },
+            ),
+          );
+        const tailNextBatchLock = (skipLocked: boolean) =>
+          applyTemplate(
+            sql(
+              /* sql */ `
+SELECT id FROM {{schema}}.{{table_prefix}}job
+WHERE id > $1::{{job_id_type}} AND id <= $2::{{job_id_type}}
+  AND chain_index = 0 AND chain_tail_id IS NULL
+ORDER BY id
+FOR UPDATE${skipLocked ? " SKIP LOCKED" : ""}`,
+              { params: [t.string(), t.string()], columns: { id: t.string() } },
+            ),
+          );
+        const tailBatchUpdate = applyTemplate(
+          sql(
+            /* sql */ `
+UPDATE {{schema}}.{{table_prefix}}job j
+SET chain_tail_id = COALESCE(t.id, j.id),
+  chain_due_since = CASE
+    WHEN j.chain_status = 'completed' OR j.chain_due_since IS NOT NULL THEN j.chain_due_since
     WHEN j.status IN ('pending', 'blocked') AND j.attempt = 0 AND NOT EXISTS (
       SELECT 1 FROM {{schema}}.{{table_prefix}}job_blocker jb WHERE jb.job_id = j.id
     ) THEN j.scheduled_at
     ELSE j.created_at
+  END,
+  chain_status = CASE
+    WHEN j.chain_status = 'completed' THEN 'completed'
+    WHEN COALESCE(t.status, j.status) = 'blocked' THEN 'blocked'
+    WHEN t.id IS NULL AND j.attempt = 0 THEN 'pending'
+    ELSE 'running'
   END
-  FROM batch
-  WHERE j.id = batch.id
-  RETURNING 1
-)
-SELECT count(*)::integer AS updated FROM updated`,
-              { params: [t.string()], columns: { updated: t.number() } },
-            ),
-          );
-        const backfillChainDueSince = async (
-          typeName: string,
+FROM unnest($1::{{job_id_type}}[]) AS b(id)
+LEFT JOIN LATERAL (
+  SELECT x.id, x.status
+  FROM {{schema}}.{{table_prefix}}job x
+  WHERE x.chain_id = b.id AND x.chain_index > 0
+  ORDER BY x.chain_index DESC
+  LIMIT 1
+) t ON TRUE
+WHERE j.id = b.id AND j.chain_index = 0 AND j.chain_tail_id IS NULL`,
+            { params: [t.array()] },
+          ),
+        );
+        const backfillChainTails = async (
           skipLocked: boolean,
+          afterId: string | null,
         ): Promise<void> => {
-          const updated = await withRetry(
+          const [rangeEnd] =
+            afterId === null
+              ? await exec({ sql: tailFirstRangeEnd })
+              : await exec({ sql: tailNextRangeEnd, params: [afterId] });
+          if (rangeEnd === undefined) return;
+          await withRetry(
             async () => {
               assertLockHeld();
-              return stateProvider.withTransaction(async (txCtx) => {
+              await stateProvider.withTransaction(async (txCtx) => {
                 await execute(
                   txCtx,
                   sql(/* sql */ `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`),
                 );
                 await execute(txCtx, sql(/* sql */ `SET LOCAL lock_timeout = '5000ms'`));
-                const [row] = await exec({ txCtx, sql: dueBatch(skipLocked), params: [typeName] });
-                return row.updated;
+                const rows =
+                  afterId === null
+                    ? await exec({
+                        txCtx,
+                        sql: tailFirstBatchLock(skipLocked),
+                        params: [rangeEnd.id],
+                      })
+                    : await exec({
+                        txCtx,
+                        sql: tailNextBatchLock(skipLocked),
+                        params: [afterId, rangeEnd.id],
+                      });
+                if (rows.length > 0) {
+                  await exec({
+                    txCtx,
+                    sql: tailBatchUpdate,
+                    params: [rows.map(({ id }) => id)],
+                  });
+                }
               });
             },
             LOCK_RETRY,
             isLockConflict,
           );
-          if (updated > 0) await backfillChainDueSince(typeName, skipLocked);
+          await backfillChainTails(skipLocked, rangeEnd.id);
         };
         for (const skipLocked of [true, false]) {
-          for (const { type_name } of dueTypeNames) {
-            await backfillChainDueSince(type_name, skipLocked);
-          }
+          await backfillChainTails(skipLocked, null);
         }
+
+        await withRetry(
+          async () => {
+            assertLockHeld();
+            await stateProvider.withTransaction(async (txCtx) => {
+              for (const statement of [
+                sql(/* sql */ `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`),
+                sql(/* sql */ `SET LOCAL lock_timeout = '5000ms'`),
+                sql(/* sql */ `
+ALTER TABLE {{schema}}.{{table_prefix}}job
+  VALIDATE CONSTRAINT {{table_prefix}}job_chain_status_check`),
+              ]) {
+                await execute(txCtx, statement);
+              }
+            });
+          },
+          LOCK_RETRY,
+          isLockConflict,
+        );
       },
       down: async () => {
         throw new Error("The Queuert schema cannot be reverted.");

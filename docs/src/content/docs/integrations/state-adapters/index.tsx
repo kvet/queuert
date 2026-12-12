@@ -239,8 +239,11 @@ const Page = () => (
       older versions, so code older than the schema fails each write with{" "}
       <code>SchemaFencedError</code> and changes nothing, instead of corrupting state. Older workers
       report the error through <code>workerError</code> and keep retrying, so a rolling deployment
-      replaces them without stopping them first. What the fence is differs by backend: see the Write
-      fence section of each adapter's page.
+      replaces them without stopping them first. Reads are not fenced, so deploy processes older
+      than the schema that only read, such as dashboards, together with the workers: after{" "}
+      <code>003_schema_v3</code> they report <code>pending</code> and <code>blocked</code> chains as{" "}
+      <code>completed</code>. What the fence is differs by backend: see the Write fence section of
+      each adapter's page.
     </p>
 
     <h2 id="testing-your-provider">Testing your provider</h2>

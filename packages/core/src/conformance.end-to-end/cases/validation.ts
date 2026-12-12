@@ -211,7 +211,7 @@ export const validationGroup: ConformanceGroup<StateAdapterConformanceContext> =
           ),
         );
 
-        assert.equal(chain.status, "running");
+        assert.equal(chain.status, "pending");
         const startedJob = yield* step(client.getJob({ id: chain.id }));
         assert.equal(startedJob!.status, "pending");
         assert.deepEqual(chain.input, { value: 42 });

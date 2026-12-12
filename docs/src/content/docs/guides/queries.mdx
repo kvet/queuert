@@ -45,11 +45,11 @@ Discover which chain and job types exist in the data, and count chains and jobs.
 
 <ExampleCode example="guides" file="src/queries.ts" region="lists" />
 
-`listChains` and `listJobs` route queries to status-specific indexes based on the `status` and `orderBy` combination. Each status has a natural default sort order — for example, completed chains default to `completedAt` descending, pending and blocked jobs to `scheduledAt` descending. Pass `orderBy: "createdAt"` to override.
+`listChains` and `listJobs` route queries to status-specific indexes based on the `status` and `orderBy` combination. Each status has a natural default sort order — for example, pending and blocked jobs default to `scheduledAt` descending. Pass `orderBy: "createdAt"` to override. Completed chains sort by `completedAt` only.
 
 ## Failing and overdue
 
-`listJobs` and `countJobs` take `minConsecutiveFailures`, matching jobs whose [`consecutiveFailures`](../error-handling/#failing) are at or above it, ordered by `createdAt`. A chain that runs past its expected duration is a running chain whose [`dueSince`](../health/#overdue) is before a cutoff, so it takes `status: "running"`, `orderBy: "dueSince"` and `to`:
+`listJobs` and `countJobs` take `minConsecutiveFailures`, matching jobs whose [`consecutiveFailures`](../error-handling/#failing) are at or above it, ordered by `createdAt`. A chain that runs past its expected duration is a chain that has not completed and whose [`dueSince`](../health/#overdue) is before a cutoff, so it takes `orderBy: "dueSince"` and `to` without a `status`:
 
 <ExampleCode example="guides" file="src/queries.ts" region="failing-and-overdue" />
 
@@ -63,20 +63,20 @@ Discover which chain and job types exist in the data, and count chains and jobs.
 
 ## Locked reads
 
-`getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` take `lock: "exclusive"`, which locks the rows they match until the transaction ends: a chain read locks the chain's head job, a job read locks the job and its chain's head job, and a tail read locks the chain's head job and its tail job. Inside one transaction, read with a lock, check the result, then write with [`applyJobOutcome`](../workerless-outcomes/), and no worker or other caller changes or deletes those rows in between: another caller that locks the same rows waits for your transaction to end. A tail read that waits on a transaction that continues the chain returns the continuation. On PostgreSQL at REPEATABLE READ or SERIALIZABLE, a locked read of a row another transaction changed after your transaction's snapshot fails with a serialization failure for you to retry; see [Isolation level](/queuert/integrations/state-adapters/postgres/#isolation-level).
+`getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` take `lock: "exclusive"`, which locks the rows they match until the transaction ends: a chain read locks the chain's head job, a job read locks the job and its chain's head job, and a tail read locks the chain's head job and its tail job. Inside one transaction, read with a lock, check the result, then write with [`applyJobOutcome`](../workerless-outcomes/), and no worker or other caller changes or deletes those rows in between: another caller that locks the same rows waits for your transaction to end. On PostgreSQL at REPEATABLE READ or SERIALIZABLE, a locked read of a row another transaction changed after your transaction's snapshot fails with a serialization failure for you to retry; see [Isolation level](/queuert/integrations/state-adapters/postgres/#isolation-level).
 
 <ExampleCode example="guides" file="src/queries.ts" region="locked-reads" />
 
 `lock: "exclusive"` requires a transaction context with every field the provider's context type requires, so a locked read without one does not compile. A read that matches nothing locks nothing, so a lock does not serialize a "create if absent" against a concurrent create; close that race with [deduplication](../deduplication/). Keep locked transactions short, since workers cannot start the locked jobs until they end.
 
-To own a chain for the rest of a transaction, read it with `getChainTailJob({ ...txCtx, chainId, lock: "exclusive" })`. It locks the chain's head job, which is the chain's lock, and its current tail, so no worker or caller completes, continues, reschedules or deletes the chain, and no new chain starts waiting on it, until your transaction ends. Lists need no lock of their own: once the chain is locked, `listChainJobs` and `listBlockedJobs` for it read rows that only a holder of that lock can change. `getChain` with a lock takes only the head: the chain cannot complete, be deleted or gain blocked jobs, but its tail can still continue.
+To own a chain for the rest of a transaction, read it with `getChainTailJob({ ...txCtx, chainId, lock: "exclusive" })`. It locks the chain's head job, which is the chain's lock, and its current tail, so no worker or caller completes, continues, reschedules or deletes the chain, and no new chain starts waiting on it, until your transaction ends. Lists need no lock of their own: once the chain is locked, `listChainJobs` and `listBlockedJobs` for it read rows that only a holder of that lock can change. `getChain` with a lock takes only the head, which blocks every write to the chain, continuing included, but a worker can still claim its tail when the tail is not the head.
 
 Queuert takes row locks in one order, and a transaction that follows it waits instead of deadlocking:
 
 - Lock every chain you need in one read, since a read locks its chains' head jobs in ID order before any other job.
-- Lock the chains a chain waits on before the chain itself, the way completing a chain locks it and then the jobs that wait on it.
+- Lock the chains a chain waits on before the chain itself, the way completing a chain locks it and then the chains that wait on it.
 
-A worker that completes a job locks the job before its chain's head, so a locked read can still deadlock with a completion of the same chain. Deleting chains locks them and the chains they wait on blocker first, so a read that locks a blocker together with a chain that waits on it can deadlock with a delete. The database then aborts one of the two transactions; retry it on a deadlock error.
+The order holds for locks on one chain at a time. A locked read of several chains locks their heads in ID order, so a read of a blocker together with a chain that waits on it, when the blocker has the higher ID, can deadlock with that blocker's completion, a continuation of the other chain that adds it as a blocker, or a delete. `setChainPriorities` over several chains locks their heads the same way. The database then aborts one of the two transactions; retry it on a deadlock error. See [Lock order](/queuert/how-it-works/chain-model/#lock-order).
 
 ## Blockers
 

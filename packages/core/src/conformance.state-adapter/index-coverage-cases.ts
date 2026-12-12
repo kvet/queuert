@@ -55,22 +55,28 @@ export type IndexCoverageCaseKey =
   | "listChains/noStatus/blocking"
   | "listChains/noStatus/fromTo"
   | "listChains/noStatus/cursor"
+  | "listChains/noStatus/overdue"
+  | "listChains/noStatus/overdueBlocking"
+  // listChains > pending
+  | "listChains/pending/default"
+  | "listChains/pending/nonBlocking"
+  | "listChains/pending/blocking"
+  | "listChains/pending/cursor"
+  // listChains > blocked
+  | "listChains/blocked/default"
+  | "listChains/blocked/nonBlocking"
+  | "listChains/blocked/blocking"
+  | "listChains/blocked/cursor"
   // listChains > running
   | "listChains/running/default"
   | "listChains/running/nonBlocking"
   | "listChains/running/blocking"
   | "listChains/running/cursor"
-  | "listChains/running/overdue"
-  | "listChains/running/overdueBlocking"
   // listChains > completed
   | "listChains/completed/default"
   | "listChains/completed/nonBlocking"
   | "listChains/completed/blocking"
-  | "listChains/completed/orderByCreatedAt"
-  | "listChains/completed/orderByCompletedAt"
   | "listChains/completed/cursor"
-  | "listChains/completed/orderByCreatedAtCursor"
-  | "listChains/completed/orderByCompletedAtCursor"
   // single-group methods
   | "listChainJobs/default"
   | "listChainJobs/cursor"
@@ -91,8 +97,6 @@ export type IndexCoverageCaseKey =
   | "getChainTails/lock"
   | "getChainTails/batch100"
   | "getChainTails/lockBatch100"
-  | "getChainTails/lockBlockers"
-  | "getChainTails/lockBlockersBatch100"
   | "getJobs/default"
   | "getJobs/lock"
   | "getJobs/batch100"
@@ -223,7 +227,7 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   filters: [...sentinels.pending.typeNames, "seed:blocked:fanin:1"].flatMap(
                     (typeName) => [
                       { typeName, status: "running" as const, orderBy: "createdAt" as const },
-                      { typeName, status: "completed" as const, orderBy: "createdAt" as const },
+                      { typeName, status: "completed" as const, orderBy: "completedAt" as const },
                     ],
                   ),
                 }),
@@ -243,7 +247,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                 stateAdapter.countChains({
                   filters: [...sentinels.pending.typeNames, "seed:bg:0"].map((typeName) => ({
                     typeName,
-                    status: "running" as const,
                     orderBy: "dueSince" as const,
                     to,
                   })),
@@ -286,7 +289,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                 stateAdapter.countChains({
                   filters: seedBatchTypeNames.map((typeName) => ({
                     typeName,
-                    status: "running" as const,
                     orderBy: "dueSince" as const,
                     to,
                   })),
@@ -1108,6 +1110,192 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
   },
 
   {
+    name: "listChains > pending",
+    cases: [
+      {
+        key: "listChains/pending/default",
+        label: "default",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:pending:order",
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/pending/nonBlocking",
+        label: "+ non-blocking",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:pending:order",
+                  blocking: false,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/pending/blocking",
+        label: "+ blocking",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:pending:order",
+                  blocking: true,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/pending/cursor",
+        label: "cursor",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const page1 = yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:pending:order",
+                  page: { limit: 2 },
+                }),
+              );
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "pending",
+                  typeName: "seed:pending:order",
+                  page: { limit: 20, cursor: page1.nextCursor! },
+                }),
+              );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
+    name: "listChains > blocked",
+    cases: [
+      {
+        key: "listChains/blocked/default",
+        label: "default",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "blocked",
+                  typeName: "seed:blocked:fanin:1",
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/blocked/nonBlocking",
+        label: "+ non-blocking",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "blocked",
+                  typeName: "seed:blocked:fanin:1",
+                  blocking: false,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/blocked/blocking",
+        label: "+ blocking",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "blocked",
+                  typeName: "seed:blocked:fanin:1",
+                  blocking: true,
+                  page: { limit: 20 },
+                }),
+              );
+            }),
+          ),
+      },
+      {
+        key: "listChains/blocked/cursor",
+        label: "cursor",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const page1 = yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "blocked",
+                  typeName: "seed:blocked:fanin:1",
+                  page: { limit: 2 },
+                }),
+              );
+              yield* step(
+                stateAdapter.listChains({
+                  orderBy: "createdAt",
+                  orderDirection: "desc",
+                  status: "blocked",
+                  typeName: "seed:blocked:fanin:1",
+                  page: { limit: 20, cursor: page1.nextCursor! },
+                }),
+              );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
     name: "listChains > running",
     cases: [
       {
@@ -1198,7 +1386,7 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
           ),
       },
       {
-        key: "listChains/running/overdue",
+        key: "listChains/noStatus/overdue",
         label: "+ overdue",
         run: () => (stateAdapter) =>
           runInModeOf(
@@ -1208,7 +1396,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                 stateAdapter.listChains({
                   orderBy: "dueSince",
                   orderDirection: "desc",
-                  status: "running",
                   typeName: "seed:bg:0",
                   to: new Date(Date.now() - 24 * 60 * 60 * 1000),
                   page: { limit: 20 },
@@ -1218,7 +1405,7 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
           ),
       },
       {
-        key: "listChains/running/overdueBlocking",
+        key: "listChains/noStatus/overdueBlocking",
         label: "+ overdue, blocking",
         run: () => (stateAdapter) =>
           runInModeOf(
@@ -1228,7 +1415,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                 stateAdapter.listChains({
                   orderBy: "dueSince",
                   orderDirection: "desc",
-                  status: "running",
                   typeName: "seed:bg:0",
                   blocking: true,
                   to: new Date(Date.now() - 24 * 60 * 60 * 1000),
@@ -1304,44 +1490,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
           ),
       },
       {
-        key: "listChains/completed/orderByCreatedAt",
-        label: "+ orderBy:createdAt",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "createdAt",
-                  page: { limit: 20 },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/completed/orderByCompletedAt",
-        label: "+ orderBy:completedAt",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "completedAt",
-                  page: { limit: 20 },
-                }),
-              );
-            }),
-          ),
-      },
-      {
         key: "listChains/completed/cursor",
         label: "cursor",
         run: () => (stateAdapter) =>
@@ -1363,62 +1511,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   orderDirection: "desc",
                   status: "completed",
                   typeName: "seed:completed:order",
-                  page: { limit: 20, cursor: page1.nextCursor! },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/completed/orderByCreatedAtCursor",
-        label: "+ orderBy:createdAt cursor",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              const page1 = yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "createdAt",
-                  page: { limit: 2 },
-                }),
-              );
-              yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "createdAt",
-                  page: { limit: 20, cursor: page1.nextCursor! },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/completed/orderByCompletedAtCursor",
-        label: "+ orderBy:completedAt cursor",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              const page1 = yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "completedAt",
-                  page: { limit: 2 },
-                }),
-              );
-              yield* step(
-                stateAdapter.listChains({
-                  orderDirection: "desc",
-                  status: "completed",
-                  typeName: "seed:completed:order",
-                  orderBy: "completedAt",
                   page: { limit: 20, cursor: page1.nextCursor! },
                 }),
               );
@@ -1781,46 +1873,6 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
             }),
           ),
       },
-      {
-        key: "getChainTails/lockBlockers",
-        label: "+ lock with blockers",
-        run: () => (stateAdapter, sentinels) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.withTransaction((txCtx) =>
-                  stateAdapter.getChainTails({
-                    txCtx,
-                    chainIds: [sentinels.fanIn.blockedJobId],
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  }),
-                ),
-              );
-            }),
-          ),
-      },
-      {
-        key: "getChainTails/lockBlockersBatch100",
-        label: "+ lock with blockers, batch of 100",
-        run: () => (stateAdapter, sentinels) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.withTransaction((txCtx) =>
-                  stateAdapter.getChainTails({
-                    txCtx,
-                    chainIds: sentinels.fanIn.blockedJobIds.slice(0, BATCH_SIZE),
-                    lock: "exclusive",
-                    lockBlockers: true,
-                  }),
-                ),
-              );
-            }),
-          ),
-      },
     ],
   },
 
@@ -2022,7 +2074,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                         id: stateAdapter.config.generateJobId(),
                         typeName: "idx:dedup",
                         input: {},
-                        deduplication: { key: "idx-dedup-key", scope: "running" },
+                        deduplication: { key: "idx-dedup-key", scope: "incomplete" },
                         priority: 0,
                       },
                     ],
@@ -2070,7 +2122,10 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                       id: stateAdapter.config.generateJobId(),
                       typeName: "idx:dedup",
                       input: {},
-                      deduplication: { key: `idx-dedup-key-${index}`, scope: "running" as const },
+                      deduplication: {
+                        key: `idx-dedup-key-${index}`,
+                        scope: "incomplete" as const,
+                      },
                       priority: 0,
                     })),
                   }),
@@ -2351,7 +2406,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
               syncAsync(function* () {
                 yield* step(
                   stateAdapter.withTransaction((txCtx) =>
-                    stateAdapter.unblockJobs({ txCtx, blockedByChainId: chainId }),
+                    stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [chainId] }),
                   ),
                 );
               }),
@@ -2420,7 +2475,7 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                   syncAsync(function* () {
                     yield* step(
                       stateAdapter.withTransaction((txCtx) =>
-                        stateAdapter.unblockJobs({ txCtx, blockedByChainId: blockerChainId }),
+                        stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChainId] }),
                       ),
                     );
                   }),

@@ -75,21 +75,25 @@ describe("chain server functions", () => {
 
     it("filters by chain status", async () => {
       const { call, stateAdapter } = await createTestDashboard();
-      const running = await createJob(stateAdapter, "running-type", null);
+      await startWorker(stateAdapter, "worker-1", ["task", "done-type"]);
+      const running = await createJob(stateAdapter, "task", null);
+      await startAttempt(stateAdapter, "task");
+      const pending = await createJob(stateAdapter, "task", null);
+      const blocked = await createJob(stateAdapter, "task", null);
+      await addBlocker(stateAdapter, blocked.id, pending.chainId);
       const done = await createJob(stateAdapter, "done-type", null);
-      await startWorker(stateAdapter, "worker-1", ["done-type"]);
       await startAttempt(stateAdapter, "done-type");
       await completeJob(stateAdapter, done.id, { output: null });
 
-      const completed = await parseBody(
-        await call("listChains", { typeName: "done-type", status: "completed" }),
-      );
-      const inProgress = await parseBody(
-        await call("listChains", { typeName: "running-type", status: "running" }),
-      );
+      const idsOf = async (typeName: string, status: string) =>
+        (await parseBody(await call("listChains", { typeName, status }))).items.map(
+          (chain: { id: string }) => chain.id,
+        );
 
-      expect(completed.items.map((c: { id: string }) => c.id)).toEqual([done.chainId]);
-      expect(inProgress.items.map((c: { id: string }) => c.id)).toEqual([running.chainId]);
+      expect(await idsOf("task", "running")).toEqual([running.chainId]);
+      expect(await idsOf("task", "pending")).toEqual([pending.chainId]);
+      expect(await idsOf("task", "blocked")).toEqual([blocked.chainId]);
+      expect(await idsOf("done-type", "completed")).toEqual([done.chainId]);
     });
 
     it("rejects an unknown status, or an orderBy the status does not sort by, with 400", async () => {
@@ -101,9 +105,16 @@ describe("chain server functions", () => {
         orderBy: "completedAt",
       });
 
+      const completedCreatedAtRes = await call("listChains", {
+        typeName: "test-type",
+        status: "completed",
+        orderBy: "createdAt",
+      });
+
       expect(statusRes.status).toBe(400);
       expect(orderByRes.status).toBe(400);
       expect((await parseBody(orderByRes)).error).toContain("data.orderBy");
+      expect(completedCreatedAtRes.status).toBe(400);
     });
   });
 
@@ -315,7 +326,8 @@ describe("chain server functions", () => {
 
       expect(body).toHaveLength(2);
       expect(body[0].typeName).toBe("type-a");
-      expect(body[0].running.count).toBe(1);
+      expect(body[0].pending.count).toBe(1);
+      expect(body[0].running.count).toBe(0);
       expect(body[1].typeName).toBe("type-b");
       expect(body[1].completed.count).toBe(1);
     });
@@ -364,6 +376,10 @@ describe("chain server functions", () => {
         (await parseBody(await call("listChains", { typeName: "steady", health: "overdue" })))
           .items,
       ).toEqual([]);
+      expect(
+        (await call("listChains", { typeName: "flaky", health: "overdue", status: "pending" }))
+          .status,
+      ).toBe(400);
 
       const counts = await parseBody(
         await call("countChains", { typeNames: ["flaky", "steady", "other"] }),
@@ -371,18 +387,24 @@ describe("chain server functions", () => {
       expect(counts).toEqual([
         {
           typeName: "flaky",
-          running: { count: 3, hasMore: false },
+          blocked: { count: 0, hasMore: false },
+          pending: { count: 3, hasMore: false },
+          running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
           overdue: { count: 2, hasMore: false },
         },
         {
           typeName: "steady",
-          running: { count: 1, hasMore: false },
+          blocked: { count: 0, hasMore: false },
+          pending: { count: 1, hasMore: false },
+          running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
           overdue: { count: 0, hasMore: false },
         },
         {
           typeName: "other",
+          blocked: { count: 0, hasMore: false },
+          pending: { count: 0, hasMore: false },
           running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
           overdue: null,
@@ -406,7 +428,9 @@ describe("chain server functions", () => {
       expect(await parseBody(await call("countChains", { typeNames: ["plain"] }))).toEqual([
         {
           typeName: "plain",
-          running: { count: 1, hasMore: false },
+          blocked: { count: 0, hasMore: false },
+          pending: { count: 1, hasMore: false },
+          running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
           overdue: null,
         },

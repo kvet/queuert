@@ -71,7 +71,7 @@ const listChainJobsWithBlockers = async (
 export const listChains: ServerFn<
   {
     typeName: string;
-    status?: "running" | "completed";
+    status?: "blocked" | "pending" | "running" | "completed";
     blocking?: boolean;
     health?: "overdue";
     orderBy?: string;
@@ -82,7 +82,7 @@ export const listChains: ServerFn<
   .inputValidator(
     v.strictObject({
       typeName: id,
-      status: v.optional(v.picklist(["running", "completed"])),
+      status: v.optional(v.picklist(["blocked", "pending", "running", "completed"])),
       blocking: v.optional(v.boolean()),
       health: v.optional(v.picklist(["overdue"])),
       orderBy: v.optional(v.string()),
@@ -91,8 +91,10 @@ export const listChains: ServerFn<
     }),
   )
   .handler(async ({ data, client, healthDefinitions }) => {
-    if (data.health === "overdue" && data.status === "completed") {
-      return { items: [], nextCursor: null };
+    if (data.health === "overdue" && data.status !== undefined) {
+      throw new RpcError("The overdue filter takes no status: it covers every incomplete chain", {
+        status: 400,
+      });
     }
     const chainOverdueMs = healthDefinitions?.[data.typeName]?.chainOverdueMs;
     if (data.health === "overdue" && chainOverdueMs === undefined) {
@@ -106,12 +108,11 @@ export const listChains: ServerFn<
       data.status === "completed"
         ? ({
             status: data.status,
-            orderBy: orderByFor(data.orderBy, ["completedAt", "createdAt"]),
+            orderBy: orderByFor(data.orderBy, ["completedAt"]),
           } as const)
         : overdueTo === undefined
           ? ({ status: data.status, orderBy: orderByFor(data.orderBy, ["createdAt"]) } as const)
           : ({
-              status: "running",
               orderBy: orderByFor(data.orderBy, ["dueSince"]),
               to: new Date(overdueTo),
             } as const);
@@ -277,6 +278,8 @@ export const countChains: ServerFn<
   { typeNames: string[] },
   {
     typeName: string;
+    blocked: { count: number; hasMore: boolean };
+    pending: { count: number; hasMore: boolean };
     running: { count: number; hasMore: boolean };
     completed: { count: number; hasMore: boolean };
     overdue: { count: number; hasMore: boolean } | null;
@@ -291,6 +294,8 @@ export const countChains: ServerFn<
       return {
         typeName,
         filters: [
+          { typeName, status: "blocked" as const },
+          { typeName, status: "pending" as const },
           { typeName, status: "running" as const },
           { typeName, status: "completed" as const },
           ...(chainOverdueMs === undefined
@@ -298,7 +303,6 @@ export const countChains: ServerFn<
             : [
                 {
                   typeName,
-                  status: "running" as const,
                   orderBy: "dueSince" as const,
                   to: new Date(now - chainOverdueMs),
                 },
@@ -310,9 +314,19 @@ export const countChains: ServerFn<
     const counts = await client.countChains({ filters: perType.flatMap((type) => type.filters) });
     let offset = 0;
     return perType.map(({ typeName, filters, overdue }) => {
-      const [running, completed, overdueCount] = counts.slice(offset, offset + filters.length);
+      const [blocked, pending, running, completed, overdueCount] = counts.slice(
+        offset,
+        offset + filters.length,
+      );
       offset += filters.length;
-      return { typeName, running, completed, overdue: overdue ? overdueCount : null };
+      return {
+        typeName,
+        blocked,
+        pending,
+        running,
+        completed,
+        overdue: overdue ? overdueCount : null,
+      };
     });
   });
 

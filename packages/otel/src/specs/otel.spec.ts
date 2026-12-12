@@ -2312,7 +2312,7 @@ describe("Spans", () => {
         ...txCtx,
         typeName: "test",
         input: { value: 1 },
-        deduplication: { key: "existing", scope: "running" },
+        deduplication: { key: "existing", scope: "incomplete" },
       }),
     );
 
@@ -2324,7 +2324,7 @@ describe("Spans", () => {
           {
             typeName: "test",
             input: { value: 3 },
-            deduplication: { key: "existing", scope: "running" },
+            deduplication: { key: "existing", scope: "incomplete" },
           },
         ],
       }),
@@ -2379,19 +2379,19 @@ describe("Spans", () => {
         ...txCtx,
         typeName: "test",
         input: { value: 1 },
-        deduplication: { key: "same-key", scope: "running" },
+        deduplication: { key: "same-key", scope: "incomplete" },
       }),
       await client.createChain({
         ...txCtx,
         typeName: "test",
         input: { value: 2 },
-        deduplication: { key: "same-key", scope: "running" },
+        deduplication: { key: "same-key", scope: "incomplete" },
       }),
       await client.createChain({
         ...txCtx,
         typeName: "test",
         input: { value: 3 },
-        deduplication: { key: "different-key", scope: "running" },
+        deduplication: { key: "different-key", scope: "incomplete" },
       }),
     ]);
 
@@ -2991,7 +2991,7 @@ describe("Messaging conventions", () => {
     ]);
     _otelTraceExporter.reset();
 
-    const deduplication = { key: "same-key", scope: "running" } as const;
+    const deduplication = { key: "same-key", scope: "incomplete" } as const;
     const [first, second] = await withTransaction(async (txCtx) => [
       await client.createChain({ ...txCtx, typeName: "test", input: null, deduplication }),
       await client.createChain({ ...txCtx, typeName: "test", input: null, deduplication }),

@@ -230,12 +230,14 @@ describe("migrateToLatest", () => {
   it("creates every index", { timeout: 120_000 }, async ({ database: { provider, adapter } }) => {
     await adapter.migrateToLatest();
     expect(await indexNames(provider)).toEqual([
+      "queuert_chain_blocked_idx",
       "queuert_chain_blocking_idx",
       "queuert_chain_completed_idx",
       "queuert_chain_deduplication_idx",
       "queuert_chain_due_idx",
       "queuert_chain_idx",
       "queuert_chain_index_idx",
+      "queuert_chain_pending_idx",
       "queuert_chain_running_idx",
       "queuert_job_attempt_by_idx",
       "queuert_job_blocked_idx",
@@ -363,7 +365,7 @@ describe("upgrading from 001_schema_v1", () => {
           ],
         }),
       );
-      expect(completed.map((job) => job!.chain.blocking)).toEqual([true, true, false]);
+      expect(completed.map((job) => job!.blocking)).toEqual([true, true, false]);
     },
   );
 
@@ -692,7 +694,7 @@ describe("upgrading from 001_schema_v1", () => {
 
       await adapter.withTransaction(async (txCtx) => {
         await adapter.completeJobs({ txCtx, jobs: [{ jobId: firstBlockerId, output: null }] });
-        return adapter.unblockJobs({ txCtx, blockedByChainId: firstBlockerId });
+        return adapter.unblockJobs({ txCtx, blockedByChainIds: [firstBlockerId] });
       });
       expect(
         await query(
@@ -798,7 +800,7 @@ describe("upgrading from 001_schema_v1", () => {
           ),
         unblockJobs: async () =>
           adapter.withTransaction(async (txCtx) =>
-            adapter.unblockJobs({ txCtx, blockedByChainId: blockerId }),
+            adapter.unblockJobs({ txCtx, blockedByChainIds: [blockerId] }),
           ),
         deleteChains: async () =>
           adapter.withTransaction(async (txCtx) =>
@@ -950,14 +952,14 @@ describe("upgrading from 001_schema_v1", () => {
           txCtx,
           jobs: [{ jobId: runningBlockerId, output: null }],
         });
-        return adapter.unblockJobs({ txCtx, blockedByChainId: runningBlockerId });
+        return adapter.unblockJobs({ txCtx, blockedByChainIds: [runningBlockerId] });
       });
       await adapter.withTransaction(async (txCtx) => {
         await adapter.completeJobs({
           txCtx,
           jobs: [{ jobId: secondRunningBlockerId, output: null }],
         });
-        return adapter.unblockJobs({ txCtx, blockedByChainId: secondRunningBlockerId });
+        return adapter.unblockJobs({ txCtx, blockedByChainIds: [secondRunningBlockerId] });
       });
       expect(
         await query(
@@ -1220,7 +1222,186 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "adds the job columns in the transaction that swaps the write fence, before it builds any index, and dates running chains in batches once chain_due_idx is built",
+    "backfills each chain's tail and status: blocked where its tail is blocked, pending where its tail is its unstarted head, running otherwise",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      const [
+        unstartedId,
+        startedId,
+        blockedHeadId,
+        continuedId,
+        continuationId,
+        blockedContinuedId,
+        blockedContinuationId,
+        completedId,
+        completedTailId,
+      ] = Array.from({ length: 9 }, () => randomUUID());
+      await query(
+        provider,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, continued_to_id)
+         VALUES ('${unstartedId}', 'shape', '${unstartedId}', 0, 'pending', 'running', 0, NULL),
+                ('${startedId}', 'shape', '${startedId}', 0, 'pending', 'running', 1, NULL),
+                ('${blockedHeadId}', 'shape', '${blockedHeadId}', 0, 'blocked', 'running', 0, NULL),
+                ('${continuedId}', 'shape', '${continuedId}', 0, 'completed', 'running', 1, '${continuationId}'),
+                ('${continuationId}', 'next', '${continuedId}', 1, 'pending', NULL, 0, NULL),
+                ('${blockedContinuedId}', 'shape', '${blockedContinuedId}', 0, 'completed', 'running', 1, '${blockedContinuationId}'),
+                ('${blockedContinuationId}', 'next', '${blockedContinuedId}', 1, 'blocked', NULL, 0, NULL),
+                ('${completedId}', 'shape', '${completedId}', 0, 'completed', 'completed', 1, '${completedTailId}'),
+                ('${completedTailId}', 'next', '${completedId}', 1, 'completed', NULL, 1, NULL)`,
+      );
+      await query(
+        provider,
+        `INSERT INTO queuert_job_blocker (job_id, blocked_by_chain_id, index)
+         VALUES ('${blockedHeadId}', '${unstartedId}', 0), ('${blockedContinuationId}', '${unstartedId}', 0)`,
+      );
+
+      await adapter.migrateToLatest();
+
+      const tails = await adapter.getChainTails({
+        chainIds: [
+          unstartedId,
+          startedId,
+          blockedHeadId,
+          continuedId,
+          blockedContinuedId,
+          completedId,
+        ],
+      });
+      expect(tails.map((tail) => [tail!.id, tail!.chain.status])).toEqual([
+        [unstartedId, "pending"],
+        [startedId, "running"],
+        [blockedHeadId, "blocked"],
+        [continuationId, "running"],
+        [blockedContinuationId, "blocked"],
+        [completedTailId, "completed"],
+      ]);
+      expect(
+        await query(
+          provider,
+          `SELECT count(*)::integer AS missing FROM queuert_job WHERE chain_index = 0 AND chain_tail_id IS NULL`,
+        ),
+      ).toEqual([{ missing: 0 }]);
+    },
+  );
+
+  it(
+    "backfills chain tails in ranges of 1000 job ids, walking ids forward",
+    { timeout: 120_000 },
+    async ({ database: { provider } }) => {
+      await migrateToInstall(provider);
+      await query(
+        provider,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, created_at)
+         SELECT id, 'many', id, 0, 'pending', 'running', 0, now()
+         FROM (SELECT gen_random_uuid() AS id FROM generate_series(1, 2500)) heads`,
+      );
+      const statements: string[] = [];
+      await using adapter = createPgStateAdapter({
+        stateProvider: {
+          ...provider,
+          executeSql: async (options) => {
+            statements.push(options.sql);
+            return provider.executeSql(options);
+          },
+        },
+      });
+
+      await adapter.migrateToLatest();
+
+      const tailLocks = statements.filter((statement) =>
+        /chain_tail_id IS NULL[\s\S]*ORDER BY id[\s\S]*FOR UPDATE/.test(statement),
+      );
+      expect(tailLocks.map((statement) => /id > \$1/.test(statement))).toEqual([
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+      ]);
+      expect(
+        await query(
+          provider,
+          `SELECT chain_status, count(*)::integer AS chains FROM queuert_job
+           WHERE chain_index = 0 AND chain_tail_id = id GROUP BY chain_status`,
+        ),
+      ).toEqual([{ chain_status: "pending", chains: 2500 }]);
+    },
+  );
+
+  it(
+    "resumes an interrupted tail backfill, keeping the tail, status and due time a continuation wrote to a head the backfill had not reached",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      await query(
+        provider,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt)
+         SELECT id, 'many', id, 0, 'pending', 'running', 0
+         FROM (SELECT gen_random_uuid() AS id FROM generate_series(1, 2500)) heads`,
+      );
+      const [{ id: lastId }, { id: unreachedId }] = await query<{ id: string }>(
+        provider,
+        `SELECT id::text FROM queuert_job ORDER BY id DESC LIMIT 2`,
+      );
+      let updates = 0;
+      await using interruptedAdapter = createPgStateAdapter({
+        stateProvider: {
+          ...provider,
+          executeSql: async (options) => {
+            if (options.sql.includes("SET chain_tail_id = COALESCE")) {
+              updates++;
+              if (updates === 2) throw new Error("backfill interrupted");
+            }
+            return provider.executeSql(options);
+          },
+        },
+      });
+
+      expect(
+        await interruptedAdapter.migrateToLatest().then(
+          () => undefined,
+          (error: unknown) => error,
+        ),
+      ).toMatchObject({ message: expect.stringContaining("backfill interrupted") });
+      expect(
+        await query(
+          provider,
+          `SELECT count(*)::integer AS missing FROM queuert_job WHERE chain_index = 0 AND chain_tail_id IS NULL`,
+        ),
+      ).toEqual([{ missing: 1500 }]);
+      const [continued] = await adapter.withTransaction(async (txCtx) =>
+        adapter.continueJobs({
+          txCtx,
+          jobs: [{ id: randomUUID(), typeName: "next", input: null, continueFromId: lastId }],
+        }),
+      );
+
+      await adapter.migrateToLatest();
+
+      const tails = await adapter.getChainTails({ chainIds: [lastId, unreachedId] });
+      expect(tails.map((tail) => [tail!.id, tail!.chain.status])).toEqual([
+        [continued!.continuation.id, "running"],
+        [unreachedId, "pending"],
+      ]);
+      expect(
+        await query(
+          provider,
+          `SELECT chain_due_since = created_at AS dated FROM queuert_job WHERE id = '${lastId}'`,
+        ),
+      ).toEqual([{ dated: true }]);
+      expect(
+        await query(
+          provider,
+          `SELECT count(*)::integer AS missing FROM queuert_job WHERE chain_index = 0 AND chain_tail_id IS NULL`,
+        ),
+      ).toEqual([{ missing: 0 }]);
+    },
+  );
+
+  it(
+    "adds the job columns in the transaction that swaps the write fence, before it builds any index, and dates running chains in the batched tail backfill once chain_due_idx is built",
     { timeout: 120_000 },
     async ({ database: { provider } }) => {
       await migrateToInstall(provider);
@@ -1247,15 +1428,28 @@ describe("upgrading from 001_schema_v1", () => {
         statements.findIndex((statement) => pattern.test(statement.sql));
       const addColumn = position(/ADD COLUMN IF NOT EXISTS priority/);
       expect(statements[addColumn].sql).toMatch(/ADD COLUMN IF NOT EXISTS chain_due_since/);
+      expect(statements[addColumn].sql).toMatch(/ADD COLUMN IF NOT EXISTS chain_tail_id/);
       const fence = position(/CREATE TABLE IF NOT EXISTS public\.queuert_schema_fence_v3/);
       expect(statements[addColumn].txCtx).toBeDefined();
       expect(statements[addColumn].txCtx).toBe(statements[fence].txCtx);
+      const statusCheck = position(/ADD CONSTRAINT queuert_job_chain_status_check/);
+      expect(statements[statusCheck].txCtx).toBe(statements[fence].txCtx);
+      const tailBackfill = position(/SET chain_tail_id = /);
+      expect(
+        position(/CREATE INDEX CONCURRENTLY IF NOT EXISTS queuert_chain_pending_idx/),
+      ).toBeLessThan(tailBackfill);
+      expect(
+        position(/CREATE INDEX CONCURRENTLY IF NOT EXISTS queuert_chain_blocked_idx/),
+      ).toBeLessThan(tailBackfill);
+      expect(position(/DROP INDEX CONCURRENTLY IF EXISTS public\.queuert_chain_running_idx/)).toBe(
+        -1,
+      );
       expect(addColumn).toBeLessThan(position(/CREATE INDEX CONCURRENTLY/));
-      const backfill = position(/SET chain_due_since = CASE/);
-      expect(statements[backfill].sql).toMatch(/LIMIT 1000/);
+      expect(statements[tailBackfill].sql).toMatch(/chain_due_since = CASE/);
+      expect(position(/ORDER BY id LIMIT 1000/)).toBeLessThan(tailBackfill);
       expect(
         position(/CREATE INDEX CONCURRENTLY IF NOT EXISTS queuert_chain_due_idx/),
-      ).toBeLessThan(backfill);
+      ).toBeLessThan(tailBackfill);
     },
   );
 
@@ -1318,7 +1512,7 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "rebuilds an invalid chain_due_idx that an interrupted 003_schema_v3 left behind",
+    "rebuilds an invalid chain_due_idx, chain_pending_idx and chain_blocked_idx that an interrupted 003_schema_v3 left behind",
     { timeout: 120_000 },
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
@@ -1331,7 +1525,7 @@ describe("upgrading from 001_schema_v1", () => {
       );
       await query(
         provider,
-        `UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'public.queuert_chain_due_idx'::regclass`,
+        `UPDATE pg_index SET indisvalid = false WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass, 'public.queuert_chain_blocked_idx'::regclass)`,
       );
 
       expect(await adapter.migrateToLatest()).toMatchObject({ applied: ["003_schema_v3"] });
@@ -1339,9 +1533,15 @@ describe("upgrading from 001_schema_v1", () => {
       expect(
         await query(
           provider,
-          `SELECT indisvalid FROM pg_index WHERE indexrelid = 'public.queuert_chain_due_idx'::regclass`,
+          `SELECT indexrelid::regclass::text AS name, indisvalid FROM pg_index
+           WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass, 'public.queuert_chain_blocked_idx'::regclass)
+           ORDER BY 1`,
         ),
-      ).toEqual([{ indisvalid: true }]);
+      ).toEqual([
+        { name: "queuert_chain_blocked_idx", indisvalid: true },
+        { name: "queuert_chain_due_idx", indisvalid: true },
+        { name: "queuert_chain_pending_idx", indisvalid: true },
+      ]);
     },
   );
 });

@@ -66,7 +66,8 @@ const jobChains = await client.listJobChains({ filter });
 
 Once a concept has a word, that word is the only one for it — everywhere, including column names, status values, exported symbols, option fields, error classes, event names, variable names, comments, docs, error messages, and design documents. A design document that reaches for a synonym in prose does not license one in code. When a concept has no established word yet, pick one, use it consistently, and add it here.
 
-- **Job and chain state**: a job is `blocked`, `pending`, `running`, or `completed`; a chain is `running` or `completed`. These are persisted in the schema and exposed on the public API. No `open`/`closed`, `active`/`done`, `queued`/`finished`.
+- **Job and chain state**: a job is `blocked`, `pending`, `running`, or `completed`; a chain is `pending`, `blocked`, `running`, or `completed`; a chain that is not `completed` is incomplete, and `deduplication.scope: "incomplete"` matches incomplete chains. These are persisted in the schema and exposed on the public API. No `open`/`closed`, `active`/`done`, `queued`/`finished`.
+- **`blocking`**: a chain that a job references as a blocker. It is a filter on `listChains` and `countChains`, not a chain field.
 - **`head` and `tail`**: a chain's ends are its `head` and `tail` job, never "first"/"last" or "root"/"leaf".
 - **`attempt`**: a job has `attempt`s, not "tries" or "runs"; "try" is reserved for transaction callbacks (below).
 - **`try`**: one run of a transaction callback that a driver or loop may rerun; `txHooks.retryBoundary` separates tries. It is never called an "attempt", which is a job's.
@@ -74,7 +75,7 @@ Once a concept has a word, that word is the only one for it — everywhere, incl
 - **consecutive failures**: `consecutiveFailures` / `consecutive_failures`, the attempts in a row that failed or were reclaimed; never a "streak" or "retry count".
 - **attempt error**: `lastAttemptError` / `last_attempt_error`, the serialized error of the last attempt when it failed or was reclaimed; never a "failure reason".
 - **failing**: a job is failing while its `consecutiveFailures` are at or above the `minConsecutiveFailures` its job type has in its `createHealthDefinitions` slice, or the `healthDefault`'s when it has none; nothing is stored for it. Core only filters jobs on `minConsecutiveFailures`. Never "unhealthy", "stuck" or "erroring".
-- **overdue**: a running chain past its `overdueAt`, its `dueSince` plus the `chainOverdueMs` its entry type has in its `createHealthDefinitions` slice. Core only filters running chains by `to` on `dueSince`. A chain's `dueSince` (`chain_due_since`) is when its current work is meant to start, while a job is due once its `scheduledAt` has passed. Never "late", "stale" or "expired" (`expired` belongs to a worker's lease).
+- **overdue**: an incomplete chain past its `overdueAt`, its `dueSince` plus the `chainOverdueMs` its entry type has in its `createHealthDefinitions` slice. Core only filters incomplete chains by `to` on `dueSince`. A chain's `dueSince` (`chain_due_since`) is when its current work is meant to start, while a job is due once its `scheduledAt` has passed. Never "late", "stale" or "expired" (`expired` belongs to a worker's lease).
 - **reschedule reason**: `lastRescheduleReason` / `last_reschedule_reason`, the `reason` a handler or client gave for the last reschedule; never a "note" or "message".
 - **`continueWith`**: a chain `continueWith`s, not "chains to" or "forwards".
 - **`entry`**: an `entry` job type is one that can start a chain; don't reuse "entry" for list items or other inputs.

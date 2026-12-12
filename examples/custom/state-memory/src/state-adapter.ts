@@ -121,14 +121,14 @@ const dependentsOf = (state: MemoryState, chainId: string): StateJobBlockerInfo[
 const findDeduplicatedChain = (
   state: MemoryState,
   typeName: string,
-  { key, scope }: { key: string; scope: "running" | "any" },
+  { key, scope }: { key: string; scope: "incomplete" | "any" },
 ): StateChainInfo | undefined =>
   [...state.chains.values()]
     .filter(
       (chain) =>
         chain.typeName === typeName &&
         chain.deduplicationKey === key &&
-        (scope === "any" || chain.status === "running"),
+        (scope === "any" || chain.status !== "completed"),
     )
     .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 
@@ -141,12 +141,15 @@ const inRange = (value: Date | null, from?: Date, to?: Date): boolean =>
   value !== null && (!from || value >= from) && (!to || value <= to);
 
 const chainMatches = (
+  state: MemoryState,
   { typeName, status, blocking, orderBy, from, to }: StateChainFilter,
   chain: StateChainInfo,
 ): boolean =>
   chain.typeName === typeName &&
-  (status === undefined || chain.status === status) &&
-  (blocking === undefined || chain.blocking === blocking) &&
+  (status !== undefined
+    ? chain.status === status
+    : orderBy !== "dueSince" || chain.status !== "completed") &&
+  (blocking === undefined || dependentsOf(state, chain.id).length > 0 === blocking) &&
   inRange(chain[orderBy], from, to);
 
 const jobMatches = (
@@ -307,13 +310,12 @@ export const createMemoryStateAdapter = (
           const chain: StateChainInfo = {
             id: job.id,
             typeName: job.typeName,
-            status: "running",
+            status: "pending",
             deduplicationKey: job.deduplication?.key ?? null,
             createdAt: now,
             dueSince: head.scheduledAt,
             completedAt: null,
             traceContext: job.chainTraceContext ?? null,
-            blocking: false,
           };
           state.chains.set(chain.id, chain);
           state.jobs.set(job.id, head);
@@ -344,9 +346,9 @@ export const createMemoryStateAdapter = (
             now,
           );
           state.jobs.set(continuation.id, continuation);
-          if (job.schedule !== undefined) {
-            state.chains.get(parent.chainId)!.dueSince = continuation.scheduledAt;
-          }
+          const chain = state.chains.get(parent.chainId)!;
+          chain.status = "running";
+          if (job.schedule !== undefined) chain.dueSince = continuation.scheduledAt;
 
           parent.status = "completed";
           parent.completedAt = now;
@@ -380,7 +382,7 @@ export const createMemoryStateAdapter = (
           const chain = state.chains.get(job.chainId)!;
           chain.status = "completed";
           chain.completedAt ??= now;
-          return toJob(state, job);
+          return { ...toJob(state, job), blocking: dependentsOf(state, chain.id).length > 0 };
         });
       }),
 
@@ -420,10 +422,18 @@ export const createMemoryStateAdapter = (
 
     deleteChains: async ({ txCtx, chainIds }) =>
       write(txCtx, (state) => {
-        const deleted = chainIds.map((chainId) => {
+        const chains = chainIds.map((chainId) => {
           const chain = state.chains.get(chainId);
-          return chain && { ...toChain(state, chain), blocking: false };
+          return (
+            chain && {
+              ...toChain(state, chain),
+              referenced: dependentsOf(state, chainId).some(
+                (blocker) => !chainIds.includes(state.jobs.get(blocker.jobId)!.chainId),
+              ),
+            }
+          );
         });
+        if (chains.some((chain) => chain?.referenced)) return chains;
         for (const job of state.jobs.values()) {
           if (chainIds.includes(job.chainId)) {
             state.jobs.delete(job.id);
@@ -431,10 +441,7 @@ export const createMemoryStateAdapter = (
         }
         for (const chainId of chainIds) state.chains.delete(chainId);
         state.blockers = state.blockers.filter((blocker) => state.jobs.has(blocker.jobId));
-        for (const chain of state.chains.values()) {
-          if (chain.blocking && dependentsOf(state, chain.id).length === 0) chain.blocking = false;
-        }
-        return deleted;
+        return chains;
       }),
 
     startJobAttempts: async ({ txCtx, batchLimits, workerId, workerToken, limit }) =>
@@ -471,6 +478,8 @@ export const createMemoryStateAdapter = (
           job.attemptAt = now;
           job.attemptBy = workerId;
           job.attemptToken = crypto.randomUUID();
+          const chain = state.chains.get(job.chainId)!;
+          if (job.chainIndex === 0 && chain.status === "pending") chain.status = "running";
           return { ...toJob(state, job), hasBlockers: blockersOf(state, job.id).length > 0 };
         });
       }),
@@ -495,12 +504,15 @@ export const createMemoryStateAdapter = (
             if (chain) {
               const traceContext = blockerTraceContexts?.[index] ?? null;
               state.blockers.push({ jobId, blockedByChainId, index, traceContext });
-              chain.blocking = true;
             }
             return chain;
           });
-          if (job.status === "pending" && blockers.some((chain) => chain?.status === "running")) {
+          if (
+            job.status === "pending" &&
+            blockers.some((chain) => chain !== undefined && chain.status !== "completed")
+          ) {
             job.status = "blocked";
+            state.chains.get(job.chainId)!.status = "blocked";
           }
           return { ...toJob(state, job), blockers };
         }),
@@ -515,12 +527,12 @@ export const createMemoryStateAdapter = (
         ),
       ),
 
-    unblockJobs: async ({ txCtx, blockedByChainId }) =>
+    unblockJobs: async ({ txCtx, blockedByChainIds }) =>
       write(txCtx, (state) => {
         const now = new Date();
-        const dependents = dependentsOf(state, blockedByChainId).toSorted((a, b) =>
-          a.jobId < b.jobId ? -1 : a.jobId > b.jobId ? 1 : a.index - b.index,
-        );
+        const dependents = blockedByChainIds
+          .flatMap((blockedByChainId) => dependentsOf(state, blockedByChainId))
+          .toSorted((a, b) => (a.jobId < b.jobId ? -1 : a.jobId > b.jobId ? 1 : a.index - b.index));
         for (const { jobId } of dependents) {
           const job = state.jobs.get(jobId)!;
           const allBlockersCompleted = blockersOf(state, jobId).every(
@@ -529,6 +541,8 @@ export const createMemoryStateAdapter = (
           if (job.status === "blocked" && allBlockersCompleted) {
             job.status = "pending";
             job.scheduledAt = job.scheduledAt > now ? job.scheduledAt : now;
+            state.chains.get(job.chainId)!.status =
+              job.chainIndex === 0 && job.attempt === 0 ? "pending" : "running";
           }
         }
         return dependents.map((blocker) => ({
@@ -584,7 +598,7 @@ export const createMemoryStateAdapter = (
       read(txCtx, (state) =>
         filters.map((filter) =>
           countUpTo(
-            [...state.chains.values()].filter((chain) => chainMatches(filter, chain)).length,
+            [...state.chains.values()].filter((chain) => chainMatches(state, filter, chain)).length,
             config.countCap,
           ),
         ),
@@ -630,7 +644,7 @@ export const createMemoryStateAdapter = (
     listChains: async ({ txCtx, orderDirection, page, ...filter }) =>
       read(txCtx, (state) => {
         const chains = [...state.chains.values()]
-          .filter((chain) => chainMatches(filter, chain))
+          .filter((chain) => chainMatches(state, filter, chain))
           .map((chain) => toChain(state, chain));
         return paginate(chains, (chain) => chain[filter.orderBy]!.getTime(), orderDirection, page);
       }),

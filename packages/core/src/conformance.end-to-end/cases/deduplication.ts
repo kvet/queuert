@@ -43,7 +43,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                       ...txCtx,
                       typeName: "test",
                       input: { value: 1 },
-                      deduplication: { key: "same-key", scope: "running" },
+                      deduplication: { key: "same-key", scope: "incomplete" },
                     }),
                   ),
                   yield* step(
@@ -51,7 +51,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                       ...txCtx,
                       typeName: "test",
                       input: { value: 2 },
-                      deduplication: { key: "same-key", scope: "running" },
+                      deduplication: { key: "same-key", scope: "incomplete" },
                     }),
                   ),
                   yield* step(
@@ -59,7 +59,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                       ...txCtx,
                       typeName: "test",
                       input: { value: 3 },
-                      deduplication: { key: "different-key", scope: "running" },
+                      deduplication: { key: "different-key", scope: "incomplete" },
                     }),
                   ),
                 ];
@@ -106,7 +106,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
       }),
     },
     {
-      name: "scope 'running' deduplicates against multi-step chains that have continued",
+      name: "scope 'incomplete' deduplicates against multi-step chains that have continued",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -132,7 +132,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "step1",
               input: { value: 1 },
-              deduplication: { key: "multi-step-key", scope: "running" },
+              deduplication: { key: "multi-step-key", scope: "incomplete" },
             }),
           ),
         );
@@ -155,7 +155,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "step1",
               input: { value: 2 },
-              deduplication: { key: "multi-step-key", scope: "running" },
+              deduplication: { key: "multi-step-key", scope: "incomplete" },
             }),
           ),
         );
@@ -179,7 +179,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "step1",
               input: { value: 3 },
-              deduplication: { key: "multi-step-key", scope: "running" },
+              deduplication: { key: "multi-step-key", scope: "incomplete" },
             }),
           ),
         );
@@ -262,7 +262,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
       }),
     },
     {
-      name: "scope 'running' picks running chain when completed chain exists with same key",
+      name: "scope 'incomplete' picks the incomplete chain when a completed chain exists with the same key",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -284,7 +284,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 1 },
-              deduplication: { key: "coexist-key", scope: "running" },
+              deduplication: { key: "coexist-key", scope: "incomplete" },
             }),
           ),
         );
@@ -305,7 +305,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 2 },
-              deduplication: { key: "coexist-key", scope: "running" },
+              deduplication: { key: "coexist-key", scope: "incomplete" },
             }),
           ),
         );
@@ -319,7 +319,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 3 },
-              deduplication: { key: "coexist-key", scope: "running" },
+              deduplication: { key: "coexist-key", scope: "incomplete" },
             }),
           ),
         );
@@ -329,7 +329,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
       }),
     },
     {
-      name: "deduplication scopes: 'any' vs 'running'",
+      name: "deduplication scopes: 'any' vs 'incomplete'",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -386,7 +386,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 3 },
-              deduplication: { key: "completed-key", scope: "running" },
+              deduplication: { key: "completed-key", scope: "incomplete" },
             }),
           ),
         );
@@ -407,7 +407,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 4 },
-              deduplication: { key: "completed-key", scope: "running" },
+              deduplication: { key: "completed-key", scope: "incomplete" },
             }),
           ),
         );
@@ -461,7 +461,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                       ...txCtx,
                       typeName: "typeA",
                       input: { value: 1 },
-                      deduplication: { key: "shared-key", scope: "running" },
+                      deduplication: { key: "shared-key", scope: "incomplete" },
                     }),
                   ),
                   yield* step(
@@ -469,7 +469,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                       ...txCtx,
                       typeName: "typeB",
                       input: { value: 2 },
-                      deduplication: { key: "shared-key", scope: "running" },
+                      deduplication: { key: "shared-key", scope: "incomplete" },
                     }),
                   ),
                 ];
@@ -508,17 +508,17 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                 {
                   typeName: "test",
                   input: { value: 1 },
-                  deduplication: { key: "same-key", scope: "running" },
+                  deduplication: { key: "same-key", scope: "incomplete" },
                 },
                 {
                   typeName: "test",
                   input: { value: 2 },
-                  deduplication: { key: "same-key", scope: "running" },
+                  deduplication: { key: "same-key", scope: "incomplete" },
                 },
                 {
                   typeName: "test",
                   input: { value: 3 },
-                  deduplication: { key: "different-key", scope: "running" },
+                  deduplication: { key: "different-key", scope: "incomplete" },
                 },
               ],
             }),
@@ -530,6 +530,62 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
         assert.equal(chain2.id, chain1.id);
         assert.equal(chain3.deduplicated, false);
         assert.notEqual(chain3.id, chain1.id);
+      }),
+    },
+    {
+      name: "reports a chain deduplicated within a batch with the status its first item left it in",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes({
+          blocker: {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          main: {
+            entry: true,
+            input: typed<{ value: number }>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "blocker" }]>(),
+          },
+        });
+
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+
+        const blockerChain = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChain({ ...txCtx, typeName: "blocker", input: null }),
+          ),
+        );
+        const [chain1, chain2] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChains({
+              ...txCtx,
+              items: [
+                {
+                  typeName: "main",
+                  input: { value: 1 },
+                  blockers: [blockerChain],
+                  deduplication: { key: "same-key", scope: "incomplete" },
+                },
+                {
+                  typeName: "main",
+                  input: { value: 2 },
+                  blockers: [blockerChain],
+                  deduplication: { key: "same-key", scope: "incomplete" },
+                },
+              ],
+            }),
+          ),
+        );
+
+        assert.equal(chain2.id, chain1.id);
+        assert.equal(chain2.deduplicated, true);
+        assert.equal(chain1.status, "blocked");
+        assert.equal(chain2.status, "blocked");
       }),
     },
     {
@@ -555,7 +611,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 100 },
-              deduplication: { key: "existing-key", scope: "running" },
+              deduplication: { key: "existing-key", scope: "incomplete" },
             }),
           ),
         );
@@ -568,12 +624,12 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                 {
                   typeName: "test",
                   input: { value: 1 },
-                  deduplication: { key: "existing-key", scope: "running" },
+                  deduplication: { key: "existing-key", scope: "incomplete" },
                 },
                 {
                   typeName: "test",
                   input: { value: 2 },
-                  deduplication: { key: "fresh-key", scope: "running" },
+                  deduplication: { key: "fresh-key", scope: "incomplete" },
                 },
               ],
             }),
@@ -587,7 +643,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
       }),
     },
     {
-      name: "deduplication scopes: 'any' vs 'running' in a createChains batch",
+      name: "deduplication scopes: 'any' vs 'incomplete' in a createChains batch",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -630,7 +686,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
               ...txCtx,
               typeName: "test",
               input: { value: 2 },
-              deduplication: { key: "incomplete-key", scope: "running" },
+              deduplication: { key: "incomplete-key", scope: "incomplete" },
             }),
           ),
         );
@@ -658,7 +714,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                 {
                   typeName: "test",
                   input: { value: 4 },
-                  deduplication: { key: "incomplete-key", scope: "running" },
+                  deduplication: { key: "incomplete-key", scope: "incomplete" },
                 },
               ],
             }),
@@ -701,12 +757,12 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
                 {
                   typeName: "typeA",
                   input: { value: 1 },
-                  deduplication: { key: "shared-key", scope: "running" },
+                  deduplication: { key: "shared-key", scope: "incomplete" },
                 },
                 {
                   typeName: "typeB",
                   input: { value: 2 },
-                  deduplication: { key: "shared-key", scope: "running" },
+                  deduplication: { key: "shared-key", scope: "incomplete" },
                 },
               ],
             }),
@@ -735,7 +791,7 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
 
         const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
 
-        for (const deduplication of [{ key: "k" }, { key: "k", scope: "incomplete" }]) {
+        for (const deduplication of [{ key: "k" }, { key: "k", scope: "running" }]) {
           yield* step(
             assertRejects(
               () =>

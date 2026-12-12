@@ -275,8 +275,8 @@ export class WaitChainTimeoutError extends Error {
 
 /**
  * Thrown when {@link Client.awaitChains | awaitChains} exceeds its timeout or is aborted before every
- * chain completed. Batch variant of {@link WaitChainTimeoutError}, listing every chain still running.
- * When aborted, `cause` is the signal's reason.
+ * chain completed. Batch variant of {@link WaitChainTimeoutError}, listing every chain that has not
+ * completed. When aborted, `cause` is the signal's reason.
  */
 export class WaitChainsTimeoutError extends Error {
   /** The chains that had not completed. */
@@ -449,9 +449,14 @@ export class ChainsTypeMismatchError extends Error {
   }
 }
 
-/** Thrown when deleting chains that jobs still wait on as blockers, even jobs in chains deleted by the same call. */
+/**
+ * Thrown when deleting chains that a job outside the deleted chains references as a blocker.
+ */
 export class BlockerReferenceError extends Error {
-  /** The chains that blocked the deletion: each has `blocking: true`, so at least one job waits on it. */
+  /**
+   * The chains that blocked the deletion: a job outside the deleted chains references each as a
+   * blocker.
+   */
   readonly chainIds: readonly string[];
 
   constructor(message: string, options: { chainIds: readonly string[]; cause?: unknown }) {

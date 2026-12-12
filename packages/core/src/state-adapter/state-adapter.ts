@@ -10,7 +10,7 @@ import type { ScheduleOptions } from "../entities/schedule.ts";
 export type StateJobStatus = "blocked" | "pending" | "running" | "completed";
 
 /** A chain's status as a state adapter stores it. */
-export type StateChainStatus = "running" | "completed";
+export type StateChainStatus = "pending" | "blocked" | "running" | "completed";
 
 /**
  * The jobs `listJobs` and `countJobs` match: of `typeName`, optionally of `status`, with the
@@ -30,7 +30,9 @@ export type StateJobFilter = {
 
 /**
  * The chains `listChains` and `countChains` match: of `typeName`, optionally of `status` and
- * `blocking`, with the `orderBy` timestamp within `from` and `to`.
+ * `blocking`, with the `orderBy` timestamp within `from` and `to`. `orderBy: "dueSince"` takes no
+ * `status` and matches every chain that has not completed. `blocking` matches the chains a job
+ * references as a blocker.
  */
 export type StateChainFilter = {
   typeName: string;
@@ -38,9 +40,9 @@ export type StateChainFilter = {
   from?: Date;
   to?: Date;
 } & (
-  | { status?: undefined; orderBy: "createdAt" }
-  | { status: "running"; orderBy: "createdAt" | "dueSince" }
-  | { status: "completed"; orderBy: "createdAt" | "completedAt" }
+  | { status?: "pending" | "blocked" | "running"; orderBy: "createdAt" }
+  | { status?: undefined; orderBy: "dueSince" }
+  | { status: "completed"; orderBy: "completedAt" }
 );
 
 /**
@@ -106,7 +108,11 @@ export type StateChainInfo = {
   id: string;
   /** Chain type name, the type name of its head job. */
   typeName: string;
-  /** Current status. */
+  /**
+   * Current status: `pending` until the chain starts, which its head's first attempt or a
+   * continuation does; `blocked` while its tail waits on blockers; `running` once started and
+   * until it completes; `completed` once its last job completed.
+   */
   status: StateChainStatus;
   /** Deduplication key the chain was created with, or `null`. */
   deduplicationKey: string | null;
@@ -119,12 +125,10 @@ export type StateChainInfo = {
    * unchanged.
    */
   dueSince: Date;
-  /** When the chain completed, or `null` while running. */
+  /** When the chain completed, or `null` until then. */
   completedAt: Date | null;
   /** Serialized trace context of the chain, for observability adapters. */
   traceContext: string | null;
-  /** Whether at least one blocker row references the chain. */
-  blocking: boolean;
 };
 
 /** One blocker of a job: the chain the job waits for, in the order its blockers were added. */
@@ -216,14 +220,24 @@ type TransactionTxContextParam<TTxContext extends BaseTxContext> = { txCtx: TTxC
  * reported as `undefined` in the result position it belongs to, and the caller decides which
  * error the user sees. Adapters still throw for driver errors and connection loss.
  *
- * A chain's head row is its lock. An adapter whose methods wait on row locks takes them in one
- * order: chain heads before any other job row, so that two calls that lock the same chains wait on
- * each other instead of deadlocking. The locked reads (`getChains`, `getJobs` and `getChainTails`
- * with `lock`) take each set in ascending id order within one statement; the batched writes may
- * lock their rows in any order. `getChainTails` with `lockBlockers` is the exception: it locks the heads of its
- * chains and of the chains they wait on blocker first, so a call that locks a blocker and a chain
- * that waits on it in one statement can deadlock with it; the database aborts one of the two
- * transactions.
+ * A chain's head row is its lock, and it carries the chain's status and tail. An adapter whose
+ * methods wait on row locks takes them in one order, so that two calls that lock the same chains
+ * wait on each other instead of deadlocking:
+ *
+ * - Within a chain, its head before any other job of the chain. A job is written only under its
+ *   chain head's lock, or by `startJobAttempts`, which locks only what it can take without waiting.
+ * - Across chains, a blocker's head before the heads of the chains that wait on it, and heads at
+ *   the same level in ascending id order. A write that touches another chain goes from a blocker to
+ *   its dependents only: `addJobsBlockers` and `unblockJobs`, which takes every chain a
+ *   `completeJobs` call completed and locks all their dependents' heads in one statement.
+ *
+ * The outcome writes (`continueJobs`, `completeJobs`, `rescheduleJobs`) lock the heads of their
+ * jobs' chains before the jobs. A workerless outcome batch that names both a dependent and its
+ * blocker locks their heads in ID order.
+ *
+ * `deleteChains` orders its chains blocker first from blocker edges it reads before locking, so an
+ * edge added during that read can still deadlock. Locked reads of several chains (`getChains`,
+ * `getChainTails` and `getJobs` with `lock`) lock their heads in ID order.
  *
  * @typeParam TTxContext - The transaction context type
  * @typeParam TJobId - The job ID type
@@ -284,17 +298,12 @@ export type StateAdapter<
   /**
    * Gets each chain's tail job with its chain, by chain ID in input order: the latest job in chain
    * order, which is the head while the chain has not continued. `lock: "exclusive"` locks each
-   * chain's head row and then its tail row, and returns each chain's current tail: a tail continued while the
-   * call waited on its lock is followed to the continuation, which is locked too. `lockBlockers`
-   * first locks the heads of the chains and of every chain their jobs wait on, a blocker's head
-   * before the heads of the chains that wait on it, and repeats that until it locks no new head,
-   * so a blocker a chain gained while the call waited is locked before any tail; an adapter without
-   * row locks ignores it.
+   * chain's head row and then the tail it names.
    */
   getChainTails: (
     params: { chainIds: TJobId[] } & (
-      | ({ lock?: "exclusive"; lockBlockers?: boolean } & TransactionTxContextParam<TTxContext>)
-      | ({ lock?: undefined; lockBlockers?: undefined } & AutocommitTxContextParam<TTxContext>)
+      | ({ lock?: "exclusive" } & TransactionTxContextParam<TTxContext>)
+      | ({ lock?: undefined } & AutocommitTxContextParam<TTxContext>)
     ),
   ) => ModeResult<TMode, (StateJob | undefined)[]>;
 
@@ -318,8 +327,8 @@ export type StateAdapter<
   ) => ModeResult<TMode, (StateWorkerInfo | undefined)[]>;
 
   /**
-   * Creates chain heads. A deduplicated match returns the existing chain, with its latest
-   * continuation as `tail` as `getChains` does, and `deduplicated: true`.
+   * Creates chain heads, `pending`, each its own tail. A deduplicated match returns the existing
+   * chain, with its latest continuation as `tail` as `getChains` does, and `deduplicated: true`.
    */
   createJobs: (params: {
     txCtx: TTxContext;
@@ -338,8 +347,9 @@ export type StateAdapter<
   /**
    * Completes each `continueFromId` and inserts its successor with the predecessor's `priority`,
    * recording `workerId` as `completedBy`; `undefined` on a miss, a taken id or chain position
-   * throws, and so does a call that names the same `continueFromId` twice. A successor given a
-   * `schedule` sets its chain's `dueSince` to its `scheduledAt`.
+   * throws, and so does a call that names the same `continueFromId` twice. The successor becomes its
+   * chain's tail and the chain `running`. A successor given a `schedule` sets its chain's `dueSince`
+   * to its `scheduledAt`.
    */
   continueJobs: (params: {
     txCtx: TTxContext;
@@ -356,8 +366,10 @@ export type StateAdapter<
   }) => ModeResult<TMode, ((StateJob & { continuation: StateJobInfo }) | undefined)[]>;
 
   /**
-   * Completes each job with its output, ending its chain and recording `workerId` as `completedBy`;
-   * `undefined` on a miss. The chain's `blocking` is read as the completion writes the head.
+   * Completes each job with its output, ending its chain as `completed` and recording `workerId` as
+   * `completedBy`; `undefined` on a miss. Each job comes with `blocking`, set when a job may still
+   * wait on its chain, read under the completion's lock on the head: core calls `unblockJobs` for
+   * the chain when it is set.
    */
   completeJobs: (
     params: {
@@ -368,7 +380,7 @@ export type StateAdapter<
         workerId?: TWorkerId;
       }[];
     } & TransactionTxContextParam<TTxContext>,
-  ) => ModeResult<TMode, (StateJob | undefined)[]>;
+  ) => ModeResult<TMode, ((StateJob & { blocking: boolean }) | undefined)[]>;
 
   /**
    * Returns jobs to pending, clearing any running attempt, or moves a blocked job's `scheduledAt`;
@@ -401,17 +413,15 @@ export type StateAdapter<
   ) => ModeResult<TMode, (StateChain | undefined)[]>;
 
   /**
-   * Deletes chains with all their jobs and those jobs' blocker rows, and returns the deleted chains
-   * in input order with `blocking` `false`, `undefined` for an id that names no chain head, and
-   * sets `blocking` `false` on each other chain the deleted blocker rows were the last to reference.
-   *
-   * The caller holds the chains' locks and the locks of the chains they wait on, taken with
-   * `getChainTails`, `lock: "exclusive"` and `lockBlockers`, and checked that no job outside
-   * `chainIds` waits on the chains; a blocker row of such a job is left in place.
+   * Locks the chains, a blocker's head before the heads of the chains in `chainIds` that wait on it
+   * and then each chain's tail, and deletes them with all their jobs and those jobs' blocker rows.
+   * Returns the locked chains in input order, `undefined` for an id that names no chain head, each
+   * `referenced` when a job outside `chainIds` waits on it. When any chain is `referenced`, nothing
+   * is deleted.
    */
   deleteChains: (
     params: { chainIds: TJobId[] } & TransactionTxContextParam<TTxContext>,
-  ) => ModeResult<TMode, (StateChain | undefined)[]>;
+  ) => ModeResult<TMode, ((StateChain & { referenced: boolean }) | undefined)[]>;
 
   /**
    * Claims due jobs of the types in `batchLimits` in up to `limit` batches, each job with a new
@@ -421,7 +431,8 @@ export type StateAdapter<
    * last; the claim takes the batches whose first job comes first in that order across types. Each
    * priority level is read on its own up to now, so jobs scheduled in the future are not read. It
    * locks only the jobs it claims, so it may return fewer batches than are due when a concurrent
-   * claim holds some of them. With a batch limit of 1, a batch is a job.
+   * claim holds some of them. With a batch limit of 1, a batch is a job. A claimed head of a
+   * `pending` chain makes the chain `running`.
    */
   startJobAttempts: (
     params: {
@@ -440,8 +451,9 @@ export type StateAdapter<
 
   /**
    * Adds blockers to jobs. A blocker id that does not name a chain head is reported as
-   * `undefined` among the job's blockers, and the caller then rolls back. Sets `blocking` on each
-   * blocker chain and returns those chains with it set.
+   * `undefined` among the job's blockers, and the caller then rolls back. Locks the blocker chains'
+   * heads and then the jobs' chain heads, and returns the blocker chains. A job that waits on a
+   * chain that has not completed becomes `blocked`, and so does its chain.
    */
   addJobsBlockers: (params: {
     txCtx: TTxContext;
@@ -461,11 +473,16 @@ export type StateAdapter<
   ) => ModeResult<TMode, StateChain[][]>;
 
   /**
-   * Moves a completed chain's dependents to pending once all their blockers completed; one entry
-   * per blocker row. Core skips this call when the completed chain's `blocking` is `false`.
+   * Moves the completed chains' dependents to pending once all their blockers completed, and their
+   * chains from `blocked` to `pending` when the chain has not started or to `running`; one entry
+   * per blocker row that references one of `blockedByChainIds`, ordered by job ID and blocker
+   * index. Locks the heads of all the dependents' chains in ascending ID order in one statement,
+   * then the dependents, and leaves out a dependent deleted while it waited for its lock; the
+   * caller holds the completed chains' heads. Core calls it once per `completeJobs` call, with the
+   * chains `completeJobs` returned `blocking: true` for.
    */
   unblockJobs: (
-    params: { blockedByChainId: TJobId } & TransactionTxContextParam<TTxContext>,
+    params: { blockedByChainIds: TJobId[] } & TransactionTxContextParam<TTxContext>,
   ) => ModeResult<TMode, StateDependentJob[]>;
 
   /**

@@ -109,7 +109,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         assert.equal(chain!.id, created.id);
         assert.equal(chain!.typeName, "order");
         assert.deepEqual(chain!.input, { amount: 42 });
-        assert.equal(chain!.status, "running");
+        assert.equal(chain!.status, "pending");
       }),
     },
 
@@ -986,7 +986,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
     },
 
     {
-      name: "countChains > counts running chains",
+      name: "countChains > counts pending chains",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -1016,9 +1016,9 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const counts = yield* step(
           client.countChains({
             filters: [
-              { typeName: "order", status: "running" },
-              { typeName: "notification", status: "running" },
-              { typeName: "report", status: "running" },
+              { typeName: "order", status: "pending" },
+              { typeName: "notification", status: "pending" },
+              { typeName: "report", status: "pending" },
               { typeName: "order", status: "completed" },
             ],
           }),
@@ -1424,9 +1424,13 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           ),
         );
 
+        const pending = yield* step(client.listChains({ typeName: "order", status: "pending" }));
+        const blocked = yield* step(client.listChains({ typeName: "report", status: "blocked" }));
         const running = yield* step(client.listChains({ typeName: "order", status: "running" }));
 
-        assert.equal(running.items.length, 1);
+        assert.equal(pending.items.length, 1);
+        assert.equal(blocked.items.length, 1);
+        assert.equal(running.items.length, 0);
       }),
     },
 
@@ -1777,7 +1781,6 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const byCreatedAt = yield* step(
           client.listChains({
             typeName: "task_a",
-            status: "completed",
             orderBy: "createdAt",
             orderDirection: "asc",
           }),
@@ -1836,7 +1839,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         assert.equal(result.id, chain.id);
         assert.equal(result.typeName, "order");
         assert.deepEqual(result.input, { amount: 42 });
-        assert.equal(result.status, "running");
+        assert.equal(result.status, "pending");
         const resultJob = yield* step(client.getJob({ id: chain.id }));
         assert.equal(resultJob!.status, "pending");
         assert.ok(result.createdAt instanceof Date);
@@ -2193,7 +2196,6 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
         const byCreatedAt = yield* step(
           client.listJobs({
             typeName: "job_a",
-            status: "completed",
             orderBy: "createdAt",
             orderDirection: "asc",
           }),

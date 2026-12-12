@@ -535,7 +535,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const byCreatedAt = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "completed",
             orderBy: "createdAt",
             orderDirection: "desc",
             page: { limit: 10 },
@@ -613,7 +612,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const page1 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "completed",
             orderBy: "createdAt",
             orderDirection: "desc",
             page: { limit: 2 },
@@ -627,7 +625,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const page2 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "completed",
             orderBy: "createdAt",
             orderDirection: "desc",
             page: { limit: 2, cursor: page1.nextCursor! },
@@ -729,7 +726,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains filters by status",
+      name: "listChains filters by each status, and lists every chain that has not completed by dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -756,7 +753,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             }),
           ),
         );
-        yield* step(
+        const [pendingChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -788,6 +785,56 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             }),
           ),
         );
+        const [blockerChain, blockedChain, runningChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-type",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-type",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: blockedChain.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "test-type:step",
+                  input: null,
+                  continueFromId: runningChain.id,
+                },
+              ],
+            }),
+          ),
+        );
 
         const completed = yield* step(
           stateAdapter.listChains({
@@ -800,6 +847,34 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         );
         assert.equal(completed.items.length, 1);
         assert.equal(completed.items[0].head.id, chain1.id);
+        assert.equal(completed.items[0].status, "completed");
+
+        const pending = yield* step(
+          stateAdapter.listChains({
+            typeName: "test-type",
+            orderBy: "createdAt",
+            status: "pending",
+            orderDirection: "desc",
+            page: { limit: 10 },
+          }),
+        );
+        assert.equal(pending.items.length, 1);
+        assert.equal(pending.items[0].head.id, pendingChain.id);
+        assert.equal(pending.items[0].status, "pending");
+
+        const blocked = yield* step(
+          stateAdapter.listChains({
+            typeName: "test-type",
+            orderBy: "createdAt",
+            status: "blocked",
+            orderDirection: "desc",
+            page: { limit: 10 },
+          }),
+        );
+        assert.deepEqual(
+          blocked.items.map((chain) => [chain.id, chain.status]),
+          [[blockedChain.id, "blocked"]],
+        );
 
         const running = yield* step(
           stateAdapter.listChains({
@@ -810,7 +885,23 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             page: { limit: 10 },
           }),
         );
-        assert.equal(running.items.length, 1);
+        assert.deepEqual(
+          running.items.map((chain) => [chain.id, chain.status]),
+          [[runningChain.id, "running"]],
+        );
+
+        const incomplete = yield* step(
+          stateAdapter.listChains({
+            typeName: "test-type",
+            orderBy: "dueSince",
+            orderDirection: "asc",
+            page: { limit: 10 },
+          }),
+        );
+        assert.deepEqual(
+          incomplete.items.map((chain) => chain.id).sort(),
+          [pendingChain.id, blockedChain.id, runningChain.id].sort(),
+        );
       }),
     },
     {
@@ -885,7 +976,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains counts a chain whose dependents were deleted as non-blocking",
+      name: "listChains and countChains count a chain whose dependents were deleted as non-blocking",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -949,6 +1040,20 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.deepEqual(
           nonBlockingOnly.items.map((chain) => chain.id),
           [blockerChain.id],
+        );
+        assert.deepEqual(
+          yield* step(
+            stateAdapter.countChains({
+              filters: [
+                { typeName: "task", blocking: true, orderBy: "createdAt" },
+                { typeName: "task", blocking: false, orderBy: "createdAt" },
+              ],
+            }),
+          ),
+          [
+            { count: 0, hasMore: false },
+            { count: 1, hasMore: false },
+          ],
         );
       }),
     },
@@ -1072,7 +1177,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains filters running by non-blocking",
+      name: "listChains filters running by blocking and non-blocking",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -1174,9 +1279,25 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             page: { limit: 10 },
           }),
         );
-        assert.equal(nonBlockingOnly.items.length, 2);
-        const nonBlockingIds = nonBlockingOnly.items.map(({ head }) => head.id).sort();
-        assert.deepEqual(nonBlockingIds, [mainChain.id, otherChain.id].sort());
+        assert.deepEqual(
+          nonBlockingOnly.items.map(({ head }) => head.id),
+          [otherChain.id],
+        );
+
+        const blockedNonBlocking = yield* step(
+          stateAdapter.listChains({
+            typeName: "task",
+            status: "blocked",
+            blocking: false,
+            orderBy: "createdAt",
+            orderDirection: "desc",
+            page: { limit: 10 },
+          }),
+        );
+        assert.deepEqual(
+          blockedNonBlocking.items.map(({ head }) => head.id),
+          [mainChain.id],
+        );
 
         const blockingOnly = yield* step(
           stateAdapter.listChains({
@@ -1193,91 +1314,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains filters running by blocking",
-      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
-        const stateAdapter = yield* resource(createStateAdapter());
-
-        const worker = yield* step(
-          stateAdapter.startWorker({
-            workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["task"],
-            concurrency: 1,
-            leaseMs: 60_000,
-          }),
-        );
-        const [mainChain] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "task",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-        const [blockerChain] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "task",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [{ jobId: mainChain.head.id, blockedByChainIds: [blockerChain.id] }],
-            }),
-          ),
-        );
-
-        yield* step(
-          stateAdapter.startJobAttempts({
-            workerId: worker.id,
-            workerToken: worker.token,
-            batchLimits: { task: 1 },
-            limit: 1,
-          }),
-        );
-        yield* step(
-          stateAdapter.startJobAttempts({
-            workerId: worker.id,
-            workerToken: worker.token,
-            batchLimits: { task: 1 },
-            limit: 1,
-          }),
-        );
-
-        const result = yield* step(
-          stateAdapter.listChains({
-            typeName: "task",
-            status: "running",
-            blocking: true,
-            orderBy: "createdAt",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
-        );
-        assert.equal(result.items.length, 1);
-        assert.equal(result.items[0].head.id, blockerChain.id);
-      }),
-    },
-    {
-      name: "listChains paginates running chains with cursor, by createdAt and by dueSince",
+      name: "listChains paginates incomplete chains with cursor, by createdAt and by dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -1307,7 +1344,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const page1 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
+            status: "pending",
             orderBy: "createdAt",
             orderDirection: "desc",
             page: { limit: 2 },
@@ -1317,7 +1354,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const page2 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
+            status: "pending",
             orderBy: "createdAt",
             orderDirection: "desc",
             page: { limit: 2, cursor: page1.nextCursor! },
@@ -1332,7 +1369,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const duePage1 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
             orderBy: "dueSince",
             orderDirection: "asc",
             page: { limit: 2 },
@@ -1342,7 +1378,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const duePage2 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
             orderBy: "dueSince",
             orderDirection: "asc",
             page: { limit: 2, cursor: duePage1.nextCursor! },
@@ -1357,7 +1392,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const dueDescPage1 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
             orderBy: "dueSince",
             orderDirection: "desc",
             page: { limit: 3 },
@@ -1366,7 +1400,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const dueDescPage2 = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
             orderBy: "dueSince",
             orderDirection: "desc",
             page: { limit: 3, cursor: dueDescPage1.nextCursor! },
@@ -1381,7 +1414,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const dueRange = yield* step(
           stateAdapter.listChains({
             typeName: "task",
-            status: "running",
             orderBy: "dueSince",
             orderDirection: "asc",
             from: new Date(base + 30_000),
@@ -1396,7 +1428,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "listChains filters completed by non-blocking",
+      name: "listChains filters completed by blocking and non-blocking",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -1508,92 +1540,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         );
         assert.equal(blockingOnly.items.length, 1);
         assert.equal(blockingOnly.items[0].head.id, blockerChain.id);
-      }),
-    },
-    {
-      name: "listChains filters completed by blocking",
-      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
-        const stateAdapter = yield* resource(createStateAdapter());
-
-        const worker = yield* step(
-          stateAdapter.startWorker({
-            workerId: stateAdapter.config.generateWorkerId(),
-            typeNames: ["task"],
-            concurrency: 1,
-            leaseMs: 60_000,
-          }),
-        );
-        const [mainChain] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "task",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-        const [blockerChain] = yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "task",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          ),
-        );
-
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [{ jobId: mainChain.head.id, blockedByChainIds: [blockerChain.id] }],
-            }),
-          ),
-        );
-
-        for (const id of [mainChain.id, blockerChain.id]) {
-          yield* step(
-            stateAdapter.startJobAttempts({
-              workerId: worker.id,
-              workerToken: worker.token,
-              batchLimits: { task: 1 },
-              limit: 1,
-            }),
-          );
-          yield* step(
-            stateAdapter.withTransaction((txCtx) =>
-              stateAdapter.completeJobs({
-                txCtx,
-                jobs: [{ jobId: id, output: null }],
-              }),
-            ),
-          );
-        }
-
-        const result = yield* step(
-          stateAdapter.listChains({
-            typeName: "task",
-            status: "completed",
-            blocking: true,
-            orderBy: "completedAt",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
-        );
-        assert.equal(result.items.length, 1);
-        assert.equal(result.items[0].head.id, blockerChain.id);
       }),
     },
     {

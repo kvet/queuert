@@ -322,7 +322,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
             assertRejects(
               () =>
                 stateAdapter.withTransaction((txCtx) =>
-                  stateAdapter.unblockJobs({ txCtx, blockedByChainId: blockerChain.id }),
+                  stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] }),
                 ),
               SchemaFencedError,
             ),
@@ -337,7 +337,7 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
                   syncAsync(function* () {
                     try {
                       yield* step(
-                        stateAdapter.unblockJobs({ txCtx, blockedByChainId: blockerChain.id }),
+                        stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] }),
                       );
                     } catch (error) {
                       assert.ok(error instanceof SchemaFencedError);

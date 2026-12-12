@@ -39,7 +39,6 @@ const chainInfo: StateChainInfo = {
   dueSince: new Date("2026-01-01T00:05:00Z"),
   completedAt: null,
   traceContext: null,
-  blocking: false,
 };
 
 const mapOne = (stateChain: Parameters<typeof mapStateChainToChain>[0]) =>
@@ -167,9 +166,26 @@ describe("toStateChainFilter", () => {
       "createdAt",
     );
     expect(toStateChainFilter({ typeName: "place-order" }).orderBy).toBe("createdAt");
-    expect(
-      toStateChainFilter({ typeName: "place-order", status: "completed", orderBy: "createdAt" })
-        .orderBy,
-    ).toBe("createdAt");
+    expect(toStateChainFilter({ typeName: "place-order", orderBy: "dueSince" }).orderBy).toBe(
+      "dueSince",
+    );
+  });
+
+  it("rejects a status or orderBy outside the filter's union", () => {
+    expect(() =>
+      toStateChainFilter({ typeName: "place-order", status: "running' OR '1'='1" }),
+    ).toThrow(`Invalid chain filter: orderBy "createdAt" with status "running' OR '1'='1"`);
+    expect(() =>
+      toStateChainFilter({ typeName: "place-order", status: "completed", orderBy: "createdAt" }),
+    ).toThrow(`Invalid chain filter: orderBy "createdAt" with status "completed"`);
+    expect(() =>
+      toStateChainFilter({ typeName: "place-order", status: "running", orderBy: "dueSince" }),
+    ).toThrow(`Invalid chain filter: orderBy "dueSince" with status "running"`);
+    expect(() =>
+      toStateChainFilter({ typeName: "place-order", status: "running", orderBy: "completedAt" }),
+    ).toThrow(`Invalid chain filter: orderBy "completedAt" with status "running"`);
+    expect(() => toStateChainFilter({ typeName: "place-order", orderBy: "id" })).toThrow(
+      `Invalid chain filter: orderBy "id" with status undefined`,
+    );
   });
 });

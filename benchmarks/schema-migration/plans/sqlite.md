@@ -16,10 +16,13 @@ SCAN queuert_write_lock
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
 ```
 
-3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+3. `INSERT INTO queuert_job ( created_at, scheduled_at, completed_at, last_attempt_at, attempt_at, chain_completed`
 
 ```
-SCAN queuert_job USING INDEX queuert_chain_running_idx
+SCAN j
+SEARCH t USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 2
+SEARCH x USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CORRELATED SCALAR SUBQUERY 1
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
@@ -38,10 +41,13 @@ SCAN queuert_write_lock
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
 ```
 
-3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+3. `INSERT INTO queuert_job ( created_at, scheduled_at, completed_at, last_attempt_at, attempt_at, chain_completed`
 
 ```
-SCAN queuert_job USING INDEX queuert_chain_running_idx
+SCAN j
+SEARCH t USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 2
+SEARCH x USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CORRELATED SCALAR SUBQUERY 1
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```
@@ -60,10 +66,13 @@ SCAN queuert_write_lock
 SCAN queuert_migration USING COVERING INDEX sqlite_autoindex_queuert_migration_1
 ```
 
-3. `UPDATE queuert_job SET chain_due_since = CASE WHEN status IN ('pending', 'blocked') AND attempt = 0 AND NOT EXIST`
+3. `INSERT INTO queuert_job ( created_at, scheduled_at, completed_at, last_attempt_at, attempt_at, chain_completed`
 
 ```
-SCAN queuert_job USING INDEX queuert_chain_running_idx
+SCAN j
+SEARCH t USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 2
+SEARCH x USING COVERING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
 CORRELATED SCALAR SUBQUERY 1
 SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 ```

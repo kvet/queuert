@@ -1,3 +1,4 @@
+import { sleep } from "@queuert/helpers/sleep";
 import { acquirePostgres } from "@queuert/testcontainers";
 import { Pool } from "pg";
 import { it as baseIt, describe, expect } from "vitest";
@@ -155,6 +156,118 @@ describe("transaction conflict retries", () => {
     expect(tries).toBe(2);
   });
 
+  it("unblocks dependents shared by two batches' blockers in crossing order without a deadlock", async ({
+    stateProvider,
+  }) => {
+    const stateAdapter = createPgStateAdapter({
+      stateProvider,
+      transactionRetry: { maxTries: 1, initialDelayMs: 0, maxDelayMs: 0 },
+    });
+    const [firstId, secondId, blockerAId, blockerBId, blockerCId, blockerDId] = Array.from(
+      { length: 6 },
+      () => stateAdapter.config.generateJobId(),
+    );
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.createJobs({
+        txCtx,
+        jobs: [firstId, secondId, blockerAId, blockerBId, blockerCId, blockerDId].map((id) => ({
+          id,
+          typeName: "crossing",
+          input: null,
+          priority: 0,
+        })),
+      }),
+    );
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.addJobsBlockers({
+        txCtx,
+        jobBlockers: [
+          { jobId: firstId, blockedByChainIds: [blockerAId, blockerDId] },
+          { jobId: secondId, blockedByChainIds: [blockerBId, blockerCId] },
+        ],
+      }),
+    );
+
+    const bothCompleted = Promise.withResolvers<void>();
+    let completedBatches = 0;
+    const completeBatch = async (blockerIds: (typeof firstId)[]) =>
+      stateAdapter.withTransaction(async (txCtx) => {
+        await stateAdapter.completeJobs({
+          txCtx,
+          jobs: blockerIds.map((jobId) => ({ jobId, output: null })),
+        });
+        completedBatches++;
+        if (completedBatches === 2) bothCompleted.resolve();
+        await bothCompleted.promise;
+        await stateAdapter.unblockJobs({ txCtx, blockedByChainIds: blockerIds });
+      });
+
+    await Promise.all([
+      completeBatch([blockerAId, blockerBId]),
+      completeBatch([blockerCId, blockerDId]),
+    ]);
+
+    expect(
+      (await stateAdapter.getJobs({ jobIds: [firstId, secondId] })).map((job) => job!.status),
+    ).toEqual(["pending", "pending"]);
+  });
+
+  it("completes a continued chain's tail after a priority writer that holds the head and then locks the tail, without a deadlock", async ({
+    stateProvider,
+  }) => {
+    const stateAdapter = createPgStateAdapter({
+      stateProvider,
+      transactionRetry: { maxTries: 1, initialDelayMs: 0, maxDelayMs: 0 },
+    });
+    const [headId, continuationId] = Array.from({ length: 2 }, () =>
+      stateAdapter.config.generateJobId(),
+    );
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.createJobs({
+        txCtx,
+        jobs: [{ id: headId, typeName: "outcome-vs-priority", input: null, priority: 0 }],
+      }),
+    );
+    await stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.continueJobs({
+        txCtx,
+        jobs: [
+          {
+            id: continuationId,
+            typeName: "outcome-vs-priority-step2",
+            continueFromId: headId,
+            input: null,
+          },
+        ],
+      }),
+    );
+
+    const headLocked = Promise.withResolvers<void>();
+    const writerGate = Promise.withResolvers<void>();
+    const priorityWriter = stateAdapter.withTransaction(async (txCtx) => {
+      await stateAdapter.getChains({ txCtx, chainIds: [headId], lock: "exclusive" });
+      headLocked.resolve();
+      await writerGate.promise;
+      await stateAdapter.getChainTails({ txCtx, chainIds: [headId], lock: "exclusive" });
+      return stateAdapter.setChainPriorities({
+        txCtx,
+        chains: [{ chainId: headId, priority: 5 }],
+      });
+    });
+    await headLocked.promise;
+    const outcome = stateAdapter.withTransaction(async (txCtx) =>
+      stateAdapter.completeJobs({
+        txCtx,
+        jobs: [{ jobId: continuationId, output: null }],
+      }),
+    );
+    await sleep(100);
+    writerGate.resolve();
+
+    const [[prioritized], [completed]] = await Promise.all([priorityWriter, outcome]);
+    expect([prioritized!.head.priority, completed!.status]).toEqual([5, "completed"]);
+  });
+
   it("locks and deletes chains whose blockers block each other while the outer blocker completes without a deadlock", async ({
     stateProvider,
   }) => {
@@ -192,21 +305,9 @@ describe("transaction conflict retries", () => {
 
         await Promise.all([
           stateAdapter.withTransaction(async (txCtx) => {
-            await stateAdapter.getChainTails({
-              txCtx,
-              chainIds: [leafId],
-              lock: "exclusive",
-              lockBlockers: true,
-            });
             await stateAdapter.deleteChains({ txCtx, chainIds: [leafId] });
           }),
           stateAdapter.withTransaction(async (txCtx) => {
-            await stateAdapter.getChainTails({
-              txCtx,
-              chainIds: [fanId],
-              lock: "exclusive",
-              lockBlockers: true,
-            });
             await stateAdapter.deleteChains({ txCtx, chainIds: [fanId] });
           }),
           stateAdapter.withTransaction(async (txCtx) => {
@@ -214,7 +315,7 @@ describe("transaction conflict retries", () => {
               txCtx,
               jobs: [{ jobId: rootId, output: null }],
             });
-            await stateAdapter.unblockJobs({ txCtx, blockedByChainId: rootId });
+            await stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [rootId] });
           }),
         ]);
       }),

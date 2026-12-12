@@ -13,10 +13,10 @@ export type HealthDefinition = {
   /** Consecutive failures at which a job of the type is failing, a positive integer. */
   minConsecutiveFailures?: number;
   /**
-   * For an entry type: milliseconds after its `dueSince` at which a running chain of the type is
-   * overdue. Counts attempts, a failed or reclaimed attempt's backoff, blocked time and time
-   * waiting for a worker, but not a deferred start or the wait a `continueWith` with a `schedule`
-   * or a reschedule outcome sets.
+   * For an entry type: milliseconds after its `dueSince` at which a chain of the type that has not
+   * completed is overdue. Counts attempts, a failed or reclaimed attempt's backoff, blocked time
+   * and time waiting for a worker, but not a deferred start or the wait a `continueWith` with a
+   * `schedule` or a reschedule outcome sets.
    */
   chainOverdueMs?: number;
 };

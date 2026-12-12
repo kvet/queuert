@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { sleep } from "@queuert/helpers/sleep";
+import { raceWithSleep, sleep } from "@queuert/helpers/sleep";
 import { dynamicSyncAsync, resource, step } from "@queuert/sync-async";
 
 import type { ConformanceGroup } from "../../conformance/runner.ts";
@@ -356,6 +356,70 @@ export const getChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdapter
           assert.equal(headJob.id, seedChain.head.id);
           assert.equal(headJob.id, headJob.chainId);
           assert.equal(tailJob, undefined);
+        },
+      },
+      {
+        name: "lock: exclusive returns the continuation committed while it waited on the head",
+        run: async ({ createStateAdapter }) => {
+          await using stateAdapter = await createStateAdapter();
+
+          const [chain] = await stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-continued-while-waiting",
+                  input: null,
+                  priority: 0,
+                },
+              ],
+            }),
+          );
+
+          const continued = Promise.withResolvers<void>();
+          const continuerGate = Promise.withResolvers<void>();
+          const continuation = stateAdapter.withTransaction(async (txCtx) => {
+            const [written] = await stateAdapter.continueJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "chain-continued-while-waiting-step2",
+                  continueFromId: chain.head.id,
+                  input: null,
+                },
+              ],
+            });
+            continued.resolve();
+            await continuerGate.promise;
+            return written!.continuation;
+          });
+          await continued.promise;
+
+          const chainRead = Promise.resolve(
+            stateAdapter.withTransaction(async (txCtx) =>
+              stateAdapter.getChains({
+                txCtx,
+                chainIds: [chain.head.chainId],
+                lock: "exclusive",
+              }),
+            ),
+          );
+          assert.equal(
+            await raceWithSleep(
+              chainRead.then(() => "settled"),
+              LOCK_BLOCK_OBSERVATION_MS,
+            ),
+            undefined,
+          );
+
+          continuerGate.resolve();
+          const { id: continuationId } = await continuation;
+          const [observed] = await chainRead;
+          assert.equal(observed!.head.id, chain.head.id);
+          assert.equal(observed!.tail!.id, continuationId);
+          assert.equal(observed!.tail!.continuedToId, null);
         },
       },
     ],

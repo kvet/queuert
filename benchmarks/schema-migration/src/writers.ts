@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { SchemaFencedError, type StateAdapter, type StateJobInfo } from "queuert-schema-v2";
 
-import { type Check, type ReadJobs, createFailures } from "./verify.ts";
+import { type Check, type ReadJobs, createFailures, migratedChainStatus } from "./verify.ts";
 
 type LegacyStateAdapter = StateAdapter<any, string, string, "async">;
 
@@ -16,6 +16,7 @@ export type WriterOp = {
 
 type TrackedJob = {
   chainId: string;
+  chainIndex: number;
   status: string;
   attempt: number;
   output: unknown;
@@ -66,6 +67,7 @@ export const startWriters = async ({
     const previous = jobs.get(job.id);
     jobs.set(job.id, {
       chainId: job.chainId,
+      chainIndex: job.chainIndex,
       status: job.status,
       attempt: job.attempt,
       output: job.output,
@@ -256,8 +258,11 @@ export const startWriters = async ({
     /** Every job the 0.19 writers wrote must read back through the current adapter as it was last committed. */
     verifyReadback: async (readJobs: ReadJobs): Promise<Check[]> => {
       const { compared, fail, checks } = createFailures();
-      const blockingChainIds = new Set([...blockerRows.values()].flat());
       const entries = [...jobs];
+      const tails = new Map<string, TrackedJob>();
+      for (const [, job] of entries) {
+        if (!job.deleted && job.continuedToId === null) tails.set(job.chainId, job);
+      }
       for (let start = 0; start < entries.length; start += 500) {
         const batch = entries.slice(start, start + 500);
         const actualJobs = await readJobs(batch.map(([id]) => id));
@@ -284,8 +289,11 @@ export const startWriters = async ({
           compare("consecutiveFailures", actual.consecutiveFailures, expected.consecutiveFailures);
           compare("priority", actual.priority, 0);
           compare("continuedToId", actual.continuedToId, expected.continuedToId);
-          compare("chain.status", actual.chain.status, chainStatuses.get(expected.chainId));
-          compare("chain.blocking", actual.chain.blocking, blockingChainIds.has(expected.chainId));
+          compare(
+            "chain.status",
+            actual.chain.status,
+            migratedChainStatus(chainStatuses.get(expected.chainId)!, tails.get(expected.chainId)!),
+          );
         }
       }
       return checks();

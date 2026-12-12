@@ -30,11 +30,12 @@ CREATE TABLE {{schema}}.{{table_prefix}}job (
   id                            {{job_id_type}} PRIMARY KEY,
   chain_id                      {{job_id_type}} NOT NULL,
   continued_to_id               {{job_id_type}},
+  chain_tail_id                 {{job_id_type}},
 
   status                        text NOT NULL DEFAULT 'pending'
                                 CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   chain_status                  text
-                                CHECK (chain_status IN ('running', 'completed')),
+                                CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')),
   type_name                     text NOT NULL,
   chain_deduplication_key       text,
   chain_trace_context           text,
@@ -94,13 +95,21 @@ CREATE INDEX {{table_prefix}}chain_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0`),
       sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_pending_idx
+ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'pending'`),
+      sql(/* sql */ `
+CREATE INDEX {{table_prefix}}chain_blocked_idx
+ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'blocked'`),
+      sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_running_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0 AND chain_status = 'running'`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_due_idx
 ON {{schema}}.{{table_prefix}}job (type_name, chain_due_since)
-WHERE chain_index = 0 AND chain_status = 'running'`),
+WHERE chain_index = 0 AND chain_status <> 'completed'`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_completed_idx
 ON {{schema}}.{{table_prefix}}job (type_name, chain_completed_at)
