@@ -1,19 +1,15 @@
 # Short term
 
-- [EPIC] Chain policies. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-policies/README.md`, prototype in `design/policies-prototype/`.
-  - [TASK] Recurrence: the `gated` job status, recurring chain types with `overlap`, `setRecurrence` and the series methods; no-policy claim benchmark. See `design/chain-policies/recurrence.md`
-  - [TASK] Built-in cleanup on recurrence. See `design/builtin-cleanup.md`
-  - [TASK] Built-in state metrics on recurrence. See `design/builtin-state-metrics.md`
-  - [TASK] Policy definitions and idempotency: `createChainPolicies`, policy slices, `createChain({ idempotency })` with `outcome`, key methods, cleanup sweep. See `design/chain-policies/idempotency.md`
-  - [TASK] Join queues and `deduplication` removed, with `migrateDeduplicationKeys`. See `design/chain-policies/join-queues.md`
-  - [TASK] Wait queues, with batched wakes on the `queuert/queue-wake` system chain: settle the review's open points first; contention benchmark. See `design/chain-policies/wait-queues.md`
-  - [TASK] Named limits and costs. See `design/chain-policies/named-limits.md`
-  - [TASK] Pacing. See `design/chain-policies/pacing.md`
-  - [TASK] Debounce. See `design/chain-policies/debounce.md`
-  - [TASK] Throttle. See `design/chain-policies/throttle.md`
+- [EPIC] Chain middlewares. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-middlewares/README.md`; `pnpm exec tsc -p design/chain-middlewares` checks the prototypes.
+  - [TASK] Blocked on jobs only: chains lose `blocked`, the claim marks due jobs with incomplete blockers, `orderBy: "priorityScheduledAt"`; amends the unreleased migration 003. See `design/chain-middlewares/1-blocked-jobs/README.md`
+  - [TASK] Identity key and chain middlewares: `chain_identity_key`, `createChainMiddleware`, deduplication, debounce and throttle, `deduplication: { key, scope }` moved to the deduplication middleware with `scope` deprecated; decide the identity lock and debounce's read of a locked head first. See `design/chain-middlewares/2-chain-middlewares/README.md`
+  - [TASK] Recurrence guide on deduplication, runs that create their next run, with built-in cleanup and built-in state metrics moved onto it. See `design/chain-middlewares/3-recurrence/README.md`, `design/builtin-cleanup.md`, `design/builtin-state-metrics.md`
+  - [TASK] Gated chains: `gate`, `admit`, the claim skips gated heads; check the claim's generic plan by hand. See `design/chain-middlewares/4-gated-chains/README.md`
+  - [TASK] Admission: middlewares that gate and release, `onUpdate`, built-in concurrency with `total` and `perKey`; decide where concurrency keeps its counts first. See `design/chain-middlewares/5-admission/README.md`
+  - [TASK] Userland middlewares: cost budget, tenant cap beside an external account cap, admission in a job, fairness. See `design/chain-middlewares/6-userland-middlewares/README.md`
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?
   - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
-- [TASK] Rename `defineJobTypes` to `createJobTypes` and the callback `createJobTypes` to `createCustomJobTypes`, so every public API uses `create`; chain policies follow as one `createChainPolicies` taking `typed<T>()` or a Standard Schema, with no `define` twin. Ship it in the open major release, with a migration note for the reused `createJobTypes` name
+- [TASK] Rename `defineJobTypes` to `createJobTypes` and the callback `createJobTypes` to `createCustomJobTypes`, so every public API uses `create`; `createChainMiddleware` follows, taking `typed<T>()` or a Standard Schema, with no `define` twin. Ship it in the open major release, with a migration note for the reused `createJobTypes` name
 
 # Medium term
 
