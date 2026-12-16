@@ -149,14 +149,16 @@ const Page = () => {
       <p>
         The registry measurements run the same lifecycle on the in-process state and notify adapters
         with each job type registry, creating and processing chains whose input is an order with a
-        nested customer and three line items. <code>defineJobTypes</code> is the baseline: it runs
-        no schema, only Queuert core's JSON-serializability check on each write.
+        nested customer and three line items. <code>defineJobTypes</code> with{" "}
+        <code>typed&lt;T&gt;()</code> is the baseline: it runs no schema, only Queuert core's
+        JSON-serializability check on each write.
       </p>
       <p>
-        The CPU chart shows the time spent inside the schema library. On top of it, every{" "}
-        <code>createJobTypes</code> registry adds about 1 µs of Queuert core CPU per job to call the
-        encoders and decoders and check that every encoded value is JSON-serializable. The Zod and
-        TypeBox adapters compile their schemas once with <code>z.compile</code> and{" "}
+        The CPU chart shows the time spent inside the schema library. Zod, Valibot and ArkType run
+        as Standard Schemas in <code>defineJobTypes</code>, which validates every write and reads
+        stored values back without validating them. The TypeBox adapter and the codec adapters are
+        built with <code>createJobTypes</code> and run their decoders on every read as well. The Zod
+        and TypeBox schemas are compiled once with <code>z.compile</code> and{" "}
         <code>TypeCompiler.Compile</code>, and ArkType compiles its types itself. The codec adapters
         process the same JSON input, so they show the cost of the codec path, not of a transform.
       </p>

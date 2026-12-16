@@ -366,9 +366,6 @@ importers:
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../examples/sqlite/state-better-sqlite3
-      example-validation-arktype:
-        specifier: workspace:*
-        version: link:../../examples/validation/arktype
       example-validation-codec-superjson:
         specifier: workspace:*
         version: link:../../examples/validation/codec-superjson
@@ -378,12 +375,6 @@ importers:
       example-validation-typebox:
         specifier: workspace:*
         version: link:../../examples/validation/typebox
-      example-validation-valibot:
-        specifier: workspace:*
-        version: link:../../examples/validation/valibot
-      example-validation-zod:
-        specifier: workspace:*
-        version: link:../../examples/validation/zod
       postgres:
         specifier: 4.2.0
         version: 4.2.0
@@ -851,9 +842,6 @@ importers:
       example-sqlite-state-better-sqlite3:
         specifier: workspace:*
         version: link:../../sqlite/state-better-sqlite3
-      example-validation-zod:
-        specifier: workspace:*
-        version: link:../../validation/zod
       queuert:
         specifier: workspace:*
         version: link:../../../packages/core
@@ -1623,19 +1611,6 @@ importers:
         specifier: 1.16.1
         version: 1.16.1
 
-  examples/validation/arktype:
-    dependencies:
-      arktype:
-        specifier: 2.2.10
-        version: 2.2.10
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-    devDependencies:
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-
   examples/validation/codec-superjson:
     dependencies:
       queuert:
@@ -1662,6 +1637,40 @@ importers:
         specifier: workspace:*
         version: link:../../../packages-internal/tsconfig
 
+  examples/validation/standard-schema:
+    dependencies:
+      '@queuert/sqlite':
+        specifier: workspace:*
+        version: link:../../../packages/sqlite
+      '@types/better-sqlite3':
+        specifier: 9.6.0
+        version: 9.6.0
+      '@valibot/to-json-schema':
+        specifier: 1.8.0
+        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
+      arktype:
+        specifier: 2.2.10
+        version: 2.2.10
+      better-sqlite3:
+        specifier: 13.2.0
+        version: 13.2.0
+      example-sqlite-state-better-sqlite3:
+        specifier: workspace:*
+        version: link:../../sqlite/state-better-sqlite3
+      queuert:
+        specifier: workspace:*
+        version: link:../../../packages/core
+      valibot:
+        specifier: 1.5.0
+        version: 1.5.0(typescript@7.0.2)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@queuert/tsconfig':
+        specifier: workspace:*
+        version: link:../../../packages-internal/tsconfig
+
   examples/validation/typebox:
     dependencies:
       '@sinclair/typebox':
@@ -1670,35 +1679,6 @@ importers:
       queuert:
         specifier: workspace:*
         version: link:../../../packages/core
-    devDependencies:
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-
-  examples/validation/valibot:
-    dependencies:
-      '@valibot/to-json-schema':
-        specifier: 1.8.0
-        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-      valibot:
-        specifier: 1.5.0
-        version: 1.5.0(typescript@7.0.2)
-    devDependencies:
-      '@queuert/tsconfig':
-        specifier: workspace:*
-        version: link:../../../packages-internal/tsconfig
-
-  examples/validation/zod:
-    dependencies:
-      queuert:
-        specifier: workspace:*
-        version: link:../../../packages/core
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
       '@queuert/tsconfig':
         specifier: workspace:*
@@ -1822,6 +1802,18 @@ importers:
       '@queuert/tsconfig':
         specifier: workspace:*
         version: link:../../packages-internal/tsconfig
+      '@valibot/to-json-schema':
+        specifier: 1.8.0
+        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
+      arktype:
+        specifier: 2.2.10
+        version: 2.2.10
+      valibot:
+        specifier: 1.5.0
+        version: 1.5.0(typescript@7.0.2)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/dashboard:
     devDependencies:

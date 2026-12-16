@@ -47,18 +47,28 @@ describe("defineJobTypes registry", () => {
     expect(jobTypes.getTypeNames()).toEqual(["fetch", "route", "ship", "refund", "aggregate"]);
   });
 
-  it("describes what it knows at runtime: entry, and whether a job type declares an output", () => {
+  it("describes what it knows at runtime: entry, and which values a job type declares", () => {
     expect(jobTypes.describeJobType("fetch")).toEqual({
       typeName: "fetch",
       entry: true,
       input: true,
       output: true,
+      continueWith: [],
+      blockers: [],
     });
     expect(jobTypes.describeJobType("route")).toEqual({
       typeName: "route",
       entry: true,
       input: true,
       output: null,
+      blockers: [],
+    });
+    expect(jobTypes.describeJobType("aggregate")).toEqual({
+      typeName: "aggregate",
+      entry: true,
+      input: true,
+      output: true,
+      continueWith: [],
     });
     expect(jobTypes.describeJobType("ship")).toMatchObject({ entry: false });
     expect(jobTypes.describeJobType("unknown")).toBeUndefined();
@@ -215,10 +225,10 @@ describe("defineJobTypes definition checks", () => {
   });
 
   it.each(["input", "output", "continueWith", "blockers"])(
-    "rejects %s that is not typed<T>()",
+    "rejects %s that is neither typed<T>() nor a Standard Schema",
     (property) => {
       expect(define({ a: { input: typed<null>(), [property]: { typeName: "a" } } })).toThrow(
-        `Job type "a" has ${property} that is not typed<T>()`,
+        `Job type "a" has ${property} that is neither typed<T>() nor a Standard Schema`,
       );
     },
   );

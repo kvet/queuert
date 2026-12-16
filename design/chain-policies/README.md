@@ -12,8 +12,7 @@ Definitions are values, and their types are inferred from them. A type the runti
 
 | Where                                 | What                                                                                                                                                                                                                 |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineChainPolicies({...})`          | The shared policies: kind, queue mode, `key: typed<string>()`, named limits, and the numbers that define behaviour: retention, delays, windows. Keys are not validated at run time.                                  |
-| `createChainPolicies`                 | The same with keys validated at run time, for adapters such as zod's: a schema stands where `typed<T>()` stands.                                                                                                     |
+| `createChainPolicies({...})`          | The shared policies: kind, queue mode, `key` as `typed<string>()` or a Standard Schema, which validates keys at run time, named limits, and the numbers that define behaviour: retention, delays, windows.           |
 | `defineJobTypes({...})`               | A chain type references policies by name next to its input: `idempotency: "webhook-event"`, `queue: "per-tenant"`, and declares itself recurring with `recurrence: true \| { key, overlap }`.                        |
 | `createClient({ chainPolicies })`     | Takes the policies next to `jobTypes`, as one value or an array of slices merged by name, and checks every reference on the merged definitions: the policy exists, has the right kind, and is used by an entry type. |
 | `createChain({ idempotency, queue })` | Per policy the chain type has: `idempotency: { key }`, `queue: { key, cost }`. Typed from the policy; absent when there is nothing to pass. Returns the chain with an `outcome`.                                     |
@@ -84,7 +83,7 @@ Each slice ships with its storage on every state adapter, its client methods, da
 1. [Recurrence](recurrence.md): the `gated` status, recurring chain types with `overlap`, `setRecurrence` and the series methods, and the registry plumbing the later slices extend.
 2. [Built-in cleanup](../builtin-cleanup.md), on recurrence.
 3. [Built-in state metrics](../builtin-state-metrics.md), on recurrence.
-4. [Policy definitions and idempotency](idempotency.md): `defineChainPolicies`, policy slices, `createChain({ idempotency })` with `outcome`, the idempotency key methods; cleanup sweeps expired keys.
+4. [Policy definitions and idempotency](idempotency.md): `createChainPolicies`, policy slices, `createChain({ idempotency })` with `outcome`, the idempotency key methods; cleanup sweeps expired keys.
 5. [Join queues, and `deduplication` removed](join-queues.md), with `migrateDeduplicationKeys`.
 6. [Wait queues](wait-queues.md): admission in the claim statement, `setQueueLimits`, `setQueueKeyLimit`, pause; queue gauges in state metrics.
 7. [Named limits and costs](named-limits.md).

@@ -11,10 +11,12 @@ const Page = () => (
   <>
     <p>
       Validation adapters are thin wrappers around schema libraries that produce a{" "}
-      <code>JobTypes</code> registry. You can write one for any schema library, following the same
-      pattern as the{" "}
-      <a href={siteHref("/integrations/validation/")}>Zod, Valibot, TypeBox and ArkType</a>{" "}
-      adapters, and validate it with the conformance suite.
+      <code>JobTypes</code> registry with <code>createJobTypes</code>. A library that implements
+      Standard Schema needs none, since <code>defineJobTypes</code> takes its schemas directly (see{" "}
+      <a href={siteHref("/integrations/validation/#standard-schema")}>Standard Schemas</a>). For any
+      other library, or for a codec, write one following the same pattern as the{" "}
+      <a href={siteHref("/integrations/validation/")}>TypeBox</a> adapter, and validate it with the
+      conformance suite.
     </p>
 
     <h2 id="conformance">Conformance</h2>
@@ -43,18 +45,17 @@ const Page = () => (
         <code>code</code>, <code>typeName</code> and <code>cause</code>.
       </li>
       <li>
-        The schema-to-shape inference (<code>z.infer</code>, <code>{"Static<>"}</code>,{" "}
-        <code>T["infer"]</code>, <code>v.InferOutput</code>, etc.) threads through to the phantom
-        job type definitions correctly.
+        The schema-to-shape inference (<code>{"Static<>"}</code> for TypeBox, <code>z.output</code>{" "}
+        for a Zod codec, etc.) threads through to the phantom job type definitions correctly.
       </li>
     </ul>
     <p>
       The last point is enforced at compile time: each builder you pass has a precise return type,
       so an inference bug in your adapter trips a TypeScript error where you pass it, before any
-      case runs. The suite drives no test runner: register one test per case. The Zod example's
+      case runs. The suite drives no test runner: register one test per case. The TypeBox example's
       spec:
     </p>
-    <ExampleCode example="validation/zod" file="src/zod-adapter.spec.ts" />
+    <ExampleCode example="validation/typebox" file="src/typebox-adapter.spec.ts" />
     <p>
       The exact phantom shape each builder must produce is encoded in the{" "}
       <a href="https://github.com/kvet/queuert/blob/main/packages/core/src/conformance.validation-adapter/types.ts">

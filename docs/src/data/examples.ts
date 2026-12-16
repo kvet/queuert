@@ -331,23 +331,18 @@ export const examples: Example[] = [
     guide: logging,
   },
   {
-    name: "validation/zod",
-    label: "Zod",
+    name: "validation/standard-schema",
+    label: "Standard Schema",
     description:
-      "Nominal and structural reference validation with Zod, with job types described for the dashboard.",
+      "defineJobTypes with Zod, Valibot and ArkType schemas, one slice per library, referencing each other by name and by input shape.",
     runtime: "Node.js",
     services: [],
-    files: ["src/zod-adapter.ts", "src/index.ts"],
-    guide: validationAdapters,
-  },
-  {
-    name: "validation/valibot",
-    label: "Valibot",
-    description:
-      "Nominal and structural reference validation with Valibot, with job types described for the dashboard.",
-    runtime: "Node.js",
-    services: [],
-    files: ["src/valibot-adapter.ts", "src/index.ts"],
+    files: [
+      "src/order-job-types.ts",
+      "src/notification-job-types.ts",
+      "src/report-job-types.ts",
+      "src/index.ts",
+    ],
     guide: validationAdapters,
   },
   {
@@ -358,16 +353,6 @@ export const examples: Example[] = [
     runtime: "Node.js",
     services: [],
     files: ["src/typebox-adapter.ts", "src/index.ts"],
-    guide: validationAdapters,
-  },
-  {
-    name: "validation/arktype",
-    label: "ArkType",
-    description:
-      "Nominal and structural reference validation with ArkType, with job types described for the dashboard.",
-    runtime: "Node.js",
-    services: [],
-    files: ["src/arktype-adapter.ts", "src/index.ts"],
     guide: validationAdapters,
   },
   {

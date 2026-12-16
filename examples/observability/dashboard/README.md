@@ -1,6 +1,6 @@
 # Dashboard example
 
-`@queuert/dashboard` embedded as a `fetch` handler with Node's built-in HTTP server. Run the populator to generate chains, jobs and workers, browse them through the web UI. The scenarios declare their job types with the Zod example adapter, so the registry map, steps and run timeline have a description to draw.
+`@queuert/dashboard` embedded as a `fetch` handler with Node's built-in HTTP server. Run the populator to generate chains, jobs and workers, browse them through the web UI. The scenarios declare their job types with Zod schemas in `defineJobTypes`, so the registry map, steps and run timeline have a description to draw.
 
 ## Running
 

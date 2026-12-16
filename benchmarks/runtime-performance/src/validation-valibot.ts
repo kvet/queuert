@@ -2,7 +2,7 @@
  * Job Type Registry Measurement: Valibot
  */
 
-import { createValibotJobTypes } from "example-validation-valibot/adapter";
+import { defineJobTypes } from "queuert";
 import * as v from "valibot";
 
 import { runValidationBenchmark } from "./validation.ts";
@@ -10,7 +10,7 @@ import { runValidationBenchmark } from "./validation.ts";
 await runValidationBenchmark({
   name: "validation-valibot",
   title: "JOB TYPES: VALIBOT",
-  jobTypes: createValibotJobTypes({
+  jobTypes: defineJobTypes({
     "process-order": {
       entry: true,
       input: v.object({

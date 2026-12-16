@@ -109,7 +109,7 @@ const workerRunner = createWorkerRunner({
 });
 ```
 
-`createBatchedUnblockJobTypes()` returns a validated job types object (via `createJobTypes`), compatible with both `defineJobTypes` and runtime-validated registries.
+`createBatchedUnblockJobTypes()` returns a validated job types object (via `createJobTypes`), which merges with any user registry.
 
 `createBatchedUnblockProcessors({ requiredAttemptMiddleware? })` returns a processors object with the user's middleware applied — logging, tracing, etc. wrap the system handler naturally.
 
@@ -153,20 +153,20 @@ Each batch runs as a separate system chain job in its own transaction, so lock s
 ### Type definition
 
 ```ts
-defineJobTypes<{
+defineJobTypes({
   producer: {
-    entry: true;
-    input: { item: number };
-    output: { value: number };
-  };
+    entry: true,
+    input: typed<{ item: number }>(),
+    output: typed<{ value: number }>(),
+  },
   aggregate: {
-    entry: true;
-    input: { label: string };
-    output: { sum: number };
-    blockers: { typeName: "producer" }[]; // homogeneous array required
-    unsealedBlockers: true; // flag, like `entry`
-  };
-}>();
+    entry: true,
+    input: typed<{ label: string }>(),
+    output: typed<{ sum: number }>(),
+    blockers: typed<{ typeName: "producer" }[]>(), // homogeneous array required
+    unsealedBlockers: true, // flag, like `entry`
+  },
+});
 ```
 
 Static constraint: `unsealedBlockers: true` requires `blockers` to be a homogeneous array `T[]`. Tuples (`[A, B]`) stay exclusively sealed-at-creation and are rejected when `unsealedBlockers` is set.

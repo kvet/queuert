@@ -9,7 +9,7 @@ import { siteHref } from "../../../../docs/href.ts";
 export const meta = {
   title: "Validation",
   description:
-    "Runtime validation of job inputs, outputs, continuations and blockers with Zod, Valibot, TypeBox or ArkType.",
+    "Runtime validation of job inputs, outputs, continuations and blockers with Standard Schemas from Zod, Valibot or ArkType, or a TypeBox adapter.",
 };
 
 const boundaries = (): FieldItem[] => [
@@ -64,45 +64,48 @@ const boundaries = (): FieldItem[] => [
 const Page = () => (
   <>
     <p>
-      Queuert's runtime validation follows an adapter pattern. The core provides{" "}
-      <code>createJobTypes</code>, which accepts raw validation and codec functions. Schema-specific
-      adapters (Zod, Valibot, TypeBox, ArkType) are implemented in user-land, wrapping their
-      respective schema libraries into the <code>JobTypes</code> interface.
+      Queuert validates job types at runtime in two ways. <code>defineJobTypes</code> takes a{" "}
+      <a href="https://standardschema.dev">Standard Schema</a> from Zod, Valibot, ArkType or any
+      other library that implements it in place of any <code>typed&lt;T&gt;()</code>, and runs it on
+      every write. <code>createJobTypes</code> takes raw validation and codec functions, for an
+      adapter around a library without Standard Schema, such as TypeBox, or for a codec whose stored
+      form differs from its runtime form.
     </p>
-    <p>Each adapter:</p>
+    <p>
+      With schemas, <code>defineJobTypes</code> does three things, and a <code>createJobTypes</code>{" "}
+      adapter does the same when it infers its definitions from its schemas and implements{" "}
+      <code>describeJobType</code>:
+    </p>
     <ol>
-      <li>Accepts schema definitions in the library's native format.</li>
       <li>
-        Infers the job type definitions from the schemas, providing the same compile-time safety as{" "}
-        <code>defineJobTypes</code>.
+        Infers the job type definitions from the schemas, with the same compile-time checks as{" "}
+        <code>typed&lt;T&gt;()</code>.
       </li>
+      <li>Rejects a value its schema rejects before anything is stored.</li>
       <li>
-        Calls <code>createJobTypes</code> with functions that delegate to the schema library.
-      </li>
-      <li>
-        Can describe its job types from the same schemas, which the dashboard uses to draw steps and
+        Describes its job types from the same schemas, which the dashboard uses to draw steps and
         dependencies (see{" "}
         <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
           runtime description
         </a>
-        ). Job types from <code>defineJobTypes</code> keep their schemas and references in
-        TypeScript, so the dashboard draws no steps for them.
+        ).
       </li>
     </ol>
     <h2>When to use it</h2>
     <p>
-      <code>defineJobTypes</code> gives compile-time type safety and runs no schema: at runtime it
-      checks only its type names, which of them are entry types, that an output, continuation or
-      blockers come from a job type that declares them, and that stored values are
-      JSON-serializable. When job inputs come from outside your program — HTTP handlers, dashboards,
-      cross-service cron payloads — TypeScript can't reject a malformed value before your handler
-      runs. <code>createJobTypes</code> closes that gap with callbacks that run at every boundary
-      the library touches (entry, input, output, continuation, blockers).
+      <code>typed&lt;T&gt;()</code> gives compile-time type safety and runs no schema: at runtime{" "}
+      <code>defineJobTypes</code> checks only its type names, which of them are entry types, that an
+      output, continuation or blockers come from a job type that declares them, and that stored
+      values are JSON-serializable. When job inputs come from outside your program — HTTP handlers,
+      dashboards, cross-service cron payloads — TypeScript can't reject a malformed value before
+      your handler runs. A schema closes that gap at every boundary the library touches (input,
+      output, continuation, blockers).
     </p>
     <p>
       Reach for it when inputs cross a trust boundary, or when you already depend on a schema
-      library and want the same schemas to guard your jobs. Stick with <code>defineJobTypes</code>{" "}
-      when every caller is internal code TypeScript already checks.
+      library and want the same schemas to guard your jobs. Stick with <code>typed&lt;T&gt;()</code>{" "}
+      when every caller is internal code TypeScript already checks; the two mix freely, value by
+      value.
     </p>
 
     <h2 id="runtime-form-vs-stored-form">Runtime form vs stored form</h2>
@@ -127,18 +130,20 @@ const Page = () => (
       </li>
     </ul>
     <p>
-      For most schemas the two forms are identical and both methods are a validation pass that
-      returns the value unchanged. They diverge when a schema transforms — a <code>Date</code> in
-      the handler stored as an ISO string, for instance. Whatever an encoder returns is checked
-      against <code>isJsonSerializable</code> by <code>createJobTypes</code> itself, so an adapter
-      that lets a <code>Date</code> reach storage fails on the first write, before anything is
-      stored.
+      With <code>defineJobTypes</code> the two forms are the same: encoding validates and stores the
+      schema's output, and decoding returns the stored value as it is. They diverge in a codec — a{" "}
+      <code>Date</code> in the handler stored as an ISO string, for instance. Whatever an encoder
+      returns is checked against <code>isJsonSerializable</code> by <code>createJobTypes</code>{" "}
+      itself, so an adapter that lets a <code>Date</code> reach storage fails on the first write,
+      before anything is stored.
     </p>
     <p>
       <code>defineJobTypes</code> has no codec, so the runtime form <em>is</em> the stored form: it
       constrains <code>input</code> and <code>output</code> to JSON-serializable types at compile
       time, so a definition carrying a <code>Date</code>, <code>Map</code> or <code>bigint</code> is
-      a type error, and a value that is not JSON-serializable fails on write.
+      a type error, and a value that is not JSON-serializable fails on write. For the same reason a
+      schema's input and output types must be the same, so a schema that transforms is a type error
+      too.
     </p>
 
     <h3>Values that aren't JSON</h3>
@@ -174,45 +179,69 @@ const jobTypes = createZodCodecJobTypes({
 }>({ "send-reminder": true });`}</Code>
 
     <h2>Define job types</h2>
+    <p>
+      Each slice of the <code>validation/standard-schema</code> example uses one library, and the
+      slices reference each other by name and by input shape. TypeBox has no Standard Schema, so its
+      example wraps it in a <code>createJobTypes</code> adapter.
+    </p>
     <Tabs syncKey="validation-library">
       <TabItem label="Zod">
-        <ExampleCode example="validation/zod" file="src/index.ts" region="usage" />
+        <ExampleCode example="validation/standard-schema" file="src/order-job-types.ts" />
       </TabItem>
       <TabItem label="Valibot">
-        <ExampleCode example="validation/valibot" file="src/index.ts" region="usage" />
+        <ExampleCode example="validation/standard-schema" file="src/notification-job-types.ts" />
+      </TabItem>
+      <TabItem label="ArkType">
+        <ExampleCode example="validation/standard-schema" file="src/report-job-types.ts" />
       </TabItem>
       <TabItem label="TypeBox">
         <ExampleCode example="validation/typebox" file="src/index.ts" region="usage" />
       </TabItem>
-      <TabItem label="ArkType">
-        <ExampleCode example="validation/arktype" file="src/index.ts" region="usage" />
-      </TabItem>
     </Tabs>
-    <h2>The adapter</h2>
+
+    <h3 id="standard-schema">Standard Schemas</h3>
     <p>
-      Complete adapter implementations for each library. What each one costs per job is on the{" "}
+      A schema validates every write: a chain's or a continuation's input, a job's output, a{" "}
+      <code>continueWith</code> target as <code>{"{ typeName, input }"}</code> and the blockers as a
+      list of <code>{"{ typeName, input }"}</code>. What gets stored for an <code>input</code> or{" "}
+      <code>output</code> is the schema's output, so a Zod object drops the keys it does not
+      declare. Reads return the stored value without validating it again. A schema must validate
+      synchronously: one that returns a promise, such as a Zod schema with an async refinement,
+      fails every write it runs on.
+    </p>
+    <p>
+      A schema's input and output types must be the same, so a schema with a transform, a default or
+      a brand is a type error; one that converts a value, such as a <code>Date</code> stored as a
+      string, belongs in a codec built with <code>createJobTypes</code>.
+    </p>
+    <p>
+      The registry describes a schema from its JSON Schema when the schema implements{" "}
+      <a href="https://standardschema.dev/json-schema">Standard JSON Schema</a>, as Zod and ArkType
+      schemas do; wrap a Valibot schema in <code>toStandardJsonSchema</code> from{" "}
+      <code>@valibot/to-json-schema</code> to describe it. An input or output schema with no JSON
+      Schema form is described as <code>true</code>; which <code>continueWith</code> and{" "}
+      <code>blockers</code> are left out of the description is in{" "}
+      <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
+        runtime description
+      </a>
+      .
+    </p>
+
+    <h3>A createJobTypes adapter</h3>
+    <p>
+      The TypeBox adapter infers the job type definitions from its schemas and calls{" "}
+      <code>createJobTypes</code> with functions that delegate to them. What each registry costs per
+      job is on the{" "}
       <a href={siteHref("/benchmarks/runtime-performance/#job-type-registries")}>
         Runtime Performance
       </a>{" "}
       page.
     </p>
-    <Tabs syncKey="validation-library">
-      <TabItem label="Zod">
-        <ExampleCode example="validation/zod" file="src/zod-adapter.ts" />
-      </TabItem>
-      <TabItem label="Valibot">
-        <ExampleCode example="validation/valibot" file="src/valibot-adapter.ts" />
-      </TabItem>
-      <TabItem label="TypeBox">
-        <ExampleCode example="validation/typebox" file="src/typebox-adapter.ts" />
-      </TabItem>
-      <TabItem label="ArkType">
-        <ExampleCode example="validation/arktype" file="src/arktype-adapter.ts" />
-      </TabItem>
-    </Tabs>
+    <ExampleCode example="validation/typebox" file="src/typebox-adapter.ts" />
     <h2>The JobTypes interface</h2>
     <p>
-      The <code>JobTypes</code> object validates at each boundary and describes its job types:
+      The <code>JobTypes</code> object that <code>createJobTypes</code> returns, and{" "}
+      <code>defineJobTypes</code> too, validates at each boundary and describes its job types:
     </p>
     <FieldList title="JobTypes" idPrefix="method" items={boundaries()} />
 
@@ -252,15 +281,17 @@ try {
   }
 }`}</Code>
     <p>
-      Errors thrown by the underlying schema library (<code>ZodError</code>, <code>ValiError</code>,{" "}
-      <code>TypeBoxError</code>, ...) are caught and wrapped, so callers always handle a single
-      error type regardless of which library the adapter uses. The five codes are{" "}
-      <code>not_entry_point</code>, <code>invalid_input</code>, <code>invalid_output</code>,{" "}
-      <code>invalid_continuation</code>, and <code>invalid_blockers</code>. <code>details</code>{" "}
-      holds what failed validation (the input, output, continuation target or blockers), and{" "}
-      <code>cause</code> the error the validation function threw. When an encoder returns a value
-      that is not JSON-serializable, <code>details</code> holds that encoded value and the{" "}
-      <code>path</code> to the offending part, such as <code>["items", 1, "at"]</code>.
+      Errors thrown by the underlying schema library (<code>TypeBoxError</code>,{" "}
+      <code>ZodError</code>, ...) are caught and wrapped, so callers always handle a single error
+      type regardless of which library validates. A Standard Schema's issues arrive as an{" "}
+      <code>Error</code> whose message lists each issue's path and message and whose{" "}
+      <code>cause</code> holds the issues. The five codes are <code>not_entry_point</code>,{" "}
+      <code>invalid_input</code>, <code>invalid_output</code>, <code>invalid_continuation</code>,
+      and <code>invalid_blockers</code>. <code>details</code> holds what failed validation (the
+      input, output, continuation target or blockers), and <code>cause</code> the error the
+      validation function threw. When an encoder returns a value that is not JSON-serializable,{" "}
+      <code>details</code> holds that encoded value and the <code>path</code> to the offending part,
+      such as <code>["items", 1, "at"]</code>.
     </p>
     <p>
       The client's <code>createChains</code> and <code>applyJobOutcomes</code>, and a batched
@@ -275,32 +306,16 @@ try {
 
     <h2>Conformance</h2>
     <p>
-      Each example checks its adapter with the cases from{" "}
+      A <code>createJobTypes</code> adapter checks itself with the cases from{" "}
       <code>createValidationAdapterConformanceCases</code>; see{" "}
       <a href={siteHref("/integrations/validation/custom/#conformance")}>
         Custom validation adapter
       </a>
       .
     </p>
-    <Tabs syncKey="validation-library">
-      <TabItem label="Zod">
-        <ExampleCode example="validation/zod" file="src/zod-adapter.spec.ts" />
-      </TabItem>
-      <TabItem label="Valibot">
-        <ExampleCode example="validation/valibot" file="src/valibot-adapter.spec.ts" />
-      </TabItem>
-      <TabItem label="TypeBox">
-        <ExampleCode example="validation/typebox" file="src/typebox-adapter.spec.ts" />
-      </TabItem>
-      <TabItem label="ArkType">
-        <ExampleCode example="validation/arktype" file="src/arktype-adapter.spec.ts" />
-      </TabItem>
-    </Tabs>
+    <ExampleCode example="validation/typebox" file="src/typebox-adapter.spec.ts" />
     <h2>Examples</h2>
-    <ExampleRows
-      title="Validation adapters"
-      names={["validation/zod", "validation/valibot", "validation/typebox", "validation/arktype"]}
-    />
+    <ExampleRows title="Validation" names={["validation/standard-schema", "validation/typebox"]} />
     <ExampleRows title="Codecs" names={["validation/codec-zod", "validation/codec-superjson"]} />
   </>
 );

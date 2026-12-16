@@ -1,20 +1,22 @@
 {
-  "name": "example-validation-valibot",
+  "name": "example-validation-standard-schema",
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "exports": {
-    "./adapter": "./src/valibot-adapter.ts"
-  },
   "scripts": {
     "start": "node src/index.ts",
-    "test": "vitest --run",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
+    "@queuert/sqlite": "workspace:*",
+    "@types/better-sqlite3": "9.6.0",
     "@valibot/to-json-schema": "1.8.0",
+    "arktype": "2.2.10",
+    "better-sqlite3": "13.2.0",
+    "example-sqlite-state-better-sqlite3": "workspace:*",
     "queuert": "workspace:*",
-    "valibot": "1.5.0"
+    "valibot": "1.5.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*"

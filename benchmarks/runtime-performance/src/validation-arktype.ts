@@ -3,14 +3,14 @@
  */
 
 import { type } from "arktype";
-import { createArkTypeJobTypes } from "example-validation-arktype/adapter";
+import { defineJobTypes } from "queuert";
 
 import { runValidationBenchmark } from "./validation.ts";
 
 await runValidationBenchmark({
   name: "validation-arktype",
   title: "JOB TYPES: ARKTYPE",
-  jobTypes: createArkTypeJobTypes({
+  jobTypes: defineJobTypes({
     "process-order": {
       entry: true,
       input: type({

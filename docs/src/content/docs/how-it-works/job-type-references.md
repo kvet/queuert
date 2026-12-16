@@ -33,7 +33,7 @@ When several job types match, the caller picks one at runtime.
 
 ### Continuation (`continueWith`)
 
-`continueWith` lists the job types a job can continue to, using either mode or a union of both, as a type passed to `typed<T>()`:
+`continueWith` lists the job types a job can continue to, using either mode or a union of both, as a type passed to `typed<T>()` or as a Standard Schema of that type:
 
 ```typescript
 continueWith: typed<{ typeName: "step2" | "step2_alt" } | { input: { c: boolean } }>();
@@ -61,7 +61,7 @@ const jobTypes = defineJobTypes({
 
 ### Blockers
 
-`blockers` lists the job types that must complete before the job runs. It is a tuple type passed to `typed<T>()`, with two kinds of position.
+`blockers` lists the job types that must complete before the job runs. It is a tuple type passed to `typed<T>()`, or a Standard Schema of a tuple or an array, with two kinds of position.
 
 A fixed position takes exactly one blocker matching the reference:
 
@@ -150,14 +150,14 @@ const processors = createProcessors({
 
 ## Validation
 
-With `defineJobTypes`, references are checked at compile time; at runtime it rejects a continuation to a job type its slice does not define, and a continuation or blockers for a job type that declares none. With `createJobTypes` references are validated at runtime as its schemas declare them, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
+With `defineJobTypes`, references are checked at compile time; at runtime it rejects a continuation to a job type its slice does not define, and a continuation or blockers for a job type that declares none. A reference given as a Standard Schema is also validated at runtime, as are the references of a `createJobTypes` registry, as its schemas declare them, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
 
 ## Runtime description
 
-Besides checking references, a registry built with `createJobTypes` can describe them at runtime, so tools that draw a registry, such as the dashboard's steps, map and timeline, can read them. Its optional `describeJobType(typeName)` callback returns whether the job type is an entry type, its input schema, its output schema or `null` when it declares none, the references it can continue to and its blocker positions in order. Schemas are JSON Schema, and `true` stands for one the adapter cannot express.
+Besides checking references, a registry can describe them at runtime, so tools that draw a registry, such as the dashboard's steps, map and timeline, can read them. `createJobTypes` takes an optional `describeJobType(typeName)` callback that returns whether the job type is an entry type, its input schema, its output schema or `null` when it declares none, the references it can continue to and its blocker positions in order. Schemas are JSON Schema, and `true` stands for one the adapter cannot express.
 
 A reference keeps the form the type declares: `{ typeName }` for each name, or `{ input }` with the input's JSON Schema for a reference by input shape, which carries no names because only the declared types can tell which job types an input fits. A validation adapter reads all of it from the schemas it already holds, and the [validation conformance cases](/queuert/integrations/validation/custom/#conformance) check that the description agrees with what the adapter validates.
 
-`client.describeJobTypes()` returns a description of every job type of the client, with the fields its slice can tell. A `defineJobTypes` slice tells whether a job type is an entry type and whether it declares an output (`true` for its schemas, which exist only in its types) but leaves out its references; a slice without `describeJobType`, or a description that throws, gives only the name. Tools such as the dashboard draw steps only for job types described with their references.
+`client.describeJobTypes()` returns a description of every job type of the client, with the fields its slice can tell. A `defineJobTypes` slice describes each value given as a Standard Schema from its JSON Schema, when the schema implements Standard JSON Schema, and reads the references from the `continueWith` and `blockers` schemas the same way. An input or output given as `typed<T>()`, or as a schema with no JSON Schema form, is described as `true`, and a `continueWith` or `blockers` given as `typed<T>()`, as a schema with no JSON Schema form, or as a schema whose JSON Schema does not name its job types by constant, enum or input shape, is left out. A `continueWith` or `blockers` the job type does not declare is described as an empty list, so a job type that declares neither is drawn as a step whatever its input and output. A slice without `describeJobType`, or a description that throws, gives only the name. Tools such as the dashboard draw steps only for job types described with their references.
 
 Continuation patterns are in [Chain patterns](/queuert/guides/chain-patterns/) and fan-out and fan-in in [Job blockers](/queuert/guides/job-blockers/); [Chain model](../chain-model/) covers the chain structure.

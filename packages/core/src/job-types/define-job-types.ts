@@ -4,11 +4,21 @@ import type {
   BaseJobTypeDefinitions,
   JobTypeDefinitionsFromValues,
   JobTypeValueShapeError,
+  UntypedValue,
 } from "./job-type.ts";
 import type { ValidatedJobTypeDefinitions } from "./job-type.validation.ts";
-import { type JobTypes, createJobTypes } from "./job-types.ts";
+import { type JobTypeDescription, type JobTypes, createJobTypes } from "./job-types.ts";
 import type { FindNonJsonValue } from "./json-serializable.ts";
 import type { JobTypesDefinitions } from "./merge-job-types.ts";
+import {
+  type StandardSchemaV1,
+  describeStandardSchema,
+  describeStandardSchemaPositions,
+  describeStandardSchemaReferences,
+  isStandardSchema,
+  issueElementIndexes,
+  validateStandardSchema,
+} from "./standard-schema.ts";
 
 type JsonSerializableJobTypeDefinitionError<TDefinition, TName extends string> = [
   FindNonJsonValue<TDefinition extends { input: infer I } ? I : never>,
@@ -79,15 +89,22 @@ type ExternalSlices =
   | readonly JobTypes<BaseJobTypeDefinitions>[];
 
 const definitionProperties = new Set(["entry", "input", "output", "continueWith", "blockers"]);
-const typedProperties = ["input", "output", "continueWith", "blockers"] as const;
+const valueProperties = ["input", "output", "continueWith", "blockers"] as const;
+
+type DeclaredValue = Typed<unknown> | StandardSchemaV1;
+
+type ReadDefinition = {
+  entry: boolean;
+  input: DeclaredValue;
+  output: DeclaredValue | undefined;
+  continueWith: DeclaredValue | undefined;
+  blockers: DeclaredValue | undefined;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const readDefinition = (
-  typeName: string,
-  definition: unknown,
-): { entry: boolean; output: boolean; continueWith: boolean; blockers: boolean } => {
+const readDefinition = (typeName: string, definition: unknown): ReadDefinition => {
   if (!isRecord(definition)) {
     throw new Error(`Job type "${typeName}" is not an object`);
   }
@@ -103,34 +120,126 @@ const readDefinition = (
   if (definition.input === undefined) {
     throw new Error(`Job type "${typeName}" has no input`);
   }
-  for (const property of typedProperties) {
-    if (definition[property] !== undefined && !isTyped(definition[property])) {
-      throw new Error(`Job type "${typeName}" has ${property} that is not typed<T>()`);
+  for (const property of valueProperties) {
+    const value = definition[property];
+    if (value !== undefined && !isTyped(value) && !isStandardSchema(value)) {
+      throw new Error(
+        `Job type "${typeName}" has ${property} that is neither typed<T>() nor a Standard Schema`,
+      );
     }
   }
   return {
     entry: definition.entry === true,
-    output: definition.output !== undefined,
-    continueWith: definition.continueWith !== undefined,
-    blockers: definition.blockers !== undefined,
+    input: definition.input as DeclaredValue,
+    output: definition.output as DeclaredValue | undefined,
+    continueWith: definition.continueWith as DeclaredValue | undefined,
+    blockers: definition.blockers as DeclaredValue | undefined,
+  };
+};
+
+const validateValue = (declared: DeclaredValue, value: unknown): unknown =>
+  isStandardSchema(declared) ? validateStandardSchema(declared, value) : value;
+
+const validateReference = (
+  declared: DeclaredValue,
+  reference: { typeName: string; input: unknown },
+): void => {
+  if (!isStandardSchema(declared)) return;
+  try {
+    validateStandardSchema(declared, reference);
+  } catch (error) {
+    try {
+      validateStandardSchema(declared, { typeName: reference.typeName });
+    } catch {
+      throw error;
+    }
+  }
+};
+
+const validateBlockerReferences = (
+  declared: DeclaredValue,
+  blockers: readonly { typeName: string; input: unknown }[],
+): void => {
+  if (!isStandardSchema(declared)) return;
+  try {
+    validateStandardSchema(declared, blockers);
+  } catch (error) {
+    const failing = issueElementIndexes(error);
+    if (failing === undefined) throw error;
+    try {
+      validateStandardSchema(
+        declared,
+        blockers.map((blocker, index) =>
+          failing.has(index) ? { typeName: blocker.typeName } : blocker,
+        ),
+      );
+    } catch {
+      throw error;
+    }
+  }
+};
+
+const describeJobTypeDefinition = (
+  typeName: string,
+  definition: ReadDefinition,
+): JobTypeDescription => {
+  const continueWith =
+    definition.continueWith === undefined
+      ? []
+      : isStandardSchema(definition.continueWith)
+        ? describeStandardSchemaReferences(definition.continueWith)
+        : undefined;
+  const blockers =
+    definition.blockers === undefined
+      ? []
+      : isStandardSchema(definition.blockers)
+        ? describeStandardSchemaPositions(definition.blockers)
+        : undefined;
+  return {
+    typeName,
+    entry: definition.entry,
+    input: isStandardSchema(definition.input) ? describeStandardSchema(definition.input) : true,
+    output:
+      definition.output === undefined
+        ? null
+        : isStandardSchema(definition.output)
+          ? describeStandardSchema(definition.output)
+          : true,
+    ...(continueWith !== undefined && { continueWith }),
+    ...(blockers !== undefined && { blockers }),
   };
 };
 
 /**
- * Define job types. `input`, `output`, `continueWith` and `blockers` are given as `typed<T>()`
- * and checked by TypeScript; at run time the registry knows its job type names and which of them
- * are entry types, and rejects an output, a continuation or blockers for a job type that does not
- * declare them.
+ * Define job types. `input`, `output`, `continueWith` and `blockers` are each given as
+ * `typed<T>()`, checked by TypeScript only, or as a Standard Schema (Zod, Valibot, ArkType or any
+ * other library that implements https://standardschema.dev), which also validates at run time.
+ * The registry knows its job type names and which of them are entry types, and rejects an
+ * output, a continuation or blockers for a job type that does not declare them.
+ *
+ * A schema validates every write: a chain's or a continuation's input, a job's output, a
+ * `continueWith` target given as `{ typeName, input }` and the blockers given as a list of
+ * `{ typeName, input }`. The value stored for an `input` or `output` is the schema's output, and
+ * reads return what was stored without validating it again. A schema must validate
+ * synchronously, and its input and output types must be the same: one that transforms a value,
+ * such as a `Date` stored as a string, belongs in a codec adapter built with {@link createJobTypes}.
  *
  * `input` and `output` must be JSON-serializable types, since the value a handler sees is the
  * value that gets stored. Use a codec adapter built with {@link createJobTypes} for others.
+ *
+ * `describeJobType` gives a schema's JSON Schema when it implements Standard JSON Schema, and
+ * reads the job types its `continueWith` and `blockers` schemas reference from theirs. An input or
+ * output schema with no JSON Schema form is described as `true`, and a `continueWith` or `blockers`
+ * given as `typed<T>()`, as a schema without one, or as a schema whose JSON Schema does not name
+ * its job types by constant, enum or input shape is left out of the description. A `continueWith`
+ * or `blockers` the job type does not declare is described as an empty list.
  *
  * Job types of other slices that `blockers` references are passed as
  * `{ external: typed<typeof otherJobTypes>() }`, or a tuple of slices; only TypeScript reads them,
  * so slices can reference each other with `import type`.
  *
  * @throws Error when the definitions do not have the shape their type requires, such as an
- * `input` that is not `typed<T>()`.
+ * `input` that is neither `typed<T>()` nor a Standard Schema.
  *
  * @example
  * const jobTypes = defineJobTypes({
@@ -150,6 +259,15 @@ const readDefinition = (
  *     output: typed<{ done: boolean }>(),
  *   },
  * });
+ *
+ * @example
+ * const jobTypes = defineJobTypes({
+ *   "send-email": {
+ *     entry: true,
+ *     input: z.object({ to: z.email(), subject: z.string() }),
+ *     output: typed<{ messageId: string }>(),
+ *   },
+ * });
  */
 export const defineJobTypes = <
   const T extends Record<string, object>,
@@ -161,11 +279,7 @@ export const defineJobTypes = <
 ): JobTypes<
   {
     -readonly [K in keyof T]: {
-      -readonly [P in keyof T[K]]: P extends "entry"
-        ? T[K][P]
-        : T[K][P] extends Typed<infer U>
-          ? U
-          : never;
+      -readonly [P in keyof T[K]]: P extends "entry" ? T[K][P] : UntypedValue<T[K][P]>;
     };
   },
   JobTypesDefinitions<TExternal>
@@ -184,7 +298,7 @@ export const defineJobTypes = <
   );
   const typeNames = [...jobTypes.keys()];
 
-  const read = (typeName: string): ReturnType<typeof readDefinition> => {
+  const read = (typeName: string): ReadDefinition => {
     const jobType = jobTypes.get(typeName);
     if (jobType === undefined) throw new Error(`Unknown job type "${typeName}"`);
     return jobType;
@@ -195,28 +309,33 @@ export const defineJobTypes = <
     validateEntry: (typeName) => {
       if (!read(typeName).entry) throw new Error(`Job type "${typeName}" is not an entry type`);
     },
-    encodeInput: (typeName, input) => {
-      read(typeName);
-      return input;
-    },
+    encodeInput: (typeName, input) => validateValue(read(typeName).input, input),
     decodeInput: (_typeName, input) => input,
     encodeOutput: (typeName, output) => {
-      if (!read(typeName).output) throw new Error(`Job type "${typeName}" declares no output`);
-      return output;
+      const declared = read(typeName).output;
+      if (declared === undefined) throw new Error(`Job type "${typeName}" declares no output`);
+      return validateValue(declared, output);
     },
     decodeOutput: (_typeName, output) => output,
     validateContinueWith: (typeName, target) => {
-      if (!read(typeName).continueWith) {
+      const declared = read(typeName).continueWith;
+      if (declared === undefined) {
         throw new Error(`Job type "${typeName}" declares no continueWith`);
       }
       read(target.typeName);
+      validateReference(declared, target);
     },
     validateBlockers: (typeName, blockers) => {
-      if (!read(typeName).blockers && blockers.length > 0) {
-        throw new Error(`Job type "${typeName}" declares no blockers`);
+      const declared = read(typeName).blockers;
+      if (declared === undefined) {
+        if (blockers.length > 0) throw new Error(`Job type "${typeName}" declares no blockers`);
+        return;
       }
+      validateBlockerReferences(declared, blockers);
     },
   });
+
+  const descriptions = new Map<string, JobTypeDescription>();
 
   const own = (typeName: string): void => {
     if (!jobTypes.has(typeName)) {
@@ -231,9 +350,10 @@ export const defineJobTypes = <
     ...registry,
     describeJobType: (typeName) => {
       const jobType = jobTypes.get(typeName);
-      return jobType === undefined
-        ? undefined
-        : { typeName, entry: jobType.entry, input: true, output: jobType.output ? true : null };
+      if (jobType === undefined) return undefined;
+      const described = descriptions.get(typeName) ?? describeJobTypeDefinition(typeName, jobType);
+      descriptions.set(typeName, described);
+      return described;
     },
     validateEntry: (typeName) => {
       own(typeName);

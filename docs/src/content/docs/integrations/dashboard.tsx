@@ -206,10 +206,10 @@ const Page = () => (
       <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
         runtime description
       </a>
-      ), which the validation adapters provide; a chain type the registry does not describe, such as
-      one from <code>defineJobTypes</code>, is sized as one job type and shows only its own health.
-      Stored chain types the registry does not declare are listed under the map as{" "}
-      <em>Not in registry</em> chips rather than drawn.
+      ), which the registry provides; a chain type whose references the registry cannot describe,
+      such as one declaring a <code>typed&lt;T&gt;()</code> <code>continueWith</code>, is sized as
+      one job type and shows only its own health. Stored chain types the registry does not declare
+      are listed under the map as <em>Not in registry</em> chips rather than drawn.
     </p>
     <p>
       Pinch or <kbd>⌘</kbd> / <kbd>Ctrl</kbd>+scroll zooms at the pointer, up to where the smallest

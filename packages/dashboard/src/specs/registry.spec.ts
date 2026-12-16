@@ -12,7 +12,7 @@ import { parseBody, rpcRequest } from "./dashboard.spec-helper.ts";
 
 describe("registry server functions", () => {
   describe("getRegistry", () => {
-    it("describes a defineJobTypes slice's entry flag and output, without schemas or references", async () => {
+    it("describes a defineJobTypes slice of typed<T>() values: entry, output, and no references", async () => {
       const dashboard = createDashboard({
         client: createClient({
           stateAdapter: createInProcessStateAdapter({ mode: "async" }),
@@ -28,7 +28,16 @@ describe("registry server functions", () => {
 
       expect(
         await parseBody(await dashboard.fetch(rpcRequest("http://test/api/rpc", "getRegistry"))),
-      ).toEqual([{ typeName: "orders.process", entry: true, input: true, output: true }]);
+      ).toEqual([
+        {
+          typeName: "orders.process",
+          entry: true,
+          input: true,
+          output: true,
+          continueWith: [],
+          blockers: [],
+        },
+      ]);
     });
 
     it("returns the job types the client's slices describe", async () => {

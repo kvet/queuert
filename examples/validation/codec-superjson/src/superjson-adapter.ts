@@ -27,8 +27,7 @@ import superjson, { type SuperJSONResult } from "superjson";
 
 /**
  * Create a job type registry that stores every input and output through
- * superjson. Validates job type structure at compile time only, like
- * `defineJobTypes`.
+ * superjson. Validates job type structure at compile time only.
  *
  * @example
  * const jobTypes = createSuperjsonJobTypes<{

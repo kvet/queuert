@@ -4,7 +4,7 @@ Slice 4 of [chain policies](README.md), after [recurrence](recurrence.md) and th
 
 ## API
 
-`defineChainPolicies`, `createChainPolicies`, `idempotency` on `defineJobTypes`, `createClient({ chainPolicies })` with its reference checks. `chainPolicies` is one value or an array of slices, merged by name as `jobTypes` is, so a library or built-in brings its own policies; a name declared by two slices is an error, and a chain type may reference a policy of any slice, checked on the merged definitions. `createClient` builds the registry of policies: name → kind and settings, and chain type → its policies. `createChain({ idempotency: { key } })`. Idempotency policies have `retentionMs: number | "forever"`.
+`createChainPolicies`, `idempotency` on `defineJobTypes`, `createClient({ chainPolicies })` with its reference checks. `chainPolicies` is one value or an array of slices, merged by name as `jobTypes` is, so a library or built-in brings its own policies; a name declared by two slices is an error, and a chain type may reference a policy of any slice, checked on the merged definitions. `createClient` builds the registry of policies: name → kind and settings, and chain type → its policies. `createChain({ idempotency: { key } })`. Idempotency policies have `retentionMs: number | "forever"`.
 
 ## Result
 

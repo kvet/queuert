@@ -1,5 +1,4 @@
 import { sleep } from "@queuert/helpers/sleep";
-import { createZodJobTypes } from "example-validation-zod/adapter";
 import {
   type Client,
   type JobTypesDefinitions,
@@ -8,11 +7,12 @@ import {
   createHealthDefinitions,
   createProcessors,
   createWorkerRunner,
+  defineJobTypes,
   withTxHooks,
 } from "queuert";
 import { z } from "zod";
 
-export const jobTypes = createZodJobTypes({
+export const jobTypes = defineJobTypes({
   /*
    * Scenario 1 - Single Job:
    *   greet → "Hello, {name}!"

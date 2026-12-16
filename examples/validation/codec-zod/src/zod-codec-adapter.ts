@@ -1,8 +1,8 @@
 /**
  * Zod Codec Adapter for Queuert
  *
- * Where `examples/validation/zod` validates a value that is already JSON-safe,
- * this adapter *transforms* it: the encoders turn the runtime form into the
+ * Where `defineJobTypes` validates a Zod schema whose value is already JSON-safe
+ * (see `examples/validation/standard-schema`), this adapter *transforms* it: the encoders turn the runtime form into the
  * stored form, the decoders turn it back. That is what lets a job input hold a `Date`
  * while the database still holds an ISO string.
  *

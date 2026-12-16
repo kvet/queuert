@@ -1,4 +1,9 @@
 import type { Typed } from "../typed.ts";
+import type {
+  StandardSchemaInput,
+  StandardSchemaOutput,
+  StandardSchemaV1,
+} from "./standard-schema.ts";
 
 /** Reference to a job type by its type name. */
 export type NominalJobTypeReference<T extends string = string> = { typeName: T };
@@ -38,13 +43,14 @@ export type ResolvedJobTypeReference = {
 
 export type JobTypeDefinitionValue = {
   readonly entry?: boolean;
-  readonly input: Typed<unknown>;
-  readonly output?: Typed<unknown>;
-  readonly continueWith?: Typed<JobTypeReference>;
-  readonly blockers?: Typed<readonly JobTypeReference[]>;
+  readonly input: Typed<unknown> | StandardSchemaV1;
+  readonly output?: Typed<unknown> | StandardSchemaV1;
+  readonly continueWith?: Typed<JobTypeReference> | StandardSchemaV1;
+  readonly blockers?: Typed<readonly JobTypeReference[]> | StandardSchemaV1;
 };
 
-type UntypedValue<T> = T extends Typed<infer U> ? U : never;
+export type UntypedValue<T> =
+  T extends Typed<infer U> ? U : T extends StandardSchemaV1 ? StandardSchemaOutput<T> : never;
 
 type JobTypeDefinitionFromValue<T> = {
   -readonly [P in keyof T]: P extends "entry" ? T[P] : UntypedValue<T[P]>;
@@ -54,10 +60,20 @@ export type JobTypeDefinitionsFromValues<T> = {
   -readonly [K in keyof T]: JobTypeDefinitionFromValue<T[K]>;
 };
 
+type TransformsValue<T> = [StandardSchemaInput<T>] extends [StandardSchemaOutput<T>]
+  ? [StandardSchemaOutput<T>] extends [StandardSchemaInput<T>]
+    ? false
+    : true
+  : true;
+
 type TypedPropertiesShapeError<T> = {
   [P in Exclude<keyof T, "entry">]: [T[P]] extends [Typed<unknown>]
     ? never
-    : `${P & string} must be typed<T>()`;
+    : [T[P]] extends [StandardSchemaV1]
+      ? TransformsValue<T[P]> extends true
+        ? `${P & string} schema must not transform: its input and output types differ; use a codec adapter built with createJobTypes`
+        : never
+      : `${P & string} must be typed<T>() or a Standard Schema`;
 }[Exclude<keyof T, "entry">];
 
 export type JobTypeValueShapeError<T> = [Exclude<keyof T, keyof JobTypeDefinitionValue>] extends [

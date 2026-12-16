@@ -63,7 +63,7 @@ const integrations: {
   },
   {
     title: "Validation",
-    items: ["Zod", "ArkType", "Valibot", "TypeBox"],
+    items: ["Standard Schema", "Zod", "ArkType", "Valibot", "TypeBox"],
     href: "/integrations/validation/",
     custom: "adapter",
   },

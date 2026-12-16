@@ -49,8 +49,10 @@ type CompleteJobTypeDescription<TTypeName extends string, TBlockerTypeName exten
 /**
  * A job type as its registry describes it at runtime: its name, and every other field the registry
  * can tell. A `defineJobTypes` slice tells whether the job type is an entry type and whether it
- * declares an output, but not its schemas or references, which exist only in its types; a registry
- * without `describeJobType` tells only the name. `TTypeName` types the registry's job type names,
+ * declares an output, and describes each value given as a Standard Schema from its JSON Schema;
+ * an input or output given as `typed<T>()` is described as `true`, a `continueWith` or `blockers`
+ * given as `typed<T>()` is left out, and one the job type does not declare is an empty list. A
+ * registry without `describeJobType` tells only the name. `TTypeName` types the registry's job type names,
  * and `TBlockerTypeName` the entry types a blocker position can name, its own or its external
  * slices'.
  */
