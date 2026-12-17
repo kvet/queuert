@@ -35,7 +35,6 @@ Status: design, not built. Each slice below is a folder: a README with its behav
 
 | #   | Slice                                                    | Ships                                                                                                   |
 | --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | [Blocked on jobs only](1-blocked-jobs/README.md)         | chains lose `blocked`; the claim marks due jobs with incomplete blockers                                |
 | 2   | [Chain middlewares](2-chain-middlewares/README.md)       | the identity key, `createChainMiddleware` with `wrapCreate`, deduplication, debounce, throttle          |
 | 3   | [Recurrence](3-recurrence/README.md)                     | chains that create their next run when they complete; built-in cleanup and state metrics on it          |
 | 4   | [Gated chains](4-gated-chains/README.md)                 | `gate` on a head, the claim skips gated heads, `admit({ ids })`                                         |

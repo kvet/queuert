@@ -103,7 +103,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
       }),
     },
     {
-      name: "createChain > creates a chain with blockers",
+      name: "createChain > creates a chain with blockers, its job blocked when due and pending when scheduled later",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -145,10 +145,26 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(main.status, "blocked");
+        assert.equal(main.status, "running");
 
         const mainJob = yield* step(client.getJob({ id: main.id }));
         assert.equal(mainJob!.status, "blocked");
+
+        const later = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.createChain({
+              ...txCtx,
+              typeName: "main",
+              input: { value: 2 },
+              blockers: [dep],
+              schedule: { afterMs: 60 * 60 * 1000 },
+            }),
+          ),
+        );
+
+        assert.equal(later.status, "pending");
+        const laterJob = yield* step(client.getJob({ id: later.id }));
+        assert.equal(laterJob!.status, "pending");
       }),
     },
     {
@@ -627,8 +643,8 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         );
 
         assert.equal(chains.length, 2);
-        assert.equal(chains[0].status, "blocked");
-        assert.equal(chains[1].status, "blocked");
+        assert.equal(chains[0].status, "running");
+        assert.equal(chains[1].status, "running");
 
         const job0 = yield* step(client.getJob({ id: chains[0].id }));
         const job1 = yield* step(client.getJob({ id: chains[1].id }));
@@ -763,7 +779,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
           ),
         );
 
-        assert.equal(blockedChain.status, "blocked");
+        assert.equal(blockedChain.status, "running");
         assert.equal(unblockedChain.status, "pending");
 
         const blockedJob = yield* step(client.getJob({ id: blockedChain.id }));
@@ -818,7 +834,7 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         );
 
         for (const chain of chains) {
-          assert.equal(chain.status, "blocked");
+          assert.equal(chain.status, "running");
           const job = yield* step(client.getJob({ id: chain.id }));
           assert.equal(job!.status, "blocked");
         }

@@ -67,12 +67,6 @@ type ItemError =
   | JobTypeValidationError
   | UnknownJobTypeError;
 
-const isItemError = (error: unknown): error is ItemError =>
-  error instanceof JobBlockerLimitExceededError ||
-  error instanceof InvalidJobIdError ||
-  error instanceof JobTypeValidationError ||
-  error instanceof UnknownJobTypeError;
-
 const failuresOf = <TError extends ItemError>(
   failures: { itemIndex: number; error: ItemError }[],
   errorClass: new (...args: any[]) => TError,
@@ -91,27 +85,6 @@ const failuresOf = <TError extends ItemError>(
   };
 };
 
-const toItemsError = (failures: { itemIndex: number; error: ItemError }[]): Error => {
-  const first = failures[0].error;
-  if (first instanceof JobBlockerLimitExceededError) {
-    const { description, options } = failuresOf(failures, JobBlockerLimitExceededError);
-    return new JobsBlockerLimitExceededError(
-      `Jobs declare too many blockers: ${description}`,
-      options,
-    );
-  }
-  if (first instanceof InvalidJobIdError) {
-    const { description, options } = failuresOf(failures, InvalidJobIdError);
-    return new InvalidJobIdsError(`Invalid job IDs: ${description}`, options);
-  }
-  if (first instanceof UnknownJobTypeError) {
-    const { description, options } = failuresOf(failures, UnknownJobTypeError);
-    return new UnknownJobTypesError(`Unknown job types: ${description}`, options);
-  }
-  const { description, options } = failuresOf(failures, JobTypeValidationError);
-  return new JobsTypeValidationError(`Job type validation failed: ${description}`, options);
-};
-
 const mapItems = <TItem, TResult>(
   items: readonly TItem[],
   map: (item: TItem) => TResult,
@@ -122,27 +95,48 @@ const mapItems = <TItem, TResult>(
     try {
       return map(item);
     } catch (error) {
-      if (!isItemError(error)) throw error;
+      if (!(
+        error instanceof JobBlockerLimitExceededError ||
+        error instanceof InvalidJobIdError ||
+        error instanceof JobTypeValidationError ||
+        error instanceof UnknownJobTypeError
+      )) {
+        throw error;
+      }
       (failures ??= []).push({ itemIndex: itemIndexOf?.(index) ?? index, error });
       return undefined as TResult;
     }
   });
-  if (failures !== undefined) throw toItemsError(failures);
-  return results;
-};
-
-const assertBlockerLimit = (helpers: Helpers, typeName: string, blockerCount: number): void => {
-  const limit = helpers.stateAdapter.config.maxBlockersPerJob;
-  if (blockerCount > limit) {
-    throw new JobBlockerLimitExceededError(
-      `Job "${typeName}" declares ${blockerCount} blockers, exceeding the limit of ${limit}`,
-      { typeName, count: blockerCount, limit },
+  if (failures === undefined) return results;
+  const first = failures[0].error;
+  if (first instanceof JobBlockerLimitExceededError) {
+    const { description, options } = failuresOf(failures, JobBlockerLimitExceededError);
+    throw new JobsBlockerLimitExceededError(
+      `Jobs declare too many blockers: ${description}`,
+      options,
     );
   }
+  if (first instanceof InvalidJobIdError) {
+    const { description, options } = failuresOf(failures, InvalidJobIdError);
+    throw new InvalidJobIdsError(`Invalid job IDs: ${description}`, options);
+  }
+  if (first instanceof UnknownJobTypeError) {
+    const { description, options } = failuresOf(failures, UnknownJobTypeError);
+    throw new UnknownJobTypesError(`Unknown job types: ${description}`, options);
+  }
+  const { description, options } = failuresOf(failures, JobTypeValidationError);
+  throw new JobsTypeValidationError(`Job type validation failed: ${description}`, options);
 };
 
 const prepareJob = (helpers: Helpers, entry: PreparedJob["entry"]): PreparedJob => {
-  assertBlockerLimit(helpers, entry.typeName, entry.blockers?.length ?? 0);
+  const blockerCount = entry.blockers?.length ?? 0;
+  const limit = helpers.stateAdapter.config.maxBlockersPerJob;
+  if (blockerCount > limit) {
+    throw new JobBlockerLimitExceededError(
+      `Job "${entry.typeName}" declares ${blockerCount} blockers, exceeding the limit of ${limit}`,
+      { typeName: entry.typeName, count: blockerCount, limit },
+    );
+  }
   return {
     entry,
     id: resolveJobId(helpers.stateAdapter.config, entry.id),
@@ -150,8 +144,6 @@ const prepareJob = (helpers: Helpers, entry: PreparedJob["entry"]): PreparedJob 
     jobSpan: undefined,
   };
 };
-
-const noChains: (StateChain | undefined)[] = [];
 
 const lockBlockerChains = syncAsync(function* (
   helpers: Helpers,
@@ -180,7 +172,7 @@ const lockBlockerChains = syncAsync(function* (
             lock: "exclusive",
           }),
         )
-      : noChains;
+      : [];
   effects.notify({
     lockedPendingJobs: lockedChains.flatMap((chain) =>
       chain?.head.status === "pending" ? [chain.head] : [],
@@ -324,20 +316,15 @@ const reportCreatedJobs = (
       });
     });
 
-    if (blockerChains.length === 0) {
+    if (job.status === "pending") {
       scheduledTypeNames.push(job.typeName);
-      continue;
     }
-    const incompleteBlockerChains = blockerChains.filter(
-      (blockerChain) => blockerChain.completedAt === null,
-    );
-    if (incompleteBlockerChains.length === 0) {
-      scheduledTypeNames.push(job.typeName);
+    if (job.status !== "blocked") {
       continue;
     }
     effects.onCommit(() => {
       helpers.observabilityHelper.jobBlocked(stateJob, {
-        blockedByChains: incompleteBlockerChains,
+        blockedByChains: blockerChains.filter((blockerChain) => blockerChain.completedAt === null),
       });
     });
   }
@@ -397,7 +384,9 @@ export const runCreateChains: SyncAsync<
     });
     reportCreatedJobs(helpers, created, { isChainHead: true, effects });
     const blockedChainItems = new Map(
-      created.flatMap((item) => (item.chain.status === "blocked" ? [[item.chain.id, item]] : [])),
+      created.flatMap((item) =>
+        !item.deduplicated && item.blockerChains.length > 0 ? [[item.chain.id, item]] : [],
+      ),
     );
     const chainsCreated = createdChains.map(
       (
@@ -480,60 +469,67 @@ export const runDeleteChains: SyncAsync<
   }
 });
 
-const reportCompletedJob = (
+export const runBlockClaimedJobs: SyncAsync<
+  [
+    helpers: Helpers,
+    options: { stateJobs: (StateJob & { hasBlockers: boolean })[]; workerId: string },
+  ],
+  (StateJob & { hasBlockers: boolean })[]
+> = syncAsync(function* (
   helpers: Helpers,
-  {
-    completed,
-    encodedOutput,
-    effects,
-  }: { completed: StateJob; encodedOutput: unknown; effects: TxEffects },
-): void => {
-  effects.onCommit(() => {
-    helpers.observabilityHelper.jobCompleted(completed, { output: encodedOutput });
+  { stateJobs, workerId }: { stateJobs: (StateJob & { hasBlockers: boolean })[]; workerId: string },
+) {
+  const jobsWithBlockers = stateJobs.filter(({ hasBlockers }) => hasBlockers);
+  if (jobsWithBlockers.length === 0) return stateJobs;
+  const blockerChainsPerJob = yield* step(
+    helpers.stateAdapter.getJobsBlockers({ jobIds: jobsWithBlockers.map(({ id }) => id) }),
+  );
+  const waitingJobs = jobsWithBlockers.flatMap((stateJob, index) => {
+    const incompleteBlockerChains = blockerChainsPerJob[index].filter(
+      ({ status }) => status !== "completed",
+    );
+    return incompleteBlockerChains.length > 0 ? [{ stateJob, incompleteBlockerChains }] : [];
   });
-  effects.onCommit(() => {
-    helpers.observabilityHelper.chainCompleted(completed.chain, { output: encodedOutput });
-  });
-  effects.notify({ chainsCompleted: [completed.chainId] });
-};
-
-const reportUnblockedJobs = (
-  helpers: Helpers,
-  {
-    chains,
-    dependentJobs,
-    effects,
-  }: {
-    chains: Map<string, StateChainInfo>;
-    dependentJobs: StateDependentJob[];
-    effects: TxEffects;
-  },
-): void => {
-  if (dependentJobs.length === 0) return;
-  for (const { traceContext, blockedByChainId } of dependentJobs) {
-    if (traceContext === null) continue;
-    effects.onCommit(() => {
-      helpers.observabilityHelper.completeBlockerSpan(traceContext, chains.get(blockedByChainId)!);
-    });
-  }
-
-  const unblockedJobs = new Map<string, StateDependentJob>();
-  for (const dependentJob of dependentJobs) {
-    if (dependentJob.job.status !== "pending" || unblockedJobs.has(dependentJob.jobId)) continue;
-    unblockedJobs.set(dependentJob.jobId, dependentJob);
-  }
-
-  effects.notify({
-    jobsScheduled: [...unblockedJobs.values()].map(({ job }) => job.typeName),
-  });
-  for (const { job, blockedByChainId } of unblockedJobs.values()) {
-    effects.onCommit(() => {
-      helpers.observabilityHelper.jobUnblocked(job, {
-        unblockedByChain: chains.get(blockedByChainId)!,
-      });
-    });
-  }
-};
+  if (waitingJobs.length === 0) return stateJobs;
+  const blockResults = yield* step(
+    helpers.runInTransaction(
+      syncAsync(function* (txCtx: BaseTxContext) {
+        const effects = createTxEffects();
+        try {
+          const blockedJobs = yield* step(
+            helpers.stateAdapter.blockJobs({
+              txCtx,
+              jobs: waitingJobs.map(({ stateJob }) => ({
+                jobId: stateJob.id,
+                attemptToken: stateJob.attemptToken!,
+                workerId,
+              })),
+            }),
+          );
+          for (const [index, blockedJob] of blockedJobs.entries()) {
+            if (blockedJob?.status !== "blocked") continue;
+            effects.onCommit(() => {
+              helpers.observabilityHelper.jobBlocked(blockedJob, {
+                blockedByChains: waitingJobs[index].incompleteBlockerChains,
+              });
+            });
+          }
+          registerTxEffects(helpers, txCtx, effects);
+          return blockedJobs;
+        } catch (error) {
+          registerTxEffectsAfterError(helpers, txCtx, effects);
+          throw error;
+        }
+      }),
+    ),
+  );
+  const droppedJobIds = new Set(
+    waitingJobs.flatMap(({ stateJob }, index) =>
+      blockResults[index]?.status === "running" ? [] : [stateJob.id],
+    ),
+  );
+  return stateJobs.filter(({ id }) => !droppedJobIds.has(id));
+});
 
 type OutcomeItem = {
   job: StateJob;
@@ -602,7 +598,14 @@ const completeOutputItems = syncAsync(function* (
   );
   for (const [index, completed] of completedJobs.entries()) {
     if (completed === undefined) continue;
-    reportCompletedJob(helpers, { completed, encodedOutput: encodedOutputs[index], effects });
+    const encodedOutput = encodedOutputs[index];
+    effects.onCommit(() => {
+      helpers.observabilityHelper.jobCompleted(completed, { output: encodedOutput });
+    });
+    effects.onCommit(() => {
+      helpers.observabilityHelper.chainCompleted(completed.chain, { output: encodedOutput });
+    });
+    effects.notify({ chainsCompleted: [completed.chainId] });
   }
   const blockingChains = new Map(
     completedJobs.flatMap((completed) =>
@@ -613,7 +616,36 @@ const completeOutputItems = syncAsync(function* (
     const dependentJobs = yield* step(
       helpers.stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [...blockingChains.keys()] }),
     );
-    reportUnblockedJobs(helpers, { chains: blockingChains, dependentJobs, effects });
+    if (dependentJobs.length > 0) {
+      for (const { traceContext, blockedByChainId } of dependentJobs) {
+        if (traceContext === null) continue;
+        effects.onCommit(() => {
+          helpers.observabilityHelper.completeBlockerSpan(
+            traceContext,
+            blockingChains.get(blockedByChainId)!,
+          );
+        });
+      }
+
+      const unblockedJobs = new Map<string, StateDependentJob>();
+      for (const dependentJob of dependentJobs) {
+        if (!dependentJob.unblocked || unblockedJobs.has(dependentJob.jobId)) continue;
+        unblockedJobs.set(dependentJob.jobId, dependentJob);
+      }
+
+      effects.notify({
+        jobsScheduled: [...unblockedJobs.values()].flatMap(({ job }) =>
+          job.status === "pending" ? [job.typeName] : [],
+        ),
+      });
+      for (const { job, blockedByChainId } of unblockedJobs.values()) {
+        effects.onCommit(() => {
+          helpers.observabilityHelper.jobUnblocked(job, {
+            unblockedByChain: blockingChains.get(blockedByChainId)!,
+          });
+        });
+      }
+    }
   }
   return completedJobs;
 });
@@ -728,11 +760,17 @@ const rescheduleItems = syncAsync(function* (
       }),
     }),
   );
-  reportRescheduledJobs(helpers, {
-    rescheduledJobs,
-    scheduledJobs: rescheduledJobs.filter((job) => job?.status === "pending"),
-    effects,
+  effects.notify({
+    jobsScheduled: rescheduledJobs.flatMap((job) =>
+      job === undefined || job.status !== "pending" ? [] : [job.typeName],
+    ),
   });
+  for (const job of rescheduledJobs) {
+    if (job === undefined) continue;
+    effects.onCommit(() => {
+      helpers.observabilityHelper.jobRescheduled(job);
+    });
+  }
   return rescheduledJobs;
 });
 
@@ -795,26 +833,3 @@ export const runApplyJobOutcomes: SyncAsync<
   const writtenById = new Map(written.flatMap((job) => (job === undefined ? [] : [[job.id, job]])));
   return items.map(({ job }) => writtenById.get(job.id));
 });
-
-const reportRescheduledJobs = (
-  helpers: Helpers,
-  {
-    rescheduledJobs,
-    scheduledJobs,
-    effects,
-  }: {
-    rescheduledJobs: (StateJob | undefined)[];
-    scheduledJobs: (StateJob | undefined)[];
-    effects: TxEffects;
-  },
-): void => {
-  effects.notify({
-    jobsScheduled: scheduledJobs.flatMap((job) => (job === undefined ? [] : [job.typeName])),
-  });
-  for (const job of rescheduledJobs) {
-    if (job === undefined) continue;
-    effects.onCommit(() => {
-      helpers.observabilityHelper.jobRescheduled(job);
-    });
-  }
-};

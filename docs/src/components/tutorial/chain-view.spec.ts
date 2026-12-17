@@ -79,14 +79,48 @@ await client.awaitChain({ chain, timeoutMs: 5000 });
     const dependentOf = (count: number) =>
       reduceChains(events.slice(0, count)).find((chain) => chain.typeName === "process-all")!;
 
-    const created = events.findIndex((event) => event.kind === "job-created" && event.blocked);
+    const blocked = events.findIndex((event) => event.kind === "job-blocked");
     const unblocked = events.findIndex((event) => event.kind === "job-unblocked");
 
-    expect(dependentOf(created + 1).jobs[0].status).toBe("blocked");
-    expect(dependentOf(created + 1).status).toBe("running");
+    expect(dependentOf(blocked + 1).jobs[0].status).toBe("blocked");
+    expect(dependentOf(blocked + 1).status).toBe("running");
     expect(dependentOf(unblocked + 1).jobs[0].status).toBe("pending");
     expect(dependentOf(unblocked + 1).status).toBe("running");
     expect(dependentOf(events.length).status).toBe("completed");
+  });
+
+  it("keeps a job scheduled later pending while its blocker chain has not completed", async () => {
+    const events = await record(`${header}
+const jobTypes = defineJobTypes({
+  "fetch-data": {
+    entry: true,
+    input: typed<{ url: string }>(),
+    output: typed<{ data: string }>(),
+  },
+  "process-all": {
+    entry: true,
+    input: typed<{ id: string }>(),
+    output: typed<{ count: number }>(),
+    blockers: typed<[{ typeName: "fetch-data" }]>(),
+  },
+});
+const client = createClient({ stateAdapter, jobTypes });
+await stateAdapter.withTransaction(async (txCtx) => {
+  const fetchChain = await client.createChain({ ...txCtx, typeName: "fetch-data", input: { url: "a" } });
+  return client.createChain({
+    ...txCtx,
+    typeName: "process-all",
+    input: { id: "r1" },
+    blockers: [fetchChain],
+    schedule: { afterMs: 60_000 },
+  });
+});
+`);
+
+    expect(events.some((event) => event.kind === "job-blocked")).toBe(false);
+    expect(
+      reduceChains(events).find((chain) => chain.typeName === "process-all")!.jobs[0].status,
+    ).toBe("pending");
   });
 });
 
@@ -111,7 +145,6 @@ describe("ChainView", () => {
         chainId: "c1",
         typeName: "report",
         input: "{}",
-        blocked: false,
       },
       { kind: "attempt-started", jobId: "j1", attempt: 1 },
       { kind: "job-completed", jobId: "j1", output: "{}" },

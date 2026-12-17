@@ -277,7 +277,6 @@ export const getStartAttemptDelayMsGroup: ConformanceGroup<StateAdapterConforman
                   id: stateAdapter.config.generateJobId(),
                   typeName: "delay-blocked",
                   input: null,
-                  schedule: { afterMs: 5000 },
                   priority: 0,
                 },
               ],

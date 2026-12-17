@@ -40,3 +40,20 @@ export type SchemaFenceConformanceContext = StateAdapterConformanceContext & {
 export type SavepointConformanceContext = StateAdapterConformanceContext & {
   withSavepoint?<T>(txCtx: any, fn: (txCtx: any) => MaybePromise<T>): MaybePromise<T>;
 };
+
+export type LockWaitConformanceContext = {
+  /** Creates the adapter whose transaction holds the locks, over a clean state. */
+  createHolderStateAdapter: () => MaybePromise<StateAdapter<any, any, any, Mode>>;
+  /**
+   * Creates the adapter whose transaction waits on the holder's locks, over a clean state. It may
+   * be the holder's adapter.
+   */
+  createWaiterStateAdapter: () => MaybePromise<StateAdapter<any, any, any, Mode>>;
+};
+
+export type IsolationLevelConformanceContext = StateAdapterConformanceContext & {
+  /** Creates an adapter whose transactions run at `isolationLevel`, over a clean state. */
+  createIsolationLevelStateAdapter: (
+    isolationLevel: "READ COMMITTED" | "REPEATABLE READ" | "SERIALIZABLE",
+  ) => MaybePromise<StateAdapter<any, any, any, Mode>>;
+};

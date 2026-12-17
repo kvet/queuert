@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { SchemaFencedError, type StateAdapter, type StateJobInfo } from "queuert-schema-v2";
 
-import { type Check, type ReadJobs, createFailures, migratedChainStatus } from "./verify.ts";
+import { type Check, type ReadJobs, createFailures, migratedChainStatuses } from "./verify.ts";
 
 type LegacyStateAdapter = StateAdapter<any, string, string, "async">;
 
@@ -18,6 +18,7 @@ type TrackedJob = {
   chainId: string;
   chainIndex: number;
   status: string;
+  scheduledAt: Date;
   attempt: number;
   output: unknown;
   lastAttemptError: string | null;
@@ -69,6 +70,7 @@ export const startWriters = async ({
       chainId: job.chainId,
       chainIndex: job.chainIndex,
       status: job.status,
+      scheduledAt: job.scheduledAt,
       attempt: job.attempt,
       output: job.output,
       lastAttemptError: job.lastAttemptError,
@@ -292,7 +294,11 @@ export const startWriters = async ({
           compare(
             "chain.status",
             actual.chain.status,
-            migratedChainStatus(chainStatuses.get(expected.chainId)!, tails.get(expected.chainId)!),
+            migratedChainStatuses(
+              chainStatuses.get(expected.chainId)!,
+              tails.get(expected.chainId)!,
+            ).find((status) => status === actual.chain.status) ??
+              chainStatuses.get(expected.chainId)!,
           );
         }
       }

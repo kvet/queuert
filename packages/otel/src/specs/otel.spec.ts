@@ -786,6 +786,29 @@ describe("Metrics", () => {
         output: typed<{ finalResult: number }>(),
         blockers: typed<[{ typeName: "blocker" }]>(),
       },
+      gate: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+      },
+      later: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "gate" }]>(),
+      },
+      claimed: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "gate" }]>(),
+      },
+      rescheduled: {
+        entry: true,
+        input: typed<null>(),
+        output: typed<null>(),
+        blockers: typed<[{ typeName: "gate" }]>(),
+      },
     });
 
     const client = createClient({
@@ -835,6 +858,16 @@ describe("Metrics", () => {
               );
             },
           },
+          later: {
+            attemptHandler: async ({ applyJobOutcome }) => {
+              await withTransaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: null }));
+            },
+          },
+          claimed: {
+            attemptHandler: async ({ applyJobOutcome }) => {
+              await withTransaction(async (txCtx) => applyJobOutcome({ ...txCtx, output: null }));
+            },
+          },
         },
       }),
     });
@@ -854,9 +887,69 @@ describe("Metrics", () => {
       });
     });
 
-    await workerRunner.start();
-    await client.awaitChain({ chain, ...completionOptions });
-    await workerRunner.close();
+    const { claimedGate, laterChain, claimedChain } = await withTransaction(async (txCtx) => {
+      const [laterGate, claimedGate] = await client.createChains({
+        ...txCtx,
+        items: [
+          { typeName: "gate", input: null },
+          { typeName: "gate", input: null },
+        ],
+      });
+      const [laterChain, claimedChain] = await client.createChains({
+        ...txCtx,
+        items: [
+          {
+            typeName: "later",
+            input: null,
+            blockers: [laterGate],
+            schedule: { afterMs: 60 * 60 * 1000 },
+          },
+          {
+            typeName: "claimed",
+            input: null,
+            blockers: [claimedGate],
+            schedule: { afterMs: 60 * 60 * 1000 },
+          },
+        ],
+      });
+      await client.applyJobOutcome({
+        ...txCtx,
+        job: { id: laterGate.id, typeName: "gate" },
+        output: null,
+      });
+      await client.applyJobOutcomes({
+        ...txCtx,
+        items: [laterChain, claimedChain].map((dependentChain) => ({
+          job: { id: dependentChain.id },
+          reschedule: { afterMs: 0 },
+        })),
+      });
+      return { claimedGate, laterChain, claimedChain };
+    });
+
+    const rescheduledChain = await withTransaction(async (txCtx) => {
+      const rescheduledGate = await client.createChain({ ...txCtx, typeName: "gate", input: null });
+      const rescheduledChain = await client.createChain({
+        ...txCtx,
+        typeName: "rescheduled",
+        input: null,
+        blockers: [rescheduledGate],
+      });
+      await client.applyJobOutcome({
+        ...txCtx,
+        job: { id: rescheduledChain.id, typeName: "rescheduled" },
+        reschedule: { afterMs: 60 * 60 * 1000 },
+      });
+      await client.applyJobOutcome({
+        ...txCtx,
+        job: { id: rescheduledGate.id, typeName: "gate" },
+        output: null,
+      });
+      return rescheduledChain;
+    });
+    const rescheduledJob = await client.getJob({ id: rescheduledChain.id });
+    expect(rescheduledJob?.status).toBe("pending");
+    expect(rescheduledJob!.scheduledAt.getTime()).toBeGreaterThan(Date.now() + 30 * 60 * 1000);
 
     await expectMetrics([
       { method: "chainCreated", args: { typeName: "blocker" } },
@@ -864,6 +957,62 @@ describe("Metrics", () => {
       { method: "chainCreated", args: { typeName: "main" } },
       { method: "jobCreated", args: { typeName: "main" } },
       { method: "jobBlocked", args: { typeName: "main" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "later" } },
+      { method: "jobCreated", args: { typeName: "later" } },
+      { method: "chainCreated", args: { typeName: "claimed" } },
+      { method: "jobCreated", args: { typeName: "claimed" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobRescheduled", args: { typeName: "later" } },
+      { method: "jobRescheduled", args: { typeName: "claimed" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "rescheduled" } },
+      { method: "jobCreated", args: { typeName: "rescheduled" } },
+      { method: "jobBlocked", args: { typeName: "rescheduled" } },
+      { method: "jobRescheduled", args: { typeName: "rescheduled" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobUnblocked", args: { typeName: "rescheduled" } },
+    ]);
+
+    await workerRunner.start();
+    await client.awaitChains({ chains: [chain, laterChain], ...completionOptions });
+    await vi.waitFor(async () => {
+      expect((await client.getJob({ id: claimedChain.id }))?.status).toBe("blocked");
+    });
+
+    await expectMetrics([
+      { method: "chainCreated", args: { typeName: "blocker" } },
+      { method: "jobCreated", args: { typeName: "blocker" } },
+      { method: "chainCreated", args: { typeName: "main" } },
+      { method: "jobCreated", args: { typeName: "main" } },
+      { method: "jobBlocked", args: { typeName: "main" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "later" } },
+      { method: "jobCreated", args: { typeName: "later" } },
+      { method: "chainCreated", args: { typeName: "claimed" } },
+      { method: "jobCreated", args: { typeName: "claimed" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobRescheduled", args: { typeName: "later" } },
+      { method: "jobRescheduled", args: { typeName: "claimed" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "rescheduled" } },
+      { method: "jobCreated", args: { typeName: "rescheduled" } },
+      { method: "jobBlocked", args: { typeName: "rescheduled" } },
+      { method: "jobRescheduled", args: { typeName: "rescheduled" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobUnblocked", args: { typeName: "rescheduled" } },
       { method: "workerStarted" },
       { method: "jobAttemptStarted", args: { typeName: "blocker" } },
       { method: "jobCreated", args: { typeName: "blocker" } },
@@ -878,6 +1027,76 @@ describe("Metrics", () => {
       { method: "jobCompleted", args: { typeName: "main" } },
       { method: "chainCompleted", args: { typeName: "main" } },
       { method: "jobAttemptCompleted", args: { typeName: "main" } },
+      { method: "jobAttemptStarted", args: { typeName: "later" } },
+      { method: "jobCompleted", args: { typeName: "later" } },
+      { method: "chainCompleted", args: { typeName: "later" } },
+      { method: "jobAttemptCompleted", args: { typeName: "later" } },
+      { method: "jobBlocked", args: { typeName: "claimed" } },
+    ]);
+
+    await withTransaction(async (txCtx) =>
+      client.applyJobOutcome({
+        ...txCtx,
+        job: { id: claimedGate.id, typeName: "gate" },
+        output: null,
+      }),
+    );
+    await client.awaitChain({ chain: claimedChain, ...completionOptions });
+    await workerRunner.close();
+
+    await expectMetrics([
+      { method: "chainCreated", args: { typeName: "blocker" } },
+      { method: "jobCreated", args: { typeName: "blocker" } },
+      { method: "chainCreated", args: { typeName: "main" } },
+      { method: "jobCreated", args: { typeName: "main" } },
+      { method: "jobBlocked", args: { typeName: "main" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "later" } },
+      { method: "jobCreated", args: { typeName: "later" } },
+      { method: "chainCreated", args: { typeName: "claimed" } },
+      { method: "jobCreated", args: { typeName: "claimed" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobRescheduled", args: { typeName: "later" } },
+      { method: "jobRescheduled", args: { typeName: "claimed" } },
+      { method: "chainCreated", args: { typeName: "gate" } },
+      { method: "jobCreated", args: { typeName: "gate" } },
+      { method: "chainCreated", args: { typeName: "rescheduled" } },
+      { method: "jobCreated", args: { typeName: "rescheduled" } },
+      { method: "jobBlocked", args: { typeName: "rescheduled" } },
+      { method: "jobRescheduled", args: { typeName: "rescheduled" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobUnblocked", args: { typeName: "rescheduled" } },
+      { method: "workerStarted" },
+      { method: "jobAttemptStarted", args: { typeName: "blocker" } },
+      { method: "jobCreated", args: { typeName: "blocker" } },
+      { method: "jobCompleted", args: { typeName: "blocker" } },
+      { method: "jobAttemptCompleted", args: { typeName: "blocker" } },
+      { method: "jobAttemptStarted", args: { typeName: "blocker" } },
+      { method: "jobCompleted", args: { typeName: "blocker" } },
+      { method: "chainCompleted", args: { typeName: "blocker" } },
+      { method: "jobUnblocked", args: { typeName: "main" } },
+      { method: "jobAttemptCompleted", args: { typeName: "blocker" } },
+      { method: "jobAttemptStarted", args: { typeName: "main" } },
+      { method: "jobCompleted", args: { typeName: "main" } },
+      { method: "chainCompleted", args: { typeName: "main" } },
+      { method: "jobAttemptCompleted", args: { typeName: "main" } },
+      { method: "jobAttemptStarted", args: { typeName: "later" } },
+      { method: "jobCompleted", args: { typeName: "later" } },
+      { method: "chainCompleted", args: { typeName: "later" } },
+      { method: "jobAttemptCompleted", args: { typeName: "later" } },
+      { method: "jobBlocked", args: { typeName: "claimed" } },
+      { method: "jobCompleted", args: { typeName: "gate" } },
+      { method: "chainCompleted", args: { typeName: "gate" } },
+      { method: "jobUnblocked", args: { typeName: "claimed" } },
+      { method: "jobAttemptStarted", args: { typeName: "claimed" } },
+      { method: "jobCompleted", args: { typeName: "claimed" } },
+      { method: "chainCompleted", args: { typeName: "claimed" } },
+      { method: "jobAttemptCompleted", args: { typeName: "claimed" } },
       { method: "workerStopped" },
     ]);
   });

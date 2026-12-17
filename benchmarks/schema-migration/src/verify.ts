@@ -70,23 +70,38 @@ export const createFailures = () => {
 const time = (date: Date | null) => (date === null ? null : date.getTime());
 
 /**
- * The status 003 gives a chain: `completed` stays, a chain whose tail is blocked is `blocked`, one
- * whose head never started an attempt is `pending`, and the rest are `running`.
+ * The statuses 003 may give a job: a blocked job scheduled later than the migration ran becomes
+ * `pending`, so a blocked job scheduled before now may be either; every other status stays.
  */
-export const migratedChainStatus = (
+export const migratedJobStatuses = (job: { status: string; scheduledAt: Date }): string[] => {
+  if (job.status !== "blocked") return [job.status];
+  return job.scheduledAt.getTime() > Date.now() ? ["pending"] : ["blocked", "pending"];
+};
+
+/**
+ * The statuses 003 may give a chain: `completed` stays, a chain whose tail is its head with no
+ * attempt started and that is `pending` after the migration is `pending`, and the rest are
+ * `running`.
+ */
+export const migratedChainStatuses = (
   status: string,
-  tail: { status: string; chainIndex: number; attempt: number },
-): string => {
-  if (status === "completed") return "completed";
-  if (tail.status === "blocked") return "blocked";
-  if (tail.chainIndex === 0 && tail.attempt === 0) return "pending";
-  return "running";
+  tail: { status: string; scheduledAt: Date; chainIndex: number; attempt: number },
+): string[] => {
+  if (status === "completed") return ["completed"];
+  if (tail.chainIndex > 0 || tail.attempt > 0) return ["running"];
+  return [
+    ...new Set(
+      migratedJobStatuses(tail).map((tailStatus) =>
+        tailStatus === "pending" ? "pending" : "running",
+      ),
+    ),
+  ];
 };
 
 /**
  * Reads every seeded job back through the current adapter and compares it with the schema v2 dump:
  * every field must be unchanged, the priority 003 adds must be 0, and each chain's status must be
- * the one {@link migratedChainStatus} derives from its tail.
+ * one of those {@link migratedChainStatuses} derives from its tail.
  */
 export const verifySeedReadback = async ({
   readJobs,
@@ -127,7 +142,14 @@ export const verifySeedReadback = async ({
       compare("continuedToId", actual.continuedToId, expected.continuedToId);
       compare("input", actual.input, expected.input);
       compare("output", actual.output, expected.output);
-      compare("status", actual.status, expected.status);
+      compare(
+        "status",
+        actual.status,
+        migratedJobStatuses({
+          status: expected.status,
+          scheduledAt: new Date(shifted(expected.scheduledAt)!),
+        }).find((status) => status === actual.status) ?? expected.status,
+      );
       compare("createdAt", time(actual.createdAt), shifted(expected.createdAt));
       compare("scheduledAt", time(actual.scheduledAt), shifted(expected.scheduledAt));
       compare("completedAt", time(actual.completedAt), shifted(expected.completedAt));
@@ -145,7 +167,10 @@ export const verifySeedReadback = async ({
       compare(
         "chain.status",
         actual.chain.status,
-        migratedChainStatus(chain.status, tails.get(expected.chainId)!),
+        migratedChainStatuses(chain.status, {
+          ...tails.get(expected.chainId)!,
+          scheduledAt: new Date(shifted(tails.get(expected.chainId)!.scheduledAt)!),
+        }).find((status) => status === actual.chain.status) ?? chain.status,
       );
       compare("chain.completedAt", time(actual.chain.completedAt), shifted(chain.completedAt));
       compare("chain.deduplicationKey", actual.chain.deduplicationKey, chain.deduplicationKey);

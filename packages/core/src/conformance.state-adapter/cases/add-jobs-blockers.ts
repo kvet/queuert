@@ -6,7 +6,7 @@ import { dynamicSyncAsync, syncAsync, resource, step } from "@queuert/sync-async
 
 import { runInModeOf } from "../../conformance/adapters.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
-import type { StateAdapterConformanceContext } from "../types.ts";
+import type { LockWaitConformanceContext, StateAdapterConformanceContext } from "../types.ts";
 
 const LOCK_BLOCK_OBSERVATION_MS = 100;
 
@@ -275,7 +275,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
       }),
     },
     {
-      name: "batch handles mix of blocked and unblocked jobs, blocking only the chains whose blocker has not completed",
+      name: "batch blocks only the due jobs whose blocker has not completed and starts their chains, leaving a job scheduled later pending",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -319,7 +319,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
           ),
         );
 
-        const [mainChain1, mainChain2] = yield* step(
+        const [mainChain1, mainChain2, laterChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -335,6 +335,13 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
                   typeName: "main",
                   input: null,
                   priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "main",
+                  input: null,
+                  priority: 0,
+                  schedule: { at: new Date(Date.now() + 60_000) },
                 },
               ],
             }),
@@ -354,12 +361,16 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
                   jobId: mainChain2.head.id,
                   blockedByChainIds: [incompleteBlockerChain.head.chainId],
                 },
+                {
+                  jobId: laterChain.head.id,
+                  blockedByChainIds: [incompleteBlockerChain.head.chainId],
+                },
               ],
             }),
           ),
         );
 
-        assert.equal(results.length, 2);
+        assert.equal(results.length, 3);
         assert.equal(results[0].id, mainChain1.head.id);
         assert.equal(results[0].completedAt, null);
         assert.equal(results[0].attemptAt, null);
@@ -373,11 +384,15 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
         assert.equal(results[1].blockers[0]!.id, incompleteBlockerChain.head.chainId);
         assert.equal(results[1].blockers[0]!.completedAt, null);
 
+        assert.equal(results[2].id, laterChain.head.id);
+        assert.equal(results[2].status, "pending");
+        assert.equal(results[2].blockers[0]!.completedAt, null);
+
         assert.deepEqual(
-          (yield* step(stateAdapter.getChains({ chainIds: [mainChain1.id, mainChain2.id] }))).map(
-            (chain) => chain!.status,
-          ),
-          ["pending", "blocked"],
+          (yield* step(
+            stateAdapter.getChains({ chainIds: [mainChain1.id, mainChain2.id, laterChain.id] }),
+          )).map((chain) => chain!.status),
+          ["pending", "running", "pending"],
         );
       }),
     },
@@ -855,7 +870,7 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
       }),
     },
     {
-      name: "blocks a job and its chain on a blocked blocker chain, and a chain past its head when its continuation is blocked",
+      name: "blocks a due job and moves its pending chain to running, and keeps a chain running when its due continuation is blocked",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -915,9 +930,9 @@ export const addJobsBlockersGroup: ConformanceGroup<StateAdapterConformanceConte
         assert.deepEqual(
           tails.map((tail) => [tail!.status, tail!.chain.status]),
           [
-            ["blocked", "blocked"],
-            ["blocked", "blocked"],
-            ["blocked", "blocked"],
+            ["blocked", "running"],
+            ["blocked", "running"],
+            ["blocked", "running"],
           ],
         );
       }),
@@ -929,74 +944,6 @@ export const addJobsBlockersConcurrentTransactionsGroup: ConformanceGroup<StateA
   {
     name: "addJobsBlockers",
     cases: [
-      {
-        name: "leaves no dependent blocked when the completion of its blocker races an attach that holds the blocker",
-        run: async ({ createStateAdapter }) => {
-          await using stateAdapter = await createStateAdapter();
-
-          const [blockerChain, mainChain] = await stateAdapter.withTransaction((txCtx) =>
-            stateAdapter.createJobs({
-              txCtx,
-              jobs: [
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "attached-blocker",
-                  input: null,
-                  priority: 0,
-                },
-                {
-                  id: stateAdapter.config.generateJobId(),
-                  typeName: "main",
-                  input: null,
-                  priority: 0,
-                },
-              ],
-            }),
-          );
-
-          const { promise: attached, resolve: signalAttached } = Promise.withResolvers<void>();
-          const { promise: attacherGate, resolve: releaseAttacher } = Promise.withResolvers<void>();
-
-          const addTx = stateAdapter.withTransaction(async (txCtx) => {
-            const result = await stateAdapter.addJobsBlockers({
-              txCtx,
-              jobBlockers: [{ jobId: mainChain.head.id, blockedByChainIds: [blockerChain.id] }],
-            });
-            signalAttached();
-            await attacherGate;
-            return result;
-          });
-
-          await attached;
-
-          const completerTx = Promise.resolve(
-            stateAdapter.withTransaction(async (txCtx) => {
-              const [completedBlocker] = await stateAdapter.completeJobs({
-                txCtx,
-                jobs: [{ jobId: blockerChain.head.id, output: null }],
-              });
-              const dependents = completedBlocker!.blocking
-                ? await stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] })
-                : [];
-              return { completedBlocker: completedBlocker!, dependents };
-            }),
-          );
-
-          await sleep(LOCK_BLOCK_OBSERVATION_MS);
-          releaseAttacher();
-          await addTx;
-          const { completedBlocker, dependents } = await completerTx;
-
-          const [dependent] = await stateAdapter.getJobs({ jobIds: [mainChain.head.id] });
-          assert.equal(dependent!.status, "pending");
-          if (completedBlocker.blocking) {
-            assert.deepEqual(
-              dependents.map((entry) => entry.job.status),
-              ["pending"],
-            );
-          }
-        },
-      },
       {
         name: "concurrent attaches and completions of shared blocker chains leave no dependent blocked",
         run: async ({ createStateAdapter }) => {
@@ -1344,3 +1291,139 @@ export const addJobsBlockersConcurrentTransactionsTwoConnectionGroup: Conformanc
       },
     ],
   };
+
+export const addJobsBlockersLockWaitGroup: ConformanceGroup<LockWaitConformanceContext> = {
+  name: "addJobsBlockers",
+  cases: [
+    {
+      name: "leaves no dependent blocked when the completion of its already blocking blocker, after a read, waits on an attach that holds the blocker",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+
+        const [blockerChain, firstChain, secondChain] = await holder.withTransaction(
+          async (txCtx) =>
+            holder.createJobs({
+              txCtx,
+              jobs: ["attached-blocker", "first-main", "second-main"].map((typeName) => ({
+                id: holder.config.generateJobId(),
+                typeName,
+                input: null,
+                priority: 0,
+              })),
+            }),
+        );
+        await holder.withTransaction(async (txCtx) =>
+          holder.addJobsBlockers({
+            txCtx,
+            jobBlockers: [{ jobId: firstChain.head.id, blockedByChainIds: [blockerChain.id] }],
+          }),
+        );
+
+        const { promise: attached, resolve: signalAttached } = Promise.withResolvers<void>();
+        const { promise: attacherGate, resolve: releaseAttacher } = Promise.withResolvers<void>();
+        const addTx = holder.withTransaction(async (txCtx) => {
+          const result = await holder.addJobsBlockers({
+            txCtx,
+            jobBlockers: [{ jobId: secondChain.head.id, blockedByChainIds: [blockerChain.id] }],
+          });
+          signalAttached();
+          await attacherGate;
+          return result;
+        });
+        await attached;
+
+        let completerSettled = false;
+        const completerTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) => {
+            await waiter.getJobs({ txCtx, jobIds: [firstChain.head.id] });
+            const [completedBlocker] = await waiter.completeJobs({
+              txCtx,
+              jobs: [{ jobId: blockerChain.head.id, output: null }],
+            });
+            return completedBlocker!.blocking
+              ? waiter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] })
+              : [];
+          }),
+        ).finally(() => {
+          completerSettled = true;
+        });
+
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+        assert.equal(completerSettled, false);
+        releaseAttacher();
+        await addTx;
+        await completerTx;
+
+        const dependents = await holder.getJobs({
+          jobIds: [firstChain.head.id, secondChain.head.id],
+        });
+        assert.deepEqual(
+          dependents.map((job) => job!.status),
+          ["pending", "pending"],
+        );
+      },
+    },
+    {
+      name: "leaves no dependent blocked when the completion of a blocker that is not yet blocking waits on an attach that holds the blocker",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+
+        const [blockerChain, mainChain] = await holder.withTransaction(async (txCtx) =>
+          holder.createJobs({
+            txCtx,
+            jobs: ["attached-blocker", "main"].map((typeName) => ({
+              id: holder.config.generateJobId(),
+              typeName,
+              input: null,
+              priority: 0,
+            })),
+          }),
+        );
+
+        const { promise: attached, resolve: signalAttached } = Promise.withResolvers<void>();
+        const { promise: attacherGate, resolve: releaseAttacher } = Promise.withResolvers<void>();
+        const addTx = holder.withTransaction(async (txCtx) => {
+          const result = await holder.addJobsBlockers({
+            txCtx,
+            jobBlockers: [{ jobId: mainChain.head.id, blockedByChainIds: [blockerChain.id] }],
+          });
+          signalAttached();
+          await attacherGate;
+          return result;
+        });
+        await attached;
+
+        let completerSettled = false;
+        const completerTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) => {
+            const [completedBlocker] = await waiter.completeJobs({
+              txCtx,
+              jobs: [{ jobId: blockerChain.head.id, output: null }],
+            });
+            return completedBlocker!.blocking
+              ? waiter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] })
+              : [];
+          }),
+        ).finally(() => {
+          completerSettled = true;
+        });
+
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+        assert.equal(completerSettled, false);
+        releaseAttacher();
+        const [attachedJob] = await addTx;
+        assert.equal(attachedJob.status, "blocked");
+        const dependents = await completerTx;
+
+        assert.deepEqual(
+          dependents.map((entry) => [entry.jobId, entry.job.status, entry.unblocked]),
+          [[mainChain.head.id, "pending", true]],
+        );
+        const [dependent] = await holder.getJobs({ jobIds: [mainChain.head.id] });
+        assert.equal(dependent!.status, "pending");
+      },
+    },
+  ],
+};

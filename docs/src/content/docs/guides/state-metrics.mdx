@@ -66,7 +66,7 @@ A collector that adds pod attributes to everything it receives, such as the Kube
 | `queuert.state.job.wait`           | `queuert.job.type`                        | Seconds the oldest due job has waited                 |
 | `queuert.state.job.workers`        | `queuert.job.type`                        | Live workers that process the type                    |
 | `queuert.state.job.failing`        | `queuert.job.type`                        | Failing jobs                                          |
-| `queuert.state.chain.count`        | `queuert.chain.type`, `queuert.chain.status` | Pending, blocked and running chains                |
+| `queuert.state.chain.count`        | `queuert.chain.type`, `queuert.chain.status` | Pending and running chains                         |
 | `queuert.state.chain.overdue`      | `queuert.chain.type`                      | Overdue chains, for types with `chainOverdueMs`       |
 | `queuert.state.worker.count`       | `queuert.worker.state` (`live`, `expired`) | Workers                                               |
 | `queuert.state.worker.utilization` |                                           | Live workers' running jobs over their concurrency     |

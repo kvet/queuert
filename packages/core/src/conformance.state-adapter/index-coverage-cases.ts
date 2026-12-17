@@ -62,11 +62,6 @@ export type IndexCoverageCaseKey =
   | "listChains/pending/nonBlocking"
   | "listChains/pending/blocking"
   | "listChains/pending/cursor"
-  // listChains > blocked
-  | "listChains/blocked/default"
-  | "listChains/blocked/nonBlocking"
-  | "listChains/blocked/blocking"
-  | "listChains/blocked/cursor"
   // listChains > running
   | "listChains/running/default"
   | "listChains/running/nonBlocking"
@@ -116,6 +111,8 @@ export type IndexCoverageCaseKey =
   | "getJobsBlockers/default"
   | "getJobsBlockers/manyBlockers"
   | "getJobsBlockers/batch100"
+  | "blockJobs/default"
+  | "blockJobs/batch100"
   | "unblockJobs/default"
   | "unblockJobs/batch100"
   | "startWorker/default"
@@ -1193,99 +1190,6 @@ export const observabilityCoverageGroups: IndexCoverageGroup[] = [
                   orderDirection: "desc",
                   status: "pending",
                   typeName: "seed:pending:order",
-                  page: { limit: 20, cursor: page1.nextCursor! },
-                }),
-              );
-            }),
-          ),
-      },
-    ],
-  },
-
-  {
-    name: "listChains > blocked",
-    cases: [
-      {
-        key: "listChains/blocked/default",
-        label: "default",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.listChains({
-                  orderBy: "createdAt",
-                  orderDirection: "desc",
-                  status: "blocked",
-                  typeName: "seed:blocked:fanin:1",
-                  page: { limit: 20 },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/blocked/nonBlocking",
-        label: "+ non-blocking",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.listChains({
-                  orderBy: "createdAt",
-                  orderDirection: "desc",
-                  status: "blocked",
-                  typeName: "seed:blocked:fanin:1",
-                  blocking: false,
-                  page: { limit: 20 },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/blocked/blocking",
-        label: "+ blocking",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              yield* step(
-                stateAdapter.listChains({
-                  orderBy: "createdAt",
-                  orderDirection: "desc",
-                  status: "blocked",
-                  typeName: "seed:blocked:fanin:1",
-                  blocking: true,
-                  page: { limit: 20 },
-                }),
-              );
-            }),
-          ),
-      },
-      {
-        key: "listChains/blocked/cursor",
-        label: "cursor",
-        run: () => (stateAdapter) =>
-          runInModeOf(
-            stateAdapter,
-            syncAsync(function* () {
-              const page1 = yield* step(
-                stateAdapter.listChains({
-                  orderBy: "createdAt",
-                  orderDirection: "desc",
-                  status: "blocked",
-                  typeName: "seed:blocked:fanin:1",
-                  page: { limit: 2 },
-                }),
-              );
-              yield* step(
-                stateAdapter.listChains({
-                  orderBy: "createdAt",
-                  orderDirection: "desc",
-                  status: "blocked",
-                  typeName: "seed:blocked:fanin:1",
                   page: { limit: 20, cursor: page1.nextCursor! },
                 }),
               );
@@ -2385,6 +2289,198 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                   jobIds: sentinels.fanIn.blockedJobIds.slice(0, BATCH_SIZE),
                 }),
               );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
+    name: "blockJobs",
+    cases: [
+      {
+        key: "blockJobs/default",
+        label: "default",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames: ["idx:block-target"],
+                  concurrency: 1,
+                  leaseMs: 60_000,
+                }),
+              );
+              const dependentIds = yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  runInModeOf(
+                    stateAdapter,
+                    syncAsync(function* () {
+                      const [blocker] = yield* step(
+                        stateAdapter.createJobs({
+                          txCtx,
+                          jobs: [
+                            {
+                              id: stateAdapter.config.generateJobId(),
+                              typeName: "idx:blocker",
+                              input: {},
+                              priority: 0,
+                            },
+                          ],
+                        }),
+                      );
+                      const dependents = yield* step(
+                        stateAdapter.createJobs({
+                          txCtx,
+                          jobs: Array.from({ length: 1 }, () => ({
+                            id: stateAdapter.config.generateJobId(),
+                            typeName: "idx:block-target",
+                            input: {},
+                            priority: 0 as const,
+                            schedule: { at: new Date(Date.now() + 60_000) },
+                          })),
+                        }),
+                      );
+                      yield* step(
+                        stateAdapter.addJobsBlockers({
+                          txCtx,
+                          jobBlockers: dependents.map((dependent) => ({
+                            jobId: dependent.head.id,
+                            blockedByChainIds: [blocker.id],
+                          })),
+                        }),
+                      );
+                      return dependents.map((dependent) => dependent.head.id);
+                    }),
+                  ),
+                ),
+              );
+              yield* step(
+                stateAdapter.rescheduleJobs({
+                  jobs: dependentIds.map((jobId) => ({ jobId, schedule: { afterMs: 0 } })),
+                }),
+              );
+              const claimedJobs = yield* step(
+                stateAdapter.startJobAttempts({
+                  batchLimits: { "idx:block-target": 1 },
+                  workerId: worker.id,
+                  workerToken: worker.token,
+                  limit: 1,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    yield* step(
+                      stateAdapter.withTransaction((txCtx) =>
+                        stateAdapter.blockJobs({
+                          txCtx,
+                          jobs: claimedJobs.map((job) => ({
+                            jobId: job.id,
+                            attemptToken: job.attemptToken!,
+                            workerId: worker.id,
+                          })),
+                        }),
+                      ),
+                    );
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "blockJobs/batch100",
+        label: "100 claimed jobs",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const worker = yield* step(
+                stateAdapter.startWorker({
+                  workerId: stateAdapter.config.generateWorkerId(),
+                  typeNames: ["idx:block-batch-target"],
+                  concurrency: BATCH_SIZE,
+                  leaseMs: 60_000,
+                }),
+              );
+              const dependentIds = yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  runInModeOf(
+                    stateAdapter,
+                    syncAsync(function* () {
+                      const [blocker] = yield* step(
+                        stateAdapter.createJobs({
+                          txCtx,
+                          jobs: [
+                            {
+                              id: stateAdapter.config.generateJobId(),
+                              typeName: "idx:blocker",
+                              input: {},
+                              priority: 0,
+                            },
+                          ],
+                        }),
+                      );
+                      const dependents = yield* step(
+                        stateAdapter.createJobs({
+                          txCtx,
+                          jobs: Array.from({ length: BATCH_SIZE }, () => ({
+                            id: stateAdapter.config.generateJobId(),
+                            typeName: "idx:block-batch-target",
+                            input: {},
+                            priority: 0 as const,
+                            schedule: { at: new Date(Date.now() + 60_000) },
+                          })),
+                        }),
+                      );
+                      yield* step(
+                        stateAdapter.addJobsBlockers({
+                          txCtx,
+                          jobBlockers: dependents.map((dependent) => ({
+                            jobId: dependent.head.id,
+                            blockedByChainIds: [blocker.id],
+                          })),
+                        }),
+                      );
+                      return dependents.map((dependent) => dependent.head.id);
+                    }),
+                  ),
+                ),
+              );
+              yield* step(
+                stateAdapter.rescheduleJobs({
+                  jobs: dependentIds.map((jobId) => ({ jobId, schedule: { afterMs: 0 } })),
+                }),
+              );
+              const claimedJobs = yield* step(
+                stateAdapter.startJobAttempts({
+                  batchLimits: { "idx:block-batch-target": BATCH_SIZE },
+                  workerId: worker.id,
+                  workerToken: worker.token,
+                  limit: BATCH_SIZE,
+                }),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    yield* step(
+                      stateAdapter.withTransaction((txCtx) =>
+                        stateAdapter.blockJobs({
+                          txCtx,
+                          jobs: claimedJobs.map((job) => ({
+                            jobId: job.id,
+                            attemptToken: job.attemptToken!,
+                            workerId: worker.id,
+                          })),
+                        }),
+                      ),
+                    );
+                  }),
+                );
             }),
           ),
       },

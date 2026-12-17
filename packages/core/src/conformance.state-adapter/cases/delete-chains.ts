@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 
 import { assertRejects } from "@queuert/helpers/assert-rejects";
-import { sleep } from "@queuert/helpers/sleep";
+import { raceWithSleep, sleep } from "@queuert/helpers/sleep";
 import { dynamicSyncAsync, syncAsync, resource, step } from "@queuert/sync-async";
 
 import { runInModeOf } from "../../conformance/adapters.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
-import type { StateAdapterConformanceContext } from "../types.ts";
+import type { LockWaitConformanceContext, StateAdapterConformanceContext } from "../types.ts";
 
 const LOCK_BLOCK_OBSERVATION_MS = 100;
 
@@ -996,7 +996,7 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
           );
           assert.deepEqual(
             kept.map((job) => job!.chain.status),
-            keptChains.map(() => "pending"),
+            keptChains.map(() => "running"),
           );
         },
       },
@@ -1238,3 +1238,105 @@ export const deleteChainsConcurrentTransactionsGroup: ConformanceGroup<StateAdap
       },
     ],
   };
+
+export const deleteChainsLockWaitGroup: ConformanceGroup<LockWaitConformanceContext> = {
+  name: "deleteChains",
+  cases: [
+    {
+      name: "deletes a dependent together with a chain it waits on without deadlocking against the completion of their shared blocker",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+        const [lowerDependentId, upperDependentId] = [
+          holder.config.generateJobId(),
+          holder.config.generateJobId(),
+        ].toSorted((a, b) => (a < b ? -1 : 1));
+        const [gateChain] = await holder.withTransaction(async (txCtx) =>
+          holder.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: holder.config.generateJobId(),
+                typeName: "delete-level-gate",
+                input: null,
+                priority: 0,
+              },
+              {
+                id: lowerDependentId,
+                typeName: "delete-level",
+                input: null,
+                priority: 0,
+              },
+              {
+                id: upperDependentId,
+                typeName: "delete-level",
+                input: null,
+                priority: 0,
+              },
+            ],
+          }),
+        );
+        await holder.withTransaction(async (txCtx) =>
+          holder.addJobsBlockers({
+            txCtx,
+            jobBlockers: [
+              { jobId: upperDependentId, blockedByChainIds: [gateChain.id] },
+              { jobId: lowerDependentId, blockedByChainIds: [gateChain.id, upperDependentId] },
+            ],
+          }),
+        );
+
+        const { promise: locked, resolve: signalLocked } = Promise.withResolvers<void>();
+        const { promise: lockGate, resolve: releaseLock } = Promise.withResolvers<void>();
+        const lockTx = holder.withTransaction(async (txCtx) => {
+          await holder.getChains({ txCtx, chainIds: [upperDependentId], lock: "exclusive" });
+          signalLocked();
+          await lockGate;
+        });
+        await locked;
+
+        let deleteSettled = false;
+        const deleteTx = Promise.resolve(
+          holder.withTransaction(async (txCtx) =>
+            holder.deleteChains({ txCtx, chainIds: [lowerDependentId, upperDependentId] }),
+          ),
+        ).finally(() => {
+          deleteSettled = true;
+        });
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+
+        let unblockSettled = false;
+        const unblockTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) => {
+            await waiter.completeJobs({ txCtx, jobs: [{ jobId: gateChain.id, output: null }] });
+            return waiter.unblockJobs({ txCtx, blockedByChainIds: [gateChain.id] });
+          }),
+        ).finally(() => {
+          unblockSettled = true;
+        });
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+        assert.equal(deleteSettled, false);
+        assert.equal(unblockSettled, false);
+
+        releaseLock();
+        assert.notEqual(
+          await raceWithSleep(
+            Promise.all([lockTx, deleteTx, unblockTx]).then(() => "settled"),
+            5 * LOCK_BLOCK_OBSERVATION_MS,
+          ),
+          undefined,
+        );
+        assert.deepEqual(
+          (await deleteTx).map((chain) => [chain?.head.id, chain?.referenced]),
+          [
+            [lowerDependentId, false],
+            [upperDependentId, false],
+          ],
+        );
+        assert.deepEqual(await unblockTx, []);
+        const [gate] = await holder.getChains({ chainIds: [gateChain.id] });
+        assert.equal(gate!.head.status, "completed");
+      },
+    },
+  ],
+};

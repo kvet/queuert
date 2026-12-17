@@ -47,10 +47,7 @@ type StateSnapshot = {
       failing: number;
     }
   >;
-  chainTypes: Record<
-    string,
-    { pending: number; blocked: number; running: number; overdue: number | null }
-  >;
+  chainTypes: Record<string, { pending: number; running: number; overdue: number | null }>;
   workers: { live: number; expired: number; capacity: number; runningJobs: number };
 };
 
@@ -109,7 +106,6 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
     liveWorkersByType,
     failingJobs,
     pendingChains,
-    blockedChains,
     runningChains,
     overdueChains,
     workerCounts,
@@ -154,9 +150,6 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
     }),
     client.countChains({
       filters: chainTypeNames.map((typeName) => ({ typeName, status: "pending" })),
-    }),
-    client.countChains({
-      filters: chainTypeNames.map((typeName) => ({ typeName, status: "blocked" })),
     }),
     client.countChains({
       filters: chainTypeNames.map((typeName) => ({ typeName, status: "running" })),
@@ -214,7 +207,6 @@ const takeStateSnapshot = async (): Promise<StateSnapshot> => {
           typeName,
           {
             pending: pendingChains[index].count,
-            blocked: blockedChains[index].count,
             running: runningChains[index].count,
             overdue: overdueIndex === -1 ? null : overdueChains[overdueIndex].count,
           },
@@ -268,7 +260,7 @@ const exportStateSnapshot = async (snapshot: StateSnapshot): Promise<void> => {
   }
   for (const [typeName, chain] of Object.entries(snapshot.chainTypes)) {
     const type = { "queuert.chain.type": typeName };
-    for (const status of ["pending", "blocked", "running"] as const) {
+    for (const status of ["pending", "running"] as const) {
       chainCount.record(chain[status], { ...type, "queuert.chain.status": status });
     }
     if (chain.overdue !== null) chainOverdue.record(chain.overdue, type);
@@ -394,7 +386,6 @@ assert.deepEqual(
   ),
   [
     { attributes: { ...emailChainType, "queuert.chain.status": "pending" }, value: 1 },
-    { attributes: { ...emailChainType, "queuert.chain.status": "blocked" }, value: 0 },
     { attributes: { ...emailChainType, "queuert.chain.status": "running" }, value: 1 },
   ],
 );

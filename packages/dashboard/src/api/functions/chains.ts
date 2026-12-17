@@ -71,7 +71,7 @@ const listChainJobsWithBlockers = async (
 export const listChains: ServerFn<
   {
     typeName: string;
-    status?: "blocked" | "pending" | "running" | "completed";
+    status?: "pending" | "running" | "completed";
     blocking?: boolean;
     health?: "overdue";
     orderBy?: string;
@@ -82,7 +82,7 @@ export const listChains: ServerFn<
   .inputValidator(
     v.strictObject({
       typeName: id,
-      status: v.optional(v.picklist(["blocked", "pending", "running", "completed"])),
+      status: v.optional(v.picklist(["pending", "running", "completed"])),
       blocking: v.optional(v.boolean()),
       health: v.optional(v.picklist(["overdue"])),
       orderBy: v.optional(v.string()),
@@ -278,7 +278,6 @@ export const countChains: ServerFn<
   { typeNames: string[] },
   {
     typeName: string;
-    blocked: { count: number; hasMore: boolean };
     pending: { count: number; hasMore: boolean };
     running: { count: number; hasMore: boolean };
     completed: { count: number; hasMore: boolean };
@@ -294,7 +293,6 @@ export const countChains: ServerFn<
       return {
         typeName,
         filters: [
-          { typeName, status: "blocked" as const },
           { typeName, status: "pending" as const },
           { typeName, status: "running" as const },
           { typeName, status: "completed" as const },
@@ -314,14 +312,13 @@ export const countChains: ServerFn<
     const counts = await client.countChains({ filters: perType.flatMap((type) => type.filters) });
     let offset = 0;
     return perType.map(({ typeName, filters, overdue }) => {
-      const [blocked, pending, running, completed, overdueCount] = counts.slice(
+      const [pending, running, completed, overdueCount] = counts.slice(
         offset,
         offset + filters.length,
       );
       offset += filters.length;
       return {
         typeName,
-        blocked,
         pending,
         running,
         completed,

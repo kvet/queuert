@@ -89,13 +89,14 @@ const jobCounters = (): FieldItem[] => [
   {
     name: "queuert.job.blocked",
     chips: [counter],
-    description: "Job blocked by incomplete blocker chains.",
+    description:
+      "Job that became blocked: created or continued while due, or claimed by a worker, with a blocker chain that has not completed.",
     extra: jobAttributes,
   },
   {
     name: "queuert.job.unblocked",
     chips: [counter],
-    description: "Job unblocked after blocker chain completed.",
+    description: "Blocked job that became pending again once its last blocker chain completed.",
     extra: jobAttributes,
   },
   {

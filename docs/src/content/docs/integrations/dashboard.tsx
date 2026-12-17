@@ -172,14 +172,14 @@ const Page = () => (
     <DashboardDemo view="overview" title="Dashboard home page" />
     <p>
       The home page (<code>/</code>), opened by the logo. The status panel shows a row per kind with
-      a bar of the totals of every status across all types: blocked, pending, running and completed
-      chains; blocked, pending, running and completed jobs; and a Workers row with the number of
-      live and expired workers and a bar of the live workers' running jobs over their summed
-      concurrency. Next to the totals, chips show what needs attention, and only when it is
-      non-zero: overdue chains and the number of chain types with any; due jobs (pending jobs whose
-      scheduled time has passed) with the oldest one's wait, failing jobs and the number of job
-      types with any, and the number of job types with due jobs and no live worker; and the workers
-      that lost their lease. Each chip links to the types or workers it counts.
+      a bar of the totals of every status across all types: pending, running and completed chains;
+      blocked, pending, running and completed jobs; and a Workers row with the number of live and
+      expired workers and a bar of the live workers' running jobs over their summed concurrency.
+      Next to the totals, chips show what needs attention, and only when it is non-zero: overdue
+      chains and the number of chain types with any; due jobs (pending jobs whose scheduled time has
+      passed) with the oldest one's wait, failing jobs and the number of job types with any, and the
+      number of job types with due jobs and no live worker; and the workers that lost their lease.
+      Each chip links to the types or workers it counts.
     </p>
     <p>
       Counts stop at the state adapter's{" "}
@@ -286,13 +286,13 @@ const Page = () => (
     <p>
       Lists the chains of one type, newest first by default; the selector next to the title switches
       to another chain type, including the registry's entry types that have no chains yet. A filter
-      bar holds the status filter (All, Blocked, Pending, Running, Completed, each with its count),
-      the Health filter (All, plus Overdue where the health definitions define it), and, on the
-      right, a role select next to the sort options. Overdue matches overdue chains in any status
-      but completed. The role select narrows the list to blocking chains, the ones a job references
-      as a blocker, or to non-blocking chains. The sort options depend on the selected status and
-      Health filter, with Overdue sorting by due time. Picking a status clears the Health filter,
-      and picking a Health option clears the status filter. Each row shows the status, chain ID and
+      bar holds the status filter (All, Pending, Running, Completed, each with its count), the
+      Health filter (All, plus Overdue where the health definitions define it), and, on the right, a
+      role select next to the sort options. Overdue matches overdue chains in any status but
+      completed. The role select narrows the list to blocking chains, the ones a job references as a
+      blocker, or to non-blocking chains. The sort options depend on the selected status and Health
+      filter, with Overdue sorting by due time. Picking a status clears the Health filter, and
+      picking a Health option clears the status filter. Each row shows the status, chain ID and
       time, how long it has been overdue for an overdue chain, and one-line input and output
       previews below. More rows load as you scroll.
     </p>
@@ -327,23 +327,25 @@ const Page = () => (
       Shows one chain. Its <strong>Run</strong> box draws the chain's jobs over time: one row per
       job, numbered in run order, with a status square, the job type, notes such as the attempt
       count, how long it waited on blockers or when it runs next, and its duration. Clicking a row
-      opens the job. Each bar is split into the phases its stored times prove: blocked until its
-      last blocker chain completed, earlier attempts (their timing is not stored), waiting for its
-      schedule, and queued and ran, or running, pending or scheduled while it is incomplete, and a
-      job completed by no worker shows one <em>completed without a worker</em> phase; a red mark
-      shows where an attempt ended with an error. Three or more completed jobs of the same type fold
-      into one row with a tick per job, which also takes in the next job when it has the same type
-      and no blockers and notes <em>next poll in …</em> while that job waits for its schedule. Under
-      a job that waited on blockers, one row per blocker chain shows its chain type, status and
-      duration, marks the one that finished last and connects it to the moment the job was
-      unblocked, and marks one that started before the box begins as{" "}
-      <em>started before this run</em>; expanding a blocker row lists that chain's jobs. A job with
-      more than six blocker chains shows the first five and the one that finished last, with the
-      rest a click away, and a blocker chain whose type none of the job's declared blocker positions
-      names is shown in red. Long quiet stretches are compressed into a labelled break, and a chain
-      that has not completed shows a line at the current time. The box covers the first loaded jobs
-      and the current one, with a labelled gap for the jobs in between that loads more on request.{" "}
-      <code>?job=</code> in the URL loads jobs until that job's row is in the box and highlights it.
+      opens the job. Each bar is split into the phases its stored times prove: waiting for its
+      schedule, blocked from its start until its last blocker chain completed (a job blocked right
+      now waits for its schedule and is then blocked up to now), earlier attempts (their timing is
+      not stored), waiting for the schedule an earlier attempt set, and queued and ran, or running,
+      pending or scheduled while it is incomplete, and a job completed by no worker shows one{" "}
+      <em>completed without a worker</em> phase; a red mark shows where an attempt ended with an
+      error. Three or more completed jobs of the same type fold into one row with a tick per job,
+      which also takes in the next job when it has the same type and no blockers and notes{" "}
+      <em>next poll in …</em> while that job waits for its schedule. Under a job that waited on
+      blockers, one row per blocker chain shows its chain type, status and duration, marks the one
+      that finished last and connects it to the moment the job was unblocked, and marks one that
+      started before the box begins as <em>started before this run</em>; expanding a blocker row
+      lists that chain's jobs. A job with more than six blocker chains shows the first five and the
+      one that finished last, with the rest a click away, and a blocker chain whose type none of the
+      job's declared blocker positions names is shown in red. Long quiet stretches are compressed
+      into a labelled break, and a chain that has not completed shows a line at the current time.
+      The box covers the first loaded jobs and the current one, with a labelled gap for the jobs in
+      between that loads more on request. <code>?job=</code> in the URL loads jobs until that job's
+      row is in the box and highlights it.
     </p>
     <p>
       Below it, <strong>Jobs</strong> lists the chain's jobs as a vertical sequence, oldest first.

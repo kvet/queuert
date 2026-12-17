@@ -2,6 +2,10 @@
 import { conformanceTestSuite } from "@queuert/helpers/conformance";
 import { acquirePostgres } from "@queuert/testcontainers";
 import { Pool } from "pg";
+import {
+  type IsolationLevelConformanceContext,
+  stateAdapterIsolationLevelGroups,
+} from "queuert/conformance-internal";
 import { it as baseIt, describe } from "vitest";
 
 import {
@@ -47,6 +51,44 @@ const createIsolationLevelIt = (defaultTransactionIsolation: string) =>
 const repeatableReadIt = createIsolationLevelIt("repeatable\\ read");
 const serializableIt = createIsolationLevelIt("serializable");
 
+const isolationLevelIt = baseIt.extend(
+  "conformance",
+  { scope: "file" },
+  async ({}, { onCleanup }): Promise<IsolationLevelConformanceContext> => {
+    const pools = ["read\\ committed", "repeatable\\ read", "serializable"].map(
+      (defaultTransactionIsolation) =>
+        new Pool({
+          connectionString: pg.connectionString,
+          idleTimeoutMillis: 0,
+          max: 5,
+          options: `-c default_transaction_isolation=${defaultTransactionIsolation}`,
+        }),
+    );
+    onCleanup(async () => {
+      await Promise.all(pools.map(async (pool) => pool.end()));
+    });
+    const [readCommitted, repeatableRead, serializable] = pools.map((pool, index) =>
+      createPgStateProviderConformanceContext({
+        createStateProvider: async () => createPgPoolProvider({ pool }),
+        withNonTransactionContext: withPgPoolNonTransactionContext(pool),
+        withSavepoint: withPgPoolSavepoint,
+        stateAdapterOptions:
+          index === 0 ? undefined : { transactionRetry: strictIsolationTransactionRetry },
+      }),
+    );
+    const contexts = {
+      "READ COMMITTED": readCommitted,
+      "REPEATABLE READ": repeatableRead,
+      SERIALIZABLE: serializable,
+    };
+    return {
+      ...readCommitted,
+      createIsolationLevelStateAdapter: async (isolationLevel) =>
+        contexts[isolationLevel].createStateAdapter(),
+    };
+  },
+);
+
 const customOptionsIt = baseIt.extend(
   "conformance",
   { scope: "file" },
@@ -89,6 +131,10 @@ describe("PostgreSQL State Provider Conformance - SERIALIZABLE", () => {
     it: serializableIt,
     groups: pgStateProviderConformanceGroups,
   });
+});
+
+describe("PostgreSQL State Provider Conformance - Isolation Levels", () => {
+  conformanceTestSuite({ it: isolationLevelIt, groups: stateAdapterIsolationLevelGroups });
 });
 
 describe("PostgreSQL State Provider Conformance - Custom Options", () => {

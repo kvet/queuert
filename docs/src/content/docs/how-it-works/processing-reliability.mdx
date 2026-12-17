@@ -47,6 +47,7 @@ Work that must succeed for the job to count as done belongs inside the transacti
 - **No partial state.** Your transaction never commits partial SQL work when an error occurs.
 - **No orphaned continuations.** When the transaction throws after `applyJobOutcome` was called with `continueWith`, the continuation job and the completion roll back together.
 - **Blocked jobs stay blocked.** When a blocker's completion rolls back, its dependents stay blocked.
+- **A claimed job never runs ahead of its blockers.** When a worker claims a job while its last blocker completes, the dependent's head lock orders the completion and the block step: if the completion commits first the job runs, otherwise the job is blocked and becomes `pending` again when the completion commits.
 - **No lost-attempt writes.** `applyJobOutcome` only writes while this attempt still owns the job. If the attempt was reclaimed and another worker took the job, or the job was completed or deleted elsewhere, it writes nothing and throws `JobTakenByAnotherWorkerError`, `JobAlreadyCompletedError` or `JobNotFoundError`, so your transaction rolls back. Writes in your other transactions get the same guarantee when they call [`fenceJob`](/queuert/how-it-works/job-processing/#fencejob) first.
 - **No `try/catch` needed.** Let exceptions propagate; the worker handles them.
 - **No attempt limit.** A job that keeps failing keeps being rescheduled; [Error handling](../../guides/error-handling/) shows how to end it.

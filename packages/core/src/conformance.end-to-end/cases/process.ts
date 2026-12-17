@@ -2669,7 +2669,7 @@ export const processGroup: ConformanceGroup<StateAdapterConformanceContext> = {
       }),
     },
     {
-      name: "gives each job of a batch its own blocker chains with one lookup for the batch",
+      name: "gives each job of a batch its own blocker chains",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(
@@ -2688,8 +2688,7 @@ export const processGroup: ConformanceGroup<StateAdapterConformanceContext> = {
             blockers: typed<[{ typeName: "blocker" }]>(),
           },
         });
-        const spyStateAdapter = createSpyStateAdapter(stateAdapter);
-        const client = createClient({ stateAdapter: spyStateAdapter, notifyAdapter, jobTypes });
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
         const workerRunner = yield* resource(
           createWorkerRunner({
             client,
@@ -2762,10 +2761,6 @@ export const processGroup: ConformanceGroup<StateAdapterConformanceContext> = {
         assert.deepEqual(
           completed.map((chain) => chain.output),
           [{ blockerValues: [1] }, { blockerValues: [2] }],
-        );
-        assert.equal(
-          spyStateAdapter.calls.filter((call) => call.name === "getJobsBlockers").length,
-          1,
         );
       }),
     },

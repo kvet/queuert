@@ -88,7 +88,7 @@ export const sqliteTables: SchemaTable[] = [
         name: "chain_status",
         type: "TEXT",
         head: true,
-        description: "pending, blocked, running or completed (CHECK-constrained)",
+        description: "pending, running or completed (CHECK-constrained)",
       },
       {
         name: "chain_tail_id",
@@ -134,7 +134,12 @@ export const sqliteTables: SchemaTable[] = [
     name: "job_blocker",
     purpose: "Tracks dependencies between jobs and chains.",
     columns: [
-      { name: "job_id", type: sameAsId, primaryKey: true, description: "The blocked job" },
+      {
+        name: "job_id",
+        type: sameAsId,
+        primaryKey: true,
+        description: "The job that waits on the blocker chain",
+      },
       {
         name: "blocked_by_chain_id",
         type: sameAsId,
@@ -268,12 +273,6 @@ export const sqliteIndexes: SchemaIndex[] = [
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'pending'",
     purpose: "Pending chain listing",
-  },
-  {
-    name: "chain_blocked_idx",
-    table: "job",
-    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'blocked'",
-    purpose: "Blocked chain listing",
   },
   {
     name: "chain_running_idx",

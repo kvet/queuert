@@ -1395,7 +1395,7 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
           jobTypes,
         });
 
-        const order = yield* step(
+        yield* step(
           stateAdapter.withTransaction((txCtx) =>
             client.createChain({
               ...txCtx,
@@ -1413,23 +1413,11 @@ export const clientQueriesGroup: ConformanceGroup<StateAdapterConformanceContext
             }),
           ),
         );
-        yield* step(
-          stateAdapter.withTransaction((txCtx) =>
-            client.createChain({
-              ...txCtx,
-              typeName: "report",
-              input: { type: "summary" },
-              blockers: [order],
-            }),
-          ),
-        );
 
         const pending = yield* step(client.listChains({ typeName: "order", status: "pending" }));
-        const blocked = yield* step(client.listChains({ typeName: "report", status: "blocked" }));
         const running = yield* step(client.listChains({ typeName: "order", status: "running" }));
 
         assert.equal(pending.items.length, 1);
-        assert.equal(blocked.items.length, 1);
         assert.equal(running.items.length, 0);
       }),
     },

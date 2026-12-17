@@ -90,7 +90,7 @@ export const postgresTables: SchemaTable[] = [
         name: "chain_status",
         type: "text",
         head: true,
-        description: "pending, blocked, running or completed (CHECK-constrained)",
+        description: "pending, running or completed (CHECK-constrained)",
       },
       {
         name: "chain_tail_id",
@@ -133,7 +133,7 @@ export const postgresTables: SchemaTable[] = [
         name: "blockers_remaining",
         type: "integer",
         description:
-          "Number of the job's job_blocker rows whose blocker chain is not completed; meaningful on blocked jobs",
+          "Number of the job's job_blocker rows whose blocker chain is not completed, kept up to date until the job completes",
       },
       {
         name: "priority",
@@ -147,7 +147,12 @@ export const postgresTables: SchemaTable[] = [
     name: "job_blocker",
     purpose: "Tracks dependencies between jobs and chains. Each blocker slot is unique.",
     columns: [
-      { name: "job_id", type: sameAsId, primaryKey: true, description: "The blocked job" },
+      {
+        name: "job_id",
+        type: sameAsId,
+        primaryKey: true,
+        description: "The job that waits on the blocker chain",
+      },
       {
         name: "blocked_by_chain_id",
         type: sameAsId,
@@ -293,12 +298,6 @@ export const postgresIndexes: SchemaIndex[] = [
     table: "job",
     definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'pending'",
     purpose: "Pending chain listing",
-  },
-  {
-    name: "chain_blocked_idx",
-    table: "job",
-    definition: "(type_name, created_at) WHERE chain_index = 0 AND chain_status = 'blocked'",
-    purpose: "Blocked chain listing",
   },
   {
     name: "chain_running_idx",

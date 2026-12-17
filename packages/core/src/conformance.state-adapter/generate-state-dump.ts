@@ -602,7 +602,11 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
       });
       return stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [job.chainId] });
     });
-    const unblocked = new Map(dependents.map((dependent) => [dependent.jobId, dependent.job]));
+    const unblocked = new Map(
+      dependents.flatMap((dependent) =>
+        dependent.unblocked ? [[dependent.jobId, dependent.job] as const] : [],
+      ),
+    );
     for (const dependent of unblocked.values()) {
       if (dependent.status === "pending") {
         scheduleBackgroundAttempt(dependent.typeName, dependent.scheduledAt.getTime());
@@ -613,6 +617,16 @@ export const generateStateDump = ({ scale = 1 }: { scale?: number } = {}): {
   const attemptBackgroundJob = (typeName: string): void => {
     const [job] = transact((txCtx) => claim(txCtx, typeName, backgroundWorkerFor(typeName), 1));
     if (job === undefined) return;
+    const [blockerChains] = stateAdapter.getJobsBlockers({ jobIds: [job.id] });
+    if (blockerChains.some((blockerChain) => blockerChain.status !== "completed")) {
+      transact((txCtx) =>
+        stateAdapter.blockJobs({
+          txCtx,
+          jobs: [{ jobId: job.id, attemptToken: job.attemptToken!, workerId: job.attemptBy! }],
+        }),
+      );
+      return;
+    }
     events.schedule(clock.nowMs + exponential(seedConfig.attemptDurationMs), () => {
       finishBackgroundJob(job);
     });

@@ -135,7 +135,6 @@ export const readStateCounts = (
         stateAdapter.countChains({
           filters: chainTypeNames.flatMap((typeName) => [
             { typeName, status: "pending", orderBy: "createdAt" } as const,
-            { typeName, status: "blocked", orderBy: "createdAt" } as const,
             { typeName, status: "running", orderBy: "createdAt" } as const,
             { typeName, status: "completed", orderBy: "completedAt" } as const,
             { typeName, orderBy: "createdAt", blocking: true } as const,
@@ -161,11 +160,10 @@ export const readStateCounts = (
           chainTypeNames.map((typeName, index) => [
             typeName,
             {
-              pending: chainCounts[index * 5],
-              blocked: chainCounts[index * 5 + 1],
-              running: chainCounts[index * 5 + 2],
-              completed: chainCounts[index * 5 + 3],
-              blocking: chainCounts[index * 5 + 4],
+              pending: chainCounts[index * 4],
+              running: chainCounts[index * 4 + 1],
+              completed: chainCounts[index * 4 + 2],
+              blocking: chainCounts[index * 4 + 3],
             },
           ]),
         ),

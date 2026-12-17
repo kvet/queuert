@@ -362,8 +362,6 @@ export type Client<
    * and return the chains in input order. Their pending jobs are claimed in their new order from
    * the next claim on. Locks the chains' head and tail jobs first, as `getChainTailJobs` with
    * `lock: "exclusive"` does, so a continuation created at the same time gets the new priority too.
-   * The heads lock in ID order, so a call that includes a blocker and a chain waiting on it can
-   * deadlock with the blocker's completion; retry it on a deadlock error.
    *
    * @throws {@link ChainsNotFoundError} (listing every missing id) if any chain does not exist.
    * @throws {@link ChainsTypeMismatchError} (listing every offending id) if any item's `typeName` is provided and does not match.
@@ -389,11 +387,12 @@ export type Client<
    * `continueWith` outcome names; a passed `status` must match the stored one, so a job read earlier
    * without a lock that changed since throws instead of being overwritten. `output` and
    * `continueWith` complete a blocked, pending or running job. `reschedule` sets `scheduledAt` on a
-   * pending job, moves it on a blocked one, which stays blocked, and returns a running one to
-   * pending; `reason` is stored as `lastRescheduleReason`. A running job's attempt is lost either
-   * way: its handler's `applyJobOutcome` throws {@link JobAlreadyCompletedError} after `output` or
-   * `continueWith`, and {@link JobTakenByAnotherWorkerError} after `reschedule`. To leave running
-   * jobs alone, read with `lock: "exclusive"` and check `status` first.
+   * pending job, moves it on a blocked one, which stays blocked and, once its blockers complete,
+   * runs no earlier than the new `scheduledAt`, and returns a running one to pending; `reason` is
+   * stored as `lastRescheduleReason`. A running job's attempt is lost either way: its handler's
+   * `applyJobOutcome` throws {@link JobAlreadyCompletedError} after `output` or `continueWith`, and
+   * {@link JobTakenByAnotherWorkerError} after `reschedule`. To leave running jobs alone, read with
+   * `lock: "exclusive"` and check `status` first.
    *
    * @throws {@link JobNotFoundError} if the job does not exist.
    * @throws {@link JobAlreadyCompletedError} if the job is already completed.

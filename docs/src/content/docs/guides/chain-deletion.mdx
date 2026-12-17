@@ -37,7 +37,7 @@ Use `deleteChain` to target a single chain — it returns the deleted chain or `
   </Group>
 </Diagram>
 
-Before deleting, `deleteChains` locks the target chains, blockers before the chains that reference them as blockers, and checks whether a job outside the call references any of them as a blocker, even a job that has completed. Such a chain is rejected with `BlockerReferenceError`, whose `chainIds` lists the referenced chains, and nothing is deleted. Jobs of chains in the same call do not count, so a chain and its blocker chains can be deleted together. This prevents orphaning blocked chains that would never unblock. Deleting a `fetch-data` chain is rejected while `generate-report` references it as a blocker:
+Before deleting, `deleteChains` locks the target chains, blockers before the chains that reference them as blockers, and checks whether a job outside the call references any of them as a blocker, even a job that has completed. Such a chain is rejected with `BlockerReferenceError`, whose `chainIds` lists the referenced chains, and nothing is deleted. Jobs of chains in the same call do not count, so a chain and its blocker chains can be deleted together. This prevents leaving jobs that wait on a deleted chain and would never be unblocked. Deleting a `fetch-data` chain is rejected while `generate-report` references it as a blocker:
 
 <ExampleCode example="guides" file="src/chain-deletion.ts" region="blocker-safety" />
 

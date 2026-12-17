@@ -43,6 +43,7 @@ export const wrapStateAdapterWithLogging = <
     getStartAttemptDelayMs: wrap("getStartAttemptDelayMs", stateAdapter.getStartAttemptDelayMs),
     addJobsBlockers: wrap("addJobsBlockers", stateAdapter.addJobsBlockers),
     getJobsBlockers: wrap("getJobsBlockers", stateAdapter.getJobsBlockers),
+    blockJobs: wrap("blockJobs", stateAdapter.blockJobs),
     unblockJobs: wrap("unblockJobs", stateAdapter.unblockJobs),
     startWorker: wrap("startWorker", stateAdapter.startWorker),
     extendWorkerLease: wrap("extendWorkerLease", stateAdapter.extendWorkerLease),

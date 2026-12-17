@@ -1,12 +1,12 @@
 /*
- * Slice 2, the identity key: declarations only, on slice 1. Today's deduplication key becomes the
- * chain's identity key: which chain this is, read by key across chain types. Core's
- * `deduplication` option leaves for the legacy middleware in `middlewares.ts`.
+ * Slice 2, the identity key: declarations only, on the chain model in `chains.ts`. Today's
+ * deduplication key becomes the chain's identity key: which chain this is, read by key across
+ * chain types. Core's `deduplication` option leaves for the legacy middleware in `middlewares.ts`.
  */
 
-import type * as Chains from "../1-blocked-jobs/api.ts";
+import type * as Chains from "./chains.ts";
 
-export * from "../1-blocked-jobs/api.ts";
+export * from "./chains.ts";
 
 /** A chain, with the identity key it was created with. */
 export type Chain<D, T extends keyof D> = {

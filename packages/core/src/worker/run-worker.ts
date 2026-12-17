@@ -8,6 +8,7 @@ import type { AnyAttemptMiddleware } from "../attempt-middleware/attempt-middlew
 import { runAttempt } from "../attempt/attempt-handler.ts";
 import type { AnyAttemptHandler } from "../attempt/attempt-handler.types.ts";
 import type { Helpers } from "../client/helpers.ts";
+import { runBlockClaimedJobs } from "../client/implementation.ts";
 import { type BackoffConfig, calculateBackoffMs } from "../entities/backoff.ts";
 import {
   JobAttemptReclaimedError,
@@ -402,37 +403,46 @@ export const runWorker = async ({
       runningAttemptTokens.add(stateJob.attemptToken!);
     }
     void executor.add(async (workerSlot) => {
-      observabilityHelper.jobAttemptBatchSize(stateJobs, workerId);
-      observabilityHelper.jobTypeProcessingChange(1, stateJobs, workerId);
       observabilityHelper.jobTypeIdleChange(-1, workerId, typeNames);
       try {
-        const typeName = stateJobs[0].typeName;
-        const jobTypeProcessor = processors[typeName];
-        if (!jobTypeProcessor) {
-          throw new Error(`No attempt handler registered for job type "${typeName}"`);
-        }
-        await runAttempt({
-          helpers,
-          attemptHandler: (typeof jobTypeProcessor.batchAttemptHandler === "function"
-            ? jobTypeProcessor.batchAttemptHandler
-            : jobTypeProcessor.attemptHandler) as AnyAttemptHandler,
-          batched: typeof jobTypeProcessor.batchAttemptHandler === "function",
+        const runnableJobs = await helpers.runInMode(runBlockClaimedJobs, helpers, {
           stateJobs,
-          backoffConfig: jobTypeProcessor.backoffConfig ?? defaultBackoffConfig,
           workerId,
-          workerSlot,
-          attemptMiddleware: jobTypeProcessor[processorAttemptMiddlewareSymbol],
-          abortSignal: signal,
         });
+        if (runnableJobs.length > 0) {
+          observabilityHelper.jobAttemptBatchSize(runnableJobs, workerId);
+          observabilityHelper.jobTypeProcessingChange(1, runnableJobs, workerId);
+          try {
+            const typeName = runnableJobs[0].typeName;
+            const jobTypeProcessor = processors[typeName];
+            if (!jobTypeProcessor) {
+              throw new Error(`No attempt handler registered for job type "${typeName}"`);
+            }
+            await runAttempt({
+              helpers,
+              attemptHandler: (typeof jobTypeProcessor.batchAttemptHandler === "function"
+                ? jobTypeProcessor.batchAttemptHandler
+                : jobTypeProcessor.attemptHandler) as AnyAttemptHandler,
+              batched: typeof jobTypeProcessor.batchAttemptHandler === "function",
+              stateJobs: runnableJobs,
+              backoffConfig: jobTypeProcessor.backoffConfig ?? defaultBackoffConfig,
+              workerId,
+              workerSlot,
+              attemptMiddleware: jobTypeProcessor[processorAttemptMiddlewareSymbol],
+              abortSignal: signal,
+            });
+          } finally {
+            observabilityHelper.jobTypeProcessingChange(-1, runnableJobs, workerId);
+          }
+        }
       } catch (error) {
         finishedJobsReclaimDue = true;
         observabilityHelper.workerError({ workerId }, error);
       } finally {
+        observabilityHelper.jobTypeIdleChange(1, workerId, typeNames);
         for (const stateJob of stateJobs) {
           runningAttemptTokens.delete(stateJob.attemptToken!);
         }
-        observabilityHelper.jobTypeIdleChange(1, workerId, typeNames);
-        observabilityHelper.jobTypeProcessingChange(-1, stateJobs, workerId);
       }
     });
   };

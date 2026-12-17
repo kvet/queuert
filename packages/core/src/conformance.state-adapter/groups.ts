@@ -3,7 +3,9 @@ import {
   addJobsBlockersGroup,
   addJobsBlockersConcurrentTransactionsGroup,
   addJobsBlockersConcurrentTransactionsTwoConnectionGroup,
+  addJobsBlockersLockWaitGroup,
 } from "./cases/add-jobs-blockers.ts";
+import { blockJobsGroup, blockJobsLockWaitGroup } from "./cases/block-jobs.ts";
 import { closeGroup } from "./cases/close.ts";
 import { completeJobsGroup, completeJobsHeldTransactionGroup } from "./cases/complete-jobs.ts";
 import { continueJobsGroup } from "./cases/continue-jobs.ts";
@@ -16,6 +18,7 @@ import { createJobsGroup } from "./cases/create-jobs.ts";
 import {
   deleteChainsGroup,
   deleteChainsConcurrentTransactionsGroup,
+  deleteChainsLockWaitGroup,
 } from "./cases/delete-chains.ts";
 import {
   extendWorkerLeaseGroup,
@@ -67,6 +70,7 @@ import {
   startJobAttemptHeldTransactionGroup,
   startJobAttemptConcurrentTransactionsGroup,
   startJobAttemptConcurrentTransactionsTwoConnectionGroup,
+  startJobAttemptLockWaitGroup,
 } from "./cases/start-job-attempt.ts";
 import { startWorkerGroup } from "./cases/start-worker.ts";
 import { stopWorkerGroup } from "./cases/stop-worker.ts";
@@ -86,10 +90,19 @@ import {
   withTransactionConcurrentTransactionsGroup,
 } from "./cases/with-transaction.ts";
 import type {
+  IsolationLevelConformanceContext,
+  LockWaitConformanceContext,
   SavepointConformanceContext,
   SchemaFenceConformanceContext,
   StateAdapterConformanceContext,
 } from "./types.ts";
+
+const stateAdapterLockWaitGroups: ConformanceGroup<LockWaitConformanceContext>[] = [
+  addJobsBlockersLockWaitGroup,
+  blockJobsLockWaitGroup,
+  deleteChainsLockWaitGroup,
+  startJobAttemptLockWaitGroup,
+];
 
 export const stateAdapterBaseGroups: ConformanceGroup<StateAdapterConformanceContext>[] = [
   withTransactionGroup,
@@ -103,6 +116,7 @@ export const stateAdapterBaseGroups: ConformanceGroup<StateAdapterConformanceCon
   continueJobsGroup,
   addJobsBlockersGroup,
   getJobsBlockersGroup,
+  blockJobsGroup,
   unblockJobsGroup,
   startWorkerGroup,
   extendWorkerLeaseGroup,
@@ -162,7 +176,43 @@ export const stateAdapterConcurrentTransactionTwoConnectionGroups: ConformanceGr
     addJobsBlockersConcurrentTransactionsTwoConnectionGroup,
     unblockJobsConcurrentTransactionsTwoConnectionGroup,
     startJobAttemptConcurrentTransactionsTwoConnectionGroup,
+    ...stateAdapterLockWaitGroups.map(
+      (group): ConformanceGroup<StateAdapterConformanceContext> => ({
+        name: group.name,
+        cases: group.cases.map((conformanceCase) => ({
+          name: conformanceCase.name,
+          run: async ({ createStateAdapter }) => {
+            await using stateAdapter = await createStateAdapter();
+            await conformanceCase.run({
+              createHolderStateAdapter: () => stateAdapter,
+              createWaiterStateAdapter: () => stateAdapter,
+            });
+          },
+        })),
+      }),
+    ),
   ];
+
+export const stateAdapterIsolationLevelGroups: ConformanceGroup<IsolationLevelConformanceContext>[] =
+  (
+    [
+      ["READ COMMITTED", "REPEATABLE READ"],
+      ["READ COMMITTED", "SERIALIZABLE"],
+      ["SERIALIZABLE", "REPEATABLE READ"],
+    ] as const
+  ).flatMap(([holderIsolationLevel, waiterIsolationLevel]) =>
+    stateAdapterLockWaitGroups.map((group) => ({
+      name: `${group.name} (holder at ${holderIsolationLevel}, waiter at ${waiterIsolationLevel})`,
+      cases: group.cases.map((conformanceCase) => ({
+        name: conformanceCase.name,
+        run: async ({ createIsolationLevelStateAdapter }) =>
+          conformanceCase.run({
+            createHolderStateAdapter: () => createIsolationLevelStateAdapter(holderIsolationLevel),
+            createWaiterStateAdapter: () => createIsolationLevelStateAdapter(waiterIsolationLevel),
+          }),
+      })),
+    })),
+  );
 
 export const stateAdapterSchemaFenceGroups: ConformanceGroup<SchemaFenceConformanceContext>[] = [
   schemaFenceGroup,

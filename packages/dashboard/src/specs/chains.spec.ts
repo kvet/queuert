@@ -90,9 +90,10 @@ describe("chain server functions", () => {
           (chain: { id: string }) => chain.id,
         );
 
-      expect(await idsOf("task", "running")).toEqual([running.chainId]);
+      expect((await idsOf("task", "running")).toSorted()).toEqual(
+        [running.chainId, blocked.chainId].toSorted(),
+      );
       expect(await idsOf("task", "pending")).toEqual([pending.chainId]);
-      expect(await idsOf("task", "blocked")).toEqual([blocked.chainId]);
       expect(await idsOf("done-type", "completed")).toEqual([done.chainId]);
     });
 
@@ -387,7 +388,6 @@ describe("chain server functions", () => {
       expect(counts).toEqual([
         {
           typeName: "flaky",
-          blocked: { count: 0, hasMore: false },
           pending: { count: 3, hasMore: false },
           running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
@@ -395,7 +395,6 @@ describe("chain server functions", () => {
         },
         {
           typeName: "steady",
-          blocked: { count: 0, hasMore: false },
           pending: { count: 1, hasMore: false },
           running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
@@ -403,7 +402,6 @@ describe("chain server functions", () => {
         },
         {
           typeName: "other",
-          blocked: { count: 0, hasMore: false },
           pending: { count: 0, hasMore: false },
           running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },
@@ -428,7 +426,6 @@ describe("chain server functions", () => {
       expect(await parseBody(await call("countChains", { typeNames: ["plain"] }))).toEqual([
         {
           typeName: "plain",
-          blocked: { count: 0, hasMore: false },
           pending: { count: 1, hasMore: false },
           running: { count: 0, hasMore: false },
           completed: { count: 0, hasMore: false },

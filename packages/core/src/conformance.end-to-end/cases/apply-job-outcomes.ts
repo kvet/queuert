@@ -2007,7 +2007,7 @@ export const applyJobOutcomesGroup: ConformanceGroup<StateAdapterConformanceCont
       }),
     },
     {
-      name: "a reschedule moves scheduledAt of a blocked job, which stays blocked",
+      name: "a reschedule of a blocked job to a later time keeps it blocked, and its blocker's completion makes it pending at that time",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
         const notifyAdapter = yield* resource(

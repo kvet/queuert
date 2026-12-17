@@ -77,17 +77,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -97,7 +87,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -108,6 +98,24 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Hash Join
+        Hash Cond: (COALESCE((SubPlan 1), b.id) = x.id)
+        ->  Function Scan on unnest b
+        ->  Hash
+              ->  Bitmap Heap Scan on queuert_job x
+                    Recheck Cond: ((scheduled_at > statement_timestamp()) AND (status = 'blocked'::text))
+                    ->  Bitmap Index Scan on queuert_job_blocked_idx
+                          Index Cond: (scheduled_at > statement_timestamp())
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                      Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
@@ -272,17 +280,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -292,7 +290,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -303,6 +301,24 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Hash Join
+        Hash Cond: (COALESCE((SubPlan 1), b.id) = x.id)
+        ->  Function Scan on unnest b
+        ->  Hash
+              ->  Bitmap Heap Scan on queuert_job x
+                    Recheck Cond: ((scheduled_at > statement_timestamp()) AND (status = 'blocked'::text))
+                    ->  Bitmap Index Scan on queuert_job_blocked_idx
+                          Index Cond: (scheduled_at > statement_timestamp())
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                      Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
@@ -467,17 +483,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -487,7 +493,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -498,6 +504,24 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Hash Join
+        Hash Cond: (COALESCE((SubPlan 1), b.id) = x.id)
+        ->  Function Scan on unnest b
+        ->  Hash
+              ->  Bitmap Heap Scan on queuert_job x
+                    Recheck Cond: ((scheduled_at > statement_timestamp()) AND (status = 'blocked'::text))
+                    ->  Bitmap Index Scan on queuert_job_blocked_idx
+                          Index Cond: (scheduled_at > statement_timestamp())
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                      Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
@@ -662,17 +686,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -682,7 +696,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -693,6 +707,24 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Hash Join
+        Hash Cond: (COALESCE((SubPlan 1), b.id) = x.id)
+        ->  Function Scan on unnest b
+        ->  Hash
+              ->  Bitmap Heap Scan on queuert_job x
+                    Recheck Cond: ((scheduled_at > statement_timestamp()) AND (status = 'blocked'::text))
+                    ->  Bitmap Index Scan on queuert_job_blocked_idx
+                          Index Cond: (scheduled_at > statement_timestamp())
+        SubPlan 1
+          ->  Limit
+                ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                      Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
@@ -856,17 +888,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -876,7 +898,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -887,6 +909,21 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Nested Loop
+        ->  Function Scan on unnest b
+        ->  Index Scan using queuert_job_pkey on queuert_job x
+              Index Cond: (id = COALESCE((SubPlan 1), b.id))
+              Filter: ((status = 'blocked'::text) AND (scheduled_at > statement_timestamp()))
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                            Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`
@@ -1050,17 +1087,7 @@ Result
           Filter: (NOT indisvalid)
 ```
 
-9. `SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_index WHERE indexrelid = to_regclass('public.queuert_chain_blocked`
-
-```
-Result
-  InitPlan 1
-    ->  Index Scan using pg_index_indexrelid_index on pg_index
-          Index Cond: (indexrelid = (to_regclass('public.queuert_chain_blocked_idx'::text))::oid)
-          Filter: (NOT indisvalid)
-```
-
-10. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
+9. `SELECT id FROM ( SELECT id FROM public.queuert_job ORDER BY id LIMIT 1000 ) r ORDER BY id DESC LIMIT 1`
 
 ```
 Limit
@@ -1070,7 +1097,7 @@ Limit
               ->  Index Only Scan using queuert_job_pkey on queuert_job
 ```
 
-11. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
+10. `SELECT id FROM public.queuert_job WHERE id <= $1::uuid AND chain_index = 0 AND chain_tail_id IS NULL ORDER BY `
 
 ```
 LockRows
@@ -1081,6 +1108,21 @@ LockRows
               Filter: ((chain_tail_id IS NULL) AND (chain_index = 0))
               ->  Bitmap Index Scan on queuert_job_pkey
                     Index Cond: (id <= '<uuid>'::uuid)
+```
+
+11. `UPDATE public.queuert_job x SET status = 'pending' FROM unnest($1::uuid[]) AS b(id) CROSS JOIN LATERAL ( SELEC`
+
+```
+Update on queuert_job x
+  ->  Nested Loop
+        ->  Function Scan on unnest b
+        ->  Index Scan using queuert_job_pkey on queuert_job x
+              Index Cond: (id = COALESCE((SubPlan 1), b.id))
+              Filter: ((status = 'blocked'::text) AND (scheduled_at > statement_timestamp()))
+              SubPlan 1
+                ->  Limit
+                      ->  Index Scan Backward using queuert_chain_index_idx on queuert_job y
+                            Index Cond: (chain_id = b.id)
 ```
 
 12. `UPDATE public.queuert_job j SET chain_tail_id = COALESCE(t.id, j.id), chain_due_since = CASE WHEN j.chain_stat`

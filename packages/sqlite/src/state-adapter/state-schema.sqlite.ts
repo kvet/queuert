@@ -27,7 +27,7 @@ CREATE TABLE {{table_prefix}}job (
   status                        TEXT NOT NULL DEFAULT 'pending'
                                 CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   chain_status                  TEXT
-                                CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')),
+                                CHECK (chain_status IN ('pending', 'running', 'completed')),
   type_name                     TEXT NOT NULL,
   completed_by                  TEXT,
   attempt_by                    TEXT,
@@ -75,10 +75,6 @@ WHERE chain_index = 0`),
 CREATE INDEX {{table_prefix}}chain_pending_idx
 ON {{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0 AND chain_status = 'pending'`),
-  sql(/* sql */ `
-CREATE INDEX {{table_prefix}}chain_blocked_idx
-ON {{table_prefix}}job (type_name, created_at)
-WHERE chain_index = 0 AND chain_status = 'blocked'`),
   sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_running_idx
 ON {{table_prefix}}job (type_name, created_at)

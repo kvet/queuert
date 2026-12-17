@@ -1330,7 +1330,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
       }),
     },
     {
-      name: "deduplication scope 'incomplete' matches pending, blocked and running chains",
+      name: "deduplication scope 'incomplete' matches pending chains, running chains and running chains whose job is blocked",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -1395,11 +1395,11 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
           ),
         );
         assert.deepEqual(
-          matched.map((chain) => [chain.id, chain.status, chain.deduplicated]),
+          matched.map((chain) => [chain.id, chain.status, chain.head.status, chain.deduplicated]),
           [
-            [pendingChain.id, "pending", true],
-            [blockedChain.id, "blocked", true],
-            [runningChain.id, "running", true],
+            [pendingChain.id, "pending", "pending", true],
+            [blockedChain.id, "running", "blocked", true],
+            [runningChain.id, "running", "completed", true],
           ],
         );
       }),

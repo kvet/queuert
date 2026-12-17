@@ -12,7 +12,6 @@ export type ChainEvent =
       chainId: string;
       typeName: string;
       input: string;
-      blocked: boolean;
     }
   | { kind: "job-blocked"; jobId: string }
   | { kind: "job-unblocked"; jobId: string }
@@ -101,7 +100,6 @@ export const createChainRecorder = <TQueuert extends { createClient: (options: a
         chainId: data.chainId,
         typeName: data.typeName,
         input: describe(data.input),
-        blocked: data.blockers.length > 0,
       });
     },
     jobCompleted: (data) => {
@@ -206,7 +204,7 @@ export const reduceChains = (events: ChainEvent[]): RecordedChain[] => {
           id: event.jobId,
           typeName: event.typeName,
           input: event.input,
-          status: event.blocked ? "blocked" : "pending",
+          status: "pending",
           attempts: 0,
         };
         jobs.set(job.id, job);

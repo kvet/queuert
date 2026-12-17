@@ -2,7 +2,7 @@
 
 Today's deduplication key becomes the chain's identity key, and chain middlewares wrap the create. Deduplication, debounce and throttle are middlewares on the identity key, and today's `deduplication: { key, scope }` moves to the deduplication middleware. The two ship together: without the middleware, today's deduplication would stop working.
 
-[identity-key.ts](identity-key.ts) declares the identity key on slice 1, [api.ts](api.ts) declares chain middlewares on it, [middlewares.ts](middlewares.ts) builds queuert's on `createChainMiddleware`, and [use-cases.ts](use-cases.ts) uses them.
+[identity-key.ts](identity-key.ts) declares the identity key on the chain model in [chains.ts](chains.ts), [api.ts](api.ts) declares chain middlewares on it, [middlewares.ts](middlewares.ts) builds queuert's on `createChainMiddleware`, and [use-cases.ts](use-cases.ts) uses them.
 
 ## The identity key
 

@@ -73,10 +73,10 @@ To own a chain for the rest of a transaction, read it with `getChainTailJob({ ..
 
 Queuert takes row locks in one order, and a transaction that follows it waits instead of deadlocking:
 
-- Lock every chain you need in one read, since a read locks its chains' head jobs in ID order before any other job.
+- Lock every chain you need in one read, since a read locks its chains' head jobs in the [lock order](/queuert/how-it-works/chain-model/#lock-order), blockers before the chains that wait on them, before any other job.
 - Lock the chains a chain waits on before the chain itself, the way completing a chain locks it and then the chains that wait on it.
 
-The order holds for locks on one chain at a time. A locked read of several chains locks their heads in ID order, so a read of a blocker together with a chain that waits on it, when the blocker has the higher ID, can deadlock with that blocker's completion, a continuation of the other chain that adds it as a blocker, or a delete. `setChainPriorities` over several chains locks their heads the same way. The database then aborts one of the two transactions; retry it on a deadlock error. See [Lock order](/queuert/how-it-works/chain-model/#lock-order).
+A transaction that locks chains across several reads or writes can still take a later head against that order and deadlock; the database then aborts one of the two transactions, so retry it on a deadlock error.
 
 ## Blockers
 

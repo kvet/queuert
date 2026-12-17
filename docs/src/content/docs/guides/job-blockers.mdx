@@ -7,7 +7,7 @@ sidebar:
 
 import { Arrow, Diagram, Flow, Node, Rows, Transition } from "../../../components/diagram";
 
-Jobs can depend on other chains to complete before they start. A job with incomplete blockers starts as `blocked` and transitions to `pending` when all blockers complete.
+Jobs can depend on other chains to complete before they start. A job with incomplete blockers is `blocked` once it comes due, without starting an attempt, and transitions to `pending` when all blockers complete. A job scheduled later stays `pending` until then.
 
 <Diagram label="Three completed fetch-data chains unblock process-all, which moves from blocked to pending">
   <Flow>
@@ -33,7 +33,7 @@ Jobs can depend on other chains to complete before they start. A job with incomp
 
 <ExampleCode example="guides" file="src/job-blockers.ts" region="fan-out-types" />
 
-Create the blocker chains and the blocked chain in one transaction, passing the created chains as `blockers`:
+Create the blocker chains and the chain that waits on them in one transaction, passing the created chains as `blockers`:
 
 <ExampleCode example="guides" file="src/job-blockers.ts" region="fan-out-create" />
 

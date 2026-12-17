@@ -212,7 +212,7 @@ CREATE TABLE {{table_prefix}}job (
   status                        TEXT NOT NULL DEFAULT 'pending'
                                 CHECK (status IN ('blocked', 'pending', 'running', 'completed')),
   chain_status                  TEXT
-                                CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')),
+                                CHECK (chain_status IN ('pending', 'running', 'completed')),
   type_name                     TEXT NOT NULL,
   completed_by                  TEXT,
   attempt_by                    TEXT,
@@ -246,11 +246,12 @@ SELECT
   j.chain_index, j.attempt, j.consecutive_failures, 0, j.blocking,
   j.id, j.chain_id, j.continued_to_id,
   CASE WHEN j.chain_index = 0 THEN COALESCE(t.id, j.id) END,
-  j.status,
+  CASE WHEN j.status = 'blocked' AND j.scheduled_at > datetime('now', 'subsec') THEN 'pending' ELSE j.status END,
   CASE
     WHEN j.chain_index > 0 OR j.chain_status IS NOT 'running' THEN j.chain_status
-    WHEN COALESCE(t.status, j.status) = 'blocked' THEN 'blocked'
-    WHEN t.id IS NULL AND j.attempt = 0 THEN 'pending'
+    WHEN t.id IS NULL AND j.attempt = 0 AND (
+      j.status = 'pending' OR (j.status = 'blocked' AND j.scheduled_at > datetime('now', 'subsec'))
+    ) THEN 'pending'
     ELSE 'running'
   END,
   j.type_name, j.completed_by, j.attempt_by, j.chain_deduplication_key,
@@ -301,10 +302,6 @@ WHERE chain_index = 0`),
 CREATE INDEX {{table_prefix}}chain_pending_idx
 ON {{table_prefix}}job (type_name, created_at)
 WHERE chain_index = 0 AND chain_status = 'pending'`),
-      sql(/* sql */ `
-CREATE INDEX {{table_prefix}}chain_blocked_idx
-ON {{table_prefix}}job (type_name, created_at)
-WHERE chain_index = 0 AND chain_status = 'blocked'`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}chain_running_idx
 ON {{table_prefix}}job (type_name, created_at)

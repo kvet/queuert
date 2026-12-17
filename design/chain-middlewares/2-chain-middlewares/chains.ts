@@ -1,9 +1,7 @@
 /*
- * Slice 1, blocked on jobs only: declarations only, aligned with core's client. A chain is
- * `pending`, `running` or `completed`. A job is `pending`, `blocked`, `running` or `completed`,
- * and a chain's blocked job is its current one. `use-cases.ts` uses them, and
- * `pnpm exec tsc -p design/chain-middlewares` checks that its valid calls compile and its invalid
- * ones, marked `@ts-expect-error`, do not. Later slices import this one and extend it.
+ * The chain model the slices build on: declarations only, aligned with core's client. A chain is
+ * `pending`, `running` or `completed`. A job is `pending`, `blocked`, `running` or `completed`.
+ * `identity-key.ts` extends it, and the later slices import that.
  */
 
 import { type Typed, typed } from "../../../packages/core/src/typed.ts";
@@ -12,7 +10,7 @@ export { type Typed, typed };
 
 export type Empty = Record<never, never>;
 
-/** A chain's status. A chain is never blocked: its current job is. */
+/** A chain's status. */
 export type ChainStatus = "pending" | "running" | "completed";
 
 /** When a chain's head may start. */

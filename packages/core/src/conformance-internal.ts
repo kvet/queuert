@@ -19,6 +19,7 @@ export type { NotifyAdapterConformanceContext } from "./conformance.notify-adapt
 export { type ConformanceGroup } from "./conformance/runner.ts";
 export { toConformanceTestCases } from "./conformance/suite.ts";
 export type {
+  IsolationLevelConformanceContext,
   SavepointConformanceContext,
   SchemaFenceConformanceContext,
   StateAdapterConformanceContext,
@@ -29,6 +30,7 @@ export {
   stateAdapterConcurrentTransactionGroups,
   stateAdapterConcurrentTransactionTwoConnectionGroups,
   stateAdapterCountCapGroups,
+  stateAdapterIsolationLevelGroups,
   stateAdapterSavepointGroups,
   stateAdapterSchemaFenceConcurrentTransactionGroups,
   stateAdapterSchemaFenceGroups,

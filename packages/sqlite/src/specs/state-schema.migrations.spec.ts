@@ -193,7 +193,6 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           unrecognized: [],
         });
         expect(await names(provider, "SELECT name FROM sqlite_master ORDER BY name")).toEqual([
-          "queuert_chain_blocked_idx",
           "queuert_chain_blocking_idx",
           "queuert_chain_completed_idx",
           "queuert_chain_deduplication_idx",
@@ -294,6 +293,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         const continuedBlockerTailId = randomUUID();
         const unreferencedChainId = randomUUID();
         const dependentId = randomUUID();
+        const laterDependentId = randomUUID();
         await execute(
           provider,
           `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, continued_to_id)
@@ -305,9 +305,15 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         );
         await execute(
           provider,
+          `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, scheduled_at)
+           VALUES ('${laterDependentId}', 'dependent', '${laterDependentId}', 0, 'blocked', 'running', '2999-01-01 00:00:00.000')`,
+        );
+        await execute(
+          provider,
           `INSERT INTO queuert_job_blocker (job_id, blocked_by_chain_id, "index")
            VALUES ('${dependentId}', '${blockerChainId}', 0),
-                  ('${dependentId}', '${continuedBlockerChainId}', 1)`,
+                  ('${dependentId}', '${continuedBlockerChainId}', 1),
+                  ('${laterDependentId}', '${blockerChainId}', 0)`,
         );
         const [deferredId, startedId, completedId, unblockedId] = [
           randomUUID(),
@@ -349,15 +355,34 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
             (chain) => chain!.status,
           ),
         ).toEqual(["pending", "running", "completed", "pending"]);
-        const [blockerChain, continuedBlockerChain, unreferencedChain, dependentChain] =
-          await adapter.getChains({
-            chainIds: [blockerChainId, continuedBlockerChainId, unreferencedChainId, dependentId],
-          });
+        const [
+          blockerChain,
+          continuedBlockerChain,
+          unreferencedChain,
+          dependentChain,
+          laterDependentChain,
+        ] = await adapter.getChains({
+          chainIds: [
+            blockerChainId,
+            continuedBlockerChainId,
+            unreferencedChainId,
+            dependentId,
+            laterDependentId,
+          ],
+        });
         expect(
-          [blockerChain, continuedBlockerChain, unreferencedChain, dependentChain].map(
-            (chain) => chain!.status,
-          ),
-        ).toEqual(["pending", "running", "pending", "blocked"]);
+          [
+            blockerChain,
+            continuedBlockerChain,
+            unreferencedChain,
+            dependentChain,
+            laterDependentChain,
+          ].map((chain) => chain!.status),
+        ).toEqual(["pending", "running", "pending", "running", "pending"]);
+        expect([dependentChain, laterDependentChain].map((chain) => chain!.head.status)).toEqual([
+          "blocked",
+          "pending",
+        ]);
         expect(continuedBlockerChain!.tail!.id).toBe(continuedBlockerTailId);
         expect(blockerChain!.tail).toBeUndefined();
         expect(

@@ -30,6 +30,7 @@ const spiedMethods = [
   "getStartAttemptDelayMs",
   "addJobsBlockers",
   "getJobsBlockers",
+  "blockJobs",
   "unblockJobs",
   "startWorker",
   "extendWorkerLease",

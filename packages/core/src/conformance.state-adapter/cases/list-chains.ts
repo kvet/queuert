@@ -785,7 +785,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             }),
           ),
         );
-        const [blockerChain, blockedChain, runningChain] = yield* step(
+        const [blockerChain, blockedChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -802,6 +802,16 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
                   input: null,
                   priority: 0,
                 },
+              ],
+            }),
+          ),
+        );
+        yield* wait(sleep(5));
+        const [runningChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
                 {
                   id: stateAdapter.config.generateJobId(),
                   typeName: "test-type",
@@ -862,20 +872,6 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.equal(pending.items[0].head.id, pendingChain.id);
         assert.equal(pending.items[0].status, "pending");
 
-        const blocked = yield* step(
-          stateAdapter.listChains({
-            typeName: "test-type",
-            orderBy: "createdAt",
-            status: "blocked",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
-        );
-        assert.deepEqual(
-          blocked.items.map((chain) => [chain.id, chain.status]),
-          [[blockedChain.id, "blocked"]],
-        );
-
         const running = yield* step(
           stateAdapter.listChains({
             typeName: "test-type",
@@ -886,8 +882,11 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
           }),
         );
         assert.deepEqual(
-          running.items.map((chain) => [chain.id, chain.status]),
-          [[runningChain.id, "running"]],
+          running.items.map((chain) => [chain.id, chain.status, chain.head.status]),
+          [
+            [runningChain.id, "running", "completed"],
+            [blockedChain.id, "running", "blocked"],
+          ],
         );
 
         const incomplete = yield* step(
@@ -1219,6 +1218,7 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
             }),
           ),
         );
+        yield* wait(sleep(5));
         const [otherChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
@@ -1280,23 +1280,11 @@ export const listChainsGroup: ConformanceGroup<StateAdapterConformanceContext> =
           }),
         );
         assert.deepEqual(
-          nonBlockingOnly.items.map(({ head }) => head.id),
-          [otherChain.id],
-        );
-
-        const blockedNonBlocking = yield* step(
-          stateAdapter.listChains({
-            typeName: "task",
-            status: "blocked",
-            blocking: false,
-            orderBy: "createdAt",
-            orderDirection: "desc",
-            page: { limit: 10 },
-          }),
-        );
-        assert.deepEqual(
-          blockedNonBlocking.items.map(({ head }) => head.id),
-          [mainChain.id],
+          nonBlockingOnly.items.map(({ head }) => [head.id, head.status]),
+          [
+            [otherChain.id, "running"],
+            [mainChain.id, "blocked"],
+          ],
         );
 
         const blockingOnly = yield* step(

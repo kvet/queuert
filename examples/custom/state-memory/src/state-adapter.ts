@@ -509,10 +509,12 @@ export const createMemoryStateAdapter = (
           });
           if (
             job.status === "pending" &&
+            job.scheduledAt <= new Date() &&
             blockers.some((chain) => chain !== undefined && chain.status !== "completed")
           ) {
             job.status = "blocked";
-            state.chains.get(job.chainId)!.status = "blocked";
+            const chain = state.chains.get(job.chainId)!;
+            if (job.chainIndex === 0 && chain.status === "pending") chain.status = "running";
           }
           return { ...toJob(state, job), blockers };
         }),
@@ -527,27 +529,57 @@ export const createMemoryStateAdapter = (
         ),
       ),
 
+    blockJobs: async ({ txCtx, jobs }) =>
+      write(txCtx, (state) =>
+        jobs.map(({ jobId, attemptToken, workerId }) => {
+          const job = state.jobs.get(jobId);
+          if (
+            !job ||
+            job.status !== "running" ||
+            job.attemptToken !== attemptToken ||
+            job.attemptBy !== workerId
+          ) {
+            return undefined;
+          }
+          if (
+            blockersOf(state, jobId).some(
+              (blocker) => state.chains.get(blocker.blockedByChainId)?.status !== "completed",
+            )
+          ) {
+            job.status = "blocked";
+            job.attempt -= 1;
+            clearAttempt(job);
+          }
+          return toJob(state, job);
+        }),
+      ),
+
     unblockJobs: async ({ txCtx, blockedByChainIds }) =>
       write(txCtx, (state) => {
         const now = new Date();
         const dependents = blockedByChainIds
           .flatMap((blockedByChainId) => dependentsOf(state, blockedByChainId))
           .toSorted((a, b) => (a.jobId < b.jobId ? -1 : a.jobId > b.jobId ? 1 : a.index - b.index));
-        for (const { jobId } of dependents) {
+        const unblockedJobIds = new Set(
+          dependents
+            .filter(
+              ({ jobId }) =>
+                state.jobs.get(jobId)!.status === "blocked" &&
+                blockersOf(state, jobId).every(
+                  (blocker) => state.chains.get(blocker.blockedByChainId)?.status === "completed",
+                ),
+            )
+            .map(({ jobId }) => jobId),
+        );
+        for (const jobId of unblockedJobIds) {
           const job = state.jobs.get(jobId)!;
-          const allBlockersCompleted = blockersOf(state, jobId).every(
-            (blocker) => state.chains.get(blocker.blockedByChainId)?.status === "completed",
-          );
-          if (job.status === "blocked" && allBlockersCompleted) {
-            job.status = "pending";
-            job.scheduledAt = job.scheduledAt > now ? job.scheduledAt : now;
-            state.chains.get(job.chainId)!.status =
-              job.chainIndex === 0 && job.attempt === 0 ? "pending" : "running";
-          }
+          job.status = "pending";
+          job.scheduledAt = job.scheduledAt > now ? job.scheduledAt : now;
         }
         return dependents.map((blocker) => ({
           ...blocker,
           job: toJob(state, state.jobs.get(blocker.jobId)!),
+          unblocked: unblockedJobIds.has(blocker.jobId),
         }));
       }),
 

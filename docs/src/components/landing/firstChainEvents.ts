@@ -8,7 +8,6 @@ export const firstChainEvents: ChainEvent[] = [
     chainId: "0194f7a2c1",
     typeName: "send-welcome-email",
     input: '{ userId: "ada" }',
-    blocked: false,
   },
   { kind: "attempt-started", jobId: "0194f7a2c1", attempt: 1 },
   {

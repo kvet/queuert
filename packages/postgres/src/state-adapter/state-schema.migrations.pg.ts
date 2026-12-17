@@ -650,7 +650,7 @@ BEGIN
     ALTER TABLE {{schema}}.{{table_prefix}}job
       DROP CONSTRAINT IF EXISTS {{table_prefix}}job_chain_status_check,
       ADD CONSTRAINT {{table_prefix}}job_chain_status_check
-        CHECK (chain_status IN ('pending', 'blocked', 'running', 'completed')) NOT VALID;
+        CHECK (chain_status IN ('pending', 'running', 'completed')) NOT VALID;
   END IF;
 END $$`),
                 sql(/* sql */ `
@@ -775,38 +775,34 @@ ON {{schema}}.{{table_prefix}}job (type_name, chain_due_since)
 WHERE chain_index = 0 AND chain_status <> 'completed'`),
         );
 
-        for (const status of ["pending", "blocked"] as const) {
-          const [{ invalid }] = await exec({
-            sql: applyTemplate(
-              sql(
-                /* sql */ `
+        const [{ invalid: pendingIndexInvalid }] = await exec({
+          sql: applyTemplate(
+            sql(
+              /* sql */ `
 SELECT EXISTS (
   SELECT 1 FROM pg_catalog.pg_index
-  WHERE indexrelid = to_regclass('{{schema}}.{{table_prefix}}chain_${status}_idx')
+  WHERE indexrelid = to_regclass('{{schema}}.{{table_prefix}}chain_pending_idx')
     AND NOT indisvalid
 ) AS invalid`,
-                { columns: { invalid: t.boolean() } },
-              ),
+              { columns: { invalid: t.boolean() } },
             ),
-          });
-          assertLockHeld();
-          if (invalid) {
-            await execute(
-              undefined,
-              sql(
-                /* sql */ `DROP INDEX CONCURRENTLY {{schema}}.{{table_prefix}}chain_${status}_idx`,
-              ),
-            );
-          }
-          assertLockHeld();
+          ),
+        });
+        assertLockHeld();
+        if (pendingIndexInvalid) {
           await execute(
             undefined,
-            sql(/* sql */ `
-CREATE INDEX CONCURRENTLY IF NOT EXISTS {{table_prefix}}chain_${status}_idx
-ON {{schema}}.{{table_prefix}}job (type_name, created_at)
-WHERE chain_index = 0 AND chain_status = '${status}'`),
+            sql(/* sql */ `DROP INDEX CONCURRENTLY {{schema}}.{{table_prefix}}chain_pending_idx`),
           );
         }
+        assertLockHeld();
+        await execute(
+          undefined,
+          sql(/* sql */ `
+CREATE INDEX CONCURRENTLY IF NOT EXISTS {{table_prefix}}chain_pending_idx
+ON {{schema}}.{{table_prefix}}job (type_name, created_at)
+WHERE chain_index = 0 AND chain_status = 'pending'`),
+        );
 
         const tailFirstRangeEnd = applyTemplate(
           sql(
@@ -853,6 +849,24 @@ FOR UPDATE${skipLocked ? " SKIP LOCKED" : ""}`,
               { params: [t.string(), t.string()], columns: { id: t.string() } },
             ),
           );
+        const laterBlockedTailUpdate = applyTemplate(
+          sql(
+            /* sql */ `
+UPDATE {{schema}}.{{table_prefix}}job x
+SET status = 'pending'
+FROM unnest($1::{{job_id_type}}[]) AS b(id)
+CROSS JOIN LATERAL (
+  SELECT COALESCE((
+    SELECT y.id FROM {{schema}}.{{table_prefix}}job y
+    WHERE y.chain_id = b.id AND y.chain_index > 0
+    ORDER BY y.chain_index DESC
+    LIMIT 1
+  ), b.id) AS id
+) t
+WHERE x.id = t.id AND x.status = 'blocked' AND x.scheduled_at > statement_timestamp()`,
+            { params: [t.array()] },
+          ),
+        );
         const tailBatchUpdate = applyTemplate(
           sql(
             /* sql */ `
@@ -867,13 +881,12 @@ SET chain_tail_id = COALESCE(t.id, j.id),
   END,
   chain_status = CASE
     WHEN j.chain_status = 'completed' THEN 'completed'
-    WHEN COALESCE(t.status, j.status) = 'blocked' THEN 'blocked'
-    WHEN t.id IS NULL AND j.attempt = 0 THEN 'pending'
+    WHEN t.id IS NULL AND j.attempt = 0 AND j.status = 'pending' THEN 'pending'
     ELSE 'running'
   END
 FROM unnest($1::{{job_id_type}}[]) AS b(id)
 LEFT JOIN LATERAL (
-  SELECT x.id, x.status
+  SELECT x.id
   FROM {{schema}}.{{table_prefix}}job x
   WHERE x.chain_id = b.id AND x.chain_index > 0
   ORDER BY x.chain_index DESC
@@ -914,6 +927,11 @@ WHERE j.id = b.id AND j.chain_index = 0 AND j.chain_tail_id IS NULL`,
                         params: [afterId, rangeEnd.id],
                       });
                 if (rows.length > 0) {
+                  await exec({
+                    txCtx,
+                    sql: laterBlockedTailUpdate,
+                    params: [rows.map(({ id }) => id)],
+                  });
                   await exec({
                     txCtx,
                     sql: tailBatchUpdate,

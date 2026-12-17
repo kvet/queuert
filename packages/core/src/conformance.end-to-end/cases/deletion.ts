@@ -282,7 +282,7 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           ),
         );
 
-        assert.equal(mainChain.status, "blocked");
+        assert.equal(mainChain.status, "running");
         const mainJob = yield* step(client.getJob({ id: mainChain.id }));
         assert.equal(mainJob!.status, "blocked");
 
@@ -328,7 +328,7 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           id: mainChain.id,
           typeName: "main",
           input: null,
-          status: "blocked",
+          status: "running",
         });
 
         const { fetchedBlocker, fetchedMain } = yield* step(
@@ -558,8 +558,8 @@ export const deletionGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           ),
         );
 
-        assert.equal(mainA.status, "blocked");
-        assert.equal(mainB.status, "blocked");
+        assert.equal(mainA.status, "running");
+        assert.equal(mainB.status, "running");
         const jobA = yield* step(client.getJob({ id: mainA.id }));
         const jobB = yield* step(client.getJob({ id: mainB.id }));
         assert.equal(jobA!.status, "blocked");

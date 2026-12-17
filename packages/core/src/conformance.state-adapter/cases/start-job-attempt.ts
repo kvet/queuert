@@ -4,7 +4,7 @@ import { raceWithSleep, sleep } from "@queuert/helpers/sleep";
 import { dynamicSyncAsync, resource, step, wait } from "@queuert/sync-async";
 
 import type { ConformanceGroup } from "../../conformance/runner.ts";
-import type { StateAdapterConformanceContext } from "../types.ts";
+import type { LockWaitConformanceContext, StateAdapterConformanceContext } from "../types.ts";
 
 const LOCK_BLOCK_OBSERVATION_MS = 100;
 const SETTLE_BOUND_MS = 2_000;
@@ -169,6 +169,73 @@ export const startJobAttemptGroup: ConformanceGroup<StateAdapterConformanceConte
 
         assert.notEqual(acquired, undefined);
         assert.equal(acquired.id, blockerChain.head.id);
+      }),
+    },
+    {
+      name: "acquires a due pending job whose blocker has not completed as running, its pending chain running",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["claim-waiting"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [blockerChain, mainChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claim-waiting-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claim-waiting",
+                  input: null,
+                  priority: 0,
+                  schedule: { at: new Date(Date.now() + 60_000) },
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: mainChain.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [{ jobId: mainChain.id, schedule: { afterMs: 0 } }],
+          }),
+        );
+
+        const [acquired] = yield* step(
+          stateAdapter.startJobAttempts({
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "claim-waiting": 1 },
+            limit: 1,
+          }),
+        );
+
+        assert.equal(acquired.id, mainChain.id);
+        assert.equal(acquired.status, "running");
+        assert.equal(acquired.attempt, 1);
+        assert.equal(acquired.attemptBy, worker.id);
+        assert.notEqual(acquired.attemptToken, null);
+        assert.equal(acquired.hasBlockers, true);
+        assert.equal(acquired.chain.status, "running");
       }),
     },
     {
@@ -2513,3 +2580,95 @@ export const startJobAttemptConcurrentTransactionsTwoConnectionGroup: Conformanc
       },
     ],
   };
+
+export const startJobAttemptLockWaitGroup: ConformanceGroup<LockWaitConformanceContext> = {
+  name: "startJobAttempts",
+  cases: [
+    {
+      name: "a reclaim waiting on a claim by the reclaimed worker reschedules the claimed job",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+
+        const worker = await holder.startWorker({
+          workerId: holder.config.generateWorkerId(),
+          typeNames: ["reclaimed-claim"],
+          concurrency: 1,
+          leaseMs: 60_000,
+        });
+        const [createdChain] = await holder.withTransaction(async (txCtx) =>
+          holder.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: holder.config.generateJobId(),
+                typeName: "reclaimed-claim",
+                input: null,
+                priority: 0,
+              },
+            ],
+          }),
+        );
+
+        const { promise: claimed, resolve: signalClaimed } = Promise.withResolvers<void>();
+        const { promise: claimGate, resolve: releaseClaim } = Promise.withResolvers<void>();
+        const claimTx = holder.withTransaction(async (txCtx) => {
+          const acquired = await holder.startJobAttempts({
+            txCtx,
+            workerId: worker.id,
+            workerToken: worker.token,
+            batchLimits: { "reclaimed-claim": 1 },
+            limit: 1,
+          });
+          signalClaimed();
+          await claimGate;
+          return acquired;
+        });
+        await claimed;
+
+        const reclaimTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) => {
+            await waiter.getJobs({ txCtx, jobIds: [createdChain.head.id] });
+            await waiter.getWorkers({ txCtx, workerIds: [worker.id], lock: "exclusive" });
+            await waiter.stopWorker({ txCtx, workerId: worker.id, workerToken: worker.token });
+            const { items: runningJobs } = await waiter.listWorkerJobs({
+              txCtx,
+              workerId: worker.id,
+              orderDirection: "asc",
+              page: { limit: 10 },
+            });
+            return waiter.rescheduleJobs({
+              txCtx,
+              jobs: runningJobs.map((job) => ({
+                jobId: job.id,
+                schedule: { afterMs: 0 },
+                attemptToken: job.attemptToken!,
+                error: "reclaimed",
+              })),
+            });
+          }),
+        );
+        assert.equal(
+          await raceWithSleep(
+            reclaimTx.then(() => "resolved"),
+            LOCK_BLOCK_OBSERVATION_MS,
+          ),
+          undefined,
+        );
+
+        releaseClaim();
+        assert.deepEqual(
+          (await claimTx).map((job) => job.id),
+          [createdChain.head.id],
+        );
+        assert.deepEqual(
+          (await reclaimTx).map((job) => job?.id),
+          [createdChain.head.id],
+        );
+        const [stored] = await holder.getJobs({ jobIds: [createdChain.head.id] });
+        assert.equal(stored!.status, "pending");
+        assert.equal(stored!.attemptBy, null);
+      },
+    },
+  ],
+};

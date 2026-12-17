@@ -18,6 +18,7 @@ const flakyMethods = [
   "getStartAttemptDelayMs",
   "addJobsBlockers",
   "getJobsBlockers",
+  "blockJobs",
   "unblockJobs",
   "startWorker",
   "extendWorkerLease",

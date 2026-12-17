@@ -1,7 +1,7 @@
 # Short term
 
 - [EPIC] Chain middlewares. Closing [#3](https://github.com/kvet/queuert/issues/3). See `design/chain-middlewares/README.md`; `pnpm exec tsc -p design/chain-middlewares` checks the prototypes.
-  - [TASK] Blocked on jobs only: chains lose `blocked`, the claim marks due jobs with incomplete blockers, `orderBy: "priorityScheduledAt"`; amends the unreleased migration 003. See `design/chain-middlewares/1-blocked-jobs/README.md`
+  - [TASK] `listJobs` and `countJobs` with `orderBy: "priorityScheduledAt"`, listing pending jobs in claim order; its cursor carries the priority
   - [TASK] Identity key and chain middlewares: `chain_identity_key`, `createChainMiddleware`, deduplication, debounce and throttle, `deduplication: { key, scope }` moved to the deduplication middleware with `scope` deprecated; decide the identity lock and debounce's read of a locked head first. See `design/chain-middlewares/2-chain-middlewares/README.md`
   - [TASK] Recurrence guide on deduplication, runs that create their next run, with built-in cleanup and built-in state metrics moved onto it. See `design/chain-middlewares/3-recurrence/README.md`, `design/builtin-cleanup.md`, `design/builtin-state-metrics.md`
   - [TASK] Gated chains: `gate`, `admit`, the claim skips gated heads; check the claim's generic plan by hand. See `design/chain-middlewares/4-gated-chains/README.md`

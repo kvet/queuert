@@ -883,11 +883,11 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
       }),
     },
     {
-      name: "reschedules a blocked job, leaving its chain blocked and moving its dueSince",
+      name: "reschedules a blocked job to a later time or to now, keeping it blocked and unclaimable and moving its chain's dueSince",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
-        const [blockerChain, blockedChain] = yield* step(
+        const [blockerChain, laterChain, nowChain] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
             stateAdapter.createJobs({
               txCtx,
@@ -902,7 +902,12 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
                   id: stateAdapter.config.generateJobId(),
                   typeName: "resched-blocked",
                   input: null,
-                  schedule: { at: new Date(Date.now() + 60_000) },
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "resched-blocked",
+                  input: null,
                   priority: 0,
                 },
               ],
@@ -915,41 +920,76 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
             stateAdapter.addJobsBlockers({
               txCtx,
               jobBlockers: [
-                { jobId: blockedChain.head.id, blockedByChainIds: [blockerChain.head.chainId] },
+                { jobId: laterChain.id, blockedByChainIds: [blockerChain.id] },
+                { jobId: nowChain.id, blockedByChainIds: [blockerChain.id] },
               ],
             }),
           ),
         );
 
-        const [refreshedBlockedJob] = yield* step(
-          stateAdapter.getJobs({
-            jobIds: [blockedChain.head.id],
-          }),
+        const blockedJobs = yield* step(
+          stateAdapter.getJobs({ jobIds: [laterChain.id, nowChain.id] }),
         );
-        assert.equal(refreshedBlockedJob!.status, "blocked");
+        assert.deepEqual(
+          blockedJobs.map((job) => [job!.status, job!.chain.status]),
+          [
+            ["blocked", "running"],
+            ["blocked", "running"],
+          ],
+        );
 
         const futureDate = new Date(Date.now() + 120_000);
         const rescheduled = yield* step(
           stateAdapter.rescheduleJobs({
-            jobs: [{ jobId: blockedChain.head.id, schedule: { at: futureDate }, reason: "later" }],
+            jobs: [
+              { jobId: laterChain.id, schedule: { at: futureDate }, reason: "later" },
+              { jobId: nowChain.id, schedule: { afterMs: 0 } },
+            ],
           }),
         );
 
-        assert.equal(rescheduled.length, 1);
+        assert.equal(rescheduled.length, 2);
         assert.equal(rescheduled[0]!.status, "blocked");
-        assert.equal(rescheduled[0]!.chain.status, "blocked");
+        assert.equal(rescheduled[0]!.chain.status, "running");
         assert.equal(rescheduled[0]!.lastAttemptError, null);
         assert.equal(rescheduled[0]!.lastRescheduleReason, "later");
         assert.equal(rescheduled[0]!.consecutiveFailures, 0);
         assert.equal(rescheduled[0]!.lastAttemptAt, null);
+        assert.equal(rescheduled[0]!.attempt, 0);
         assert.ok(Math.abs(rescheduled[0]!.scheduledAt.getTime() - futureDate.getTime()) < 1000);
         assert.equal(
           rescheduled[0]!.chain.dueSince.getTime(),
           rescheduled[0]!.scheduledAt.getTime(),
         );
-        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [blockedChain.id] }));
-        assert.equal(storedChain!.status, "blocked");
+        assert.equal(rescheduled[1]!.status, "blocked");
+        assert.equal(rescheduled[1]!.chain.status, "running");
+
+        const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [laterChain.id] }));
+        assert.equal(storedChain!.status, "running");
+        assert.equal(storedChain!.head.status, "blocked");
         assert.equal(storedChain!.dueSince.getTime(), rescheduled[0]!.scheduledAt.getTime());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["resched-blocked"],
+            concurrency: 2,
+            leaseMs: 60_000,
+          }),
+        );
+        const claimed = yield* step(
+          stateAdapter.startJobAttempts({
+            batchLimits: { "resched-blocked": 2 },
+            workerId: worker.id,
+            workerToken: worker.token,
+            limit: 2,
+          }),
+        );
+        assert.deepEqual(claimed, []);
+        assert.equal(
+          yield* step(stateAdapter.getStartAttemptDelayMs({ typeNames: ["resched-blocked"] })),
+          null,
+        );
       }),
     },
     {

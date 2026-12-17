@@ -47,7 +47,7 @@ export const loadStateDump = async <TTxContext extends BaseTxContext>(
   }
   await insertRows("job", dump.jobs, (job) => ({
     ...mapRow.job(job),
-    blockers_remaining: job.status === "blocked" ? (blockersRemaining.get(job.id) ?? 0) : 0,
+    blockers_remaining: job.status === "completed" ? 0 : (blockersRemaining.get(job.id) ?? 0),
   }));
   await insertRows("job_blocker", dump.blockers, mapRow.blocker);
   await insertRows("worker", dump.workers, mapRow.worker);

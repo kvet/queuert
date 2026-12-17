@@ -3,10 +3,11 @@ import type { JobTypeEntryNames } from "../job-types/job-types.resolvers.ts";
 import type { ChainPriority } from "./priority.ts";
 
 /**
- * Possible statuses of a chain: `pending` until it starts, `blocked` while its current job waits on
- * blockers, `running` once started, and `completed` once its last job completed.
+ * Possible statuses of a chain: `pending` until it starts, which a claim of its head, a create
+ * that blocks its head or a continuation does; `running` once started and until it completes; and
+ * `completed` once its last job completed.
  */
-export type ChainStatus = "pending" | "blocked" | "running" | "completed";
+export type ChainStatus = "pending" | "running" | "completed";
 
 /**
  * A chain. Discriminated union on {@link Chain.status | status}.
@@ -23,7 +24,7 @@ export type Chain<TJobId, TChainTypeName, TInput, TOutput> = ChainFields<
   TChainTypeName,
   TInput
 > &
-  (PendingChainFields | BlockedChainFields | RunningChainFields | CompletedChainFields<TOutput>);
+  (PendingChainFields | RunningChainFields | CompletedChainFields<TOutput>);
 
 /** Fields shared by every {@link Chain} status variant. */
 export type ChainFields<TJobId, TChainTypeName, TInput> = {
@@ -47,9 +48,6 @@ export type ChainFields<TJobId, TChainTypeName, TInput> = {
 
 /** Status fields of a `pending` {@link Chain}. @inline */
 export type PendingChainFields = { status: "pending" };
-
-/** Status fields of a `blocked` {@link Chain}. @inline */
-export type BlockedChainFields = { status: "blocked" };
 
 /** Status fields of a `running` {@link Chain}. @inline */
 export type RunningChainFields = { status: "running" };
@@ -97,7 +95,7 @@ export type ChainFilter<
   from?: Date;
   to?: Date;
 } & (
-  | { status?: "pending" | "blocked" | "running"; orderBy?: "createdAt" }
+  | { status?: "pending" | "running"; orderBy?: "createdAt" }
   | { status?: undefined; orderBy: "dueSince" }
   | { status: "completed"; orderBy?: "completedAt" }
 );

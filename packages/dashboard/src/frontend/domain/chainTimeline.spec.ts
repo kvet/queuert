@@ -107,6 +107,67 @@ describe("buildChainTimeline", () => {
     });
   });
 
+  it("draws a currently blocked job scheduled later as waiting for its schedule and then blocked", () => {
+    const timeline = buildChainTimeline({
+      jobs: [blockedJob({ id: "a", createdAt: new Date(1000), scheduledAt: new Date(3000) })],
+      jobBlockers: { a: [runningChain("x", 0)] },
+      tail: null,
+      moreAfter: null,
+      now: 5000,
+    });
+
+    expect(phases(timeline)).toEqual([
+      ["waiting", 1000, 3000],
+      ["blocked", 3000, 5000],
+    ]);
+  });
+
+  it("keeps the blocked phase of a job unblocked and then retried with backoff", () => {
+    const timeline = buildChainTimeline({
+      jobs: [
+        tailJob("a", {
+          createdAt: new Date(0),
+          attempt: 2,
+          lastAttemptAt: new Date(3000),
+          scheduledAt: new Date(6000),
+          completedAt: new Date(7000),
+        }),
+      ],
+      jobBlockers: { a: [completedChain("x", 0, 2000)] },
+      tail: null,
+      moreAfter: null,
+      now: 10_000,
+    });
+
+    expect(phases(timeline)).toEqual([
+      ["blocked", 0, 2000],
+      ["earlier", 2000, 3000],
+      ["waiting", 3000, 6000],
+      ["ran", 6000, 7000],
+    ]);
+  });
+
+  it("draws a job blocked at its claim and then unblocked as blocked from its start to the unblock", () => {
+    const timeline = buildChainTimeline({
+      jobs: [
+        pendingJob({
+          id: "a",
+          createdAt: new Date(0),
+          scheduledAt: new Date(4000),
+        }),
+      ],
+      jobBlockers: { a: [completedChain("x", 0, 4000)] },
+      tail: null,
+      moreAfter: null,
+      now: 5000,
+    });
+
+    expect(phases(timeline)).toEqual([
+      ["blocked", 0, 4000],
+      ["pending", 4000, 5000],
+    ]);
+  });
+
   it("keeps a still-blocked job blocked until now", () => {
     const timeline = buildChainTimeline({
       jobs: [blockedJob({ id: "a", createdAt: new Date(1000) })],

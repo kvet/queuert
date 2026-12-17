@@ -154,7 +154,7 @@ const phasesOf = (transactions: Transaction[]) => {
   const dueIndex = transactionWith(/CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_due_idx/);
   const statusIndexes = transactions.filter(({ statements }) =>
     statements.some(({ sql }) =>
-      /CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_(pending|blocked)_idx/.test(sql),
+      /CREATE INDEX CONCURRENTLY IF NOT EXISTS \S*chain_pending_idx/.test(sql),
     ),
   );
   const backfill = transactions.filter(({ statements }) =>

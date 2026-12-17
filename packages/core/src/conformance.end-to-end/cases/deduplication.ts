@@ -584,8 +584,8 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
 
         assert.equal(chain2.id, chain1.id);
         assert.equal(chain2.deduplicated, true);
-        assert.equal(chain1.status, "blocked");
-        assert.equal(chain2.status, "blocked");
+        assert.equal(chain1.status, "running");
+        assert.equal(chain2.status, "running");
       }),
     },
     {

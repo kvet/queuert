@@ -115,12 +115,11 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
             filters: [
               { typeName: "chain-count", status: "completed", orderBy: "completedAt" },
               { typeName: "chain-count", status: "pending", orderBy: "createdAt" },
-              { typeName: "chain-count", status: "blocked", orderBy: "createdAt" },
               { typeName: "chain-count", status: "running", orderBy: "createdAt" },
               { typeName: "chain-count", orderBy: "createdAt" },
               { typeName: "chain-count", orderBy: "dueSince" },
               { typeName: "chain-count", orderBy: "createdAt", blocking: true },
-              { typeName: "chain-count", status: "blocked", orderBy: "createdAt", blocking: false },
+              { typeName: "chain-count", status: "running", orderBy: "createdAt", blocking: false },
               { typeName: "chain-count", status: "pending", orderBy: "createdAt", blocking: false },
               { typeName: "chain-missing", orderBy: "createdAt" },
             ],
@@ -134,12 +133,11 @@ export const countChainsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         assert.deepEqual(result, [
           capped(1),
           capped(1),
-          capped(1),
-          capped(1),
+          capped(2),
           capped(4),
           capped(3),
           capped(1),
-          capped(1),
+          capped(2),
           capped(0),
           capped(0),
         ]);

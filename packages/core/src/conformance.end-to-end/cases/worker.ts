@@ -747,6 +747,318 @@ export const workerGroup: ConformanceGroup<StateAdapterConformanceContext> = {
       }),
     },
     {
+      name: "blocks a claimed job whose blocker has not completed without running its handler or counting an attempt, and runs it once the blocker completes",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes({
+          "reserve-stock": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          "ship-order": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "reserve-stock" }]>(),
+          },
+        });
+
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const handledAttempts: number[] = [];
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            concurrency: 1,
+            pollIntervalMs: 100,
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                "ship-order": {
+                  attemptHandler: async ({ job, applyJobOutcome }) => {
+                    handledAttempts.push(job.attempt);
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        const { reserveStock, shipOrder } = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                const reserveStock = yield* step(
+                  client.createChain({ ...txCtx, typeName: "reserve-stock", input: null }),
+                );
+                const shipOrder = yield* step(
+                  client.createChain({
+                    ...txCtx,
+                    typeName: "ship-order",
+                    input: null,
+                    blockers: [reserveStock],
+                    schedule: { afterMs: 60 * 60 * 1000 },
+                  }),
+                );
+                yield* step(
+                  client.applyJobOutcome({
+                    ...txCtx,
+                    job: { id: shipOrder.id, typeName: "ship-order" },
+                    reschedule: { afterMs: 0 },
+                  }),
+                );
+                return { reserveStock, shipOrder };
+              }),
+            ),
+          ),
+        );
+        assert.equal((yield* step(client.getJob({ id: shipOrder.id })))!.status, "pending");
+
+        yield* wait(workerRunner.start());
+        yield* wait(
+          retryUntilPasses(async () => {
+            const job = await client.getJob({ id: shipOrder.id });
+            assert.equal(job!.status, "blocked");
+            assert.equal(job!.attempt, 0);
+          }),
+        );
+        assert.deepEqual(handledAttempts, []);
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.applyJobOutcome({
+              ...txCtx,
+              job: { id: reserveStock.id, typeName: "reserve-stock" },
+              output: null,
+            }),
+          ),
+        );
+        yield* wait(client.awaitChain({ chain: shipOrder, ...completionOptions }));
+        assert.deepEqual(handledAttempts, [1]);
+      }),
+    },
+    {
+      name: "hands a batch processor the claimed jobs without blockers or whose blockers completed",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes({
+          "capture-payment": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          "render-invoice-pdf": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<{ typeName: "capture-payment" }[]>(),
+          },
+        });
+
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const batches: string[][] = [];
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            concurrency: 1,
+            pollIntervalMs: 100,
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                "render-invoice-pdf": {
+                  batchLimit: 5,
+                  batchAttemptHandler: async ({ jobs, applyJobOutcomes }) => {
+                    batches.push(jobs.map((job) => job.id));
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcomes({
+                        ...txCtx,
+                        items: jobs.map((job) => ({ job, output: null })),
+                      }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        const { pendingPayment, readyInvoice, waitingInvoice, plainInvoice } = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                const [capturedPayment, pendingPayment] = yield* step(
+                  client.createChains({
+                    ...txCtx,
+                    items: [
+                      { typeName: "capture-payment", input: null },
+                      { typeName: "capture-payment", input: null },
+                    ],
+                  }),
+                );
+                yield* step(
+                  client.applyJobOutcome({
+                    ...txCtx,
+                    job: { id: capturedPayment.id, typeName: "capture-payment" },
+                    output: null,
+                  }),
+                );
+                const [readyInvoice, waitingInvoice, plainInvoice] = yield* step(
+                  client.createChains({
+                    ...txCtx,
+                    items: [[capturedPayment], [pendingPayment], []].map((blockers) => ({
+                      typeName: "render-invoice-pdf" as const,
+                      input: null,
+                      blockers,
+                      schedule: { afterMs: 60 * 60 * 1000 },
+                    })),
+                  }),
+                );
+                yield* step(
+                  client.applyJobOutcomes({
+                    ...txCtx,
+                    items: [readyInvoice, waitingInvoice, plainInvoice].map((invoice) => ({
+                      job: { id: invoice.id, typeName: "render-invoice-pdf" as const },
+                      reschedule: { afterMs: 0 },
+                    })),
+                  }),
+                );
+                return { pendingPayment, readyInvoice, waitingInvoice, plainInvoice };
+              }),
+            ),
+          ),
+        );
+
+        yield* wait(workerRunner.start());
+        yield* wait(
+          client.awaitChains({ chains: [readyInvoice, plainInvoice], ...completionOptions }),
+        );
+        assert.equal(batches.length, 1);
+        assert.deepEqual(batches[0].toSorted(), [readyInvoice.id, plainInvoice.id].toSorted());
+        assert.equal((yield* step(client.getJob({ id: waitingInvoice.id })))!.status, "blocked");
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.applyJobOutcome({
+              ...txCtx,
+              job: { id: pendingPayment.id, typeName: "capture-payment" },
+              output: null,
+            }),
+          ),
+        );
+        yield* wait(client.awaitChain({ chain: waitingInvoice, ...completionOptions }));
+        assert.deepEqual(batches.slice(1), [[waitingInvoice.id]]);
+      }),
+    },
+    {
+      name: "claims the next due job right after a batch whose every job was blocked",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes({
+          "provision-account": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          "send-welcome-email": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "provision-account" }]>(),
+          },
+          "daily-digest": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+        });
+
+        const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            concurrency: 1,
+            pollIntervalMs: 60_000,
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                "send-welcome-email": {
+                  attemptHandler: async ({ applyJobOutcome }) => {
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+                "daily-digest": {
+                  attemptHandler: async ({ applyJobOutcome }) => {
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        const { welcomeEmail, digest } = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                const account = yield* step(
+                  client.createChain({ ...txCtx, typeName: "provision-account", input: null }),
+                );
+                const welcomeEmail = yield* step(
+                  client.createChain({
+                    ...txCtx,
+                    typeName: "send-welcome-email",
+                    input: null,
+                    priority: 5,
+                    blockers: [account],
+                    schedule: { afterMs: 60 * 60 * 1000 },
+                  }),
+                );
+                yield* step(
+                  client.applyJobOutcome({
+                    ...txCtx,
+                    job: { id: welcomeEmail.id, typeName: "send-welcome-email" },
+                    reschedule: { afterMs: 0 },
+                  }),
+                );
+                const digest = yield* step(
+                  client.createChain({ ...txCtx, typeName: "daily-digest", input: null }),
+                );
+                return { welcomeEmail, digest };
+              }),
+            ),
+          ),
+        );
+
+        yield* wait(workerRunner.start());
+        yield* wait(client.awaitChain({ chain: digest, ...completionOptions }));
+        const welcomeJob = yield* step(client.getJob({ id: welcomeEmail.id }));
+        assert.equal(welcomeJob!.status, "blocked");
+        assert.equal(welcomeJob!.attempt, 0);
+      }),
+    },
+    {
       name: "does not poll for a start delay while every slot is busy",
       run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
         const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
@@ -1668,6 +1980,122 @@ export const workerGroup: ConformanceGroup<StateAdapterConformanceContext> = {
           status: "completed",
           attempt: 2,
         });
+      }),
+    },
+    {
+      name: "keeps a claimed job running under its worker when blocking it fails, and reclaims it once idle, counting the attempt",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, createNotifyAdapter }) {
+        const stateAdapter = yield* resource(createCaseStateAdapter(createStateAdapter));
+        const notifyAdapter = yield* resource(
+          createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
+        );
+        const jobTypes = defineJobTypes({
+          "reserve-stock": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+          },
+          "ship-order": {
+            entry: true,
+            input: typed<null>(),
+            output: typed<null>(),
+            blockers: typed<[{ typeName: "reserve-stock" }]>(),
+          },
+        });
+
+        const firstBlock = new AbortController();
+        const client = createClient({
+          stateAdapter: {
+            ...stateAdapter,
+            blockJobs: (params) => {
+              if (firstBlock.signal.aborted) return stateAdapter.blockJobs(params);
+              firstBlock.abort();
+              throw new Error("database unreachable");
+            },
+          },
+          notifyAdapter,
+          jobTypes,
+        });
+        const handledAttempts: number[] = [];
+        const workerRunner = yield* resource(
+          createWorkerRunner({
+            client,
+            backoffConfig: { initialDelayMs: 1, multiplier: 1, maxDelayMs: 1 },
+            pollIntervalMs: 20,
+            processors: createProcessors({
+              client,
+              jobTypes,
+              processors: {
+                "ship-order": {
+                  attemptHandler: async ({ job, applyJobOutcome }) => {
+                    handledAttempts.push(job.attempt);
+                    await stateAdapter.withTransaction((txCtx) =>
+                      applyJobOutcome({ ...txCtx, output: null }),
+                    );
+                  },
+                },
+              },
+            }),
+          }),
+        );
+
+        const { reserveStock, shipOrder } = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                const reserveStock = yield* step(
+                  client.createChain({ ...txCtx, typeName: "reserve-stock", input: null }),
+                );
+                const shipOrder = yield* step(
+                  client.createChain({
+                    ...txCtx,
+                    typeName: "ship-order",
+                    input: null,
+                    blockers: [reserveStock],
+                    schedule: { afterMs: 60 * 60 * 1000 },
+                  }),
+                );
+                yield* step(
+                  client.applyJobOutcome({
+                    ...txCtx,
+                    job: { id: shipOrder.id, typeName: "ship-order" },
+                    reschedule: { afterMs: 0 },
+                  }),
+                );
+                return { reserveStock, shipOrder };
+              }),
+            ),
+          ),
+        );
+
+        yield* wait(workerRunner.start());
+        yield* wait(
+          retryUntilPasses(async () => {
+            assert.partialDeepStrictEqual(await client.getJob({ id: shipOrder.id }), {
+              status: "blocked",
+              attempt: 1,
+              consecutiveFailures: 1,
+            });
+          }),
+        );
+        assert.match(
+          (yield* step(client.getJob({ id: shipOrder.id })))!.lastAttemptError!,
+          /no longer runs it/,
+        );
+        assert.deepEqual(handledAttempts, []);
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            client.applyJobOutcome({
+              ...txCtx,
+              job: { id: reserveStock.id, typeName: "reserve-stock" },
+              output: null,
+            }),
+          ),
+        );
+        yield* wait(client.awaitChain({ chain: shipOrder, ...completionOptions }));
+        assert.deepEqual(handledAttempts, [2]);
       }),
     },
     {

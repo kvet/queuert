@@ -423,19 +423,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-4. `blockDependentChains`
-
-```
-SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
-SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 1
-SCAN json_each VIRTUAL TABLE INDEX 1:
-SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v3
-```
-
-5. `blockJobs`
+4. `blockDueJobs`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -488,19 +476,7 @@ SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR ORDER BY
 ```
 
-4. `blockDependentChains`
-
-```
-SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 2
-SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-LIST SUBQUERY 1
-SCAN json_each VIRTUAL TABLE INDEX 1:
-SCALAR SUBQUERY 3
-SCAN queuert_schema_fence_v3
-```
-
-5. `blockJobs`
+4. `blockDueJobs`
 
 ```
 SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
@@ -561,6 +537,78 @@ SCAN json_each VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+```
+
+## blockJobs/default
+
+1. `blockJobs`
+
+```
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 1
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 3
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 4
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 5
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 6
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 7
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 8
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 9
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+2. `getHeldJobs`
+
+```
+SCAN je VIRTUAL TABLE INDEX 1:
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+## blockJobs/batch100
+
+1. `blockJobs`
+
+```
+SCAN je VIRTUAL TABLE INDEX 1:
+SCALAR SUBQUERY 2
+SCAN queuert_schema_fence_v3
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 1
+SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 3
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 4
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 5
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 6
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 7
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 8
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+CORRELATED SCALAR SUBQUERY 9
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+```
+
+2. `getHeldJobs`
+
+```
+SCAN je VIRTUAL TABLE INDEX 1:
+SEARCH j USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 ```
 
 ## unblockJobs/default
@@ -628,16 +676,7 @@ SEARCH jb USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
 SEARCH h USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
-3. `unblockDependentChains`
-
-```
-SCAN je VIRTUAL TABLE INDEX 1:
-SCALAR SUBQUERY 1
-SCAN queuert_schema_fence_v3
-SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
-```
-
-4. `getChainJobBlockersWithJobs`
+3. `getChainJobBlockersWithJobs`
 
 ```
 SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
@@ -2860,7 +2899,7 @@ SCAN (subquery-68)
 SCAN CONSTANT ROW
 SCALAR SUBQUERY 2
 CO-ROUTINE (subquery-1)
-SEARCH j USING INDEX queuert_job_idx (type_name=?)
+SEARCH j USING COVERING INDEX queuert_job_pending_idx (type_name=?)
 SCAN (subquery-1)
 SCALAR SUBQUERY 4
 CO-ROUTINE (subquery-3)
@@ -5463,64 +5502,6 @@ SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 CO-ROUTINE head_job
 SEARCH head_job USING INDEX queuert_chain_pending_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
-```
-
-## listChains/blocked/default
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
-```
-
-## listChains/blocked/nonBlocking
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
-```
-
-## listChains/blocked/blocking
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_blocking_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
-```
-
-## listChains/blocked/cursor
-
-1. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
-USE TEMP B-TREE FOR LAST TERM OF ORDER BY
-SCAN head_job
-SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
-```
-
-2. `dynamic`
-
-```
-CO-ROUTINE head_job
-SEARCH head_job USING INDEX queuert_chain_blocked_idx (type_name=?)
 USE TEMP B-TREE FOR LAST TERM OF ORDER BY
 SCAN head_job
 SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN

@@ -2,7 +2,7 @@ import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
 import type { JobTypeNames } from "../job-types/job-types.resolvers.ts";
 import type { ChainPriority } from "./priority.ts";
 
-/** Possible statuses of a job. A `blocked` job is waiting on incomplete blocker chains. */
+/** Possible statuses of a job. A `blocked` job came due while a blocker chain had not completed. */
 export type JobStatus = "blocked" | "pending" | "running" | "completed";
 
 /** Fields shared by every {@link Job} status variant. */

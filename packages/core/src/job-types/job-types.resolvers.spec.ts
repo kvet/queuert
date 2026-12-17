@@ -234,7 +234,7 @@ describe("ResolvedChain variants", () => {
       ResolvedChain<string, ContinuingOnlyDefs, "head">,
       { status: "completed" }
     >;
-    expectTypeOf<Result["status"]>().toEqualTypeOf<"pending" | "blocked" | "running">();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<"pending" | "running">();
     expectTypeOf<Result>().not.toHaveProperty("output");
   });
 

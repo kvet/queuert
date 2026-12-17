@@ -13,7 +13,7 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
   name: "unblockJobs",
   cases: [
     {
-      name: "schedules a blocked job and moves its chain to pending when all blockers complete",
+      name: "schedules a blocked job when all blockers complete, leaving its chain running",
       run: dynamicSyncAsync(function* ({ createStateAdapter }) {
         const stateAdapter = yield* resource(createStateAdapter());
 
@@ -81,11 +81,12 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         assert.equal(result.length, 1);
         assert.equal(result[0].job.id, mainChain.head.id);
         assert.equal(result[0].job.status, "pending");
-        assert.equal(result[0].job.chain.status, "pending");
+        assert.equal(result[0].job.chain.status, "running");
+        assert.equal(result[0].unblocked, true);
         assert.equal(result[0].job.completedAt, null);
         assert.equal(result[0].job.attemptAt, null);
         const [storedChain] = yield* step(stateAdapter.getChains({ chainIds: [mainChain.id] }));
-        assert.equal(storedChain!.status, "pending");
+        assert.equal(storedChain!.status, "running");
       }),
     },
     {
@@ -229,10 +230,10 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         assert.deepEqual(
           result
             .toSorted((left, right) => left.index - right.index)
-            .map((entry) => [entry.jobId, entry.index, entry.job.status]),
+            .map((entry) => [entry.jobId, entry.index, entry.job.status, entry.unblocked]),
           [
-            [mainChain.head.id, 0, "pending"],
-            [mainChain.head.id, 1, "pending"],
+            [mainChain.head.id, 0, "pending", true],
+            [mainChain.head.id, 1, "pending", true],
           ],
         );
         const [stored] = yield* step(stateAdapter.getJobs({ jobIds: [mainChain.head.id] }));
@@ -307,15 +308,16 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
                 ),
               ),
             );
-            const status = blockerIndex === completionOrder.at(-1) ? "pending" : "blocked";
+            const last = blockerIndex === completionOrder.at(-1);
             assert.deepEqual(
               result.map((entry) => [
                 entry.jobId,
                 entry.index,
                 entry.job.status,
                 entry.job.chain.status,
+                entry.unblocked,
               ]),
-              [[mainChain.head.id, blockerIndex, status, status]],
+              [[mainChain.head.id, blockerIndex, last ? "pending" : "blocked", "running", last]],
             );
             const [stored] = yield* step(stateAdapter.getJobs({ jobIds: [mainChain.head.id] }));
             assert.equal(stored!.completedAt, null);
@@ -397,10 +399,13 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
           ].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
         );
         const statusesById = new Map(
-          result.map((entry) => [entry.jobId, [entry.job.status, entry.job.chain.status]]),
+          result.map((entry) => [
+            entry.jobId,
+            [entry.job.status, entry.job.chain.status, entry.unblocked],
+          ]),
         );
-        assert.deepEqual(statusesById.get(firstChain.head.id), ["pending", "pending"]);
-        assert.deepEqual(statusesById.get(secondChain.head.id), ["blocked", "blocked"]);
+        assert.deepEqual(statusesById.get(firstChain.head.id), ["pending", "running", true]);
+        assert.deepEqual(statusesById.get(secondChain.head.id), ["blocked", "running", false]);
       }),
     },
     {
@@ -950,11 +955,194 @@ export const unblockJobsGroup: ConformanceGroup<StateAdapterConformanceContext> 
         assert.equal(result.length, 1);
         assert.equal(result[0].jobId, mainChain.head.id);
         assert.equal(result[0].job.status, "completed");
+        assert.equal(result[0].unblocked, false);
         assert.notEqual(result[0].job.completedAt, null);
 
         const [job] = yield* step(stateAdapter.getJobs({ jobIds: [mainChain.head.id] }));
         assert.equal(job!.status, "completed");
         assert.notEqual(job!.completedAt, null);
+      }),
+    },
+    {
+      name: "counts down a pending dependent scheduled later, keeping its scheduledAt, and the worker claims it once due",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["later-main"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const later = new Date(Date.now() + 60_000);
+        const [firstBlocker, secondBlocker, mainChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "later-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "later-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "later-main",
+                  input: null,
+                  priority: 0,
+                  schedule: { at: later },
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [
+                { jobId: mainChain.id, blockedByChainIds: [firstBlocker.id, secondBlocker.id] },
+              ],
+            }),
+          ),
+        );
+
+        const completeAndUnblock = (blockerChainId: string) =>
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                yield* step(
+                  stateAdapter.completeJobs({
+                    txCtx,
+                    jobs: [{ jobId: blockerChainId, output: null }],
+                  }),
+                );
+                return yield* step(
+                  stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChainId] }),
+                );
+              }),
+            ),
+          );
+
+        const [first] = yield* step(completeAndUnblock(firstBlocker.id));
+        assert.equal(first.job.status, "pending");
+        assert.equal(first.unblocked, false);
+
+        const [second] = yield* step(completeAndUnblock(secondBlocker.id));
+        assert.equal(second.job.status, "pending");
+        assert.equal(second.job.chain.status, "pending");
+        assert.equal(second.unblocked, false);
+        assert.equal(second.job.scheduledAt.getTime(), later.getTime());
+
+        yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [{ jobId: mainChain.id, schedule: { afterMs: 0 } }],
+          }),
+        );
+        const [claimed] = yield* step(
+          stateAdapter.startJobAttempts({
+            batchLimits: { "later-main": 1 },
+            workerId: worker.id,
+            workerToken: worker.token,
+            limit: 1,
+          }),
+        );
+        assert.equal(claimed.id, mainChain.id);
+        assert.equal(claimed.status, "running");
+        assert.equal(claimed.chain.status, "running");
+      }),
+    },
+    {
+      name: "counts down a claimed running dependent, leaving it running",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["claimed-main"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const [blockerChain, mainChain] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.createJobs({
+              txCtx,
+              jobs: [
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claimed-blocker",
+                  input: null,
+                  priority: 0,
+                },
+                {
+                  id: stateAdapter.config.generateJobId(),
+                  typeName: "claimed-main",
+                  input: null,
+                  priority: 0,
+                  schedule: { at: new Date(Date.now() + 60_000) },
+                },
+              ],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.addJobsBlockers({
+              txCtx,
+              jobBlockers: [{ jobId: mainChain.id, blockedByChainIds: [blockerChain.id] }],
+            }),
+          ),
+        );
+        yield* step(
+          stateAdapter.rescheduleJobs({
+            jobs: [{ jobId: mainChain.id, schedule: { afterMs: 0 } }],
+          }),
+        );
+        const [claimed] = yield* step(
+          stateAdapter.startJobAttempts({
+            batchLimits: { "claimed-main": 1 },
+            workerId: worker.id,
+            workerToken: worker.token,
+            limit: 1,
+          }),
+        );
+        assert.equal(claimed.status, "running");
+
+        const [entry] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                yield* step(
+                  stateAdapter.completeJobs({
+                    txCtx,
+                    jobs: [{ jobId: blockerChain.id, output: null }],
+                  }),
+                );
+                return yield* step(
+                  stateAdapter.unblockJobs({ txCtx, blockedByChainIds: [blockerChain.id] }),
+                );
+              }),
+            ),
+          ),
+        );
+        assert.equal(entry.jobId, mainChain.id);
+        assert.equal(entry.unblocked, false);
+        assert.equal(entry.job.status, "running");
+        assert.equal(entry.job.attemptToken, claimed.attemptToken);
+        assert.equal(entry.job.chain.status, "running");
       }),
     },
   ],
@@ -1388,8 +1576,8 @@ export const unblockJobsConcurrentTransactionsGroup: ConformanceGroup<StateAdapt
           assert.deepEqual(
             dependents.map((job) => [job!.status, job!.chain.status]),
             [
-              ["pending", "pending"],
-              ["pending", "pending"],
+              ["pending", "running"],
+              ["pending", "running"],
             ],
           );
         },

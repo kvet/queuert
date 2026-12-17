@@ -51,7 +51,7 @@ const members = (): FieldItem[] => [
   {
     name: "Chains and jobs",
     description:
-      "Chains and jobs were created, completed, deleted, rescheduled, blocked or unblocked.",
+      "Chains and jobs were created, completed, deleted or rescheduled, or a job became blocked or went from blocked back to pending.",
     extra: [
       "chainCreated",
       "chainCompleted",

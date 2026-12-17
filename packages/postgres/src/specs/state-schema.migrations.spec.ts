@@ -230,7 +230,6 @@ describe("migrateToLatest", () => {
   it("creates every index", { timeout: 120_000 }, async ({ database: { provider, adapter } }) => {
     await adapter.migrateToLatest();
     expect(await indexNames(provider)).toEqual([
-      "queuert_chain_blocked_idx",
       "queuert_chain_blocking_idx",
       "queuert_chain_completed_idx",
       "queuert_chain_deduplication_idx",
@@ -1222,7 +1221,7 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "backfills each chain's tail and status: blocked where its tail is blocked, pending where its tail is its unstarted head, running otherwise",
+    "backfills each chain's tail and status, and makes a blocked tail scheduled later pending with its blocker count: a chain is pending where its tail is its unstarted pending head, running otherwise",
     { timeout: 120_000 },
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
@@ -1230,30 +1229,39 @@ describe("upgrading from 001_schema_v1", () => {
         unstartedId,
         startedId,
         blockedHeadId,
+        laterBlockedHeadId,
         continuedId,
         continuationId,
         blockedContinuedId,
         blockedContinuationId,
+        laterBlockedContinuedId,
+        laterBlockedContinuationId,
         completedId,
         completedTailId,
-      ] = Array.from({ length: 9 }, () => randomUUID());
+      ] = Array.from({ length: 12 }, () => randomUUID());
       await query(
         provider,
-        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, continued_to_id)
-         VALUES ('${unstartedId}', 'shape', '${unstartedId}', 0, 'pending', 'running', 0, NULL),
-                ('${startedId}', 'shape', '${startedId}', 0, 'pending', 'running', 1, NULL),
-                ('${blockedHeadId}', 'shape', '${blockedHeadId}', 0, 'blocked', 'running', 0, NULL),
-                ('${continuedId}', 'shape', '${continuedId}', 0, 'completed', 'running', 1, '${continuationId}'),
-                ('${continuationId}', 'next', '${continuedId}', 1, 'pending', NULL, 0, NULL),
-                ('${blockedContinuedId}', 'shape', '${blockedContinuedId}', 0, 'completed', 'running', 1, '${blockedContinuationId}'),
-                ('${blockedContinuationId}', 'next', '${blockedContinuedId}', 1, 'blocked', NULL, 0, NULL),
-                ('${completedId}', 'shape', '${completedId}', 0, 'completed', 'completed', 1, '${completedTailId}'),
-                ('${completedTailId}', 'next', '${completedId}', 1, 'completed', NULL, 1, NULL)`,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, attempt, continued_to_id, scheduled_at)
+         VALUES ('${unstartedId}', 'shape', '${unstartedId}', 0, 'pending', 'running', 0, NULL, now()),
+                ('${startedId}', 'shape', '${startedId}', 0, 'pending', 'running', 1, NULL, now()),
+                ('${blockedHeadId}', 'shape', '${blockedHeadId}', 0, 'blocked', 'running', 0, NULL, now()),
+                ('${laterBlockedHeadId}', 'shape', '${laterBlockedHeadId}', 0, 'blocked', 'running', 0, NULL, now() + interval '1 hour'),
+                ('${continuedId}', 'shape', '${continuedId}', 0, 'completed', 'running', 1, '${continuationId}', now()),
+                ('${continuationId}', 'next', '${continuedId}', 1, 'pending', NULL, 0, NULL, now()),
+                ('${blockedContinuedId}', 'shape', '${blockedContinuedId}', 0, 'completed', 'running', 1, '${blockedContinuationId}', now()),
+                ('${blockedContinuationId}', 'next', '${blockedContinuedId}', 1, 'blocked', NULL, 0, NULL, now()),
+                ('${laterBlockedContinuedId}', 'shape', '${laterBlockedContinuedId}', 0, 'completed', 'running', 1, '${laterBlockedContinuationId}', now()),
+                ('${laterBlockedContinuationId}', 'next', '${laterBlockedContinuedId}', 1, 'blocked', NULL, 0, NULL, now() + interval '1 hour'),
+                ('${completedId}', 'shape', '${completedId}', 0, 'completed', 'completed', 1, '${completedTailId}', now()),
+                ('${completedTailId}', 'next', '${completedId}', 1, 'completed', NULL, 1, NULL, now())`,
       );
       await query(
         provider,
         `INSERT INTO queuert_job_blocker (job_id, blocked_by_chain_id, index)
-         VALUES ('${blockedHeadId}', '${unstartedId}', 0), ('${blockedContinuationId}', '${unstartedId}', 0)`,
+         VALUES ('${blockedHeadId}', '${unstartedId}', 0),
+                ('${laterBlockedHeadId}', '${unstartedId}', 0),
+                ('${blockedContinuationId}', '${unstartedId}', 0),
+                ('${laterBlockedContinuationId}', '${unstartedId}', 0)`,
       );
 
       await adapter.migrateToLatest();
@@ -1263,19 +1271,30 @@ describe("upgrading from 001_schema_v1", () => {
           unstartedId,
           startedId,
           blockedHeadId,
+          laterBlockedHeadId,
           continuedId,
           blockedContinuedId,
+          laterBlockedContinuedId,
           completedId,
         ],
       });
-      expect(tails.map((tail) => [tail!.id, tail!.chain.status])).toEqual([
-        [unstartedId, "pending"],
-        [startedId, "running"],
-        [blockedHeadId, "blocked"],
-        [continuationId, "running"],
-        [blockedContinuationId, "blocked"],
-        [completedTailId, "completed"],
+      expect(tails.map((tail) => [tail!.id, tail!.status, tail!.chain.status])).toEqual([
+        [unstartedId, "pending", "pending"],
+        [startedId, "pending", "running"],
+        [blockedHeadId, "blocked", "running"],
+        [laterBlockedHeadId, "pending", "pending"],
+        [continuationId, "pending", "running"],
+        [blockedContinuationId, "blocked", "running"],
+        [laterBlockedContinuationId, "pending", "running"],
+        [completedTailId, "completed", "completed"],
       ]);
+      expect(
+        await query(
+          provider,
+          `SELECT count(*)::integer AS counted FROM queuert_job
+           WHERE id IN ('${laterBlockedHeadId}', '${laterBlockedContinuationId}') AND blockers_remaining = 1`,
+        ),
+      ).toEqual([{ counted: 2 }]);
       expect(
         await query(
           provider,
@@ -1438,9 +1457,6 @@ describe("upgrading from 001_schema_v1", () => {
       expect(
         position(/CREATE INDEX CONCURRENTLY IF NOT EXISTS queuert_chain_pending_idx/),
       ).toBeLessThan(tailBackfill);
-      expect(
-        position(/CREATE INDEX CONCURRENTLY IF NOT EXISTS queuert_chain_blocked_idx/),
-      ).toBeLessThan(tailBackfill);
       expect(position(/DROP INDEX CONCURRENTLY IF EXISTS public\.queuert_chain_running_idx/)).toBe(
         -1,
       );
@@ -1512,7 +1528,7 @@ describe("upgrading from 001_schema_v1", () => {
   );
 
   it(
-    "rebuilds an invalid chain_due_idx, chain_pending_idx and chain_blocked_idx that an interrupted 003_schema_v3 left behind",
+    "rebuilds an invalid chain_due_idx and chain_pending_idx that an interrupted 003_schema_v3 left behind",
     { timeout: 120_000 },
     async ({ database: { provider, adapter } }) => {
       await migrateToInstall(provider);
@@ -1525,7 +1541,7 @@ describe("upgrading from 001_schema_v1", () => {
       );
       await query(
         provider,
-        `UPDATE pg_index SET indisvalid = false WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass, 'public.queuert_chain_blocked_idx'::regclass)`,
+        `UPDATE pg_index SET indisvalid = false WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass)`,
       );
 
       expect(await adapter.migrateToLatest()).toMatchObject({ applied: ["003_schema_v3"] });
@@ -1534,11 +1550,10 @@ describe("upgrading from 001_schema_v1", () => {
         await query(
           provider,
           `SELECT indexrelid::regclass::text AS name, indisvalid FROM pg_index
-           WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass, 'public.queuert_chain_blocked_idx'::regclass)
+           WHERE indexrelid IN ('public.queuert_chain_due_idx'::regclass, 'public.queuert_chain_pending_idx'::regclass)
            ORDER BY 1`,
         ),
       ).toEqual([
-        { name: "queuert_chain_blocked_idx", indisvalid: true },
         { name: "queuert_chain_due_idx", indisvalid: true },
         { name: "queuert_chain_pending_idx", indisvalid: true },
       ]);

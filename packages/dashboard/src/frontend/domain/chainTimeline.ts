@@ -100,8 +100,10 @@ const jobSpan = (
     push("workerless", start, end);
     return span;
   }
+  const scheduled = job.scheduledAt.getTime();
   if (job.status === "blocked") {
-    push("blocked", start, end);
+    push("waiting", start, scheduled);
+    push("blocked", Math.max(start, scheduled), end);
     return span;
   }
 
@@ -126,7 +128,6 @@ const jobSpan = (
     }
   }
 
-  const scheduled = job.scheduledAt.getTime();
   switch (job.status) {
     case "pending":
       if (scheduled > now) {

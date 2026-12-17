@@ -109,11 +109,12 @@ const members = (): FieldItem[] => [
     name: "Blockers",
     description: (
       <>
-        Add blocker chains to jobs, read jobs' blockers, and move a completed chain's dependents to
-        pending once all their blockers completed.
+        Add blocker chains to jobs, read jobs' blockers, block claimed jobs whose blockers have not
+        completed without counting an attempt, and count down a completed chain's dependents, moving
+        the blocked ones to pending once all their blockers completed.
       </>
     ),
-    extra: ["addJobsBlockers", "getJobsBlockers", "unblockJobs"],
+    extra: ["addJobsBlockers", "getJobsBlockers", "blockJobs", "unblockJobs"],
   },
   {
     name: "Worker leases",
@@ -241,9 +242,8 @@ const Page = () => (
       report the error through <code>workerError</code> and keep retrying, so a rolling deployment
       replaces them without stopping them first. Reads are not fenced, so deploy processes older
       than the schema that only read, such as dashboards, together with the workers: after{" "}
-      <code>003_schema_v3</code> they report <code>pending</code> and <code>blocked</code> chains as{" "}
-      <code>completed</code>. What the fence is differs by backend: see the Write fence section of
-      each adapter's page.
+      <code>003_schema_v3</code> they report <code>pending</code> chains as <code>completed</code>.
+      What the fence is differs by backend: see the Write fence section of each adapter's page.
     </p>
 
     <h2 id="testing-your-provider">Testing your provider</h2>

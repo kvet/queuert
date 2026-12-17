@@ -61,7 +61,7 @@ export const assertChainsTypeName = (
 };
 
 const chainFilterStatusesByOrderBy: Partial<Record<string, (string | undefined)[]>> = {
-  createdAt: [undefined, "pending", "blocked", "running"],
+  createdAt: [undefined, "pending", "running"],
   dueSince: [undefined],
   completedAt: ["completed"],
 };
