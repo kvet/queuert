@@ -206,7 +206,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.equal(job.id, job.chainId);
         assert.equal(created.id, job.chainId);
         assert.equal(created.typeName, job.typeName);
-        assert.equal(created.deduplicationKey, null);
+        assert.equal(created.identityKey, null);
         assert.equal(created.status, "pending");
         assert.equal(created.completedAt, null);
         assert.equal(created.tail, undefined);
@@ -302,7 +302,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
 
         assert.equal(deduplicated, true);
         assert.equal(secondResult.head.id, firstChain.head.id);
-        assert.equal(secondResult.deduplicationKey, "same-key");
+        assert.equal(secondResult.identityKey, "same-key");
 
         const [{ deduplicated: deduplicatedAfterCompletion }] = yield* step(
           stateAdapter.withTransaction((txCtx) =>
@@ -367,7 +367,7 @@ export const createJobsGroup: ConformanceGroup<StateAdapterConformanceContext> =
         assert.equal(deduplicated, false);
         assert.notEqual(otherResult.head.id, firstChain.head.id);
         assert.equal(otherResult.typeName, "dedup-scope-b");
-        assert.equal(otherResult.deduplicationKey, "shared-key");
+        assert.equal(otherResult.identityKey, "shared-key");
       }),
     },
     {

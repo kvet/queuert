@@ -195,8 +195,8 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         expect(await names(provider, "SELECT name FROM sqlite_master ORDER BY name")).toEqual([
           "queuert_chain_blocking_idx",
           "queuert_chain_completed_idx",
-          "queuert_chain_deduplication_idx",
           "queuert_chain_due_idx",
+          "queuert_chain_identity_idx",
           "queuert_chain_idx",
           "queuert_chain_index_idx",
           "queuert_chain_pending_idx",
@@ -231,6 +231,7 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
         ]);
         expect(await jobColumnNames(provider)).toContain("attempt_token");
         expect(await jobColumnNames(provider)).toContain("priority");
+        expect(await jobColumnNames(provider)).toContain("chain_identity_key");
       },
     );
 
@@ -510,6 +511,29 @@ describe.each(["async", "sync"] as const)("in %s mode", (mode) => {
           page: { limit: 10 },
         });
         expect(failingJobs.items.map((job) => job.id)).toEqual([failedJobId]);
+      },
+    );
+  });
+
+  describe("identity key", () => {
+    it(
+      "carries a v2 deduplication key over as the identity key",
+      { timeout: 60_000 },
+      async ({ database: { provider, adapter } }) => {
+        await migrateThroughHistory(provider, "queuert_", [INSTALL, "002_schema_v2"]);
+        const jobId = randomUUID();
+        await execute(
+          provider,
+          `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, chain_deduplication_key)
+           VALUES ('${jobId}', 'legacy', '${jobId}', 0, 'pending', 'running', 'legacy-key')`,
+        );
+
+        await adapter.migrateToLatest();
+
+        const chains = await adapter.getChains({ chainIds: [jobId] });
+        expect(chains.map((chain) => [chain?.id, chain?.identityKey])).toEqual([
+          [jobId, "legacy-key"],
+        ]);
       },
     );
   });

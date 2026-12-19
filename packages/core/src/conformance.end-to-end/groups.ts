@@ -20,7 +20,10 @@ import {
   clientQueriesLockedReadsSavepointGroup,
 } from "./cases/client-queries.ts";
 import { createChainsGroup, createChainsNotifyGroup } from "./cases/create-chains.ts";
-import { deduplicationGroup } from "./cases/deduplication.ts";
+import {
+  deduplicationConcurrentTransactionsGroup,
+  deduplicationGroup,
+} from "./cases/deduplication.ts";
 import {
   deletionAsyncGroup,
   deletionConcurrentTransactionsGroup,
@@ -97,6 +100,7 @@ export const endToEndConcurrentTransactionGroups: ConformanceGroup<StateAdapterC
     stateResilienceConcurrentTransactionsGroup,
     clientQueriesLockedReadsConcurrentTransactionsGroup,
     priorityConcurrentTransactionsGroup,
+    deduplicationConcurrentTransactionsGroup,
   ];
 
 export const endToEndNotifyConcurrentTransactionGroups: ConformanceGroup<StateAdapterConformanceContext>[] =

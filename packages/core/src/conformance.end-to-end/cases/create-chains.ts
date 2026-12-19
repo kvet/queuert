@@ -100,6 +100,8 @@ export const createChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(first.deduplicated, false);
         assert.equal(second.deduplicated, true);
         assert.equal(second.id, first.id);
+        assert.equal(first.identityKey, "dup-key");
+        assert.equal(second.identityKey, "dup-key");
       }),
     },
     {

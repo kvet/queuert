@@ -78,7 +78,7 @@ const jobColumns = [
   "completed_by",
   "attempt_by",
   "attempt_token",
-  "chain_deduplication_key",
+  "chain_identity_key",
   "chain_trace_context",
   "trace_context",
   "last_attempt_error",
@@ -102,7 +102,7 @@ const chainColumnsSelect = (alias: string): string =>
     `${alias}.created_at AS c_created_at`,
     `${alias}.chain_completed_at AS c_completed_at`,
     `${alias}.chain_due_since AS c_due_since`,
-    `${alias}.chain_deduplication_key AS c_deduplication_key`,
+    `${alias}.chain_identity_key AS c_identity_key`,
     `${alias}.chain_trace_context AS c_trace_context`,
   ].join(", ");
 
@@ -113,7 +113,7 @@ const chainColumnsReturning = (rowRef: string): string =>
     ["created_at", "c_created_at"],
     ["chain_completed_at", "c_completed_at"],
     ["chain_due_since", "c_due_since"],
-    ["chain_deduplication_key", "c_deduplication_key"],
+    ["chain_identity_key", "c_identity_key"],
     ["chain_trace_context", "c_trace_context"],
   ]
     .map(
@@ -172,7 +172,7 @@ const dbJobColumns = {
   attempt_token: t["string?"](),
   chain_status: t["string?"](),
   chain_completed_at: t["string?"](),
-  chain_deduplication_key: t["string?"](),
+  chain_identity_key: t["string?"](),
   chain_due_since: t["string?"](),
   chain_trace_context: t["string?"](),
   trace_context: t["string?"](),
@@ -185,7 +185,7 @@ const dbChainColumns = {
   c_status: t["string?"](),
   c_created_at: t["string?"](),
   c_completed_at: t["string?"](),
-  c_deduplication_key: t["string?"](),
+  c_identity_key: t["string?"](),
   c_due_since: t["string?"](),
   c_trace_context: t["string?"](),
 } as const;
@@ -225,7 +225,7 @@ const dbChainRowColumns = {
   tail_attempt_token: t["string?"](),
   tail_chain_status: t["string?"](),
   tail_chain_completed_at: t["string?"](),
-  tail_chain_deduplication_key: t["string?"](),
+  tail_chain_identity_key: t["string?"](),
   tail_chain_due_since: t["string?"](),
   tail_chain_trace_context: t["string?"](),
   tail_trace_context: t["string?"](),
@@ -396,7 +396,7 @@ const mapDbHeadToStateChain = (head: DbJob): StateChainInfo => ({
   id: head.id,
   typeName: head.type_name,
   status: head.chain_status as StateChainStatus,
-  deduplicationKey: head.chain_deduplication_key,
+  identityKey: head.chain_identity_key,
   createdAt: sqliteDate(head.created_at),
   dueSince: sqliteDate(head.chain_due_since ?? head.created_at),
   completedAt: head.chain_completed_at ? sqliteDate(head.chain_completed_at) : null,
@@ -407,7 +407,7 @@ const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo
   id: chainId,
   typeName: row.c_type_name!,
   status: row.c_status as StateChainStatus,
-  deduplicationKey: row.c_deduplication_key,
+  identityKey: row.c_identity_key,
   createdAt: sqliteDate(row.c_created_at!),
   dueSince: sqliteDate(row.c_due_since ?? row.c_created_at!),
   completedAt: row.c_completed_at ? sqliteDate(row.c_completed_at) : null,
@@ -804,6 +804,27 @@ WHERE id IN (SELECT value FROM json_each(?))
       }),
     ),
 
+    lockIdentityKeys: pick(
+      syncAsync(function* ({ txCtx }) {
+        yield* step(takeWriteLock(txCtx));
+        const rows = yield* step(
+          execute(
+            txCtx,
+            prepared(
+              "lockIdentityKeys",
+              `
+SELECT datetime('now', 'subsec') AS now
+WHERE ${FENCE_GUARD}
+`,
+              { params: [], columns: { now: t.string() }, readOnly: true },
+            ),
+            [],
+          ),
+        );
+        return { now: sqliteDate(rows[0].now) };
+      }),
+    ),
+
     createJobs: pick(
       syncAsync(function* ({ txCtx, jobs }) {
         const results: (StateChain & { deduplicated: boolean })[] = Array.from({
@@ -856,8 +877,8 @@ SELECT
 FROM lookups AS l
 JOIN {{table_prefix}}job AS head_job ON head_job.id = (
   SELECT h.id
-  FROM {{table_prefix}}job AS h INDEXED BY {{table_prefix}}chain_deduplication_idx
-  WHERE h.chain_deduplication_key = l.deduplication_key
+  FROM {{table_prefix}}job AS h INDEXED BY {{table_prefix}}chain_identity_idx
+  WHERE h.chain_identity_key = l.deduplication_key
     AND h.chain_index = 0
     AND h.type_name = l.type_name
     AND (
@@ -915,7 +936,7 @@ JOIN {{table_prefix}}job AS head_job ON head_job.id = (
               id: newId,
               type_name: typeName,
               input: input !== undefined ? JSON.stringify(input) : null,
-              chain_deduplication_key: job.deduplication?.key ?? null,
+              chain_identity_key: job.deduplication?.key ?? null,
               priority: job.priority,
               scheduled_at: schedule?.at?.toISOString().replace("T", " ").replace("Z", "") ?? null,
               schedule_after_ms: schedule?.afterMs ?? null,
@@ -938,7 +959,7 @@ WITH input_data AS (
     json_extract(je.value, '$.id')                      AS new_id,
     json_extract(je.value, '$.type_name')               AS type_name,
     json_extract(je.value, '$.input')                   AS input,
-    json_extract(je.value, '$.chain_deduplication_key') AS chain_deduplication_key,
+    json_extract(je.value, '$.chain_identity_key')      AS chain_identity_key,
     json_extract(je.value, '$.priority')                AS priority,
     json_extract(je.value, '$.scheduled_at')            AS scheduled_at_input,
     json_extract(je.value, '$.schedule_after_ms')       AS schedule_after_ms_input,
@@ -946,7 +967,7 @@ WITH input_data AS (
     json_extract(je.value, '$.trace_context')           AS trace_context
   FROM json_each(?) AS je
 )
-INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_tail_id, chain_status, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
+INSERT INTO {{table_prefix}}job (id, type_name, chain_id, chain_index, chain_tail_id, chain_status, input, chain_identity_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
 SELECT
   d.new_id,
   d.type_name,
@@ -955,7 +976,7 @@ SELECT
   d.new_id,
   'pending',
   d.input,
-  d.chain_deduplication_key,
+  d.chain_identity_key,
   d.priority,
   MAX(
     COALESCE(

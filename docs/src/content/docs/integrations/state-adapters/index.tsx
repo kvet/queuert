@@ -78,9 +78,10 @@ const members = (): FieldItem[] => [
     name: "Creating and finishing jobs",
     description: (
       <>
-        Create chain heads (a deduplicated match comes back marked <code>deduplicated</code>),
-        complete a job with its output or continue it with a successor, return jobs to pending, move
-        a blocked job's schedule, set chains' priorities, and delete chains.
+        Lock deduplication keys, create chain heads (a deduplicated match comes back marked{" "}
+        <code>deduplicated</code>), complete a job with its output or continue it with a successor,
+        return jobs to pending, move a blocked job's schedule, set chains' priorities, and delete
+        chains.
       </>
     ),
     extra: [
@@ -235,15 +236,17 @@ const Page = () => (
 
     <h2 id="write-fence">Write fence</h2>
     <p>
-      Every insert, update or delete of a job, a blocker or a worker is fenced by the adapter's
-      schema version. A breaking migration, such as <code>003_schema_v3</code>, removes the fence of
-      older versions, so code older than the schema fails each write with{" "}
-      <code>SchemaFencedError</code> and changes nothing, instead of corrupting state. Older workers
-      report the error through <code>workerError</code> and keep retrying, so a rolling deployment
-      replaces them without stopping them first. Reads are not fenced, so deploy processes older
-      than the schema that only read, such as dashboards, together with the workers: after{" "}
-      <code>003_schema_v3</code> they report <code>pending</code> chains as <code>completed</code>.
-      What the fence is differs by backend: see the Write fence section of each adapter's page.
+      Every insert, update or delete of a job, a blocker, a worker or an identity key is fenced by
+      the adapter's schema version. A breaking migration, such as <code>003_schema_v3</code>,
+      removes the fence of older versions, so code older than the schema fails each write with{" "}
+      <code>SchemaFencedError</code> and changes nothing, instead of corrupting state. After{" "}
+      <code>003_schema_v3</code>, which renames <code>chain_deduplication_key</code> in the same
+      transaction, a write of the older code can fail on that column instead. Older workers report
+      the error through <code>workerError</code> and keep retrying, so a rolling deployment replaces
+      them without stopping them first. Reads are not fenced, so deploy processes older than the
+      schema that only read, such as dashboards, together with the workers: after{" "}
+      <code>003_schema_v3</code> their chain reads fail on the renamed column. What the fence is
+      differs by backend: see the Write fence section of each adapter's page.
     </p>
 
     <h2 id="testing-your-provider">Testing your provider</h2>

@@ -155,7 +155,6 @@ export const requestExport = async (tenantId: string, exportId: string) =>
     chain.deduplicated satisfies boolean;
     // `exports:t1` while its tenant is full, `exports` while the total is, `null` once admitted.
     chain.gate satisfies string | null;
-    chain.exports satisfies { key: string };
     return chain;
   });
 

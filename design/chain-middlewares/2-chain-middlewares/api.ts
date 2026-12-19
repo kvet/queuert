@@ -52,36 +52,31 @@ export type ChainMiddleware<TDefinition extends MiddlewareDefinition> = {
 };
 
 /**
- * A chain as a middleware sees it: of any chain type, with the middleware's options under its
- * name. Its `typeName` is `TTypeName` only when it was created by `next()` or read with the
- * create's `typeName`.
+ * A chain as a middleware sees it: of any chain type. Its `typeName` is `TTypeName` only when it
+ * was created by `next()` or read with the create's `typeName`.
  */
-export type MiddlewareChain<
-  TName extends string,
-  TOptions,
-  TTypeName extends string = string,
-> = Omit<Identity.Chain<AnyChainTypes, string>, "typeName"> & { typeName: TTypeName } & {
-  [K in TName]: TOptions;
-};
+export type MiddlewareChain<TTypeName extends string = string> = Omit<
+  Identity.Chain<AnyChainTypes, string>,
+  "typeName"
+> & { typeName: TTypeName };
 
 /** The client's reads, and `applyJobOutcome` to move a pending chain's start. */
-export type MiddlewareClient<TName extends string, TOptions, TTxContext> = Pick<
+export type MiddlewareClient<TTxContext> = Pick<
   Identity.Client<AnyChainTypes, TTxContext>,
   "countChains"
 > & {
   getChain: <T extends string = string>(
     options: { id: string; typeName?: T } & Identity.LockableRead<TTxContext>,
-  ) => Promise<MiddlewareChain<TName, TOptions, T> | undefined>;
+  ) => Promise<MiddlewareChain<T> | undefined>;
   listChains: <T extends string = string>(
     options: Identity.ChainFilter<T> & Identity.ListOptions & Partial<TTxContext>,
-  ) => Promise<Identity.Page<MiddlewareChain<TName, TOptions, T>>>;
+  ) => Promise<Identity.Page<MiddlewareChain<T>>>;
   applyJobOutcome: (
     options: { job: { id: string }; reschedule: Identity.Schedule; reason?: string } & TTxContext,
   ) => Promise<Identity.Job<AnyChainTypes, string>>;
 };
 
 export type MiddlewareCreateContext<
-  TName extends string,
   TOptions,
   TTxContext,
   TTypeName extends string,
@@ -97,7 +92,7 @@ export type MiddlewareCreateContext<
   identityKey: TIdentityKey;
   /** The transaction's time. */
   now: Date;
-  client: MiddlewareClient<TName, TOptions, TTxContext>;
+  client: MiddlewareClient<TTxContext>;
   /**
    * The create's transaction context: spread it into the client's calls to read in the create's
    * transaction, and write the application's own tables with it.
@@ -107,9 +102,7 @@ export type MiddlewareCreateContext<
    * Runs the middlewares inside this one, then creates the chain. `schedule` rewrites the
    * create's for the middlewares inside and core; left out, the create's stays.
    */
-  next: (create?: {
-    schedule?: Identity.Schedule;
-  }) => Promise<MiddlewareChain<TName, TOptions, TTypeName>>;
+  next: (create?: { schedule?: Identity.Schedule }) => Promise<MiddlewareChain<TTypeName>>;
 };
 
 /**
@@ -125,8 +118,8 @@ export declare function createChainMiddleware<
 >(middleware: {
   name: MiddlewareName<TName>;
   /**
-   * What a create passes under `name`; stored on the chain under `name`. Without properties, a
-   * create passes nothing. With `null`, a create passes it, `null` allowed.
+   * What a create passes under `name`, given to `wrapCreate` and not stored. Without properties,
+   * a create passes nothing. With `null`, a create passes it, `null` allowed.
    */
   options: Identity.Typed<TOptions>;
   /** The fields it adds to `createChain`'s result. */
@@ -144,13 +137,12 @@ export declare function createChainMiddleware<
    */
   wrapCreate: <TTypeName extends string>(
     context: MiddlewareCreateContext<
-      TName,
       NoInfer<TOptions>,
       NoInfer<TTxContext>,
       TTypeName,
       NoInfer<TIdentityKey>
     >,
-  ) => Promise<MiddlewareChain<TName, NoInfer<TOptions>, TTypeName> & NoInfer<TResult>>;
+  ) => Promise<MiddlewareChain<TTypeName> & NoInfer<TResult>>;
 }): ChainMiddleware<{
   name: TName;
   options: TOptions;
@@ -229,13 +221,6 @@ type RequiredTxContext<D> = UnionToIntersection<
   | Identity.Empty
 >;
 
-type StoredOptions<TDefinitions> = TDefinitions extends [
-  infer M extends MiddlewareDefinition,
-  ...infer Rest,
-]
-  ? { [K in M["name"]]: M["options"] } & StoredOptions<Rest>
-  : Identity.Empty;
-
 type CreateOption<M extends MiddlewareDefinition> = null extends M["options"]
   ? { [K in M["name"]]: M["options"] }
   : keyof M["options"] extends never
@@ -286,10 +271,7 @@ type Results<TDefinitions> = TDefinitions extends [
   ? M["result"] & InnerResults<Rest>
   : Identity.Empty;
 
-/** A chain, with each of its middlewares' options under the middleware's name. */
-export type Chain<D, T extends keyof D> = {
-  [K in T]: Identity.Chain<D, K> & StoredOptions<MiddlewaresOf<D, K>>;
-}[T];
+export type Chain<D, T extends keyof D> = Identity.Chain<D, T>;
 
 /** A create passes its chain type's middlewares' options and the identity key they read. */
 export type NewChain<D, T extends Identity.EntryNames<D>> = Identity.NewChain<D, T> &

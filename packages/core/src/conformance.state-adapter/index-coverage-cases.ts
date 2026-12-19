@@ -104,6 +104,8 @@ export type IndexCoverageCaseKey =
   | "createJobs/deduplication"
   | "createJobs/batch100"
   | "createJobs/deduplicationBatch100"
+  | "lockIdentityKeys/default"
+  | "lockIdentityKeys/batch100"
   | "continueJobs/default"
   | "continueJobs/batch100"
   | "addJobsBlockers/default"
@@ -137,6 +139,7 @@ export type IndexCoverageCaseKey =
   | "setChainPriorities/batch100"
   | "deleteChains/default"
   | "deleteChains/multiJob"
+  | "deleteChains/identityKey"
   | "deleteChains/batch100";
 
 const seedMinConsecutiveFailures = {
@@ -2042,6 +2045,48 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
   },
 
   {
+    name: "lockIdentityKeys",
+    cases: [
+      {
+        key: "lockIdentityKeys/default",
+        label: "default",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.lockIdentityKeys({ txCtx, identityKeys: ["idx-lock-key"] }),
+                ),
+              );
+            }),
+          ),
+      },
+      {
+        key: "lockIdentityKeys/batch100",
+        label: "batch of 100",
+        run: () => (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.lockIdentityKeys({
+                    txCtx,
+                    identityKeys: Array.from(
+                      { length: BATCH_SIZE },
+                      (_, index) => `idx-lock-key-${String(index).padStart(3, "0")}`,
+                    ),
+                  }),
+                ),
+              );
+            }),
+          ),
+      },
+    ],
+  },
+
+  {
     name: "continueJobs",
     cases: [
       {
@@ -3491,6 +3536,43 @@ export const operationalCoverageGroups: IndexCoverageGroup[] = [
                     yield* step(
                       stateAdapter.withTransaction((txCtx) =>
                         stateAdapter.deleteChains({ txCtx, chainIds: [chainId] }),
+                      ),
+                    );
+                  }),
+                );
+            }),
+          ),
+      },
+      {
+        key: "deleteChains/identityKey",
+        label: "+ identity key",
+        run: (stateAdapter) =>
+          runInModeOf(
+            stateAdapter,
+            syncAsync(function* () {
+              const [chain] = yield* step(
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.createJobs({
+                    txCtx,
+                    jobs: [
+                      {
+                        id: stateAdapter.config.generateJobId(),
+                        typeName: "idx:delete-identity",
+                        input: {},
+                        deduplication: { key: "idx-delete-dedup-key", scope: "incomplete" },
+                        priority: 0,
+                      },
+                    ],
+                  }),
+                ),
+              );
+              return (stateAdapter: StateAdapter<any, any, any, Mode>) =>
+                runInModeOf(
+                  stateAdapter,
+                  syncAsync(function* () {
+                    yield* step(
+                      stateAdapter.withTransaction((txCtx) =>
+                        stateAdapter.deleteChains({ txCtx, chainIds: [chain.id] }),
                       ),
                     );
                   }),

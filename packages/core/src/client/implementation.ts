@@ -359,6 +359,12 @@ export const runCreateChains: SyncAsync<
   }
   const effects = createTxEffects();
   try {
+    const identityKeys = [
+      ...new Set(prepared.flatMap(({ entry }) => entry.deduplication?.key ?? [])),
+    ];
+    if (identityKeys.length > 0) {
+      yield* step(helpers.stateAdapter.lockIdentityKeys({ txCtx, identityKeys }));
+    }
     const locked = yield* lockBlockerChains.steps(helpers, { items: prepared, txCtx, effects });
     const createdChains = yield* step(
       helpers.stateAdapter.createJobs({

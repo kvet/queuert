@@ -111,7 +111,7 @@ export const postgresTables: SchemaTable[] = [
         description: "When the chain is due; a failed attempt's backoff leaves it unchanged",
       },
       {
-        name: "chain_deduplication_key",
+        name: "chain_identity_key",
         type: "text",
         head: true,
         description: "Key for chain deduplication",
@@ -224,19 +224,27 @@ export const postgresTables: SchemaTable[] = [
     ],
   },
   {
+    name: "identity_key",
+    purpose:
+      "One row per deduplication key a create has locked. A create upserts its keys' rows before anything else, so creates under one key take turns, and deleting the last chain with the key deletes its row.",
+    columns: [
+      { name: "key", type: "text", primaryKey: true, description: "The deduplication key" },
+    ],
+  },
+  {
     name: "schema_fence_v<N>",
     purpose:
-      "Always empty; one per schema version N whose code may write. Every insert or update of a job, blocker or worker references its version's table, and a breaking migration drops the older ones.",
+      "Always empty; one per schema version N whose code may write. Every insert or update of a job, blocker, worker or identity key references its version's table, and a breaking migration drops the older ones.",
     columns: [{ name: "id", type: "integer", primaryKey: true, description: "Never written" }],
   },
 ];
 
 export const postgresIndexes: SchemaIndex[] = [
   {
-    name: "chain_deduplication_idx",
+    name: "chain_identity_idx",
     table: "job",
     definition:
-      "(chain_deduplication_key, created_at DESC) WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0",
+      "(chain_identity_key, created_at DESC) WHERE chain_identity_key IS NOT NULL AND chain_index = 0",
     purpose: "Deduplication lookup",
   },
   {

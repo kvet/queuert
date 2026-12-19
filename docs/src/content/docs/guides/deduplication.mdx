@@ -33,6 +33,12 @@ Both calls below pass the same key while the first chain has not completed, so t
 
 <ExampleCode example="guides" file="src/deduplication.ts" region="deduplicate" />
 
+A chain holds the key it was created with as `chain.identityKey`, or `null` when it was created without one.
+
+## Concurrent creates
+
+Creates under one key take turns: a create locks its deduplication keys before anything else, so two transactions creating under `sync:user:123` cannot both see no chain and both create one. The second waits until the first transaction ends, then returns the chain the first created. Under `REPEATABLE READ` on PostgreSQL the second create fails with a serialization error instead, and `withTransaction` retries its transaction, which then returns the first chain.
+
 ## Deduplication modes
 
 The required `scope` option controls what chains to check for duplicates, and a missing or unknown value throws a `TypeError`:

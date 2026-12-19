@@ -110,7 +110,7 @@ export const sqliteTables: SchemaTable[] = [
           "ISO 8601 timestamp — when the chain is due; a failed attempt's backoff leaves it unchanged",
       },
       {
-        name: "chain_deduplication_key",
+        name: "chain_identity_key",
         type: "TEXT",
         head: true,
         description: "Deduplication key",
@@ -195,7 +195,7 @@ export const sqliteTables: SchemaTable[] = [
   {
     name: "write_lock",
     purpose:
-      "Always empty; a no-op write to it takes SQLite's write lock at the start of every migration transaction and before every read that locks chains, jobs or workers.",
+      "Always empty; a no-op write to it takes SQLite's write lock at the start of every migration transaction, before every read that locks chains, jobs or workers, and to lock a create's deduplication keys.",
     columns: [{ name: "id", type: "INTEGER", primaryKey: true, description: "Never written" }],
   },
   {
@@ -208,10 +208,10 @@ export const sqliteTables: SchemaTable[] = [
 
 export const sqliteIndexes: SchemaIndex[] = [
   {
-    name: "chain_deduplication_idx",
+    name: "chain_identity_idx",
     table: "job",
     definition:
-      "(chain_deduplication_key, created_at DESC) WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0",
+      "(chain_identity_key, created_at DESC) WHERE chain_identity_key IS NOT NULL AND chain_index = 0",
     purpose: "Deduplication lookup",
   },
   {

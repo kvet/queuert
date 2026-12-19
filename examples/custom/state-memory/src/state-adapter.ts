@@ -127,7 +127,7 @@ const findDeduplicatedChain = (
     .filter(
       (chain) =>
         chain.typeName === typeName &&
-        chain.deduplicationKey === key &&
+        chain.identityKey === key &&
         (scope === "any" || chain.status !== "completed"),
     )
     .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
@@ -311,7 +311,7 @@ export const createMemoryStateAdapter = (
             id: job.id,
             typeName: job.typeName,
             status: "pending",
-            deduplicationKey: job.deduplication?.key ?? null,
+            identityKey: job.deduplication?.key ?? null,
             createdAt: now,
             dueSince: head.scheduledAt,
             completedAt: null,
@@ -322,6 +322,8 @@ export const createMemoryStateAdapter = (
           return { ...toChain(state, chain), deduplicated: false };
         });
       }),
+
+    lockIdentityKeys: async () => ({ now: new Date() }),
 
     continueJobs: async ({ txCtx, jobs }) =>
       write(txCtx, (state) => {

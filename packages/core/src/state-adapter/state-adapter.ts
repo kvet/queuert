@@ -117,7 +117,7 @@ export type StateChainInfo = {
    */
   status: StateChainStatus;
   /** Deduplication key the chain was created with, or `null`. */
-  deduplicationKey: string | null;
+  identityKey: string | null;
   /** When the chain was created. */
   createdAt: Date;
   /**
@@ -244,6 +244,10 @@ type TransactionTxContextParam<TTxContext extends BaseTxContext> = { txCtx: TTxC
  * at a lower level in a later one. The database then aborts one of the two transactions, which the
  * adapter retries when it runs that transaction itself.
  *
+ * Identity keys come before any head: a create locks its identity keys with
+ * `lockIdentityKeys` before it locks or writes a chain, and `deleteChains` locks the identity keys
+ * of the chains it deletes before their heads.
+ *
  * @typeParam TTxContext - The transaction context type
  * @typeParam TJobId - The job ID type
  * @typeParam TWorkerId - The worker ID type
@@ -330,6 +334,19 @@ export type StateAdapter<
       | ({ lock?: undefined } & AutocommitTxContextParam<TTxContext>)
     ),
   ) => ModeResult<TMode, (StateWorkerInfo | undefined)[]>;
+
+  /**
+   * Locks identity keys until the transaction ends, as a write, so a create under a key waits for
+   * another transaction's lock on it, and under `REPEATABLE READ` or `SERIALIZABLE` a transaction
+   * whose snapshot predates the other's commit fails with a serialization error instead of reading
+   * past it. An adapter may lock more broadly than the keys: PostgreSQL upserts one row per key,
+   * while SQLite takes its database-wide write lock. Returns the database's time for the
+   * transaction. Core passes distinct keys, never an empty list, and locks them before any chain
+   * head; an adapter that locks each key takes them in ascending order. Fenced like every write.
+   */
+  lockIdentityKeys: (
+    params: { identityKeys: string[] } & TransactionTxContextParam<TTxContext>,
+  ) => ModeResult<TMode, { now: Date }>;
 
   /**
    * Creates chain heads, `pending`, each its own tail; `addJobsBlockers` in the same transaction
@@ -420,10 +437,12 @@ export type StateAdapter<
   ) => ModeResult<TMode, (StateChain | undefined)[]>;
 
   /**
-   * Locks the chains' heads by blocker level and then ID, then each chain's tail, and deletes them
-   * with all their jobs and those jobs' blocker rows. Returns the locked chains in input order,
-   * `undefined` for an id that names no chain head, each `referenced` when a job outside `chainIds`
-   * waits on it. When any chain is `referenced`, nothing is deleted.
+   * Locks the identity keys of the chains as `lockIdentityKeys` does, then the chains' heads by
+   * blocker level and then ID, then each chain's tail, and deletes them with all their jobs and
+   * those jobs' blocker rows, and any row the adapter keeps for each of those identity keys that no
+   * remaining chain head carries. Returns the locked chains in input order, `undefined` for an id that names no
+   * chain head, each `referenced` when a job outside `chainIds` waits on it. When any chain is
+   * `referenced`, nothing is deleted.
    */
   deleteChains: (
     params: { chainIds: TJobId[] } & TransactionTxContextParam<TTxContext>,

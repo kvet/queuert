@@ -1,6 +1,6 @@
 # Schema migration
 
-Last run 2026-12-16 · commit c7faa5f8 · load average 2.79 · SQLite at scales 1, 10, 100
+Last run 2026-12-19 · commit 915053c4 · load average 5.26 · SQLite at scales 1, 10, 100
 
 ## Dataset
 
@@ -14,36 +14,36 @@ Last run 2026-12-16 · commit c7faa5f8 · load average 2.79 · SQLite at scales 
 
 | Run       | PostgreSQL | SQLite |
 | --------- | ---------: | -----: |
-| Scale 1   |       0.26 |   0.05 |
-| Scale 10  |       3.80 |   0.71 |
-| Scale 100 |      33.83 |  10.99 |
+| Scale 1   |       0.24 |   0.05 |
+| Scale 10  |       3.72 |   0.70 |
+| Scale 100 |      35.80 |  11.39 |
 
 ## Migration time, with 0.19 writers (s)
 
 | Run       | PostgreSQL |
 | --------- | ---------: |
 | Scale 1   |       0.94 |
-| Scale 10  |       2.94 |
-| Scale 100 |      36.39 |
+| Scale 10  |       3.07 |
+| Scale 100 |      35.58 |
 
 ## Longest 0.19 write stall (ms)
 
 | Run       | PostgreSQL |
 | --------- | ---------: |
-| Scale 1   |        4.4 |
-| Scale 10  |        4.4 |
+| Scale 1   |        4.8 |
+| Scale 10  |        5.2 |
 | Scale 100 |        4.8 |
 
 ## PostgreSQL phases
 
 | Run                     | Fence (ms) | Index build (s) | Index drop (ms) | Rename (ms) | Due index (s) | Backfill (s) | Status indexes (s) | Validate (s) |
 | ----------------------- | ---------: | --------------: | --------------: | ----------: | ------------: | -----------: | -----------------: | -----------: |
-| Scale 1                 |        3.2 |            0.00 |             0.7 |         1.0 |          0.00 |         0.20 |               0.00 |         0.00 |
-| Scale 1, 0.19 writers   |        4.8 |            0.02 |             0.8 |         0.6 |          0.01 |         0.81 |               0.01 |         0.00 |
-| Scale 10                |        2.9 |            0.03 |             0.7 |         0.9 |          0.03 |         3.47 |               0.01 |         0.01 |
-| Scale 10, 0.19 writers  |        5.2 |            0.05 |             1.2 |         0.7 |          0.04 |         2.53 |               0.02 |         0.01 |
-| Scale 100               |        2.9 |            0.29 |             0.9 |         1.1 |          0.33 |        29.31 |               0.10 |         0.12 |
-| Scale 100, 0.19 writers |        5.3 |            0.31 |             1.0 |         0.8 |          0.35 |        31.61 |               0.11 |         0.12 |
+| Scale 1                 |        4.1 |            0.00 |             0.6 |         1.0 |          0.00 |         0.18 |               0.00 |         0.00 |
+| Scale 1, 0.19 writers   |        5.4 |            0.02 |             0.7 |         0.6 |          0.01 |         0.80 |               0.01 |         0.00 |
+| Scale 10                |        4.3 |            0.03 |             0.7 |         1.0 |          0.03 |         3.37 |               0.01 |         0.01 |
+| Scale 10, 0.19 writers  |        6.2 |            0.05 |             1.0 |         0.6 |          0.05 |         2.65 |               0.02 |         0.01 |
+| Scale 100               |        5.8 |            0.41 |             1.3 |         1.0 |          0.36 |        30.85 |               0.11 |         0.16 |
+| Scale 100, 0.19 writers |        5.2 |            0.32 |             0.9 |         0.8 |          0.35 |        31.03 |               0.11 |         0.12 |
 
 ## Environment
 

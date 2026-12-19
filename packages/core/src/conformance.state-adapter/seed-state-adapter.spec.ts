@@ -68,7 +68,7 @@ it("loads a dump shifted by the offset into a state that answers like the origin
   ).toEqual([{ count: 1650, hasMore: false }]);
 
   const deduplicated = dump.chains.find(
-    (chain) => chain.deduplicationKey !== null && chain.status === "running",
+    (chain) => chain.identityKey !== null && chain.status === "running",
   )!;
   const [chain] = stateAdapter.withTransaction((txCtx) =>
     stateAdapter.createJobs({
@@ -78,7 +78,7 @@ it("loads a dump shifted by the offset into a state that answers like the origin
           id: "duplicate",
           typeName: deduplicated.typeName,
           input: null,
-          deduplication: { key: deduplicated.deduplicationKey!, scope: "incomplete" },
+          deduplication: { key: deduplicated.identityKey!, scope: "incomplete" },
           priority: 0,
         },
       ],

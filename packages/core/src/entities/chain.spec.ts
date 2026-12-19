@@ -34,7 +34,7 @@ const chainInfo: StateChainInfo = {
   id: "chain-1",
   typeName: "test",
   status: "running",
-  deduplicationKey: null,
+  identityKey: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   dueSince: new Date("2026-01-01T00:05:00Z"),
   completedAt: null,

@@ -67,6 +67,7 @@ export const runningChain = (id: string): UnknownChain => ({
   typeName: "dep",
   input: null,
   priority: 0,
+  identityKey: null,
   createdAt: new Date(0),
   dueSince: new Date(0),
   overdueAt: null,

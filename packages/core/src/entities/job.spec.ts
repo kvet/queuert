@@ -9,7 +9,7 @@ const chainInfo = {
   id: "chain-1",
   typeName: "test",
   status: "running" as const,
-  deduplicationKey: null,
+  identityKey: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   dueSince: new Date("2026-01-01T00:00:00Z"),
   completedAt: null,

@@ -17,7 +17,7 @@ Today's deduplication key becomes the chain's identity key, and chain middleware
 | Part          | Is                                                                                                                                                         |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`        | the create option the middleware reads, and later the namespace of its gates                                                                               |
-| `options`     | what a create passes under the name, stored on the chain as `chain[name]`                                                                                  |
+| `options`     | what a create passes under the name, given to `wrapCreate` and not stored                                                                                  |
 | `result`      | the fields it adds to `createChain`'s result, such as `{ deduplicated: boolean }`                                                                          |
 | `txContext`   | the transaction context its wrapper gets; the client's must have it                                                                                        |
 | `identityKey` | the type of the identity key it reads; a create on the chain type must then pass one, or `null` where the type includes it                                 |
@@ -56,7 +56,6 @@ Each reads one bounded range of the identity index under the key's lock. A creat
 | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `chain_identity_key` | head row: `chain_deduplication_key` renamed                                                    |
 | `chain_identity_idx` | `(chain_identity_key, created_at DESC)` on heads with a key: `chain_deduplication_idx` renamed |
-| `middleware_options` | head row: each middleware's create options under its name                                      |
 
 The renames are metadata only on PostgreSQL and SQLite, and fold into migration 003 while that is unreleased. Every update on `job` is non-HOT, so an index on the head costs one entry per status transition of a keyed head; the identity index is today's dedup index renamed, so it adds nothing per transition until more chain types carry keys.
 

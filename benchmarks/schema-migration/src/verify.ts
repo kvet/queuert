@@ -29,7 +29,7 @@ export type MigratedJob = {
   chain: {
     status: string;
     completedAt: Date | null;
-    deduplicationKey: string | null;
+    identityKey: string | null;
     traceContext: string | null;
   };
 };
@@ -173,7 +173,7 @@ export const verifySeedReadback = async ({
         }).find((status) => status === actual.chain.status) ?? chain.status,
       );
       compare("chain.completedAt", time(actual.chain.completedAt), shifted(chain.completedAt));
-      compare("chain.deduplicationKey", actual.chain.deduplicationKey, chain.deduplicationKey);
+      compare("chain.identityKey", actual.chain.identityKey, chain.deduplicationKey);
       compare("chain.traceContext", actual.chain.traceContext, chain.traceContext);
     }
   }
@@ -195,7 +195,14 @@ export const verifySeedReadback = async ({
   return checks();
 };
 
-/** After 003, a schema v2 write must fail with its `SchemaFencedError` and a current write must not. */
+/**
+ * Whether 003 rejected a schema v2 write: with its `SchemaFencedError`, or with the missing
+ * `chain_deduplication_key` column, which 003 renames in the transaction that swaps the fence.
+ */
+export const isRejectedByV3 = (error: unknown): boolean =>
+  error instanceof SchemaFencedError || String(error).includes("chain_deduplication_key");
+
+/** After 003, a schema v2 write must be rejected and a current write must not. */
 export const verifyFence = async ({
   legacyWrite,
   currentWrite,
@@ -214,7 +221,7 @@ export const verifyFence = async ({
   return [
     {
       name: `schema v2 write not fenced (${String(legacyError)})`,
-      violations: legacyError instanceof SchemaFencedError ? 0 : 1,
+      violations: isRejectedByV3(legacyError) ? 0 : 1,
     },
     {
       name: `current write failed (${String(currentError)})`,

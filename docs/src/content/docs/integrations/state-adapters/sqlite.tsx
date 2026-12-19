@@ -257,9 +257,10 @@ const Page = () => (
           The <code>{"{prefix}"}write_lock</code> table is always empty: every migration transaction
           starts with a no-op write to it, which takes SQLite's write lock before the transaction
           reads anything, whatever <code>BEGIN</code> the provider sends. Reads that lock chains,
-          jobs or workers inside a transaction make the same no-op write first. On an empty database
-          it creates the latest schema in one step and records every schema migration as applied; a
-          database an earlier release created runs only the migrations it is missing.
+          jobs or workers inside a transaction make the same no-op write first, and so does locking
+          a create's deduplication keys, since SQLite's write lock covers the whole database. On an
+          empty database it creates the latest schema in one step and records every schema migration
+          as applied; a database an earlier release created runs only the migrations it is missing.
         </p>
         <p>
           The migrator behind <code>migrateToLatest()</code> is exported for your own tables too;
@@ -440,16 +441,17 @@ const Page = () => (
       </Details>
       <Details summary={<span id="write-fence">Write fence</span>}>
         <p>
-          Every insert, update or delete of a job, a blocker or a worker references an empty{" "}
-          <code>{"{prefix}"}schema_fence_v3</code> table, the write fence of the adapter's schema
-          version. A breaking migration, such as <code>003_schema_v3</code>, drops the fence tables
-          of older versions, so code older than the schema fails each write with{" "}
-          <code>SchemaFencedError</code> and changes nothing, instead of corrupting state.{" "}
-          <code>002_schema_v2</code> also converts <code>last_attempt_error</code> to plain text, so
-          code older than it fails to read a job that holds an error. <code>003_schema_v3</code>{" "}
-          rebuilds the job table in one transaction, so other writers wait until it commits. Older
-          workers report the errors through <code>workerError</code> and keep retrying, so a rolling
-          deployment replaces them without stopping them first.
+          Every insert, update or delete of a job, a blocker or a worker, and every deduplication
+          key lock, references an empty <code>{"{prefix}"}schema_fence_v3</code> table, the write
+          fence of the adapter's schema version. A breaking migration, such as{" "}
+          <code>003_schema_v3</code>, drops the fence tables of older versions, so code older than
+          the schema fails each write with <code>SchemaFencedError</code> and changes nothing,
+          instead of corrupting state. <code>002_schema_v2</code> also converts{" "}
+          <code>last_attempt_error</code> to plain text, so code older than it fails to read a job
+          that holds an error. <code>003_schema_v3</code> rebuilds the job table in one transaction,
+          so other writers wait until it commits. Older workers report the errors through{" "}
+          <code>workerError</code> and keep retrying, so a rolling deployment replaces them without
+          stopping them first.
         </p>
       </Details>
       <Details summary={<span id="testing-your-provider">Testing your provider</span>}>

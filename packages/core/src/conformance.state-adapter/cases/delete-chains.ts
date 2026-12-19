@@ -778,6 +778,63 @@ export const deleteChainsGroup: ConformanceGroup<StateAdapterConformanceContext>
         assert.equal(refused!.referenced, true);
       }),
     },
+    {
+      name: "deletes the chains of a deduplication key one at a time, and a create under the key after the last delete is not deduplicated",
+      run: dynamicSyncAsync(function* ({ createStateAdapter }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+        const createUnderKey = (typeName: string) =>
+          stateAdapter.withTransaction((txCtx) =>
+            runInModeOf(
+              stateAdapter,
+              syncAsync(function* () {
+                yield* step(
+                  stateAdapter.lockIdentityKeys({ txCtx, identityKeys: ["delete-identity"] }),
+                );
+                const [chain] = yield* step(
+                  stateAdapter.createJobs({
+                    txCtx,
+                    jobs: [
+                      {
+                        id: stateAdapter.config.generateJobId(),
+                        typeName,
+                        input: null,
+                        deduplication: { key: "delete-identity", scope: "any" },
+                        priority: 0,
+                      },
+                    ],
+                  }),
+                );
+                return chain;
+              }),
+            ),
+          );
+
+        const firstChain = yield* step(createUnderKey("delete-identity-a"));
+        const secondChain = yield* step(createUnderKey("delete-identity-b"));
+
+        const [deletedFirst] = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [firstChain.id] }),
+          ),
+        );
+        assert.equal(deletedFirst!.identityKey, "delete-identity");
+        const secondAgain = yield* step(createUnderKey("delete-identity-b"));
+        assert.equal(secondAgain.deduplicated, true);
+        assert.equal(secondAgain.id, secondChain.id);
+
+        yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.deleteChains({ txCtx, chainIds: [secondChain.id] }),
+          ),
+        );
+
+        const recreatedFirst = yield* step(createUnderKey("delete-identity-a"));
+        const recreatedSecond = yield* step(createUnderKey("delete-identity-b"));
+        assert.equal(recreatedFirst.deduplicated, false);
+        assert.equal(recreatedSecond.deduplicated, false);
+        assert.equal(recreatedSecond.identityKey, "delete-identity");
+      }),
+    },
   ],
 };
 
@@ -1336,6 +1393,80 @@ export const deleteChainsLockWaitGroup: ConformanceGroup<LockWaitConformanceCont
         assert.deepEqual(await unblockTx, []);
         const [gate] = await holder.getChains({ chainIds: [gateChain.id] });
         assert.equal(gate!.head.status, "completed");
+      },
+    },
+    {
+      name: "waits for a create that holds the identity key of a chain it deletes, without deadlocking when the create then locks that chain",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+        const [existingChain] = await holder.withTransaction(async (txCtx) => {
+          await holder.lockIdentityKeys({ txCtx, identityKeys: ["delete-key-wait"] });
+          return holder.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: holder.config.generateJobId(),
+                typeName: "delete-key-wait",
+                input: null,
+                deduplication: { key: "delete-key-wait", scope: "any" },
+                priority: 0,
+              },
+            ],
+          });
+        });
+
+        const { promise: locked, resolve: signalLocked } = Promise.withResolvers<void>();
+        const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+        const createTx = holder.withTransaction(async (txCtx) => {
+          await holder.lockIdentityKeys({ txCtx, identityKeys: ["delete-key-wait"] });
+          signalLocked();
+          await gate;
+          await holder.getChains({ txCtx, chainIds: [existingChain.id], lock: "exclusive" });
+          const [createdChain] = await holder.createJobs({
+            txCtx,
+            jobs: [
+              {
+                id: holder.config.generateJobId(),
+                typeName: "delete-key-wait-next",
+                input: null,
+                deduplication: { key: "delete-key-wait", scope: "any" },
+                priority: 0,
+              },
+            ],
+          });
+          return createdChain;
+        });
+        await locked;
+
+        const deleteTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) =>
+            waiter.deleteChains({ txCtx, chainIds: [existingChain.id] }),
+          ),
+        );
+        assert.equal(
+          await raceWithSleep(
+            deleteTx.then(() => "resolved"),
+            LOCK_BLOCK_OBSERVATION_MS,
+          ),
+          undefined,
+        );
+
+        release();
+        const createdChain = await createTx;
+        const [deleted] = await deleteTx;
+        assert.equal(deleted!.id, existingChain.id);
+        assert.equal(deleted!.referenced, false);
+        const listed = await waiter.listChains({
+          typeName: "delete-key-wait-next",
+          orderBy: "createdAt",
+          orderDirection: "desc",
+          page: { limit: 10 },
+        });
+        assert.deepEqual(
+          listed.items.map((chain) => chain.id),
+          [createdChain.id],
+        );
       },
     },
   ],

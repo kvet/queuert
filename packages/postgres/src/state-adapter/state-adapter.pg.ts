@@ -78,7 +78,7 @@ type DbJob = {
 
   chain_status: string | null;
   chain_completed_at: string | null;
-  chain_deduplication_key: string | null;
+  chain_identity_key: string | null;
   chain_due_since: string | null;
 
   chain_trace_context: string | null;
@@ -104,7 +104,7 @@ type DbChainColumns = {
   c_created_at: string | null;
   c_completed_at: string | null;
   c_due_since: string | null;
-  c_deduplication_key: string | null;
+  c_identity_key: string | null;
   c_trace_context: string | null;
 };
 
@@ -144,7 +144,7 @@ const DB_JOB_COLUMNS = [
   "attempt_token",
   "chain_status",
   "chain_completed_at",
-  "chain_deduplication_key",
+  "chain_identity_key",
   "chain_due_since",
   "chain_trace_context",
   "trace_context",
@@ -160,7 +160,7 @@ const chainColumnsSelect = (
   dueSince = `${alias}.chain_due_since`,
   status = `${alias}.chain_status`,
 ): string =>
-  `${alias}.type_name AS c_type_name, ${status} AS c_status, ${alias}.created_at AS c_created_at, ${alias}.chain_completed_at AS c_completed_at, ${dueSince} AS c_due_since, ${alias}.chain_deduplication_key AS c_deduplication_key, ${alias}.chain_trace_context AS c_trace_context`;
+  `${alias}.type_name AS c_type_name, ${status} AS c_status, ${alias}.created_at AS c_created_at, ${alias}.chain_completed_at AS c_completed_at, ${dueSince} AS c_due_since, ${alias}.chain_identity_key AS c_identity_key, ${alias}.chain_trace_context AS c_trace_context`;
 
 const chainMembers = (alias: string, chainIdExpr: string): string =>
   `((${alias}.id = ${chainIdExpr} AND ${alias}.chain_index = 0) OR (${alias}.chain_id = ${chainIdExpr} AND ${alias}.chain_index > 0))`;
@@ -309,7 +309,7 @@ const mapDbHeadToStateChainInfo = (head: DbJob): StateChainInfo => ({
   id: head.id,
   typeName: head.type_name,
   status: head.chain_status as StateChainStatus,
-  deduplicationKey: head.chain_deduplication_key,
+  identityKey: head.chain_identity_key,
   createdAt: new Date(head.created_at),
   dueSince: new Date(head.chain_due_since ?? head.created_at),
   completedAt: head.chain_completed_at ? new Date(head.chain_completed_at) : null,
@@ -320,7 +320,7 @@ const mapDbChainColumns = (chainId: string, row: DbChainColumns): StateChainInfo
   id: chainId,
   typeName: row.c_type_name!,
   status: row.c_status as StateChainStatus,
-  deduplicationKey: row.c_deduplication_key,
+  identityKey: row.c_identity_key,
   createdAt: new Date(row.c_created_at!),
   dueSince: new Date(row.c_due_since ?? row.c_created_at!),
   completedAt: row.c_completed_at ? new Date(row.c_completed_at) : null,
@@ -518,7 +518,7 @@ export const createPgStateAdapter = <
     attempt_token: t["uuid?"](),
     chain_status: t["string?"](),
     chain_completed_at: t["string?"](),
-    chain_deduplication_key: t["string?"](),
+    chain_identity_key: t["string?"](),
     chain_due_since: t["string?"](),
     chain_trace_context: t["string?"](),
     trace_context: t["string?"](),
@@ -532,7 +532,7 @@ export const createPgStateAdapter = <
     c_created_at: t["string?"](),
     c_completed_at: t["string?"](),
     c_due_since: t["string?"](),
-    c_deduplication_key: t["string?"](),
+    c_identity_key: t["string?"](),
     c_trace_context: t["string?"](),
   } as const;
 
@@ -740,6 +740,21 @@ FROM {{schema}}.{{table_prefix}}worker
 WHERE id = ANY($1::{{worker_id_type}}[])${locked ? "\nORDER BY id\nFOR UPDATE" : ""}
 `;
 
+  const identityKeysLockQuery = () =>
+    prepared(
+      "lockIdentityKeys",
+      `
+INSERT INTO {{schema}}.{{table_prefix}}identity_key (key)
+SELECT DISTINCT k COLLATE "C"
+FROM unnest($1::text[]) AS t(k)
+WHERE ${FENCE_GUARD}
+ORDER BY 1
+ON CONFLICT (key) DO UPDATE SET key = EXCLUDED.key
+RETURNING now()::text AS now
+`,
+      { params: [t.array()], columns: { now: t.string() } },
+    );
+
   const close = async (): Promise<void> => {
     if (!closed.trip()) return;
     await stateProvider.close?.();
@@ -923,7 +938,7 @@ existing_deduplicated AS (
   FROM input_data id2
   JOIN {{schema}}.{{table_prefix}}job j
     ON id2.dedup_key IS NOT NULL
-    AND j.chain_deduplication_key = id2.dedup_key
+    AND j.chain_identity_key = id2.dedup_key
     AND j.chain_index = 0
     AND j.type_name = id2.type_name
     AND (
@@ -947,7 +962,7 @@ to_insert AS (
     )
 ),
 inserted_jobs AS (
-  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, chain_tail_id, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
+  INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, chain_tail_id, input, chain_identity_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
   SELECT
     ti.id, ti.type_name, ti.chain_id,
     ti.chain_index, 'pending', ti.id, ti.input::jsonb, ti.dedup_key, ti.priority,
@@ -1012,6 +1027,11 @@ ORDER BY ord
         tail: row.tail_job ? mapDbJobToStateJobInfo(row.tail_job) : undefined,
         deduplicated: row.deduplicated,
       }));
+    },
+
+    lockIdentityKeys: async ({ txCtx, identityKeys }) => {
+      const [row] = await execute(txCtx, identityKeysLockQuery(), [identityKeys]);
+      return { now: new Date(row.now) };
     },
 
     continueJobs: async ({ txCtx, jobs }) => {
@@ -1351,6 +1371,26 @@ WHERE head_job.chain_index = 0
 
     deleteChains: async ({ txCtx, chainIds }) => {
       if (chainIds.length === 0) return [];
+      const identityKeyRows = await execute(
+        txCtx,
+        prepared(
+          "deleteChainsLockIdentityKeys",
+          `
+WITH _fence AS (SELECT 1 FROM {{fence_table}} WHERE 1 = 0)
+INSERT INTO {{schema}}.{{table_prefix}}identity_key (key)
+SELECT DISTINCT chain_identity_key COLLATE "C"
+FROM {{schema}}.{{table_prefix}}job
+WHERE id = ANY($1::{{job_id_type}}[]) AND chain_index = 0 AND chain_identity_key IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM _fence)
+ORDER BY 1
+ON CONFLICT (key) DO UPDATE SET key = EXCLUDED.key
+RETURNING key
+`,
+          { params: [t.array()], columns: { key: t.string() } },
+        ),
+        [chainIds],
+      );
+      const identityKeys = identityKeyRows.map((identityKeyRow) => identityKeyRow.key);
       const lockQuery = prepared(
         "deleteChainsLock",
         chainsLockedSelect("\n  FOR UPDATE", FENCE_GUARD),
@@ -1388,17 +1428,29 @@ _deleted_jobs AS (
     AND NOT EXISTS (SELECT 1 FROM _referenced)
     AND ${FENCE_GUARD}
   RETURNING id
+),
+_deleted_identity_keys AS (
+  DELETE FROM {{schema}}.{{table_prefix}}identity_key ik
+  WHERE ik.key = ANY($2::text[])
+    AND NOT EXISTS (SELECT 1 FROM _referenced)
+    AND NOT EXISTS (
+      SELECT 1 FROM {{schema}}.{{table_prefix}}job h
+      WHERE h.chain_identity_key = ik.key
+        AND h.chain_index = 0
+        AND h.id <> ALL($1::{{job_id_type}}[])
+    )
+    AND ${FENCE_GUARD}
 )
 SELECT
   COALESCE((SELECT json_agg(id ORDER BY id) FROM _referenced), '[]'::json) AS referenced,
   (SELECT count(*) FROM _deleted_jobs)::integer AS deleted
 `,
           {
-            params: [t.array()],
+            params: [t.array(), t.array()],
             columns: { referenced: t.json<string[]>(), deleted: t.number() },
           },
         ),
-        [chainIds],
+        [chainIds, identityKeys],
       );
 
       const referenced = new Set(row.referenced);

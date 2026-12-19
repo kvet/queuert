@@ -245,7 +245,7 @@ USE TEMP B-TREE FOR ORDER BY
 SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 2
-SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)
+SEARCH h USING INDEX queuert_chain_identity_idx (chain_identity_key=?)
 SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
@@ -277,7 +277,7 @@ USE TEMP B-TREE FOR ORDER BY
 SCAN je VIRTUAL TABLE INDEX 1:
 SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
 CORRELATED SCALAR SUBQUERY 2
-SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)
+SEARCH h USING INDEX queuert_chain_identity_idx (chain_identity_key=?)
 SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
 ```
 
@@ -288,6 +288,38 @@ SCAN je VIRTUAL TABLE INDEX 1:
 SCALAR SUBQUERY 2
 SCAN queuert_schema_fence_v3
 USE TEMP B-TREE FOR ORDER BY
+```
+
+## lockIdentityKeys/default
+
+1. `takeWriteLock`
+
+```
+SCAN queuert_write_lock
+```
+
+2. `lockIdentityKeys`
+
+```
+SCAN CONSTANT ROW
+SCALAR SUBQUERY 1
+SCAN queuert_schema_fence_v3
+```
+
+## lockIdentityKeys/batch100
+
+1. `takeWriteLock`
+
+```
+SCAN queuert_write_lock
+```
+
+2. `lockIdentityKeys`
+
+```
+SCAN CONSTANT ROW
+SCALAR SUBQUERY 1
+SCAN queuert_schema_fence_v3
 ```
 
 ## continueJobs/default
@@ -1518,6 +1550,114 @@ SCAN queuert_schema_fence_v3
 ```
 
 ## deleteChains/multiJob
+
+1. `getChainsByChainIds`
+
+```
+SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN
+```
+
+2. `getReferencedChainIds`
+
+```
+SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+LIST SUBQUERY 4
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 3
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+```
+
+3. `clearUnreferencedBlockerHeads`
+
+```
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+LIST SUBQUERY 5
+SEARCH queuert_job_blocker USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+LIST SUBQUERY 4
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+LIST SUBQUERY 6
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+SCALAR SUBQUERY 9
+SCAN queuert_schema_fence_v3
+CORRELATED SCALAR SUBQUERY 8
+SEARCH jb USING INDEX queuert_job_blocker_chain_idx (blocked_by_chain_id=?)
+LIST SUBQUERY 7
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+CREATE BLOOM FILTER
+```
+
+4. `deleteBlockersByChainIds`
+
+```
+SEARCH queuert_job_blocker USING COVERING INDEX sqlite_autoindex_queuert_job_blocker_1 (job_id=?)
+LIST SUBQUERY 3
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SCALAR SUBQUERY 4
+SCAN queuert_schema_fence_v3
+```
+
+5. `deleteChains`
+
+```
+MULTI-INDEX OR
+INDEX 1
+LIST SUBQUERY 1
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)
+INDEX 2
+LIST SUBQUERY 2
+SCAN json_each VIRTUAL TABLE INDEX 1:
+SEARCH queuert_job USING INDEX queuert_chain_index_idx (chain_id=? AND chain_index>?)
+SCALAR SUBQUERY 3
+SCAN queuert_schema_fence_v3
+```
+
+## deleteChains/identityKey
 
 1. `getChainsByChainIds`
 

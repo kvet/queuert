@@ -587,10 +587,10 @@ Sort
                       ->  CTE Scan on input_data id2
                             Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Bitmap Heap Scan on queuert_job j
-                            Recheck Cond: ((id2.dedup_key = chain_deduplication_key) AND (chain_index = 0))
+                            Recheck Cond: ((id2.dedup_key = chain_identity_key) AND (chain_index = 0))
                             Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
-                            ->  Bitmap Index Scan on queuert_chain_deduplication_idx
-                                  Index Cond: (chain_deduplication_key = id2.dedup_key)
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = id2.dedup_key)
   CTE to_insert_all
     ->  Nested Loop Anti Join
           Join Filter: (ed_1.ord = id2_1.ord)
@@ -654,10 +654,10 @@ Sort
                       ->  CTE Scan on input_data id2
                             Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Bitmap Heap Scan on queuert_job j
-                            Recheck Cond: ((id2.dedup_key = chain_deduplication_key) AND (chain_index = 0))
+                            Recheck Cond: ((id2.dedup_key = chain_identity_key) AND (chain_index = 0))
                             Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
-                            ->  Bitmap Index Scan on queuert_chain_deduplication_idx
-                                  Index Cond: (chain_deduplication_key = id2.dedup_key)
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = id2.dedup_key)
   CTE to_insert_all
     ->  Nested Loop Anti Join
           Join Filter: (ed_1.ord = id2_1.ord)
@@ -722,10 +722,10 @@ Sort
                       ->  CTE Scan on input_data id2
                             Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Bitmap Heap Scan on queuert_job j
-                            Recheck Cond: ((id2.dedup_key = chain_deduplication_key) AND (chain_index = 0))
+                            Recheck Cond: ((id2.dedup_key = chain_identity_key) AND (chain_index = 0))
                             Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
-                            ->  Bitmap Index Scan on queuert_chain_deduplication_idx
-                                  Index Cond: (chain_deduplication_key = id2.dedup_key)
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = id2.dedup_key)
   CTE to_insert_all
     ->  Hash Anti Join
           Hash Cond: (id2_1.ord = ed_1.ord)
@@ -795,10 +795,10 @@ Sort
                       ->  CTE Scan on input_data id2
                             Filter: ((dedup_key IS NOT NULL) AND ((dedup_scope = 'incomplete'::text) OR (dedup_scope = 'any'::text)))
                       ->  Bitmap Heap Scan on queuert_job j
-                            Recheck Cond: ((id2.dedup_key = chain_deduplication_key) AND (chain_index = 0))
+                            Recheck Cond: ((id2.dedup_key = chain_identity_key) AND (chain_index = 0))
                             Filter: ((id2.type_name = type_name) AND (((id2.dedup_scope = 'incomplete'::text) AND (chain_status <> 'completed'::text)) OR (id2.dedup_scope = 'any'::text)))
-                            ->  Bitmap Index Scan on queuert_chain_deduplication_idx
-                                  Index Cond: (chain_deduplication_key = id2.dedup_key)
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = id2.dedup_key)
   CTE to_insert_all
     ->  Hash Anti Join
           Hash Cond: (id2_1.ord = ed_1.ord)
@@ -845,6 +845,44 @@ Sort
               ->  CTE Scan on inserted_jobs ij_1
               ->  Hash
                     ->  CTE Scan on to_insert ti_1
+```
+
+## lockIdentityKeys/default
+
+1. `lockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((t.k)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Function Scan on unnest t
+```
+
+## lockIdentityKeys/batch100
+
+1. `lockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((t.k)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Function Scan on unnest t
 ```
 
 ## continueJobs/default
@@ -3814,7 +3852,26 @@ Nested Loop Left Join
 
 ## deleteChains/default
 
-1. `deleteChainsLock`
+1. `deleteChainsLockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((queuert_job.chain_identity_key)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                          Filter: ((chain_identity_key IS NOT NULL) AND (chain_index = 0))
+```
+
+2. `deleteChainsLock`
 
 ```
 Result
@@ -3886,7 +3943,7 @@ Result
                           Filter: (chain_index > 0)
 ```
 
-2. `deleteChains`
+3. `deleteChains`
 
 ```
 Result
@@ -3942,17 +3999,53 @@ Result
                             ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
                             Index Cond: (id = _members_2.id)
-  InitPlan 10
+  CTE _deleted_identity_keys
+    ->  Delete on queuert_identity_key ik
+          InitPlan 10
+            ->  CTE Scan on _referenced _referenced_2
+          InitPlan 11
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 10).col1) AND (NOT (InitPlan 11).col1))
+                ->  Nested Loop Anti Join
+                      ->  Seq Scan on queuert_identity_key ik
+                            Filter: (key = ANY ('{}'::text[]))
+                      ->  Bitmap Heap Scan on queuert_job h
+                            Recheck Cond: ((chain_identity_key = ik.key) AND (chain_index = 0))
+                            Filter: (id <> ALL ('{<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = ik.key)
+  InitPlan 13
     ->  Aggregate
-          ->  CTE Scan on _referenced _referenced_2
-  InitPlan 11
+          ->  CTE Scan on _referenced _referenced_3
+  InitPlan 14
     ->  Aggregate
           ->  CTE Scan on _deleted_jobs
 ```
 
 ## deleteChains/multiJob
 
-1. `deleteChainsLock`
+1. `deleteChainsLockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((queuert_job.chain_identity_key)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                          Filter: ((chain_identity_key IS NOT NULL) AND (chain_index = 0))
+```
+
+2. `deleteChainsLock`
 
 ```
 Result
@@ -4024,7 +4117,7 @@ Result
                           Filter: (chain_index > 0)
 ```
 
-2. `deleteChains`
+3. `deleteChains`
 
 ```
 Result
@@ -4080,17 +4173,230 @@ Result
                             ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
                             Index Cond: (id = _members_2.id)
-  InitPlan 10
+  CTE _deleted_identity_keys
+    ->  Delete on queuert_identity_key ik
+          InitPlan 10
+            ->  CTE Scan on _referenced _referenced_2
+          InitPlan 11
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 10).col1) AND (NOT (InitPlan 11).col1))
+                ->  Nested Loop Anti Join
+                      ->  Seq Scan on queuert_identity_key ik
+                            Filter: (key = ANY ('{}'::text[]))
+                      ->  Bitmap Heap Scan on queuert_job h
+                            Recheck Cond: ((chain_identity_key = ik.key) AND (chain_index = 0))
+                            Filter: (id <> ALL ('{<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = ik.key)
+  InitPlan 13
     ->  Aggregate
-          ->  CTE Scan on _referenced _referenced_2
-  InitPlan 11
+          ->  CTE Scan on _referenced _referenced_3
+  InitPlan 14
+    ->  Aggregate
+          ->  CTE Scan on _deleted_jobs
+```
+
+## deleteChains/identityKey
+
+1. `deleteChainsLockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((queuert_job.chain_identity_key)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                          Filter: ((chain_identity_key IS NOT NULL) AND (chain_index = 0))
+```
+
+2. `deleteChainsLock`
+
+```
+Result
+  One-Time Filter: ((InitPlan 6).col1 > 0)
+  CTE head_job_ids
+    ->  HashAggregate
+          Group Key: unnest('{<uuid>}'::uuid[])
+          ->  ProjectSet
+                ->  Result
+  CTE head_job_levels
+    ->  Recursive Union
+          ->  Result
+                One-Time Filter: ((InitPlan 2).col1 > 1)
+                InitPlan 2
+                  ->  Aggregate
+                        ->  CTE Scan on head_job_ids
+                ->  CTE Scan on head_job_ids i
+          ->  Nested Loop
+                ->  WorkTable Scan on head_job_levels l
+                      Filter: (level < 1000)
+                ->  Append
+                      ->  Subquery Scan on "*SELECT* 1"
+                            Filter: ("*SELECT* 1".blocked_by_chain_id <> l.chain_id)
+                            ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb
+                                  Index Cond: (job_id = l.chain_id)
+                      ->  Subquery Scan on "*SELECT* 2"
+                            Filter: ("*SELECT* 2".blocked_by_chain_id <> l.chain_id)
+                            ->  Nested Loop
+                                  ->  Index Scan using queuert_chain_index_idx on queuert_job m
+                                        Index Cond: (chain_id = l.chain_id)
+                                  ->  Index Only Scan using queuert_job_blocker_pkey on queuert_job_blocker jb_1
+                                        Index Cond: (job_id = m.id)
+  CTE head_job
+    ->  LockRows
+          InitPlan 4
+            ->  Result
+                  One-Time Filter: false
+          ->  Sort
+                Sort Key: (COALESCE(l_1.level, 0)), h.id
+                ->  Result
+                      One-Time Filter: (NOT (InitPlan 4).col1)
+                      ->  Hash Right Join
+                            Hash Cond: (l_1.head_id = h.id)
+                            ->  Subquery Scan on l_1
+                                  ->  HashAggregate
+                                        Group Key: head_job_levels.head_id
+                                        ->  CTE Scan on head_job_levels
+                            ->  Hash
+                                  ->  Nested Loop
+                                        ->  HashAggregate
+                                              Group Key: head_job_ids_1.id
+                                              ->  CTE Scan on head_job_ids head_job_ids_1
+                                        ->  Index Scan using queuert_job_pkey on queuert_job h
+                                              Index Cond: (id = head_job_ids_1.id)
+                                              Filter: (chain_index = 0)
+  InitPlan 6
+    ->  Aggregate
+          ->  CTE Scan on head_job head_job_1
+  ->  Nested Loop Left Join
+        ->  CTE Scan on head_job
+        ->  Subquery Scan on tail_job
+              ->  LockRows
+                    InitPlan 7
+                      ->  Limit
+                            ->  Index Scan Backward using queuert_chain_index_idx on queuert_job x
+                                  Index Cond: (chain_id = head_job.id)
+                    ->  Index Scan using queuert_job_pkey on queuert_job
+                          Index Cond: (id = COALESCE(head_job.chain_tail_id, (InitPlan 7).col1))
+                          Filter: (chain_index > 0)
+```
+
+3. `deleteChains`
+
+```
+Result
+  CTE _members
+    ->  Bitmap Heap Scan on queuert_job
+          Recheck Cond: ((id = ANY ('{<uuid>}'::uuid[])) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+          Filter: (((id = ANY ('{<uuid>}'::uuid[])) AND (chain_index = 0)) OR ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0)))
+          ->  BitmapOr
+                ->  Bitmap Index Scan on queuert_job_pkey
+                      Index Cond: (id = ANY ('{<uuid>}'::uuid[]))
+                ->  Bitmap Index Scan on queuert_chain_index_idx
+                      Index Cond: ((chain_id = ANY ('{<uuid>}'::uuid[])) AND (chain_index > 0))
+  CTE _referenced
+    ->  Unique
+          ->  Sort
+                Sort Key: jb.blocked_by_chain_id
+                ->  Bitmap Heap Scan on queuert_job_blocker jb
+                      Recheck Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      Filter: (NOT (ANY (job_id = (hashed SubPlan 2).col1)))
+                      ->  Bitmap Index Scan on queuert_job_blocker_chain_idx
+                            Index Cond: (blocked_by_chain_id = ANY ('{<uuid>}'::uuid[]))
+                      SubPlan 2
+                        ->  CTE Scan on _members
+  CTE _deleted_blockers
+    ->  Delete on queuert_job_blocker
+          InitPlan 4
+            ->  CTE Scan on _referenced
+          InitPlan 5
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 4).col1) AND (NOT (InitPlan 5).col1))
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: _members_1.id
+                            ->  CTE Scan on _members _members_1
+                      ->  Bitmap Heap Scan on queuert_job_blocker
+                            Recheck Cond: (job_id = _members_1.id)
+                            ->  Bitmap Index Scan on queuert_job_blocker_pkey
+                                  Index Cond: (job_id = _members_1.id)
+  CTE _deleted_jobs
+    ->  Delete on queuert_job queuert_job_1
+          InitPlan 7
+            ->  CTE Scan on _referenced _referenced_1
+          InitPlan 8
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 7).col1) AND (NOT (InitPlan 8).col1))
+                ->  Nested Loop
+                      ->  HashAggregate
+                            Group Key: _members_2.id
+                            ->  CTE Scan on _members _members_2
+                      ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
+                            Index Cond: (id = _members_2.id)
+  CTE _deleted_identity_keys
+    ->  Delete on queuert_identity_key ik
+          InitPlan 10
+            ->  CTE Scan on _referenced _referenced_2
+          InitPlan 11
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 10).col1) AND (NOT (InitPlan 11).col1))
+                ->  Nested Loop Anti Join
+                      ->  Seq Scan on queuert_identity_key ik
+                            Filter: (key = ANY ('{idx-delete-dedup-key}'::text[]))
+                      ->  Bitmap Heap Scan on queuert_job h
+                            Recheck Cond: ((chain_identity_key = ik.key) AND (chain_index = 0))
+                            Filter: (id <> ALL ('{<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = ik.key)
+  InitPlan 13
+    ->  Aggregate
+          ->  CTE Scan on _referenced _referenced_3
+  InitPlan 14
     ->  Aggregate
           ->  CTE Scan on _deleted_jobs
 ```
 
 ## deleteChains/batch100
 
-1. `deleteChainsLock`
+1. `deleteChainsLockIdentityKeys`
+
+```
+Insert on queuert_identity_key
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: queuert_identity_key_pkey
+  ->  Unique
+        InitPlan 1
+          ->  Result
+                One-Time Filter: false
+        ->  Sort
+              Sort Key: ((queuert_job.chain_identity_key)::text) COLLATE "C"
+              ->  Result
+                    One-Time Filter: (NOT (InitPlan 1).col1)
+                    ->  Bitmap Heap Scan on queuert_job
+                          Recheck Cond: ((chain_identity_key IS NOT NULL) AND (chain_index = 0) AND (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[])))
+                          ->  BitmapAnd
+                                ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                ->  Bitmap Index Scan on queuert_job_pkey
+                                      Index Cond: (id = ANY ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+```
+
+2. `deleteChainsLock`
 
 ```
 Result
@@ -4162,7 +4468,7 @@ Result
                           Filter: (chain_index > 0)
 ```
 
-2. `deleteChains`
+3. `deleteChains`
 
 ```
 Result
@@ -4215,12 +4521,29 @@ Result
                             ->  CTE Scan on _members _members_2
                       ->  Index Scan using queuert_job_pkey on queuert_job queuert_job_1
                             Index Cond: (id = _members_2.id)
-  InitPlan 10
+  CTE _deleted_identity_keys
+    ->  Delete on queuert_identity_key ik
+          InitPlan 10
+            ->  CTE Scan on _referenced _referenced_2
+          InitPlan 11
+            ->  Result
+                  One-Time Filter: false
+          ->  Result
+                One-Time Filter: ((NOT (InitPlan 10).col1) AND (NOT (InitPlan 11).col1))
+                ->  Nested Loop Anti Join
+                      ->  Seq Scan on queuert_identity_key ik
+                            Filter: (key = ANY ('{}'::text[]))
+                      ->  Bitmap Heap Scan on queuert_job h
+                            Recheck Cond: ((chain_identity_key = ik.key) AND (chain_index = 0))
+                            Filter: (id <> ALL ('{<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>,<uuid>}'::uuid[]))
+                            ->  Bitmap Index Scan on queuert_chain_identity_idx
+                                  Index Cond: (chain_identity_key = ik.key)
+  InitPlan 13
     ->  Aggregate
           ->  Sort
-                Sort Key: _referenced_2.id
-                ->  CTE Scan on _referenced _referenced_2
-  InitPlan 11
+                Sort Key: _referenced_3.id
+                ->  CTE Scan on _referenced _referenced_3
+  InitPlan 14
     ->  Aggregate
           ->  CTE Scan on _deleted_jobs
 ```
@@ -6223,9 +6546,11 @@ Result
   InitPlan 15
     ->  Aggregate
           ->  Limit
-                ->  Index Scan using queuert_job_failing_idx on queuert_job j_14
-                      Index Cond: (type_name = 'seed:bg:13'::text)
+                ->  Bitmap Heap Scan on queuert_job j_14
+                      Recheck Cond: ((type_name = 'seed:bg:13'::text) AND (consecutive_failures > 0))
                       Filter: (consecutive_failures >= 2)
+                      ->  Bitmap Index Scan on queuert_job_failing_idx
+                            Index Cond: (type_name = 'seed:bg:13'::text)
   InitPlan 16
     ->  Aggregate
           ->  Limit
@@ -6249,11 +6574,9 @@ Result
   InitPlan 19
     ->  Aggregate
           ->  Limit
-                ->  Bitmap Heap Scan on queuert_job j_18
-                      Recheck Cond: ((type_name = 'seed:bg:17'::text) AND (consecutive_failures > 0))
+                ->  Index Scan using queuert_job_failing_idx on queuert_job j_18
+                      Index Cond: (type_name = 'seed:bg:17'::text)
                       Filter: (consecutive_failures >= 2)
-                      ->  Bitmap Index Scan on queuert_job_failing_idx
-                            Index Cond: (type_name = 'seed:bg:17'::text)
   InitPlan 20
     ->  Aggregate
           ->  Limit

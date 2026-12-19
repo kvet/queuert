@@ -39,7 +39,7 @@ The continuation job is created in the same transaction that completes the curre
 
 ## Storage
 
-There is no separate chain table. A chain's own facts (type name, status, deduplication key, trace context, due time, completion time, the id of its tail) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
+There is no separate chain table. A chain's own facts (type name, status, identity key, trace context, due time, completion time, the id of its tail) live on its head row in the `job` table, and continuations are further rows in the same table. A chain's priority is the exception: every job row of the chain carries it, so a claim can order pending jobs by it. Dependencies between chains are rows in the `job_blocker` junction table.
 
 ## Status
 
@@ -53,6 +53,7 @@ A job moves through `pending`, `running` and `completed`, and is `blocked` when 
 
 The head job is the chain's lock. Every write that changes a chain locks heads before any other job, and every statement that locks several heads takes them in one order:
 
+- A create with deduplication keys locks them first, distinct and in ascending order, before any head, so creates under one key take turns. Deleting chains locks their heads' deduplication keys the same way before their heads.
 - Within a chain, the head before its other jobs: completing, continuing or rescheduling a job, or the block step, locks its chain's head first.
 - Across chains, by blocker level, then by ascending ID. A chain's level is 0 when none of its jobs has a blocker, and otherwise one more than the highest level of the chains its jobs are blocked by, followed through every blocker of those chains in turn. A blocker's head therefore comes before the heads of the chains that wait on it. Completing, continuing, rescheduling, the block step, unblocking, adding blockers, deleting chains and locked reads all lock their heads in this order.
 

@@ -256,7 +256,8 @@ export type Client<
    * Create a new chain. Returns the created chain with a `deduplicated` flag.
    * Pass `id` to assign a caller-supplied ID for the root job; if the chain is
    * deduplicated, the returned chain carries the existing row's ID, not the
-   * caller's.
+   * caller's. A create with a deduplication key locks the key first, so
+   * creates under one key take turns.
    *
    * @throws {@link InvalidJobIdError} if `id` fails the state adapter's `validateJobId` check.
    * @throws {@link JobBlockerLimitExceededError} if the root job declares more blockers than the per-job limit.

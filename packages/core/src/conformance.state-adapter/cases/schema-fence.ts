@@ -386,6 +386,31 @@ export const schemaFenceGroup: ConformanceGroup<SchemaFenceConformanceContext> =
       }),
     },
     {
+      name: "lockIdentityKeys fails with SchemaFencedError once its writes are fenced",
+      run: dynamicSyncAsync(function* ({ createStateAdapter, ...context }) {
+        const stateAdapter = yield* resource(createStateAdapter());
+
+        yield* step(
+          context.withWritesFenced(() =>
+            assertRejects(
+              () =>
+                stateAdapter.withTransaction((txCtx) =>
+                  stateAdapter.lockIdentityKeys({ txCtx, identityKeys: ["fenced-key"] }),
+                ),
+              SchemaFencedError,
+            ),
+          ),
+        );
+
+        const { now } = yield* step(
+          stateAdapter.withTransaction((txCtx) =>
+            stateAdapter.lockIdentityKeys({ txCtx, identityKeys: ["fenced-key"] }),
+          ),
+        );
+        assert.ok(now instanceof Date);
+      }),
+    },
+    {
       name: "extendWorkerLease fails with SchemaFencedError once its writes are fenced, leaving the lease unchanged",
       run: dynamicSyncAsync(function* ({ createStateAdapter, ...context }) {
         const stateAdapter = yield* resource(createStateAdapter());

@@ -162,6 +162,7 @@ export const createInProcessStateAdapterWithState = (
           getChainTails: locked(methods.getChainTails),
           getJobs: locked(methods.getJobs),
           getWorkers: locked(methods.getWorkers),
+          lockIdentityKeys: locked(methods.lockIdentityKeys),
           createJobs: locked(methods.createJobs),
           continueJobs: locked(methods.continueJobs),
           completeJobs: locked(methods.completeJobs),

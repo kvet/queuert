@@ -103,6 +103,7 @@ export const syncOrderChain = async (orderId: string, tenantId: string) =>
     });
     chain.identityKey satisfies string | null;
     chain.deduplicated satisfies boolean;
+    // @ts-expect-error a middleware's options are not stored on the chain
     chain.activeTenant satisfies { tenantId: string };
     return chain;
   });

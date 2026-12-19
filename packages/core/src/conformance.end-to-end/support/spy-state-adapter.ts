@@ -21,6 +21,7 @@ const spiedMethods = [
   "getJobs",
   "getWorkers",
   "createJobs",
+  "lockIdentityKeys",
   "continueJobs",
   "completeJobs",
   "rescheduleJobs",

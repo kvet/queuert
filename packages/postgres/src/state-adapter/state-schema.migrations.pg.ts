@@ -641,6 +641,26 @@ ALTER TABLE {{schema}}.{{table_prefix}}job
                 sql(/* sql */ `
 DO $$
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid = to_regclass('{{schema}}.{{table_prefix}}job')
+      AND attname = 'chain_deduplication_key'
+      AND NOT attisdropped
+  ) THEN
+    ALTER TABLE {{schema}}.{{table_prefix}}job
+      RENAME COLUMN chain_deduplication_key TO chain_identity_key;
+  END IF;
+END $$`),
+                sql(/* sql */ `
+ALTER INDEX IF EXISTS {{schema}}.{{table_prefix}}chain_deduplication_idx
+  RENAME TO {{table_prefix}}chain_identity_idx`),
+                sql(/* sql */ `
+CREATE TABLE IF NOT EXISTS {{schema}}.{{table_prefix}}identity_key (
+  key                           text PRIMARY KEY
+)`),
+                sql(/* sql */ `
+DO $$
+BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_constraint
     WHERE conrelid = '{{schema}}.{{table_prefix}}job'::regclass

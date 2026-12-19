@@ -82,7 +82,7 @@ export const createSqlDumpRowMapper = (
         status: job.status,
         chain_status: chain?.status ?? null,
         chain_tail_id: chain === undefined ? null : tailsByChainId.get(job.chainId)!.id,
-        chain_deduplication_key: chain?.deduplicationKey ?? null,
+        chain_identity_key: chain?.identityKey ?? null,
         chain_trace_context: chain?.traceContext ?? null,
         trace_context: job.traceContext,
         input: json(job.input),

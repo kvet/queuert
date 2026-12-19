@@ -33,6 +33,7 @@ export const wrapStateAdapterWithLogging = <
     getChainTails: wrap("getChainTails", stateAdapter.getChainTails),
     getJobs: wrap("getJobs", stateAdapter.getJobs),
     getWorkers: wrap("getWorkers", stateAdapter.getWorkers),
+    lockIdentityKeys: wrap("lockIdentityKeys", stateAdapter.lockIdentityKeys),
     createJobs: wrap("createJobs", stateAdapter.createJobs),
     continueJobs: wrap("continueJobs", stateAdapter.continueJobs),
     completeJobs: wrap("completeJobs", stateAdapter.completeJobs),

@@ -59,6 +59,7 @@ const secondSync = await stateAdapter.withTransaction(async (txCtx) =>
 );
 // #endregion
 assert.equal(firstSync.deduplicated, false);
+assert.equal(firstSync.identityKey, "sync:user:123");
 assert.equal(secondSync.deduplicated, true);
 assert.equal(secondSync.id, firstSync.id);
 

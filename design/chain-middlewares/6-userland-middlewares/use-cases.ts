@@ -91,7 +91,6 @@ export const render = async (tenantId: string, videoId: string) =>
       cost: { tenantId, cpu: 4, memoryMb: 8192 },
     });
     chain.deduplicated satisfies boolean;
-    chain.cost satisfies { tenantId: string; cpu: number; memoryMb: number };
     return chain;
   });
 

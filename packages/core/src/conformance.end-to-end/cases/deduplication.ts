@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { assertRejects } from "@queuert/helpers/assert-rejects";
+import { raceWithSleep } from "@queuert/helpers/sleep";
 import { dynamicSyncAsync, syncAsync, resource, step } from "@queuert/sync-async";
 
 import { createClient } from "../../client/client.ts";
@@ -811,3 +812,107 @@ export const deduplicationGroup: ConformanceGroup<StateAdapterConformanceContext
     },
   ],
 };
+
+export const deduplicationConcurrentTransactionsGroup: ConformanceGroup<StateAdapterConformanceContext> =
+  {
+    name: "deduplication",
+    cases: [
+      {
+        name: "a create waits for a concurrent create under the same identity key and gets its chain back",
+        run: async ({ createStateAdapter, createNotifyAdapter }) => {
+          await using stateAdapter = await createCaseStateAdapter(createStateAdapter);
+          await using notifyAdapter = await createCaseNotifyAdapter(
+            createNotifyAdapter,
+            stateAdapter,
+          );
+          const jobTypes = defineJobTypes({
+            test: {
+              entry: true,
+              input: typed<{ value: number }>(),
+              output: typed<null>(),
+            },
+          });
+          const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+
+          const created = Promise.withResolvers<void>();
+          const release = Promise.withResolvers<void>();
+          const holderTx = stateAdapter.withTransaction(async (txCtx) => {
+            const chain = await client.createChain({
+              ...txCtx,
+              typeName: "test",
+              input: { value: 1 },
+              deduplication: { key: "same-key", scope: "incomplete" },
+            });
+            created.resolve();
+            await release.promise;
+            return chain;
+          });
+          await created.promise;
+
+          const waiterTx = Promise.resolve(
+            stateAdapter.withTransaction((txCtx) =>
+              client.createChain({
+                ...txCtx,
+                typeName: "test",
+                input: { value: 2 },
+                deduplication: { key: "same-key", scope: "incomplete" },
+              }),
+            ),
+          );
+          assert.equal(
+            await raceWithSleep(
+              waiterTx.then(() => "settled"),
+              100,
+            ),
+            undefined,
+          );
+
+          release.resolve();
+          const holderChain = await holderTx;
+          const waiterChain = await waiterTx;
+
+          assert.equal(holderChain.deduplicated, false);
+          assert.equal(waiterChain.deduplicated, true);
+          assert.equal(waiterChain.id, holderChain.id);
+          const chains = await client.listChains({ typeName: "test" });
+          assert.equal(chains.items.length, 1);
+        },
+      },
+      {
+        name: "concurrent creates under one identity key make one chain",
+        run: async ({ createStateAdapter, createNotifyAdapter }) => {
+          await using stateAdapter = await createCaseStateAdapter(createStateAdapter);
+          await using notifyAdapter = await createCaseNotifyAdapter(
+            createNotifyAdapter,
+            stateAdapter,
+          );
+          const jobTypes = defineJobTypes({
+            test: {
+              entry: true,
+              input: typed<{ value: number }>(),
+              output: typed<null>(),
+            },
+          });
+          const client = createClient({ stateAdapter, notifyAdapter, jobTypes });
+
+          const chains = await Promise.all(
+            Array.from({ length: 3 }, async (_, value) =>
+              stateAdapter.withTransaction((txCtx) =>
+                client.createChain({
+                  ...txCtx,
+                  typeName: "test",
+                  input: { value },
+                  deduplication: { key: "same-key", scope: "incomplete" },
+                }),
+              ),
+            ),
+          );
+
+          assert.equal(chains.filter((chain) => !chain.deduplicated).length, 1);
+          assert.equal(new Set(chains.map((chain) => chain.id)).size, 1);
+          const stored = await client.listChains({ typeName: "test" });
+          assert.equal(stored.items.length, 1);
+        },
+      },
+    ],
+  };

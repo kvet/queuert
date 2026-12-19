@@ -87,7 +87,8 @@ const checks = (): FieldItem[] => [
   },
   {
     name: "Fence",
-    description: "A 0.19 write fails with SchemaFencedError and a schema v3 write succeeds.",
+    description:
+      "A 0.19 write fails, with SchemaFencedError or on the renamed chain_deduplication_key, and a schema v3 write succeeds.",
   },
 ];
 

@@ -792,6 +792,14 @@ export const createInProcessState = (
         });
       }),
 
+    lockIdentityKeys: ({ txCtx }) =>
+      write(txCtx, () => {
+        if (openTransactionOf(txCtx) === undefined) {
+          throw new Error("lockIdentityKeys needs a transaction context");
+        }
+        return { now: new Date(clock()) };
+      }),
+
     createJobs: ({ txCtx, jobs: jobInputs }) =>
       write(txCtx, (journal) => {
         const now = new Date(clock());
@@ -824,7 +832,7 @@ export const createInProcessState = (
               id,
               typeName,
               status: "pending",
-              deduplicationKey: deduplication?.key ?? null,
+              identityKey: deduplication?.key ?? null,
               createdAt: now,
               dueSince: resolveScheduledAt(schedule, now),
               completedAt: null,
@@ -1510,9 +1518,7 @@ export const createInProcessState = (
       const chain: ChainSlot = {
         id: info.id,
         deduplicationIndexKey:
-          info.deduplicationKey !== null
-            ? `${info.typeName}\u0000${info.deduplicationKey}`
-            : undefined,
+          info.identityKey !== null ? `${info.typeName}\u0000${info.identityKey}` : undefined,
         state: undefined,
         jobs: [],
         dependents: undefined,

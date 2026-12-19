@@ -374,10 +374,11 @@ const Page = () => (
       </Details>
       <Details summary={<span id="write-fence">Write fence</span>}>
         <p>
-          Every insert, update or delete of a job, a blocker or a worker references an empty{" "}
-          <code>{"{prefix}"}schema_fence_v3</code> table, the write fence of the adapter's schema
-          version. A breaking migration, such as <code>003_schema_v3</code>, drops the fence tables
-          of older versions, so older code fails each write with <code>SchemaFencedError</code>; see{" "}
+          Every insert, update or delete of a job, a blocker, a worker or an identity key row
+          references an empty <code>{"{prefix}"}schema_fence_v3</code> table, the write fence of the
+          adapter's schema version. A breaking migration, such as <code>003_schema_v3</code>, drops
+          the fence tables of older versions, so older code fails each write with{" "}
+          <code>SchemaFencedError</code>; see{" "}
           <a href={siteHref("/integrations/state-adapters/#write-fence")}>Write fence</a> for what
           that means for a deployment.
         </p>

@@ -20,6 +20,7 @@ export const mapStateChainToChain = (
     priority: stateChain.head.priority,
     createdAt: stateChain.createdAt,
     dueSince: stateChain.dueSince,
+    identityKey: stateChain.identityKey,
   };
 
   if (stateChain.status !== "completed") return { ...base, status: stateChain.status };

@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { SchemaFencedError, type StateAdapter, type StateJobInfo } from "queuert-schema-v2";
+import type { StateAdapter, StateJobInfo } from "queuert-schema-v2";
 
-import { type Check, type ReadJobs, createFailures, migratedChainStatuses } from "./verify.ts";
+import {
+  type Check,
+  type ReadJobs,
+  createFailures,
+  isRejectedByV3,
+  migratedChainStatuses,
+} from "./verify.ts";
 
 type LegacyStateAdapter = StateAdapter<any, string, string, "async">;
 
@@ -87,7 +93,7 @@ export const startWriters = async ({
       ops.push({ kind, start, end: performance.now(), outcome: "ok" });
       return result;
     } catch (error) {
-      const fenced = error instanceof SchemaFencedError;
+      const fenced = isRejectedByV3(error);
       ops.push({ kind, start, end: performance.now(), outcome: fenced ? "fenced" : "error" });
       if (!fenced) errors.push(`${kind}: ${String(error)}`);
       return undefined;

@@ -37,7 +37,7 @@ CREATE TABLE {{schema}}.{{table_prefix}}job (
   chain_status                  text
                                 CHECK (chain_status IN ('pending', 'running', 'completed')),
   type_name                     text NOT NULL,
-  chain_deduplication_key       text,
+  chain_identity_key            text,
   chain_trace_context           text,
   trace_context                 text,
   last_attempt_error            text,
@@ -64,9 +64,9 @@ CREATE UNIQUE INDEX {{table_prefix}}chain_index_idx
 ON {{schema}}.{{table_prefix}}job (chain_id, chain_index)
 WHERE chain_index > 0`),
       sql(/* sql */ `
-CREATE INDEX {{table_prefix}}chain_deduplication_idx
-ON {{schema}}.{{table_prefix}}job (chain_deduplication_key, created_at DESC)
-WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0`),
+CREATE INDEX {{table_prefix}}chain_identity_idx
+ON {{schema}}.{{table_prefix}}job (chain_identity_key, created_at DESC)
+WHERE chain_identity_key IS NOT NULL AND chain_index = 0`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)`),
@@ -118,6 +118,10 @@ WHERE chain_index = 0 AND blocking`),
 CREATE INDEX {{table_prefix}}job_failing_idx
 ON {{schema}}.{{table_prefix}}job (type_name, created_at)
 WHERE consecutive_failures > 0`),
+      sql(/* sql */ `
+CREATE TABLE {{schema}}.{{table_prefix}}identity_key (
+  key                           text PRIMARY KEY
+)`),
       sql(/* sql */ `
 CREATE TABLE {{schema}}.{{table_prefix}}job_blocker (
   job_id                        {{job_id_type}} NOT NULL,

@@ -216,7 +216,7 @@ CREATE TABLE {{table_prefix}}job (
   type_name                     TEXT NOT NULL,
   completed_by                  TEXT,
   attempt_by                    TEXT,
-  chain_deduplication_key       TEXT,
+  chain_identity_key            TEXT,
   chain_trace_context           TEXT,
   trace_context                 TEXT,
   last_attempt_error            TEXT,
@@ -230,7 +230,7 @@ INSERT INTO {{table_prefix}}job (
   created_at, scheduled_at, completed_at, last_attempt_at, attempt_at, chain_completed_at, chain_due_since,
   chain_index, attempt, consecutive_failures, priority, blocking,
   id, chain_id, continued_to_id, chain_tail_id,
-  status, chain_status, type_name, completed_by, attempt_by, chain_deduplication_key,
+  status, chain_status, type_name, completed_by, attempt_by, chain_identity_key,
   chain_trace_context, trace_context, last_attempt_error, last_reschedule_reason, input, output, attempt_token
 )
 SELECT
@@ -272,9 +272,9 @@ CREATE UNIQUE INDEX {{table_prefix}}chain_index_idx
 ON {{table_prefix}}job (chain_id, chain_index)
 WHERE chain_index > 0`),
       sql(/* sql */ `
-CREATE INDEX {{table_prefix}}chain_deduplication_idx
-ON {{table_prefix}}job (chain_deduplication_key, created_at DESC)
-WHERE chain_deduplication_key IS NOT NULL AND chain_index = 0`),
+CREATE INDEX {{table_prefix}}chain_identity_idx
+ON {{table_prefix}}job (chain_identity_key, created_at DESC)
+WHERE chain_identity_key IS NOT NULL AND chain_index = 0`),
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}job_idx
 ON {{table_prefix}}job (type_name, created_at)`),

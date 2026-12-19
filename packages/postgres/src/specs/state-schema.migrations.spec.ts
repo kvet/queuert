@@ -77,6 +77,7 @@ const relations = async (provider: Provider): Promise<Record<string, boolean>> =
     provider,
     `SELECT to_regclass('public.queuert_job') AS job,
             to_regclass('public.queuert_job_blocker') AS job_blocker,
+            to_regclass('public.queuert_identity_key') AS identity_key,
             to_regclass('public.queuert_migration') AS migration,
             to_regclass('public.queuert_migration_lock') AS migration_lock,
             to_regclass('public.queuert_worker') AS worker,
@@ -162,7 +163,7 @@ const catalog = async (provider: Provider, schema: string): Promise<unknown[]> =
         ) ORDER BY a.attname)
         FROM pg_attribute a
         LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-        WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) AS columns,
+        WHERE a.attrelid = c.oid AND c.relkind <> 'i' AND a.attnum > 0 AND NOT a.attisdropped) AS columns,
        (SELECT json_agg(json_build_object('name', co.conname, 'definition', pg_get_constraintdef(co.oid))
           ORDER BY co.conname)
         FROM pg_constraint co WHERE co.conrelid = c.oid) AS constraints,
@@ -201,6 +202,7 @@ describe("migrateToLatest", () => {
       expect(await relations(provider)).toEqual({
         job: true,
         job_blocker: true,
+        identity_key: true,
         migration: true,
         migration_lock: true,
         worker: true,
@@ -218,6 +220,8 @@ describe("migrateToLatest", () => {
       ]);
       expect(await jobColumnNames(provider)).not.toContain("attempt_until");
       expect(await jobColumnNames(provider)).toContain("attempt_token");
+      expect(await jobColumnNames(provider)).toContain("chain_identity_key");
+      expect(await jobColumnNames(provider)).not.toContain("chain_deduplication_key");
       expect(await jobColumnTypes(provider)).toMatchObject({
         consecutive_failures: "int4 NOT NULL",
         priority: "int2 NOT NULL",
@@ -232,12 +236,13 @@ describe("migrateToLatest", () => {
     expect(await indexNames(provider)).toEqual([
       "queuert_chain_blocking_idx",
       "queuert_chain_completed_idx",
-      "queuert_chain_deduplication_idx",
       "queuert_chain_due_idx",
+      "queuert_chain_identity_idx",
       "queuert_chain_idx",
       "queuert_chain_index_idx",
       "queuert_chain_pending_idx",
       "queuert_chain_running_idx",
+      "queuert_identity_key_pkey",
       "queuert_job_attempt_by_idx",
       "queuert_job_blocked_idx",
       "queuert_job_blocker_chain_idx",
@@ -365,6 +370,27 @@ describe("upgrading from 001_schema_v1", () => {
         }),
       );
       expect(completed.map((job) => job!.blocking)).toEqual([true, true, false]);
+    },
+  );
+
+  it(
+    "carries the deduplication key over as the identity key",
+    { timeout: 120_000 },
+    async ({ database: { provider, adapter } }) => {
+      await migrateToInstall(provider);
+      const chainId = randomUUID();
+      await query(
+        provider,
+        `INSERT INTO queuert_job (id, type_name, chain_id, chain_index, status, chain_status, chain_deduplication_key)
+         VALUES ('${chainId}', 'test', '${chainId}', 0, 'pending', 'running', 'carried-key')`,
+      );
+
+      await adapter.migrateToLatest();
+
+      const chains = await adapter.getChains({ chainIds: [chainId] });
+      expect(chains.map((chain) => [chain?.id, chain?.identityKey])).toEqual([
+        [chainId, "carried-key"],
+      ]);
     },
   );
 

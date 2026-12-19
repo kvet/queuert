@@ -44,6 +44,8 @@ export type ChainFields<TJobId, TChainTypeName, TInput> = {
    */
   dueSince: Date;
   createdAt: Date;
+  /** The deduplication key the chain was created with, or `null`. */
+  identityKey: string | null;
 };
 
 /** Status fields of a `pending` {@link Chain}. @inline */

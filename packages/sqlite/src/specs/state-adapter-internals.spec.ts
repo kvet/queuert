@@ -35,7 +35,7 @@ const it = baseIt
 
 // TODO: should be a part of conformance tests
 describe("deduplication lookup", () => {
-  it("searches chain_deduplication_idx on a database without statistics", async ({
+  it("searches chain_identity_idx on a database without statistics", async ({
     db,
     executed,
     adapter,
@@ -59,7 +59,7 @@ describe("deduplication lookup", () => {
       db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE name = 'sqlite_stat1'").get(),
     ).toEqual({ c: 0 });
     const lookup = executed.find(({ sql }) =>
-      sql.includes("chain_deduplication_key = l.deduplication_key"),
+      sql.includes("chain_identity_key = l.deduplication_key"),
     );
     expect(lookup).toBeDefined();
     const plan = db.prepare(`EXPLAIN QUERY PLAN ${lookup!.sql}`).all(...lookup!.params) as {
@@ -69,7 +69,7 @@ describe("deduplication lookup", () => {
       "SCAN je VIRTUAL TABLE INDEX 1:",
       "SEARCH head_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?)",
       "CORRELATED SCALAR SUBQUERY 2",
-      "SEARCH h USING INDEX queuert_chain_deduplication_idx (chain_deduplication_key=?)",
+      "SEARCH h USING INDEX queuert_chain_identity_idx (chain_identity_key=?)",
       "SEARCH tail_job USING INDEX sqlite_autoindex_queuert_job_1 (id=?) LEFT-JOIN",
     ]);
   });
