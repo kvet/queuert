@@ -4,10 +4,17 @@ import type { Page } from "queuert";
 
 import { PAGE_SIZE, isNotFound, serverFns } from "../api.ts";
 import { loadChainTypes, loadJobTypes, summarizeTypes } from "../pages/typeData.ts";
+import { refetchEvery } from "./createRefresh.ts";
 
 export const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 5_000, retry: false, refetchOnWindowFocus: true },
+    queries: {
+      staleTime: 5_000,
+      retry: false,
+      refetchOnWindowFocus: true,
+      refetchInterval: refetchEvery(5_000),
+      refetchIntervalInBackground: false,
+    },
   },
 });
 

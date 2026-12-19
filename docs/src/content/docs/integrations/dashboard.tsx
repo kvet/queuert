@@ -157,15 +157,14 @@ const Page = () => (
     <p>
       The top bar shows the dashboard's version next to the logo, which opens the home page, and
       holds the navigation (Chains, Jobs, Workers), <strong>Find by ID or type</strong> (
-      <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>), an <strong>Auto-refresh</strong> toggle, a refresh button
-      (↻), a theme switch (System, Light, Dark) and a link to these docs. Every filter lives in the
-      URL, so any view can be bookmarked or shared.
+      <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>), a refresh button (↻), a theme switch (System, Light, Dark)
+      and a link to these docs. Every filter lives in the URL, so any view can be bookmarked or
+      shared.
     </p>
     <p>
-      While Auto-refresh is on, the dashboard reloads the data on screen every 5 seconds, and skips
-      the reloads while its tab is hidden. It is on by default, and the browser keeps the choice
-      across visits and open tabs. The refresh button reloads the data on screen at once, without
-      reloading the page, and spins until the reload finishes.
+      The dashboard reloads the data on screen every 5 seconds, and skips the reloads while its tab
+      is hidden. The refresh button reloads the data on screen at once, without reloading the page,
+      and spins until the reload finishes; its tooltip shows how long ago the data was last loaded.
     </p>
 
     <h3>Home page</h3>

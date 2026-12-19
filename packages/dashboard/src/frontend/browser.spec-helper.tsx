@@ -13,7 +13,6 @@ import { createDashboard } from "../api/dashboard.ts";
 import { App } from "./App.tsx";
 import { routes } from "./routes.tsx";
 import { queryClient } from "./state/queries.ts";
-import { autoRefresh } from "./state/refresh.ts";
 
 import "./styles/index.css";
 
@@ -40,7 +39,10 @@ export const mountDashboard = async (options: {
     ),
   );
   queryClient.clear();
-  autoRefresh.setEnabled(false);
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { ...queryClient.getDefaultOptions().queries, refetchInterval: false },
+  });
   const history = memoryHistory(options.path);
   const Router = createRouter({ routes, history });
   const host = document.createElement("div");

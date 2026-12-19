@@ -15,7 +15,8 @@ import { useLocation } from "@solidjs/router";
 import { For, Show, createSignal, onSettled } from "solid-js";
 
 import { appHref, toLocalPath } from "../base.ts";
-import { autoRefresh, manualRefresh } from "../state/refresh.ts";
+import { formatRelative } from "../domain/time.ts";
+import { refresh } from "../state/refresh.ts";
 import { theme } from "../state/theme.ts";
 import { openFind } from "./FindDialog.tsx";
 
@@ -32,6 +33,7 @@ const navItems = [
 export const TopBar = () => {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const [shownAt, setShownAt] = createSignal(Date.now());
 
   onSettled(() => {
     const wide = window.matchMedia("(min-width: 40rem)");
@@ -45,6 +47,12 @@ export const TopBar = () => {
   });
   const localPath = () => toLocalPath(location.pathname);
   const shortcut = () => (isMac() ? "⌘K" : "Ctrl K");
+  const refreshTitle = () => {
+    const updatedAt = refresh.updatedAt();
+    return updatedAt === undefined
+      ? "Refresh data"
+      : `Refresh data (updated ${formatRelative(new Date(updatedAt), shownAt())})`;
+  };
 
   return (
     <TopBarFrame>
@@ -138,33 +146,16 @@ export const TopBar = () => {
       </button>
       <button
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 rounded-xs px-2 text-xs text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:text-fg"
-        aria-label={`Auto-refresh every ${autoRefresh.intervalMs / 1000} s`}
-        aria-pressed={autoRefresh.enabled() ? "true" : "false"}
-        title={`Auto-refresh every ${autoRefresh.intervalMs / 1000} s: ${autoRefresh.enabled() ? "on (click to pause)" : "paused (click to resume)"}`}
-        onClick={() => {
-          autoRefresh.setEnabled(!autoRefresh.enabled());
-        }}
-      >
-        <span
-          class={[
-            "size-2 rounded-full",
-            autoRefresh.enabled() ? "bg-status-running-dot" : "border border-fg-subtle",
-          ]}
-          aria-hidden="true"
-        />
-        <span class="hidden sm:inline">Auto-refresh</span>
-      </button>
-      <button
-        type="button"
         class={iconButton}
         aria-label="Refresh data"
-        title="Refresh data"
-        aria-busy={manualRefresh.refreshing() ? "true" : "false"}
-        disabled={manualRefresh.refreshing()}
-        onClick={() => void manualRefresh.refresh()}
+        title={refreshTitle()}
+        aria-busy={refresh.refreshing() ? "true" : "false"}
+        disabled={refresh.refreshing()}
+        onPointerEnter={() => setShownAt(Date.now())}
+        onFocus={() => setShownAt(Date.now())}
+        onClick={() => void refresh.now()}
       >
-        <RefreshIcon class={manualRefresh.refreshing() ? "animate-spin" : undefined} />
+        <RefreshIcon class={refresh.refreshing() ? "animate-spin" : undefined} />
       </button>
       <ThemeToggle theme={theme} />
       <a

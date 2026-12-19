@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/solid-query";
+import type { Query, QueryClient } from "@tanstack/solid-query";
 import { type Accessor, createSignal } from "solid-js";
 
 export const MAX_REFRESHED_PAGES = 3;
@@ -8,81 +8,31 @@ const loadedPages = (data: unknown): number =>
     ? data.pages.length
     : 0;
 
-export const parseAutoRefresh = (stored: string | null): boolean => stored !== "off";
+export const refetchEvery =
+  (intervalMs: number) =>
+  (query: Query): number | false =>
+    loadedPages(query.state.data) <= MAX_REFRESHED_PAGES ? intervalMs : false;
 
-export type AutoRefresh = {
-  intervalMs: number;
-  enabled: Accessor<boolean>;
-  setEnabled: (next: boolean) => void;
-  syncAcrossTabs: () => () => void;
-};
-
-export const createAutoRefresh = (options: {
-  storageKey: string;
-  queryClient: QueryClient;
-  intervalMs: number;
-}): AutoRefresh => {
-  let current = true;
-  try {
-    current = parseAutoRefresh(localStorage.getItem(options.storageKey));
-  } catch {}
-  const [enabled, setEnabledSignal] = createSignal(current);
-
-  const defaults = options.queryClient.getDefaultOptions();
-  options.queryClient.setDefaultOptions({
-    ...defaults,
-    queries: {
-      ...defaults.queries,
-      refetchInterval: (query) =>
-        current && loadedPages(query.state.data) <= MAX_REFRESHED_PAGES
-          ? options.intervalMs
-          : false,
-      refetchIntervalInBackground: false,
-    },
-  });
-
-  const apply = (next: boolean) => {
-    current = next;
-    setEnabledSignal(next);
-    for (const query of options.queryClient.getQueryCache().getAll()) {
-      for (const observer of query.observers) observer.setOptions(observer.options);
-    }
-  };
-
-  return {
-    intervalMs: options.intervalMs,
-    enabled,
-    setEnabled: (next) => {
-      try {
-        localStorage.setItem(options.storageKey, next ? "on" : "off");
-      } catch {}
-      apply(next);
-    },
-    syncAcrossTabs: () => {
-      const onStorage = (event: { key: string | null; newValue: string | null }) => {
-        if (event.key === options.storageKey || event.key === null) {
-          apply(parseAutoRefresh(event.newValue));
-        }
-      };
-      window.addEventListener("storage", onStorage);
-      return () => {
-        window.removeEventListener("storage", onStorage);
-      };
-    },
-  };
-};
-
-export type ManualRefresh = {
+export type Refresh = {
   refreshing: Accessor<boolean>;
-  refresh: () => Promise<void>;
+  updatedAt: Accessor<number | undefined>;
+  now: () => Promise<void>;
 };
 
-export const createManualRefresh = (queryClient: QueryClient): ManualRefresh => {
+export const createRefresh = (queryClient: QueryClient): Refresh => {
   let inFlight: Promise<void> | undefined;
   const [refreshing, setRefreshing] = createSignal(false);
+  const [updatedAt, setUpdatedAt] = createSignal<number | undefined>(undefined);
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "success") {
+      const at = event.query.state.dataUpdatedAt;
+      setUpdatedAt((previous) => Math.max(previous ?? 0, at));
+    }
+  });
   return {
     refreshing,
-    refresh: async () => {
+    updatedAt,
+    now: async () => {
       inFlight ??= (async () => {
         setRefreshing(true);
         try {
