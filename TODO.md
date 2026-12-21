@@ -13,7 +13,6 @@
   - [TASK] Userland idempotency example and guide recipe: an application table maps a key to the first chain. See `design/chain-middlewares/9-idempotency/`
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?
   - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
-- [BUG] The client's `getWorker` and `getWorkers` take no `lock`, while the state adapter's `getWorkers` does: add `lock: "exclusive"`, requiring the caller's transaction, as `getJob(s)` does
 - [TASK] Rename `defineJobTypes` to `createJobTypes` and the callback `createJobTypes` to `createCustomJobTypes`, so every public API uses `create`; `createChainMiddleware` follows, taking `typed<T>()` or a Standard Schema, with no `define` twin. Ship it in the open major release, with a migration note for the reused `createJobTypes` name
 
 # Medium term

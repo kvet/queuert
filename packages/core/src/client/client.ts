@@ -191,7 +191,7 @@ type CreateChainsResult<
  *
  * Methods are split into four categories:
  * - **Mutating** — `createChain`, `createChains`, `applyJobOutcome`, `applyJobOutcomes`, `deleteChain`, `deleteChains`, `setChainPriority`, `setChainPriorities`. Require a transaction context; they throw `Error` if called without a transaction context, or with one the state adapter's `getTransaction` reports as outside an open transaction. With an adapter that fences writes (PostgreSQL, SQLite), they throw {@link SchemaFencedError} once a breaking migration fenced this code version, and change nothing.
- * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob` and `getChainTailJobs` require one with `lock: "exclusive"`.
+ * - **Read-only** — `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTypeNames`, `getJobTypeNames`, `countChains`, `countJobs`, `listChains`, `listJobs`, `listChainJobs`, `getChainTailJob`, `getChainTailJobs`, `getJobBlockers`, `listBlockedJobs`, `getWorker`, `getWorkers`, `countWorkers`, `countWorkerJobs`, `listWorkers`, `listWorkerJobs`. Accept an optional transaction context; `getChain`, `getChains`, `getJob`, `getJobs`, `getChainTailJob`, `getChainTailJobs`, `getWorker` and `getWorkers` require one with `lock: "exclusive"`.
  * - **Registry** — `describeJobTypes`. Reads the client's job types, not the state, and takes no transaction context.
  * - **Waiting** — `awaitChain`, `awaitChains`. Take no transaction context: they poll outside any transaction and listen for notify adapter events.
  */
@@ -566,21 +566,25 @@ export type Client<
     (ResolvedChainJobs<TJobId, TWorkerId, TJobTypeDefinitions, TChainTypeName> | undefined)[]
   >;
 
-  /** Get a worker by ID, `undefined` when it has no row: it stopped or its lease was reclaimed. */
+  /**
+   * Get a worker by ID, `undefined` when it has no row: it stopped or its lease was reclaimed. Pass
+   * `lock: "exclusive"` (transaction context required) to lock its row until the transaction ends.
+   */
   getWorker: <
     TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
   >(
-    options: { id: TWorkerId } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
+    options: { id: TWorkerId } & LockableReadTxContext<TStateAdapter>,
   ) => ModeResult<TMode, Worker<TWorkerId, TJobTypeName> | undefined>;
 
   /**
    * Get multiple workers by ID. Returns a positional array aligned with the input `ids` —
-   * `undefined` for any ID with no row.
+   * `undefined` for any ID with no row. Pass `lock: "exclusive"` (transaction context required) to
+   * lock each found worker's row until the transaction ends.
    */
   getWorkers: <
     TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
   >(
-    options: { ids: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>,
+    options: { ids: TWorkerId[] } & LockableReadTxContext<TStateAdapter>,
   ) => ModeResult<TMode, (Worker<TWorkerId, TJobTypeName> | undefined)[]>;
 
   /**
@@ -1565,13 +1569,13 @@ export const createClient = <
     >({
       id,
       ...rest
-    }: { id: TWorkerId } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
+    }: { id: TWorkerId; lock?: "exclusive" } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
       helpers.runInMode(
         syncAsync(function* () {
           const [worker] = yield* step(
             client.getWorkers<TJobTypeName>({
               ids: [id],
-              ...(rest as Partial<GetStateAdapterTxContext<TStateAdapter>>),
+              ...(rest as LockableReadTxContext<TStateAdapter>),
             }),
           );
           return worker;
@@ -1582,18 +1586,27 @@ export const createClient = <
       TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
     >({
       ids,
+      lock,
       ...rest
-    }: { ids: TWorkerId[] } & Partial<GetStateAdapterTxContext<TStateAdapter>>) =>
+    }: { ids: TWorkerId[]; lock?: "exclusive" } & Partial<
+      GetStateAdapterTxContext<TStateAdapter>
+    >) =>
       helpers.runInMode(
         syncAsync(function* () {
           if (ids.length === 0) {
             return [] as (Worker<TWorkerId, TJobTypeName> | undefined)[];
           }
           const stateWorkers = yield* step(
-            helpers.stateAdapter.getWorkers({
-              txCtx: normalizeTxCtx(rest),
-              workerIds: ids,
-            }),
+            lock === "exclusive"
+              ? helpers.stateAdapter.getWorkers({
+                  txCtx: requireTxCtx(helpers.stateAdapter, rest, "getWorkers"),
+                  workerIds: ids,
+                  lock: "exclusive",
+                })
+              : helpers.stateAdapter.getWorkers({
+                  txCtx: normalizeTxCtx(rest),
+                  workerIds: ids,
+                }),
           );
           return stateWorkers.map((stateWorker) =>
             stateWorker

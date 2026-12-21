@@ -364,6 +364,8 @@ describe("locked reads", () => {
       await client.getChains({ ...txCtx, ids: ["id"], lock: "exclusive" });
       await client.getChainTailJob({ ...txCtx, chainId: "id", lock: "exclusive" });
       await client.getChainTailJobs({ ...txCtx, chainIds: ["id"], lock: "exclusive" });
+      await client.getWorker({ ...txCtx, id: "id", lock: "exclusive" });
+      await client.getWorkers({ ...txCtx, ids: ["id"], lock: "exclusive" });
       // @ts-expect-error lock takes a lock mode, not a boolean
       await client.getJob({ ...txCtx, id: "id", lock: true });
       await client.getJob({ id: "id" });
@@ -372,6 +374,10 @@ describe("locked reads", () => {
       await client.getJob({ id: "id", lock: "exclusive" });
       // @ts-expect-error lock: "exclusive" requires a transaction context
       await client.getChainTailJobs({ chainIds: ["id"], lock: "exclusive" });
+      // @ts-expect-error lock: "exclusive" requires a transaction context
+      await client.getWorker({ id: "id", lock: "exclusive" });
+      // @ts-expect-error lock: "exclusive" requires a transaction context
+      await client.getWorkers({ ids: ["id"], lock: "exclusive" });
     }).toBeFunction();
   });
 });

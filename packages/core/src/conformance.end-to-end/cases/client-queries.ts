@@ -4453,6 +4453,7 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
             client.createChain({ ...txCtx, typeName: "order", input: { amount: 3 } }),
           ),
         );
+        const workerId = stateAdapter.config.generateWorkerId();
 
         yield* step(
           assertRejects(
@@ -4493,6 +4494,20 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
           assertRejects(
             // @ts-expect-error lock: "exclusive" requires a transaction context
             () => client.getChainTailJobs({ chainIds: [orderChain.id], lock: "exclusive" }),
+            /requires a transaction context/,
+          ),
+        );
+        yield* step(
+          assertRejects(
+            // @ts-expect-error lock: "exclusive" requires a transaction context
+            () => client.getWorker({ id: workerId, lock: "exclusive" }),
+            /requires a transaction context/,
+          ),
+        );
+        yield* step(
+          assertRejects(
+            // @ts-expect-error lock: "exclusive" requires a transaction context
+            () => client.getWorkers({ ids: [workerId], lock: "exclusive" }),
             /requires a transaction context/,
           ),
         );
@@ -4548,6 +4563,18 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
                     /not in a transaction/,
                   ),
                 );
+                yield* step(
+                  assertRejects(
+                    () => client.getWorker({ ...txCtx, id: workerId, lock: "exclusive" }),
+                    /not in a transaction/,
+                  ),
+                );
+                yield* step(
+                  assertRejects(
+                    () => client.getWorkers({ ...txCtx, ids: [workerId], lock: "exclusive" }),
+                    /not in a transaction/,
+                  ),
+                );
               }),
             ),
           ),
@@ -4584,6 +4611,15 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
           ),
         );
         const missingId = "00000000-0000-0000-0000-000000000000";
+        const worker = yield* step(
+          stateAdapter.startWorker({
+            workerId: stateAdapter.config.generateWorkerId(),
+            typeNames: ["order"],
+            concurrency: 1,
+            leaseMs: 60_000,
+          }),
+        );
+        const missingWorkerId = stateAdapter.config.generateWorkerId();
 
         const unlockedJob = yield* step(client.getJob({ id: continued.continuedTo.id }));
         const unlockedJobs = yield* step(
@@ -4596,6 +4632,10 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
         const unlockedTail = yield* step(client.getChainTailJob({ chainId: orderChain.id }));
         const unlockedTails = yield* step(
           client.getChainTailJobs({ chainIds: [orderChain.id, notificationChain.id, missingId] }),
+        );
+        const unlockedWorker = yield* step(client.getWorker({ id: worker.id }));
+        const unlockedWorkers = yield* step(
+          client.getWorkers({ ids: [worker.id, missingWorkerId] }),
         );
 
         yield* step(
@@ -4649,6 +4689,20 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
                   ),
                   unlockedTails,
                 );
+                assert.deepEqual(
+                  yield* step(client.getWorker({ ...txCtx, id: worker.id, lock: "exclusive" })),
+                  unlockedWorker,
+                );
+                assert.deepEqual(
+                  yield* step(
+                    client.getWorkers({
+                      ...txCtx,
+                      ids: [worker.id, missingWorkerId],
+                      lock: "exclusive",
+                    }),
+                  ),
+                  unlockedWorkers,
+                );
               }),
             ),
           ),
@@ -4658,6 +4712,10 @@ export const clientQueriesLockedReadsGroup: ConformanceGroup<StateAdapterConform
         assert.deepEqual(
           unlockedTails.map((job) => job?.id),
           [continued.continuedTo.id, notificationChain.id, undefined],
+        );
+        assert.deepEqual(
+          unlockedWorkers.map((entry) => entry?.id),
+          [worker.id, undefined],
         );
       }),
     },
