@@ -2,7 +2,7 @@ import { glob, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import mdx from "@mdx-js/rollup";
+import { compile } from "@mdx-js/mdx";
 import type { Plugin, ViteDevServer } from "vite";
 import { parse as parseYaml } from "yaml";
 
@@ -141,22 +141,29 @@ const invalidateOnContentChange = (server: ViteDevServer, ids: string[]) => {
 
 export const content = (options: { base: string }): Plugin[] => {
   const exampleSources = new Map<string, string[]>();
+  const compileOptions = mdxOptions({
+    contentDirectory,
+    base: options.base,
+    onExampleSources: (page, sources) => {
+      exampleSources.set(page, sources);
+    },
+  });
+  let development = false;
   return [
     typedoc(),
     tsxPages({ contentDirectory, exampleCodeRoutes: [homeRoute] }),
     {
+      name: "queuert:mdx",
       enforce: "pre",
-      ...mdx({
-        ...mdxOptions({
-          contentDirectory,
-          base: options.base,
-          onExampleSources: (page, sources) => {
-            exampleSources.set(page, sources);
-          },
-        }),
-        include: `${contentDirectory}/**/*.{md,mdx}`,
-      }),
-    } as Plugin,
+      config: (_, env) => {
+        development = env.mode === "development";
+      },
+      transform: async (value, id) => {
+        const path = id.split("?")[0] ?? id;
+        if (!path.startsWith(contentDirectory) || !/\.mdx?$/.test(path)) return;
+        return { code: String(await compile({ path, value }, { ...compileOptions, development })) };
+      },
+    },
     {
       // Runs after the MDX compile above, so an edit to an embedded example reloads the page.
       name: "queuert:mdx-example-sources",

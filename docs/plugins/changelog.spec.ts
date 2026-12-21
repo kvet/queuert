@@ -54,7 +54,8 @@ describe("releaseToHtml", () => {
     const { html } = await releaseToHtml(
       [
         "[docs](https://kvet.github.io/queuert/) [guide](/queuert/guides/scheduling/) [anchor](#features)",
-        "[click](javascript:alert(1)) [data](data:text/html,hi)",
+        "[click](javascript:alert(1)) [data](data:text/html,hi) [ref][unsafe] ![pixel](javascript:alert(3))",
+        "[unsafe]: javascript:alert(2)",
         '<img src="x" onerror="alert(1)">',
       ].join("\n\n"),
     );
@@ -65,7 +66,9 @@ describe("releaseToHtml", () => {
     expect(html).not.toContain("javascript:");
     expect(html).not.toContain("data:text/html");
     expect(html).not.toContain("onerror");
+    expect(html).not.toContain("<img");
     expect(html).toContain("click");
+    expect(html).toContain("ref");
   });
 });
 

@@ -1,14 +1,11 @@
+import { compile } from "@mdx-js/mdx";
 import type { Element, Root as HastRoot } from "hast";
 import { toString as hastToString } from "hast-util-to-string";
 import type { Root as MdastRoot } from "mdast";
 import { toString as mdastToString } from "mdast-util-to-string";
-import rehypeSanitize from "rehype-sanitize";
-import rehypeStringify from "rehype-stringify";
 import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-import { unified } from "unified";
-import { visit } from "unist-util-visit";
+import { hastToHtml } from "shiki";
+import { SKIP, visit } from "unist-util-visit";
 import type { Plugin } from "vite";
 
 import { highlight } from "./highlight.ts";
@@ -47,6 +44,24 @@ const remarkReleaseHeadings = () => (tree: MdastRoot) => {
   });
 };
 
+const safeUrl = /^(?:https?:|mailto:|[#/?.]|(?![\w+.-]*:))/i;
+
+const rehypeSanitizeRelease = () => (tree: HastRoot) => {
+  visit(tree, (node, index, parent) => {
+    if (parent === undefined || index === undefined) return;
+    if (node.type === "raw") {
+      parent.children.splice(index, 1);
+      return [SKIP, index];
+    }
+    if (node.type !== "element") return;
+    const url = node.tagName === "a" ? node.properties.href : node.properties.src;
+    if ((node.tagName === "a" || node.tagName === "img") && !safeUrl.test(url ?? "")) {
+      parent.children.splice(index, 1, ...(node.tagName === "a" ? node.children : []));
+      return [SKIP, index];
+    }
+  });
+};
+
 const rehypeHighlightCode = () => async (tree: HastRoot) => {
   const blocks: { pre: Element; code: Element }[] = [];
   visit(tree, "element", (node) => {
@@ -72,20 +87,24 @@ const rehypeHighlightCode = () => async (tree: HastRoot) => {
 export const releaseToHtml = async (
   body: string,
 ): Promise<{ html: string; sections: string[] }> => {
-  const processor = unified()
-    .use(remarkParse)
-    .use(remarkGfm)
-    .use(remarkReleaseHeadings)
-    .use(remarkRehype)
-    .use(rehypeSanitize)
-    .use(rehypeHighlightCode)
-    .use(rehypeStringify, { allowDangerousHtml: true });
-  const tree = await processor.run(processor.parse(body.replaceAll("\r\n", "\n")));
+  let tree: HastRoot = { type: "root", children: [] };
+  await compile(body.replaceAll("\r\n", "\n"), {
+    format: "md",
+    remarkPlugins: [remarkGfm, remarkReleaseHeadings],
+    rehypePlugins: [
+      rehypeSanitizeRelease,
+      rehypeHighlightCode,
+      () => (rendered: HastRoot) => {
+        tree = rendered;
+        return { type: "root", children: [] };
+      },
+    ],
+  });
   const sections: string[] = [];
   visit(tree, "element", (node) => {
     if (node.tagName === "h3") sections.push(hastToString(node));
   });
-  return { html: processor.stringify(tree), sections };
+  return { html: hastToHtml(tree, { allowDangerousHtml: true }), sections };
 };
 
 const fetchReleases = async (): Promise<GitHubRelease[]> => {
