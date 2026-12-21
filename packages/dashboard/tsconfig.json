@@ -1,5 +1,5 @@
 {
   "extends": "@queuert/tsconfig/package",
-  "include": ["src/**/*.ts", "../../examples/observability/dashboard/src/scenarios.ts"],
-  "exclude": ["node_modules", "dist", "src/frontend"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "src/frontend", "src/e2e.spec.ts"]
 }

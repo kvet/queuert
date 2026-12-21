@@ -1,0 +1,7 @@
+{
+  "extends": "@queuert/tsconfig/base",
+  "compilerOptions": {
+    "composite": false
+  },
+  "include": ["src/e2e.spec.ts"]
+}
