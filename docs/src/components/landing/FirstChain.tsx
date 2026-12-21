@@ -42,7 +42,9 @@ export const FirstChain = (props: { children: JSX.Element }) => {
     }, frameMilliseconds);
   };
 
-  onCleanup(stop);
+  onCleanup(() => {
+    clearInterval(timer);
+  });
 
   return (
     <div class="flex min-w-0 flex-col gap-3">

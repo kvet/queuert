@@ -258,6 +258,10 @@ Every test file uses `.spec.ts` — both unit tests colocated next to the module
 - `packages/redis/src/` - Running with Redis notify adapter; `specs-ioredis/`, `specs-node-redis/` and `specs-node-redis-cluster/` hold the notify adapter conformance specs per client
 - `packages/ipc/src/specs/` - Running with the IPC notify adapter
 
+**Browser end-to-end specs** (`e2e.spec.ts`):
+
+`packages/dashboard/src/e2e.spec.ts` and `docs/src/e2e.spec.ts` start the app's vite dev server at module level, so Solid runs with its development checks, and drive it in headless Chromium with Playwright through the `chromiumBrowser` and `watchedPage` fixtures of the private `@queuert/browser-testing` package, which keeps Playwright out of `@queuert/helpers`. Each test ends with `expect(problems).toEqual([])`, so a console error, a Solid development warning that means a bug, an uncaught error or a failed request fails it. They cover flows through the whole app, such as navigation, search and the find dialog; the behaviour of a single dashboard component stays in its `*.browser.spec.tsx` spec. A page that calls an external service, such as the GitHub releases behind the changelog, stays out of them.
+
 ## Commands
 
 ```bash

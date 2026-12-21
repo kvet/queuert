@@ -10,12 +10,12 @@
   "dependencies": {
     "@queuert/sqlite": "workspace:*",
     "@types/better-sqlite3": "9.6.0",
-    "@valibot/to-json-schema": "1.8.0",
-    "arktype": "2.2.10",
+    "@valibot/to-json-schema": "1.8.1",
+    "arktype": "3.0.10",
     "better-sqlite3": "13.2.0",
     "example-sqlite-state-better-sqlite3": "workspace:*",
     "queuert": "workspace:*",
-    "valibot": "1.5.0",
+    "valibot": "1.6.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

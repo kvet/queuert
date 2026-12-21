@@ -20,7 +20,7 @@
     "test": "vitest --run"
   },
   "dependencies": {
-    "rolldown": "1.3.4"
+    "rolldown": "1.5.1"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*"

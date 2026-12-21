@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
-    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/better-sqlite3": "9.6.0",
     "@types/pg": "8.23.1"
   }

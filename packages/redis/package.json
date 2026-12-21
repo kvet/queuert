@@ -51,7 +51,7 @@
     "@queuert/helpers": "workspace:*",
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "ioredis": "6.1.0",
+    "ioredis": "6.2.0",
     "queuert": "workspace:*",
     "redis": "6.4.0"
   },

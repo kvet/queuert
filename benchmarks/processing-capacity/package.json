@@ -34,17 +34,17 @@
     "example-postgresql-state-postgres-js": "workspace:*",
     "example-sqlite-state-better-sqlite3": "workspace:*",
     "example-sqlite-state-node-sqlite": "workspace:*",
-    "ioredis": "6.1.0",
+    "ioredis": "6.2.0",
     "pg": "8.23.1",
-    "postgres": "4.2.0",
+    "postgres": "4.3.0",
     "queuert": "workspace:*",
     "redis": "6.4.0"
   },
   "devDependencies": {
     "@queuert/ipc": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "@testcontainers/postgresql": "12.2.2",
-    "@testcontainers/redis": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
+    "@testcontainers/redis": "12.2.3",
     "@types/better-sqlite3": "9.6.0",
     "@types/pg": "8.23.1"
   }

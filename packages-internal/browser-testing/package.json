@@ -1,0 +1,22 @@
+{
+  "name": "@queuert/browser-testing",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Vitest fixtures for driving Queuert's web apps in headless Chromium with Playwright",
+  "license": "MIT",
+  "author": "kvet",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  },
+  "devDependencies": {
+    "@queuert/tsconfig": "workspace:*"
+  }
+}

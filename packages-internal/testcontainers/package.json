@@ -14,12 +14,12 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@testcontainers/postgresql": "12.2.2",
-    "@testcontainers/redis": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
+    "@testcontainers/redis": "12.2.3",
     "dockerode": "5.0.1",
     "pg": "8.23.1",
     "proper-lockfile": "4.1.2",
-    "testcontainers": "12.2.2"
+    "testcontainers": "12.2.3"
   },
   "devDependencies": {
     "@queuert/tsconfig": "workspace:*",
