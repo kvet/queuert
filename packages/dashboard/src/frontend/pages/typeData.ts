@@ -39,7 +39,7 @@ export const toStatusCounts = <TStatus extends string>(
 const ZERO: CappedCount = { count: 0, hasMore: false };
 
 export const registryNames = (
-  registry: readonly JobTypeDescription[] | undefined,
+  registry: readonly JobTypeDescription<string, string>[] | undefined,
   stored: readonly string[],
   kind: "chain" | "job",
 ) => {
@@ -57,7 +57,7 @@ export const registryNames = (
 
 export const loadChainTypes = async (
   signal: AbortSignal,
-  registry: readonly JobTypeDescription[] | undefined,
+  registry: readonly JobTypeDescription<string, string>[] | undefined,
 ): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getChainTypeNames({ signal });
   const counts = await chunked(names, async (chunk) =>
@@ -81,7 +81,7 @@ export const loadChainTypes = async (
 
 export const loadJobTypes = async (
   signal: AbortSignal,
-  registry: readonly JobTypeDescription[] | undefined,
+  registry: readonly JobTypeDescription<string, string>[] | undefined,
 ): Promise<TypeEntry<AnyStatus>[]> => {
   const names = await serverFns.getJobTypeNames({ signal });
   const { idle, notInRegistry } = registryNames(registry, names, "job");

@@ -154,28 +154,6 @@ export type ValidatedHealthDefinitionsInput<T> = T extends readonly HealthDefini
     : ValidatedHealthDefinitionsSlices<T> & T
   : T;
 
-/**
- * Define the health thresholds of a job type slice, typed against the slice's job types:
- * `chainOverdueMs` is accepted only on entry types. Pass the result, or an array of slices, to the
- * consumers that read them, such as `createDashboard`.
- *
- * `healthDefault` holds the thresholds of every job type, in any slice, that its own definition
- * leaves out; it defaults to `{ minConsecutiveFailures: 1 }`. Slices that set it must agree.
- *
- * @example
- * const orderHealth = createHealthDefinitions({
- *   jobTypes: orderJobTypes,
- *   healthDefault: { minConsecutiveFailures: 2 },
- *   definitions: {
- *     "orders.place-order": { minConsecutiveFailures: 3, chainOverdueMs: 10 * 60_000 },
- *     "orders.confirm-order": { minConsecutiveFailures: 5 },
- *   },
- * });
- *
- * @throws TypeError if a `minConsecutiveFailures` is not a positive integer or a `chainOverdueMs` is
- * not a finite non-negative number, in `definitions` or in `healthDefault`.
- * @experimental
- */
 type RawHealthDefinitions = Record<string, HealthDefinition> & {
   [healthDefaultSymbol]?: HealthDefinition;
 };
@@ -200,6 +178,28 @@ const toHealthDefinitions = (raw: RawHealthDefinitions): HealthDefinitions => {
   return healthDefinitions as unknown as HealthDefinitions;
 };
 
+/**
+ * Define the health thresholds of a job type slice, typed against the slice's job types:
+ * `chainOverdueMs` is accepted only on entry types. Pass the result, or an array of slices, to the
+ * consumers that read them, such as `createDashboard`.
+ *
+ * `healthDefault` holds the thresholds of every job type, in any slice, that its own definition
+ * leaves out; it defaults to `{ minConsecutiveFailures: 1 }`. Slices that set it must agree.
+ *
+ * @example
+ * const orderHealth = createHealthDefinitions({
+ *   jobTypes: orderJobTypes,
+ *   healthDefault: { minConsecutiveFailures: 2 },
+ *   definitions: {
+ *     "orders.place-order": { minConsecutiveFailures: 3, chainOverdueMs: 10 * 60_000 },
+ *     "orders.confirm-order": { minConsecutiveFailures: 5 },
+ *   },
+ * });
+ *
+ * @throws TypeError if a `minConsecutiveFailures` is not a positive integer or a `chainOverdueMs` is
+ * not a finite non-negative number, in `definitions` or in `healthDefault`.
+ * @experimental
+ */
 export const createHealthDefinitions = <
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
   TExternalJobTypeDefinitions extends BaseJobTypeDefinitions,

@@ -81,7 +81,7 @@ const describedJobType = (
     continueWith?: string[];
     blockers?: { chainTypeNames: string[]; rest: boolean }[];
   } = {},
-): JobTypeDescription => ({
+): JobTypeDescription<string, string> => ({
   typeName,
   entry: options.entry ?? false,
   input: {},
@@ -97,7 +97,7 @@ const describedJobType = (
   })),
 });
 
-export const ordersRegistry: JobTypeDescription[] = [
+export const ordersRegistry: JobTypeDescription<string, string>[] = [
   describedJobType("orders.process", {
     entry: true,
     continueWith: ["orders.process.score-risk"],

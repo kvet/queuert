@@ -19,9 +19,8 @@ export {
   type JobTypeDefinitionErrors,
   type ValidatedJobTypeDefinitions,
 } from "./job-types/job-type.validation.ts";
+export { defineCustomJobTypes } from "./job-types/define-custom-job-types.ts";
 export {
-  createJobTypes,
-  type DescribedJobType,
   type JobTypeDefinitions,
   type JobTypeDescription,
   type JobTypeReferenceDescription,

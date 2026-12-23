@@ -2,7 +2,7 @@ import { createClient, defineJobTypes } from "../3-chain-middlewares/api.ts";
 import { type PgTxContext, type StateAdapter, typed } from "../core.ts";
 import {
   type RecurrenceStateAdapter,
-  createRecurrenceJobTypes,
+  defineRecurrenceJobTypes,
   createRecurrenceMiddleware,
   createRecurrenceProcessors,
   defineRecurrenceMiddleware,
@@ -30,8 +30,8 @@ const client = createClient({
   // Each tick is a `queuert/recurrence/tick` chain, due when its run is.
   jobTypes: [
     jobTypes,
-    createRecurrenceJobTypes(recurrence),
-    createRecurrenceJobTypes(cronRecurrence),
+    defineRecurrenceJobTypes(recurrence),
+    defineRecurrenceJobTypes(cronRecurrence),
   ],
   chainMiddlewares: [
     createRecurrenceMiddleware(recurrence, { stateAdapter }),
@@ -87,8 +87,8 @@ export const syncUseCase = (txCtx: { database: unknown }) => {
     stateAdapter: syncStateAdapter,
     jobTypes: [
       jobTypes,
-      createRecurrenceJobTypes(recurrence),
-      createRecurrenceJobTypes(cronRecurrence),
+      defineRecurrenceJobTypes(recurrence),
+      defineRecurrenceJobTypes(cronRecurrence),
     ],
     chainMiddlewares: [
       createRecurrenceMiddleware(recurrence, { stateAdapter: syncStateAdapter }),

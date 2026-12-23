@@ -1,4 +1,4 @@
-import { type JobTypes, type JsonSchema, createJobTypes } from "queuert";
+import { type JobTypes, type JsonSchema, defineCustomJobTypes } from "queuert";
 
 export type JobTypeSpec = {
   entry?: boolean;
@@ -17,7 +17,7 @@ const objectSchema = (fields: readonly string[]): JsonSchema => ({
 });
 
 export const describedJobTypes = (spec: RegistrySpec): JobTypes<any> =>
-  createJobTypes<any>({
+  defineCustomJobTypes<any>({
     getTypeNames: () => Object.keys(spec),
     validateEntry: () => {},
     encodeInput: (_typeName, input) => input,

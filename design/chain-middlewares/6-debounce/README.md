@@ -5,7 +5,7 @@ Per key at most one running and one pending chain. A create while one is pending
 ## API
 
 - `defineDebounceMiddleware`, `createDebounceMiddleware(definition, { stateAdapter })`; `DebounceStateAdapter` on every adapter.
-- `createDebounceJobTypes(definition)` and `createDebounceProcessors({ definition, client })`: `queuert/<name>/release`, the chain a completion creates. Its job runs `client.middlewares[name].release({ chainIds })`, which the application can call too.
+- `defineDebounceJobTypes(definition)` and `createDebounceProcessors({ definition, client })`: `queuert/<name>/release`, the chain a completion creates. Its job runs `client.middlewares[name].release({ chainIds })`, which the application can call too.
 
 ## Rules
 

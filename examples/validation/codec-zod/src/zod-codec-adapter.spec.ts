@@ -8,7 +8,7 @@ import { createValidationAdapterConformanceCases } from "queuert/conformance";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 
-import { createZodCodecJobTypes } from "./zod-codec-adapter.ts";
+import { defineZodCodecJobTypes } from "./zod-codec-adapter.ts";
 
 const zDate = z.codec(z.iso.datetime(), z.date(), {
   decode: (iso) => new Date(iso),
@@ -16,7 +16,7 @@ const zDate = z.codec(z.iso.datetime(), z.date(), {
 });
 
 const buildJobTypes = () =>
-  createZodCodecJobTypes({
+  defineZodCodecJobTypes({
     remind: {
       entry: true,
       input: z.object({ sendAt: zDate }),
@@ -82,7 +82,7 @@ test("round-trips a Date through the worker and back out of a client read", asyn
 });
 
 test("rejects a schema whose encoded form is not JSON-serializable", () => {
-  createZodCodecJobTypes(
+  defineZodCodecJobTypes(
     // @ts-expect-error z.date() persists a Date — it needs a codec to lower it to a string
     {
       remind: {
@@ -95,7 +95,7 @@ test("rejects a schema whose encoded form is not JSON-serializable", () => {
 });
 
 test("validates structural blockers against the runtime form", () => {
-  const jobTypes = createZodCodecJobTypes({
+  const jobTypes = defineZodCodecJobTypes({
     remind: {
       entry: true,
       input: z.object({ sendAt: zDate }),
@@ -132,7 +132,7 @@ describe("zod codec adapter conformance", () => {
   const cases = createValidationAdapterConformanceCases({
     basic: {
       buildEntry: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           main: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -140,14 +140,14 @@ describe("zod codec adapter conformance", () => {
           },
         }),
       buildNonEntry: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           internal: {
             input: z.object({ id: z.string() }),
             output: z.object({ ok: z.boolean() }),
           },
         }),
       buildContinuationOnly: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           main: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -161,7 +161,7 @@ describe("zod codec adapter conformance", () => {
     },
     continuations: {
       buildNominal: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           step1: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -173,7 +173,7 @@ describe("zod codec adapter conformance", () => {
           },
         }),
       buildStructural: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           router: {
             entry: true,
             input: z.object({ route: z.string() }),
@@ -185,7 +185,7 @@ describe("zod codec adapter conformance", () => {
           },
         }),
       buildUnion: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           route: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -206,7 +206,7 @@ describe("zod codec adapter conformance", () => {
     },
     blockers: {
       buildNominal: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           main: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -220,7 +220,7 @@ describe("zod codec adapter conformance", () => {
           },
         }),
       buildStructural: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           main: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -234,7 +234,7 @@ describe("zod codec adapter conformance", () => {
           },
         }),
       buildPrefixedRest: () =>
-        createZodCodecJobTypes({
+        defineZodCodecJobTypes({
           main: {
             entry: true,
             input: z.object({ id: z.string() }),
@@ -261,14 +261,14 @@ describe("zod codec adapter conformance", () => {
     },
     external: {
       buildWithExternalSlice: () => {
-        const notifications = createZodCodecJobTypes({
+        const notifications = defineZodCodecJobTypes({
           "notifications.send-notification": {
             entry: true,
             input: z.object({ userId: z.string(), message: z.string() }),
             output: z.object({ sentAt: z.string() }),
           },
         });
-        return createZodCodecJobTypes(
+        return defineZodCodecJobTypes(
           {
             "orders.place-order": {
               entry: true,
@@ -287,21 +287,21 @@ describe("zod codec adapter conformance", () => {
         );
       },
       buildWithExternalSlices: () => {
-        const notifications = createZodCodecJobTypes({
+        const notifications = defineZodCodecJobTypes({
           "notifications.send-notification": {
             entry: true,
             input: z.object({ userId: z.string(), message: z.string() }),
             output: z.object({ sentAt: z.string() }),
           },
         });
-        const payments = createZodCodecJobTypes({
+        const payments = defineZodCodecJobTypes({
           "payments.charge": {
             entry: true,
             input: z.object({ amount: z.number() }),
             output: z.object({ receiptId: z.string() }),
           },
         });
-        return createZodCodecJobTypes(
+        return defineZodCodecJobTypes(
           {
             "orders.place-order": {
               entry: true,

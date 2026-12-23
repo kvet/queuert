@@ -6,6 +6,7 @@ import {
   UnknownJobTypeError,
   UnknownJobTypesError,
 } from "../errors.ts";
+import { defineCustomJobTypes } from "../job-types/define-custom-job-types.ts";
 import { defineJobTypes } from "../job-types/define-job-types.ts";
 import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
 import type {
@@ -13,7 +14,7 @@ import type {
   JobTypeEntryNames,
   JobTypeProperty,
 } from "../job-types/job-types.resolvers.ts";
-import { type JobTypeDefinitions, createJobTypes } from "../job-types/job-types.ts";
+import type { JobTypeDefinitions } from "../job-types/job-types.ts";
 import { mergeJobTypes } from "../job-types/merge-job-types.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
 import { typed } from "../typed.ts";
@@ -25,7 +26,7 @@ const createValidatedRegistry = <T extends BaseJobTypeDefinitions>(typeNames: st
     if (!knownTypes.has(typeName)) throw new Error(`Unknown type: ${typeName}`);
     return value;
   };
-  return createJobTypes<T>({
+  return defineCustomJobTypes<T>({
     getTypeNames: () => typeNames,
     validateEntry: (typeName) => {
       if (!knownTypes.has(typeName)) throw new Error(`Unknown type: ${typeName}`);
@@ -423,7 +424,7 @@ describe("mergeJobTypes", () => {
 
     it("delegates validateContinueWith and validateBlockers", () => {
       type TypesA = { "job-a": { entry: true; input: string; output: string } };
-      const configA: Parameters<typeof createJobTypes<TypesA>>[0] = {
+      const configA: Parameters<typeof defineCustomJobTypes<TypesA>>[0] = {
         getTypeNames: () => ["job-a"],
         validateEntry: vi.fn(),
         encodeInput: vi.fn((_typeName: string, input: unknown) => input),
@@ -439,7 +440,7 @@ describe("mergeJobTypes", () => {
       };
       type TypesB = { "job-b": { entry: true; input: number; output: number } };
 
-      const a = createJobTypes<TypesA>(configA);
+      const a = defineCustomJobTypes<TypesA>(configA);
       const b = createValidatedRegistry<TypesB>(["job-b"]);
 
       const mergedJobTypes = mergeJobTypes([a, b]);
@@ -508,7 +509,7 @@ describe("mergeJobTypes", () => {
       type TypesA = { "job-a": { entry: true; input: { id: string }; output: string } };
       type TypesB = { "job-b": { entry: true; input: number; output: number } };
 
-      const a = createJobTypes<TypesA>({
+      const a = defineCustomJobTypes<TypesA>({
         getTypeNames: () => ["job-a"],
         validateEntry: () => {},
         encodeInput: (_typeName, input) => {
@@ -570,7 +571,7 @@ describe("mergeJobTypes", () => {
     });
   });
 
-  describe("mixed defineJobTypes + createJobTypes registries", () => {
+  describe("mixed defineJobTypes + defineCustomJobTypes registries", () => {
     it("routes each type name to its own registry", () => {
       const defined = defineJobTypes({
         "define-job": {
@@ -585,7 +586,7 @@ describe("mergeJobTypes", () => {
         if (typeName !== "validated-job") throw new Error(`Unknown: ${typeName}`);
         return value;
       };
-      const validated = createJobTypes<{
+      const validated = defineCustomJobTypes<{
         "validated-job": { entry: true; input: { name: string }; output: number };
       }>({
         getTypeNames: () => ["validated-job"],

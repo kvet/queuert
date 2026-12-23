@@ -7,7 +7,7 @@ A middleware takes options at chain creation, adds fields to the create's result
 - `defineChainMiddleware({ name, options, result })`; `middlewares: [...]` on an entry type in `defineJobTypes`, outermost first.
 - `createChainMiddleware(definition, { stateAdapter, methods, wrapCreateChains, wrapDeleteChains, wrapSetChainPriorities, wrapApplyJobOutcomes })`.
 - `createClient({ chainMiddlewares })`: the list's order is the lock order, and every type lists its middlewares in it. `client.middlewares[name]` runs a middleware's `methods` with the caller's transaction context, in the client's mode.
-- A middleware that works after a completion defines its own job type and processors, mounted as the built-in cleanup's are: debounce's `createDebounceJobTypes(definition)` and `createDebounceProcessors({ definition, client })`, with `queuert/<name>/release`. Its processors on a client without its job types are a type error.
+- A middleware that works after a completion defines its own job type and processors, mounted as the built-in cleanup's are: debounce's `defineDebounceJobTypes(definition)` and `createDebounceProcessors({ definition, client })`, with `queuert/<name>/release`. Its processors on a client without its job types are a type error.
 - A create passes options under the middleware's name, optional when they include `undefined`. The outermost middleware's result fields are always on the chain; an inner one's are optional.
 - A hook gets `txCtx`, `stateAdapter` and `chains`: the client's batch methods, untyped, and `admitChains`. `wrapCreateChains`'s `next` takes items with a new `schedule` or `gated: true`, and says per item whether the chain was `created`.
 

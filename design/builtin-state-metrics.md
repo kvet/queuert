@@ -10,7 +10,7 @@ The `ObservabilityAdapter` only emits events, so it sees transitions and misses 
 
 Two exports, from `@queuert/otel` next to `createOtelObservabilityAdapter`:
 
-1. **`createStateMetricsJobTypes()`** — the job-type registry of `queuert/state-metrics`, mounted on the client via array merge.
+1. **`defineStateMetricsJobTypes()`** — the job-type registry of `queuert/state-metrics`, mounted on the client via array merge.
 2. **`createStateMetricsProcessors({ client, createMeterProvider, healthDefinitions?, attemptMiddleware? })`** — the processor slice, mounted on the worker runner via array merge. Execution mechanics and code-level inputs only.
 
 Policy (how often, which types) lives on the series of the recurring chain type `queuert/state-metrics`, set with `client.setRecurrence`, and mechanics (where gauges are exported, health definitions, middleware) live on the processor. The health definitions are code typed against the client's job types and shared with `createDashboard`, not data a recurrence should copy. There are no snapshot-specific scheduling functions: the client's recurrence methods set, pause and delete the series like any other, and rescheduling its unstarted occurrence runs it now, from code or the dashboard.
@@ -21,13 +21,13 @@ Policy (how often, which types) lives on the series of the recurring chain type 
 
 ### Job types
 
-`createJobTypes` with one entry type, `queuert/state-metrics`, declared `recurrence: true` with the default `overlap: "skip"`, input `{ typeNames: string[] | null }` and output `null`. `encodeInput` rejects a `typeNames` that is neither `null` nor a non-empty array of strings, which the client reports as `JobTypeValidationError`. The job takes no blockers and does not continue.
+`defineCustomJobTypes` with one entry type, `queuert/state-metrics`, declared `recurrence: true` with the default `overlap: "skip"`, input `{ typeNames: string[] | null }` and output `null`. `encodeInput` rejects a `typeNames` that is neither `null` nor a non-empty array of strings, which the client reports as `JobTypeValidationError`. The job takes no blockers and does not continue.
 
 The registry passes `describeJobType`, so `client.describeJobTypes()` and the dashboard show `queuert/state-metrics` like a validated user type: `entry: true`, an input JSON Schema whose `typeNames` is `null` or a non-empty array of strings, an output schema of `{ type: "null" }`, no continuation references and no blocker positions. The schema is written by hand next to the encoder.
 
 ### Processors
 
-- **`client`** — required; its type must include `createStateMetricsJobTypes()`, a type error otherwise. The snapshot reads through its public read methods.
+- **`client`** — required; its type must include `defineStateMetricsJobTypes()`, a type error otherwise. The snapshot reads through its public read methods.
 - **`createMeterProvider`** — required; returns a fresh `@opentelemetry/api` `MeterProvider` with a `shutdown(): Promise<void>` per run, which the SDK's `MeterProvider` satisfies. The user builds it with a resource that names no pod (`service.name` only) and their exporter. A new provider per run is what makes one series per fleet: shutting it down exports once, and nothing keeps re-exporting values from a pod that no longer runs the snapshot.
 - **`healthDefinitions`** — one slice or an array from `createHealthDefinitions`, typed and merged like `createDashboard`'s. Without it, the failing and overdue gauges are not recorded.
 - **`attemptMiddleware`** — this slice's middleware, so the built-in satisfies a worker configured with `requiredAttemptMiddleware`.
@@ -86,11 +86,11 @@ The policy gauges cover every wait queue and recurring chain type in the client'
 ### User setup
 
 ```ts
-import { createStateMetricsJobTypes, createStateMetricsProcessors } from "@queuert/otel";
+import { defineStateMetricsJobTypes, createStateMetricsProcessors } from "@queuert/otel";
 
 const client = createClient({
   stateAdapter,
-  jobTypes: [createStateMetricsJobTypes(), myJobTypes],
+  jobTypes: [defineStateMetricsJobTypes(), myJobTypes],
 });
 
 const workerRunner = createWorkerRunner({
@@ -140,7 +140,7 @@ The State metrics guide mounts the slices, manages the snapshot's series with th
 - The slice's middleware runs around the handler.
 - `client.describeJobTypes()` lists `queuert/state-metrics` as described, with the input schema above.
 
-`state-metrics.types.spec.ts` checks that a client without `createStateMetricsJobTypes()`, health definitions of unknown types, and a `queuert/state-metrics` series with a key are type errors. The queue and recurrence counts have contract and `countCap` cases in their state adapters' conformance groups.
+`state-metrics.types.spec.ts` checks that a client without `defineStateMetricsJobTypes()`, health definitions of unknown types, and a `queuert/state-metrics` series with a key are type errors. The queue and recurrence counts have contract and `countCap` cases in their state adapters' conformance groups.
 
 ## Open questions
 

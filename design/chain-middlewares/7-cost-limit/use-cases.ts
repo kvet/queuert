@@ -1,7 +1,7 @@
 import { createClient, defineJobTypes } from "../3-chain-middlewares/api.ts";
 import {
   type DebounceStateAdapter,
-  createDebounceJobTypes,
+  defineDebounceJobTypes,
   createDebounceMiddleware,
   createDebounceProcessors,
   defineDebounceMiddleware,
@@ -28,7 +28,7 @@ const client = createClient({
       },
     }),
     costJobTypes,
-    createDebounceJobTypes(debounce),
+    defineDebounceJobTypes(debounce),
   ],
   chainMiddlewares: [
     createCostMiddleware({ stateAdapter }),

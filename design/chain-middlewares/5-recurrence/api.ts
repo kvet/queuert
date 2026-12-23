@@ -111,7 +111,7 @@ const tickTypeName = <TName extends string>(name: TName): RecurrenceTickTypeName
   `queuert/${name}/tick`;
 
 /** The ticks' job type, mounted beside the application's job types, as cleanup's is. */
-export declare function createRecurrenceJobTypes<TName extends string>(
+export declare function defineRecurrenceJobTypes<TName extends string>(
   definition: RecurrenceDefinition<TName, any>,
 ): JobTypes<{
   [K in RecurrenceTickTypeName<TName>]: {

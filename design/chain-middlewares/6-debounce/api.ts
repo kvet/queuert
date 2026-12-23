@@ -89,7 +89,7 @@ const releaseTypeName = <TName extends string>(name: TName): DebounceReleaseType
   `queuert/${name}/release`;
 
 /** The release's job type, mounted beside the application's job types, as cleanup's is. */
-export declare function createDebounceJobTypes<TName extends string>(
+export declare function defineDebounceJobTypes<TName extends string>(
   definition: DebounceDefinition<TName>,
 ): JobTypes<{
   [K in DebounceReleaseTypeName<TName>]: {

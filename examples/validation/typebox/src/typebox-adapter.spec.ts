@@ -2,13 +2,13 @@ import { Type } from "@sinclair/typebox";
 import { createValidationAdapterConformanceCases } from "queuert/conformance";
 import { describe, test } from "vitest";
 
-import { createTypeBoxJobTypes } from "./typebox-adapter.ts";
+import { defineTypeBoxJobTypes } from "./typebox-adapter.ts";
 
 describe("typebox adapter conformance", () => {
   const cases = createValidationAdapterConformanceCases({
     basic: {
       buildEntry: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           main: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -16,14 +16,14 @@ describe("typebox adapter conformance", () => {
           },
         }),
       buildNonEntry: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           internal: {
             input: Type.Object({ id: Type.String() }),
             output: Type.Object({ ok: Type.Boolean() }),
           },
         }),
       buildContinuationOnly: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           main: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -37,7 +37,7 @@ describe("typebox adapter conformance", () => {
     },
     continuations: {
       buildNominal: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           step1: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -49,7 +49,7 @@ describe("typebox adapter conformance", () => {
           },
         }),
       buildStructural: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           router: {
             entry: true,
             input: Type.Object({ route: Type.String() }),
@@ -61,7 +61,7 @@ describe("typebox adapter conformance", () => {
           },
         }),
       buildUnion: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           route: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -82,7 +82,7 @@ describe("typebox adapter conformance", () => {
     },
     blockers: {
       buildNominal: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           main: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -96,7 +96,7 @@ describe("typebox adapter conformance", () => {
           },
         }),
       buildStructural: () =>
-        createTypeBoxJobTypes({
+        defineTypeBoxJobTypes({
           main: {
             entry: true,
             input: Type.Object({ id: Type.String() }),
@@ -112,14 +112,14 @@ describe("typebox adapter conformance", () => {
     },
     external: {
       buildWithExternalSlice: () => {
-        const notifications = createTypeBoxJobTypes({
+        const notifications = defineTypeBoxJobTypes({
           "notifications.send-notification": {
             entry: true,
             input: Type.Object({ userId: Type.String(), message: Type.String() }),
             output: Type.Object({ sentAt: Type.String() }),
           },
         });
-        return createTypeBoxJobTypes(
+        return defineTypeBoxJobTypes(
           {
             "orders.place-order": {
               entry: true,
@@ -138,21 +138,21 @@ describe("typebox adapter conformance", () => {
         );
       },
       buildWithExternalSlices: () => {
-        const notifications = createTypeBoxJobTypes({
+        const notifications = defineTypeBoxJobTypes({
           "notifications.send-notification": {
             entry: true,
             input: Type.Object({ userId: Type.String(), message: Type.String() }),
             output: Type.Object({ sentAt: Type.String() }),
           },
         });
-        const payments = createTypeBoxJobTypes({
+        const payments = defineTypeBoxJobTypes({
           "payments.charge": {
             entry: true,
             input: Type.Object({ amount: Type.Number() }),
             output: Type.Object({ receiptId: Type.String() }),
           },
         });
-        return createTypeBoxJobTypes(
+        return defineTypeBoxJobTypes(
           {
             "orders.place-order": {
               entry: true,

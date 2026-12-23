@@ -612,7 +612,11 @@ export type Client<
    * description throws is described by its name only, and logged in one
    * `job_type_description_error` warning, once per job type.
    */
-  describeJobTypes: () => JobTypeDescription[];
+  describeJobTypes: <
+    TJobTypeName extends JobTypeNames<TJobTypeDefinitions> = JobTypeNames<TJobTypeDefinitions>,
+    TChainTypeName extends JobTypeEntryNames<TJobTypeDefinitions> =
+      JobTypeEntryNames<TJobTypeDefinitions>,
+  >() => JobTypeDescription<TJobTypeName, TChainTypeName>[];
 
   /**
    * Count the chains each filter matches, in input order. A count stops at the state adapter's
@@ -824,7 +828,7 @@ export const createClient = <
   observabilityAdapter?: ObservabilityAdapter;
   /**
    * A single JobTypes slice, or an array of slices to merge. Slices are built
-   * with {@link defineJobTypes} or {@link createJobTypes}.
+   * with {@link defineJobTypes} or {@link defineCustomJobTypes}.
    */
   jobTypes: TJobTypes extends readonly JobTypes<any>[]
     ? ValidatedSlices<TJobTypes> & TJobTypes
@@ -1643,7 +1647,7 @@ export const createClient = <
         }),
       ),
 
-    describeJobTypes: () => {
+    describeJobTypes: <TJobTypeName extends string, TChainTypeName extends string>() => {
       const failures: { typeName: string; error: unknown }[] = [];
       const described = helpers.jobTypes.getTypeNames().map((typeName) => {
         try {
@@ -1657,7 +1661,7 @@ export const createClient = <
         }
       });
       if (failures.length > 0) helpers.observabilityHelper.jobTypeDescriptionError(failures);
-      return described;
+      return described as JobTypeDescription<TJobTypeName, TChainTypeName>[];
     },
 
     countChains: ({ filters, ...rest }) =>

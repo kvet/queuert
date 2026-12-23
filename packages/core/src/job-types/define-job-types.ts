@@ -1,5 +1,6 @@
 import { UnknownJobTypeError } from "../errors.ts";
 import { type Typed, isTyped } from "../typed.ts";
+import { defineCustomJobTypes } from "./define-custom-job-types.ts";
 import type {
   BaseJobTypeDefinitions,
   JobTypeDefinitionsFromValues,
@@ -7,7 +8,7 @@ import type {
   UntypedValue,
 } from "./job-type.ts";
 import type { ValidatedJobTypeDefinitions } from "./job-type.validation.ts";
-import { type JobTypeDescription, type JobTypes, createJobTypes } from "./job-types.ts";
+import type { JobTypeDescription, JobTypes } from "./job-types.ts";
 import type { FindNonJsonValue } from "./json-serializable.ts";
 import type { JobTypesDefinitions } from "./merge-job-types.ts";
 import {
@@ -26,9 +27,9 @@ type JsonSerializableJobTypeDefinitionError<TDefinition, TName extends string> =
   ? TDefinition extends { output: infer O }
     ? [FindNonJsonValue<O>] extends [never]
       ? never
-      : `Error: output of job type "${TName}" must be JSON-serializable. Use a codec adapter built with createJobTypes for non-JSON runtime types.`
+      : `Error: output of job type "${TName}" must be JSON-serializable. Use a codec adapter built with defineCustomJobTypes for non-JSON runtime types.`
     : never
-  : `Error: input of job type "${TName}" must be JSON-serializable. Use a codec adapter built with createJobTypes for non-JSON runtime types.`;
+  : `Error: input of job type "${TName}" must be JSON-serializable. Use a codec adapter built with defineCustomJobTypes for non-JSON runtime types.`;
 
 type InvalidProperties<TDefinition, TValidated> = {
   [P in keyof TValidated]-?: P extends keyof TDefinition
@@ -182,7 +183,7 @@ const validateBlockerReferences = (
 const describeJobTypeDefinition = (
   typeName: string,
   definition: ReadDefinition,
-): JobTypeDescription => {
+): JobTypeDescription<string, string> => {
   const continueWith =
     definition.continueWith === undefined
       ? []
@@ -222,10 +223,11 @@ const describeJobTypeDefinition = (
  * `{ typeName, input }`. The value stored for an `input` or `output` is the schema's output, and
  * reads return what was stored without validating it again. A schema must validate
  * synchronously, and its input and output types must be the same: one that transforms a value,
- * such as a `Date` stored as a string, belongs in a codec adapter built with {@link createJobTypes}.
+ * such as a `Date` stored as a string, belongs in a codec adapter built with
+ * {@link defineCustomJobTypes}.
  *
  * `input` and `output` must be JSON-serializable types, since the value a handler sees is the
- * value that gets stored. Use a codec adapter built with {@link createJobTypes} for others.
+ * value that gets stored. Use a codec adapter built with {@link defineCustomJobTypes} for others.
  *
  * `describeJobType` gives a schema's JSON Schema when it implements Standard JSON Schema, and
  * reads the job types its `continueWith` and `blockers` schemas reference from theirs. An input or
@@ -304,7 +306,7 @@ export const defineJobTypes = <
     return jobType;
   };
 
-  const registry = createJobTypes<BaseJobTypeDefinitions>({
+  const registry = defineCustomJobTypes<BaseJobTypeDefinitions>({
     getTypeNames: () => typeNames,
     validateEntry: (typeName) => {
       if (!read(typeName).entry) throw new Error(`Job type "${typeName}" is not an entry type`);
@@ -335,7 +337,7 @@ export const defineJobTypes = <
     },
   });
 
-  const descriptions = new Map<string, JobTypeDescription>();
+  const descriptions = new Map<string, JobTypeDescription<string, string>>();
 
   const own = (typeName: string): void => {
     if (!jobTypes.has(typeName)) {

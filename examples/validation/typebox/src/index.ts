@@ -16,14 +16,14 @@ import {
   createInProcessStateAdapter,
 } from "queuert";
 
-import { createTypeBoxJobTypes } from "./typebox-adapter.ts";
+import { defineTypeBoxJobTypes } from "./typebox-adapter.ts";
 
 // #region usage
 // URL format for TypeBox (simplified pattern)
 const UrlString = Type.String({ pattern: "^https?://" });
 
 // Define job types with TypeBox schemas
-const jobTypes = createTypeBoxJobTypes({
+const jobTypes = defineTypeBoxJobTypes({
   // Entry point with nominal continuation validation
   "fetch-data": {
     entry: true,

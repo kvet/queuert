@@ -1,92 +1,100 @@
 # Type complexity
 
-Last run 2026-12-21 · commit 7a62c351 · load average 7.51 · TS 6, TS 7, tsrs
+Last run 2026-12-23 · commit 20bd6bf2 · load average 4.65 · TS 6, TS 7, tsrs
 
 ## Type-check time (ms)
 
 | Scenario                     | TS 6 | TS 7 | tsrs |
 | ---------------------------- | ---: | ---: | ---: |
-| Linear: 1 type               |  345 |   69 |   47 |
-| Linear: 5 types              |  331 |   72 |   48 |
-| Linear: 10 types             |  326 |   71 |   50 |
-| Linear: 20 types             |  337 |   73 |   48 |
-| Linear: 50 types             |  373 |   80 |   50 |
-| Linear: 100 types            |  444 |   88 |   54 |
-| Branched: 2w x 2d            |  320 |   69 |   47 |
-| Branched: 3w x 3d            |  369 |   76 |   50 |
-| Branched: 4w x 3d            |  432 |   85 |   54 |
-| Branched: 2w x 6d            |  471 |   95 |   57 |
-| Blockers: 3 steps            |  330 |   73 |   51 |
-| Blockers: 8 steps            |  361 |   77 |   50 |
-| Blockers: 15 steps           |  408 |   85 |   52 |
-| Blockers: 25 steps           |  468 |   96 |   58 |
-| Loop: 5 steps                |  322 |   72 |   48 |
-| Loop: 10 steps               |  328 |   73 |   49 |
-| Loop: 20 steps               |  343 |   75 |   49 |
-| Loop: 50 steps               |  381 |   81 |   53 |
-| Merge: 2 x 50                |  430 |   89 |   54 |
-| Merge: 5 x 50                |  567 |  115 |   65 |
-| Merge: 10 x 50               |  746 |  159 |   80 |
-| Merge: 20 x 50               | 1102 |  255 |  116 |
-| Merge: 50 x 50               | 2411 |  598 |  228 |
-| Health: 2 x 50               |  443 |   90 |   56 |
-| Health: 5 x 50               |  570 |  117 |   66 |
-| Health: 10 x 50              |  771 |  163 |   84 |
-| Health: 20 x 50              | 1190 |  269 |  121 |
-| Health: 50 x 50              | 2628 |  619 |  236 |
-| Create: 2 x 50               |  426 |   83 |   52 |
-| Describe: 2 x 50             |  434 |   84 |   53 |
-| Create: 10 x 50              |  705 |  134 |   72 |
-| Describe: 10 x 50            |  729 |  139 |   74 |
-| Create: 50 x 50              | 2361 |  460 |  178 |
-| Describe: 50 x 50            | 2490 |  488 |  187 |
-| Middleware: 1 on linear-100  |  449 |   91 |   57 |
-| Middleware: 2 on linear-100  |  458 |   89 |   55 |
-| Middleware: 5 on linear-100  |  453 |   91 |   55 |
-| Middleware: 10 on linear-100 |  455 |   90 |   56 |
+| Linear: 1 type               |  368 |   72 |   50 |
+| Linear: 5 types              |  344 |   72 |   50 |
+| Linear: 10 types             |  347 |   73 |   49 |
+| Linear: 20 types             |  370 |   77 |   50 |
+| Linear: 50 types             |  404 |   80 |   53 |
+| Linear: 100 types            |  463 |   90 |   59 |
+| Branched: 2w x 2d            |  339 |   72 |   52 |
+| Branched: 3w x 3d            |  392 |   79 |   53 |
+| Branched: 4w x 3d            |  450 |   88 |   55 |
+| Branched: 2w x 6d            |  489 |   97 |   58 |
+| Blockers: 3 steps            |  342 |   74 |   49 |
+| Blockers: 8 steps            |  378 |   78 |   51 |
+| Blockers: 15 steps           |  432 |   86 |   54 |
+| Blockers: 25 steps           |  492 |   97 |   58 |
+| Loop: 5 steps                |  337 |   73 |   48 |
+| Loop: 10 steps               |  343 |   74 |   51 |
+| Loop: 20 steps               |  366 |   78 |   50 |
+| Loop: 50 steps               |  397 |   82 |   53 |
+| Merge: 2 x 50                |  446 |   91 |   55 |
+| Merge: 5 x 50                |  573 |  119 |   68 |
+| Merge: 10 x 50               |  756 |  163 |   82 |
+| Merge: 20 x 50               | 1116 |  261 |  118 |
+| Merge: 50 x 50               | 2466 |  596 |  235 |
+| Health: 2 x 50               |  461 |   92 |   57 |
+| Health: 5 x 50               |  576 |  120 |   69 |
+| Health: 10 x 50              |  772 |  170 |   85 |
+| Health: 20 x 50              | 1192 |  272 |  124 |
+| Health: 50 x 50              | 2532 |  626 |  245 |
+| Custom: 2 x 50               |  425 |   85 |   54 |
+| Describe: 2 x 50             |  433 |   85 |   54 |
+| Custom: 5 x 50               |  536 |  106 |   60 |
+| Describe: 5 x 50             |  551 |  106 |   63 |
+| Custom: 10 x 50              |  705 |  138 |   75 |
+| Describe: 10 x 50            |  720 |  141 |   76 |
+| Custom: 20 x 50              | 1041 |  208 |   99 |
+| Describe: 20 x 50            | 1124 |  219 |  107 |
+| Custom: 50 x 50              | 2392 |  462 |  192 |
+| Describe: 50 x 50            | 2492 |  501 |  193 |
+| Middleware: 1 on linear-100  |  451 |   89 |   59 |
+| Middleware: 2 on linear-100  |  455 |   91 |   57 |
+| Middleware: 5 on linear-100  |  454 |   93 |   57 |
+| Middleware: 10 on linear-100 |  461 |   94 |   58 |
 
 ## Instantiations
 
 | Scenario                     | Job types |    TS 6 |    TS 7 |    tsrs |
 | ---------------------------- | --------: | ------: | ------: | ------: |
-| Linear: 1 type               |         1 |   26184 |   26176 |   26176 |
-| Linear: 5 types              |         5 |   30048 |   30066 |   30066 |
-| Linear: 10 types             |        10 |   34538 |   34561 |   34561 |
-| Linear: 20 types             |        20 |   43518 |   43551 |   43551 |
-| Linear: 50 types             |        50 |   70458 |   70521 |   70521 |
-| Linear: 100 types            |       100 |  115358 |  115471 |  115471 |
-| Branched: 2w x 2d            |         7 |   31901 |   31924 |   31924 |
-| Branched: 3w x 3d            |        40 |   61920 |   61999 |   61999 |
-| Branched: 4w x 3d            |        85 |  102917 |  103078 |  103078 |
-| Branched: 2w x 6d            |       127 |  140801 |  141004 |  141004 |
-| Blockers: 3 steps            |        10 |   37047 |   37074 |   37074 |
-| Blockers: 8 steps            |        30 |   62322 |   62369 |   62369 |
-| Blockers: 15 steps           |        58 |  103755 |  103830 |  103830 |
-| Blockers: 25 steps           |        98 |  175185 |  175300 |  175300 |
-| Loop: 5 steps                |         6 |   31427 |   31451 |   31451 |
-| Loop: 10 steps               |        11 |   35997 |   36026 |   36026 |
-| Loop: 20 steps               |        21 |   45137 |   45176 |   45176 |
-| Loop: 50 steps               |        51 |   72557 |   72626 |   72626 |
-| Merge: 2 x 50                |       100 |  121691 |  121913 |  121913 |
-| Merge: 5 x 50                |       250 |  257866 |  258424 |  258424 |
-| Merge: 10 x 50               |       500 |  486971 |  488089 |  488089 |
-| Merge: 20 x 50               |      1000 |  947314 |  949552 |  949552 |
-| Merge: 50 x 50               |      2500 | 2362981 | 2368579 | 2368579 |
-| Health: 2 x 50               |       100 |  125523 |  125754 |  125754 |
-| Health: 5 x 50               |       250 |  265979 |  266546 |  266546 |
-| Health: 10 x 50              |       500 |  503049 |  504176 |  504176 |
-| Health: 20 x 50              |      1000 |  980663 |  982910 |  982910 |
-| Health: 50 x 50              |      2500 | 2463739 | 2469346 | 2469346 |
-| Create: 2 x 50               |       100 |   84372 |   84568 |   84568 |
-| Describe: 2 x 50             |       100 |   85762 |   86029 |   86029 |
-| Create: 10 x 50              |       500 |  302232 |  303276 |  303276 |
-| Describe: 10 x 50            |       500 |  305070 |  306185 |  306185 |
-| Create: 50 x 50              |      2500 | 1409462 | 1414746 | 1414746 |
-| Describe: 50 x 50            |      2500 | 1419540 | 1424895 | 1424895 |
-| Middleware: 1 on linear-100  |       100 |  115358 |  115471 |  115471 |
-| Middleware: 2 on linear-100  |       100 |  115551 |  115664 |  115664 |
-| Middleware: 5 on linear-100  |       100 |  116163 |  116276 |  116276 |
-| Middleware: 10 on linear-100 |       100 |  117464 |  117576 |  117576 |
+| Linear: 1 type               |         1 |   26219 |   26254 |   26254 |
+| Linear: 5 types              |         5 |   30082 |   30143 |   30143 |
+| Linear: 10 types             |        10 |   34572 |   34638 |   34638 |
+| Linear: 20 types             |        20 |   43552 |   43628 |   43628 |
+| Linear: 50 types             |        50 |   70492 |   70598 |   70598 |
+| Linear: 100 types            |       100 |  115392 |  115548 |  115548 |
+| Branched: 2w x 2d            |         7 |   31935 |   32001 |   32001 |
+| Branched: 3w x 3d            |        40 |   61954 |   62076 |   62076 |
+| Branched: 4w x 3d            |        85 |  102951 |  103155 |  103155 |
+| Branched: 2w x 6d            |       127 |  140835 |  141081 |  141081 |
+| Blockers: 3 steps            |        10 |   37081 |   37151 |   37151 |
+| Blockers: 8 steps            |        30 |   62356 |   62446 |   62446 |
+| Blockers: 15 steps           |        58 |  103789 |  103907 |  103907 |
+| Blockers: 25 steps           |        98 |  175219 |  175377 |  175377 |
+| Loop: 5 steps                |         6 |   31461 |   31528 |   31528 |
+| Loop: 10 steps               |        11 |   36031 |   36103 |   36103 |
+| Loop: 20 steps               |        21 |   45171 |   45253 |   45253 |
+| Loop: 50 steps               |        51 |   72591 |   72703 |   72703 |
+| Merge: 2 x 50                |       100 |  121725 |  121990 |  121990 |
+| Merge: 5 x 50                |       250 |  257900 |  258501 |  258501 |
+| Merge: 10 x 50               |       500 |  487005 |  488166 |  488166 |
+| Merge: 20 x 50               |      1000 |  947348 |  949629 |  949629 |
+| Merge: 50 x 50               |      2500 | 2363015 | 2368656 | 2368656 |
+| Health: 2 x 50               |       100 |  125563 |  125828 |  125828 |
+| Health: 5 x 50               |       250 |  266019 |  266620 |  266620 |
+| Health: 10 x 50              |       500 |  503089 |  504250 |  504250 |
+| Health: 20 x 50              |      1000 |  980703 |  982984 |  982984 |
+| Health: 50 x 50              |      2500 | 2463779 | 2469420 | 2469420 |
+| Custom: 2 x 50               |       100 |   84388 |   84627 |   84627 |
+| Describe: 2 x 50             |       100 |   84591 |   84830 |   84830 |
+| Custom: 5 x 50               |       250 |  165599 |  166156 |  166156 |
+| Describe: 5 x 50             |       250 |  165949 |  166506 |  166506 |
+| Custom: 10 x 50              |       500 |  302184 |  303271 |  303271 |
+| Describe: 10 x 50            |       500 |  302779 |  303866 |  303866 |
+| Custom: 20 x 50              |      1000 |  575338 |  577485 |  577485 |
+| Describe: 20 x 50            |      1000 |  576423 |  578570 |  578570 |
+| Custom: 50 x 50              |      2500 | 1409094 | 1414421 | 1414421 |
+| Describe: 50 x 50            |      2500 | 1411649 | 1416976 | 1416976 |
+| Middleware: 1 on linear-100  |       100 |  115392 |  115548 |  115548 |
+| Middleware: 2 on linear-100  |       100 |  115585 |  115741 |  115741 |
+| Middleware: 5 on linear-100  |       100 |  116197 |  116353 |  116353 |
+| Middleware: 10 on linear-100 |       100 |  117498 |  117653 |  117653 |
 
 ## Environment
 

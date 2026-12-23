@@ -10,7 +10,7 @@ import {
 } from "queuert";
 import { expect, expectTypeOf, test } from "vitest";
 
-import { createSuperjsonJobTypes } from "./superjson-adapter.ts";
+import { defineSuperjsonJobTypes } from "./superjson-adapter.ts";
 
 type ReminderJobTypes = {
   remind: {
@@ -20,7 +20,7 @@ type ReminderJobTypes = {
   };
 };
 
-const buildJobTypes = () => createSuperjsonJobTypes<ReminderJobTypes>({ remind: true });
+const buildJobTypes = () => defineSuperjsonJobTypes<ReminderJobTypes>({ remind: true });
 
 test("stores superjson's envelope and hands the runtime form to readers", async () => {
   using stateAdapter = createInProcessStateAdapter();
@@ -116,5 +116,5 @@ test("carries the runtime types as the job type definitions", () => {
 
 test("requires every job type name", () => {
   // @ts-expect-error — "remind" is missing
-  createSuperjsonJobTypes<ReminderJobTypes>({});
+  defineSuperjsonJobTypes<ReminderJobTypes>({});
 });

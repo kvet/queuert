@@ -6,7 +6,7 @@ A ticker per key. A create under a key starts a recurrence: its run, and a tick,
 
 - `defineRecurrenceMiddleware`, `createRecurrenceMiddleware(definition, { stateAdapter, nextRun })`; `RecurrenceStateAdapter` on every adapter.
 - `nextRun({ rule, after })` returns when the tick after one due `after` is due, or `null` to end the recurrence. By default `afterMs` later, so ticks keep their grid whatever the runs take. A cron rule is typed by the definition and read by `nextRun`.
-- `createRecurrenceJobTypes(definition)` and `createRecurrenceProcessors({ definition, client })`: `queuert/<name>/tick`, whose job runs `client.middlewares[name].tick`.
+- `defineRecurrenceJobTypes(definition)` and `createRecurrenceProcessors({ definition, client })`: `queuert/<name>/tick`, whose job runs `client.middlewares[name].tick`.
 - `client.middlewares[name].getRecurrence({ key })`, with the next tick's time and the last run, and `stopRecurrence({ key })`, which deletes the pending tick. Runs already created go on; deleting a run does not stop the recurrence.
 - Goes first in the client's list: a tick and a stop hold the key's row across the create or delete they make.
 - Ticks missed while no worker ran collapse into one run; the next tick is the first due after now.

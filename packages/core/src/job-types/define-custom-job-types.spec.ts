@@ -1,16 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { createClient } from "../client/client.ts";
 import { createInProcessStateAdapter } from "../state-adapter.in-process/state-adapter.in-process.ts";
-import { createJobTypes } from "./job-types.ts";
+import { typed } from "../typed.ts";
+import { defineCustomJobTypes } from "./define-custom-job-types.ts";
+import { defineJobTypes } from "./define-job-types.ts";
+import type { JobTypeDescription } from "./job-types.ts";
 import { mergeJobTypes } from "./merge-job-types.ts";
 
 const identity = (_typeName: string, value: unknown): unknown => value;
 
-describe("createJobTypes", () => {
+describe("defineCustomJobTypes", () => {
   const createMockConfig = (
-    overrides: Partial<Parameters<typeof createJobTypes>[0]> = {},
-  ): Parameters<typeof createJobTypes>[0] => ({
+    overrides: Partial<Parameters<typeof defineCustomJobTypes>[0]> = {},
+  ): Parameters<typeof defineCustomJobTypes>[0] => ({
     getTypeNames: () => [],
     validateEntry: vi.fn(),
     encodeInput: vi.fn(identity),
@@ -25,14 +28,14 @@ describe("createJobTypes", () => {
   describe("getTypeNames", () => {
     it("returns type names from config", () => {
       const config = createMockConfig({ getTypeNames: () => ["job-a", "job-b"] });
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
 
       expect(jobTypes.getTypeNames()).toEqual(["job-a", "job-b"]);
     });
 
     it("returns empty array when config provides none", () => {
       const config = createMockConfig();
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
 
       expect(jobTypes.getTypeNames()).toEqual([]);
     });
@@ -41,7 +44,7 @@ describe("createJobTypes", () => {
   describe("validateEntry", () => {
     it("passes when adapter does not throw", () => {
       const config = createMockConfig();
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
 
       expect(() => {
         jobTypes.validateEntry("myJob");
@@ -51,7 +54,7 @@ describe("createJobTypes", () => {
 
     it("wraps adapter errors in JobTypeValidationError", () => {
       const originalError = new Error("Not an entry point");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           validateEntry: () => {
             throw originalError;
@@ -74,7 +77,7 @@ describe("createJobTypes", () => {
   describe("input encoding", () => {
     it("returns the adapter's encoded value", () => {
       const config = createMockConfig({ encodeInput: vi.fn(() => ({ stored: true })) });
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
 
       expect(jobTypes.encodeInput("myJob", { value: 1 })).toEqual({ stored: true });
       expect(config.encodeInput).toHaveBeenCalledWith("myJob", { value: 1 });
@@ -82,7 +85,7 @@ describe("createJobTypes", () => {
 
     it("wraps adapter errors as invalid_input carrying only that value", () => {
       const originalError = new Error("Invalid");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           encodeInput: () => {
             throw originalError;
@@ -102,7 +105,9 @@ describe("createJobTypes", () => {
 
     it("rejects an encoded value that is not JSON-serializable with the path to it", () => {
       const date = new Date();
-      const jobTypes = createJobTypes(createMockConfig({ encodeInput: () => ({ when: date }) }));
+      const jobTypes = defineCustomJobTypes(
+        createMockConfig({ encodeInput: () => ({ when: date }) }),
+      );
 
       expect(() => jobTypes.encodeInput("myJob", {})).toThrow(
         expect.objectContaining({
@@ -116,7 +121,7 @@ describe("createJobTypes", () => {
     it("reports a value nested too deeply by a shortened path, without the value", () => {
       const cyclic: Record<string, unknown> = {};
       cyclic.self = cyclic;
-      const jobTypes = createJobTypes(createMockConfig({ encodeInput: () => cyclic }));
+      const jobTypes = defineCustomJobTypes(createMockConfig({ encodeInput: () => cyclic }));
 
       expect(() => jobTypes.encodeInput("myJob", {})).toThrow(
         expect.objectContaining({
@@ -128,7 +133,7 @@ describe("createJobTypes", () => {
     });
 
     it("rejects a promise returned by the adapter", () => {
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({ encodeInput: async (_typeName, value) => value }),
       );
 
@@ -145,7 +150,7 @@ describe("createJobTypes", () => {
   describe("output encoding", () => {
     it("wraps adapter errors as invalid_output carrying only that value", () => {
       const originalError = new Error("Invalid");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           encodeOutput: () => {
             throw originalError;
@@ -164,7 +169,7 @@ describe("createJobTypes", () => {
 
     it("rejects an encoded value that is not JSON-serializable with the path to it", () => {
       const date = new Date();
-      const jobTypes = createJobTypes(createMockConfig({ encodeOutput: () => [date] }));
+      const jobTypes = defineCustomJobTypes(createMockConfig({ encodeOutput: () => [date] }));
 
       expect(() => jobTypes.encodeOutput("myJob", {})).toThrow(
         expect.objectContaining({
@@ -178,7 +183,7 @@ describe("createJobTypes", () => {
   describe("input decoding", () => {
     it("returns the adapter's decoded value for a known type", () => {
       const date = new Date();
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({ getTypeNames: () => ["myJob"], decodeInput: () => date }),
       );
 
@@ -187,7 +192,7 @@ describe("createJobTypes", () => {
 
     it("returns the stored value of a type the registry does not know without calling the adapter", () => {
       const config = createMockConfig({ getTypeNames: () => ["myJob"] });
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
 
       expect(jobTypes.decodeInput("removedJob", { raw: 1 })).toEqual({ raw: 1 });
       expect(config.decodeInput).not.toHaveBeenCalled();
@@ -195,7 +200,7 @@ describe("createJobTypes", () => {
 
     it("reads the known type names once, when the registry is created", () => {
       const getTypeNames = vi.fn(() => ["myJob"]);
-      const jobTypes = createJobTypes(createMockConfig({ getTypeNames }));
+      const jobTypes = defineCustomJobTypes(createMockConfig({ getTypeNames }));
 
       jobTypes.decodeInput("myJob", {});
       jobTypes.decodeInput("removedJob", {});
@@ -204,7 +209,7 @@ describe("createJobTypes", () => {
     });
 
     it("rejects a promise returned by the adapter", () => {
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           getTypeNames: () => ["myJob"],
           decodeInput: async (_typeName, value) => value,
@@ -222,7 +227,7 @@ describe("createJobTypes", () => {
 
     it("wraps adapter errors as invalid_input carrying only that value", () => {
       const originalError = new Error("Corrupt stored value");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           getTypeNames: () => ["myJob"],
           decodeInput: () => {
@@ -244,7 +249,7 @@ describe("createJobTypes", () => {
   describe("output decoding", () => {
     it("wraps adapter errors as invalid_output carrying only that value", () => {
       const originalError = new Error("Corrupt stored value");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           getTypeNames: () => ["myJob"],
           decodeOutput: () => {
@@ -263,7 +268,7 @@ describe("createJobTypes", () => {
     });
 
     it("returns the stored value of a type the registry does not know", () => {
-      const jobTypes = createJobTypes(createMockConfig({ getTypeNames: () => ["myJob"] }));
+      const jobTypes = defineCustomJobTypes(createMockConfig({ getTypeNames: () => ["myJob"] }));
 
       expect(jobTypes.decodeOutput("removedJob", { raw: 1 })).toEqual({ raw: 1 });
     });
@@ -272,7 +277,7 @@ describe("createJobTypes", () => {
   describe("validateContinueWith", () => {
     it("passes when adapter does not throw", () => {
       const config = createMockConfig();
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
       const to = { typeName: "nextJob", input: { data: "test" } };
 
       expect(() => {
@@ -283,7 +288,7 @@ describe("createJobTypes", () => {
 
     it("wraps adapter errors in JobTypeValidationError", () => {
       const originalError = new Error("Invalid continuation");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           validateContinueWith: () => {
             throw originalError;
@@ -307,7 +312,7 @@ describe("createJobTypes", () => {
   describe("validateBlockers", () => {
     it("passes when adapter does not throw", () => {
       const config = createMockConfig();
-      const jobTypes = createJobTypes(config);
+      const jobTypes = defineCustomJobTypes(config);
       const blockers = [
         { typeName: "auth", input: { token: "abc" } },
         { typeName: "config", input: { key: "setting" } },
@@ -321,7 +326,7 @@ describe("createJobTypes", () => {
 
     it("wraps adapter errors in JobTypeValidationError", () => {
       const originalError = new Error("Invalid blockers");
-      const jobTypes = createJobTypes(
+      const jobTypes = defineCustomJobTypes(
         createMockConfig({
           validateBlockers: () => {
             throw originalError;
@@ -347,9 +352,9 @@ describe("createJobTypes", () => {
 describe("describeJobType", () => {
   const sliceOf = (
     typeNames: string[],
-    describeJobType?: Parameters<typeof createJobTypes>[0]["describeJobType"],
+    describeJobType?: Parameters<typeof defineCustomJobTypes>[0]["describeJobType"],
   ) =>
-    createJobTypes({
+    defineCustomJobTypes({
       getTypeNames: () => typeNames,
       validateEntry: () => {},
       encodeInput: identity,
@@ -374,6 +379,36 @@ describe("describeJobType", () => {
 
     expect(slice.describeJobType("process")).toEqual({ typeName: "process", ...process });
     expect(slice.describeJobType("unknown")).toBeUndefined();
+  });
+
+  it("requires every field of a description except the name", () => {
+    type Described = ReturnType<
+      NonNullable<Parameters<typeof defineCustomJobTypes>[0]["describeJobType"]>
+    >;
+
+    expectTypeOf<Omit<Described, "blockers">>().not.toExtend<Described>();
+    expectTypeOf<Described>().not.toHaveProperty("typeName");
+  });
+
+  it("types a client's descriptions by its job types", () => {
+    const client = createClient({
+      stateAdapter: createInProcessStateAdapter({ mode: "async" }),
+      jobTypes: defineJobTypes({
+        order: {
+          entry: true,
+          input: typed<null>(),
+          continueWith: typed<{ typeName: "ship" }>(),
+        },
+        ship: {
+          input: typed<null>(),
+          output: typed<null>(),
+        },
+      }),
+    });
+
+    expectTypeOf(client.describeJobTypes()).toEqualTypeOf<
+      JobTypeDescription<"order" | "ship", "order">[]
+    >();
   });
 
   it("describes nothing when the slice has no describeJobType", () => {

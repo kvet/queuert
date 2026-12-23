@@ -2,7 +2,7 @@ import { createClient, defineJobTypes } from "../3-chain-middlewares/api.ts";
 import { type PgTxContext, type StateAdapter, typed } from "../core.ts";
 import {
   type DebounceStateAdapter,
-  createDebounceJobTypes,
+  defineDebounceJobTypes,
   createDebounceMiddleware,
   createDebounceProcessors,
   defineDebounceMiddleware,
@@ -23,7 +23,7 @@ const jobTypes = defineJobTypes({
 // A completion schedules its release as a `queuert/debounce/release` chain.
 const client = createClient({
   stateAdapter,
-  jobTypes: [jobTypes, createDebounceJobTypes(debounce)],
+  jobTypes: [jobTypes, defineDebounceJobTypes(debounce)],
   chainMiddlewares: [createDebounceMiddleware(debounce, { stateAdapter })],
 });
 export const debounceProcessors = createDebounceProcessors({ definition: debounce, client });

@@ -71,7 +71,7 @@ type TypedPropertiesShapeError<T> = {
     ? never
     : [T[P]] extends [StandardSchemaV1]
       ? TransformsValue<T[P]> extends true
-        ? `${P & string} schema must not transform: its input and output types differ; use a codec adapter built with createJobTypes`
+        ? `${P & string} schema must not transform: its input and output types differ; use a codec adapter built with defineCustomJobTypes`
         : never
       : `${P & string} must be typed<T>() or a Standard Schema`;
 }[Exclude<keyof T, "entry">];

@@ -92,12 +92,12 @@ System chains are **regular chains** — they appear in `getChains`/`getJobs` qu
 The library exports a job types factory and a processor factory for system jobs. The user passes both via array merge alongside their own registries:
 
 ```ts
-import { createBatchedUnblockJobTypes, createBatchedUnblockProcessors } from "@queuert/core";
+import { defineBatchedUnblockJobTypes, createBatchedUnblockProcessors } from "queuert";
 
 const client = createClient({
   stateAdapter,
   notifyAdapter,
-  jobTypes: [createBatchedUnblockJobTypes(), myJobTypes],
+  jobTypes: [defineBatchedUnblockJobTypes(), myJobTypes],
 });
 
 const workerRunner = createWorkerRunner({
@@ -109,7 +109,7 @@ const workerRunner = createWorkerRunner({
 });
 ```
 
-`createBatchedUnblockJobTypes()` returns a validated job types object (via `createJobTypes`), which merges with any user registry.
+`defineBatchedUnblockJobTypes()` returns a validated job types object (via `defineCustomJobTypes`), which merges with any user registry.
 
 `createBatchedUnblockProcessors({ requiredAttemptMiddleware? })` returns a processors object with the user's middleware applied — logging, tracing, etc. wrap the system handler naturally.
 

@@ -150,11 +150,11 @@ const processors = createProcessors({
 
 ## Validation
 
-With `defineJobTypes`, references are checked at compile time; at runtime it rejects a continuation to a job type its slice does not define, and a continuation or blockers for a job type that declares none. A reference given as a Standard Schema is also validated at runtime, as are the references of a `createJobTypes` registry, as its schemas declare them, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
+With `defineJobTypes`, references are checked at compile time; at runtime it rejects a continuation to a job type its slice does not define, and a continuation or blockers for a job type that declares none. A reference given as a Standard Schema is also validated at runtime, as are the references of a `defineCustomJobTypes` registry, as its schemas declare them, and an invalid reference throws `JobTypeValidationError` ([Validation](/queuert/integrations/validation/)).
 
 ## Runtime description
 
-Besides checking references, a registry can describe them at runtime, so tools that draw a registry, such as the dashboard's steps, map and timeline, can read them. `createJobTypes` takes an optional `describeJobType(typeName)` callback that returns whether the job type is an entry type, its input schema, its output schema or `null` when it declares none, the references it can continue to and its blocker positions in order. Schemas are JSON Schema, and `true` stands for one the adapter cannot express.
+Besides checking references, a registry can describe them at runtime, so tools that draw a registry, such as the dashboard's steps, map and timeline, can read them. `defineCustomJobTypes` takes an optional `describeJobType(typeName)` callback that returns whether the job type is an entry type, its input schema, its output schema or `null` when it declares none, the references it can continue to and its blocker positions in order. Schemas are JSON Schema, and `true` stands for one the adapter cannot express.
 
 A reference keeps the form the type declares: `{ typeName }` for each name, or `{ input }` with the input's JSON Schema for a reference by input shape, which carries no names because only the declared types can tell which job types an input fits. A validation adapter reads all of it from the schemas it already holds, and the [validation conformance cases](/queuert/integrations/validation/custom/#conformance) check that the description agrees with what the adapter validates.
 

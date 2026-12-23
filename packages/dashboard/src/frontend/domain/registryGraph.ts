@@ -17,7 +17,7 @@ export const shapeOf = ({
   output,
   continueWith,
   blockers,
-}: JobTypeDescription): JobTypeShape | undefined =>
+}: JobTypeDescription<string, string>): JobTypeShape | undefined =>
   entry === undefined ||
   input === undefined ||
   output === undefined ||
@@ -44,7 +44,9 @@ export const shapeOf = ({
         })),
       };
 
-export const shapesOf = (registry: readonly JobTypeDescription[]): Map<string, JobTypeShape> =>
+export const shapesOf = (
+  registry: readonly JobTypeDescription<string, string>[],
+): Map<string, JobTypeShape> =>
   new Map(
     registry.flatMap((description) => {
       const shape = shapeOf(description);
@@ -80,7 +82,7 @@ export const domainOf = (typeName: string): string => {
 };
 
 export const buildRegistryGraph = (input: {
-  registry: readonly JobTypeDescription[];
+  registry: readonly JobTypeDescription<string, string>[];
   storedChainTypeNames: readonly string[];
   storedJobTypeNames: readonly string[];
 }): RegistryGraph => {

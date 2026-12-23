@@ -21,20 +21,20 @@ import {
   type JobTypeDefinitionErrors,
   type JobTypes,
   type ValidatedJobTypeDefinitions,
-  createJobTypes,
+  defineCustomJobTypes,
 } from "queuert";
 import superjson, { type SuperJSONResult } from "superjson";
 
 /**
- * Create a job type registry that stores every input and output through
+ * Define a job type registry that stores every input and output through
  * superjson. Validates job type structure at compile time only.
  *
  * @example
- * const jobTypes = createSuperjsonJobTypes<{
+ * const jobTypes = defineSuperjsonJobTypes<{
  *   remind: { entry: true; input: { sendAt: Date }; output: { sentAt: Date } };
  * }>({ remind: true });
  */
-export const createSuperjsonJobTypes = <T extends BaseJobTypeDefinitions>(
+export const defineSuperjsonJobTypes = <T extends BaseJobTypeDefinitions>(
   typeNames: [T] extends [ValidatedJobTypeDefinitions<T, Record<never, never>>]
     ? { readonly [K in keyof T]: true }
     : JobTypeDefinitionErrors<T>,
@@ -48,7 +48,7 @@ export const createSuperjsonJobTypes = <T extends BaseJobTypeDefinitions>(
     return superjson.deserialize(stored as SuperJSONResult);
   };
 
-  return createJobTypes<T>({
+  return defineCustomJobTypes<T>({
     getTypeNames: () => names,
     validateEntry: () => {},
     encodeInput: encode,

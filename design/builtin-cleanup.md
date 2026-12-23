@@ -10,14 +10,14 @@ Every production deployment needs to delete completed chains, and the loop is id
 
 Two exports, from `queuert`:
 
-1. **`createCleanupJobTypes()`**: the job type slice, mounted on the client via array merge.
+1. **`defineCleanupJobTypes()`**: the job type slice, mounted on the client via array merge.
 2. **`createCleanupProcessors({ client, batchSize?, attemptMiddleware? })`**: the processor slice, mounted on the worker runner via array merge. Execution mechanics only.
 
 A schedule is a series of the recurring chain type `queuert/cleanup` ([chain-policies/recurrence.md](chain-policies/recurrence.md)), keyed by a name; this is slice 2 of [chain policies](chain-policies/README.md). Policy (what to sweep, how long to keep, how often) lives on the **series**, set with `client.setRecurrence`; mechanics (batch size, middleware) live on the **processor**. There are no cleanup-specific scheduling functions: `setRecurrence`, `deleteRecurrence`, `pauseRecurrence`, `resumeRecurrence`, `getRecurrence`, `listRecurrences` and `listRecurrenceOccurrences` manage cleanup as they manage any series, from code or the dashboard, including the history of its runs. Recurrences supply what a hand-written schedule would have to build: one occurrence at a time, the next one created by the completing transaction, and a `setRecurrence` that writes nothing when unchanged.
 
 ### Job types
 
-`createCleanupJobTypes()` is a `createJobTypes` registry of one entry type, `queuert/cleanup`, declared `recurrence: { key }` with the default `overlap: "skip"`, with input `{ typeNames: string[] | null, retentionMs }` and output `null`. `createJobTypes` (not `defineJobTypes`) so the built-in validates its input with hand-written checks, without depending on a schema library. Its input encoder rejects a `typeNames` that is not an array of strings and a `retentionMs` that is not a non-negative integer, so `setRecurrence` throws `JobTypeValidationError` for them. The type has no continuation and takes no blockers.
+`defineCleanupJobTypes()` is a `defineCustomJobTypes` registry of one entry type, `queuert/cleanup`, declared `recurrence: { key }` with the default `overlap: "skip"`, with input `{ typeNames: string[] | null, retentionMs }` and output `null`. `defineCustomJobTypes` (not `defineJobTypes`) so the built-in validates its input with hand-written checks, without depending on a schema library. Its input encoder rejects a `typeNames` that is not an array of strings and a `retentionMs` that is not a non-negative integer, so `setRecurrence` throws `JobTypeValidationError` for them. The type has no continuation and takes no blockers.
 
 The registry passes `describeJobType`, so `client.describeJobTypes()` and the dashboard show `queuert/cleanup` like a validated user type: `entry: true`, an input JSON Schema with a `typeNames` that is `null` or an array of strings and a non-negative integer `retentionMs`, an output schema of `{ type: "null" }`, no continuation references and no blocker positions. The schema is written by hand next to the encoder, since the built-in has no schema library.
 
@@ -27,7 +27,7 @@ The registry passes `describeJobType`, so `client.describeJobTypes()` and the da
 createCleanupProcessors({ client, batchSize?, attemptMiddleware? });
 ```
 
-- **`client`**: required; carries the `TStateAdapter` generic the middleware types check against. A client whose `jobTypes` lack `createCleanupJobTypes()` is a type error.
+- **`client`**: required; carries the `TStateAdapter` generic the middleware types check against. A client whose `jobTypes` lack `defineCleanupJobTypes()` is a type error.
 - **`batchSize`**: chains listed and deleted per batch (default 100); not a positive integer throws `TypeError`.
 - **`attemptMiddleware`**: this slice's middleware chain, so the built-in can satisfy a worker runner configured with `requiredAttemptMiddleware` (matched by reference identity).
 
@@ -104,7 +104,7 @@ After the chains, each run deletes the expired keys of every idempotency policy 
 
 ```ts
 import {
-  createCleanupJobTypes,
+  defineCleanupJobTypes,
   createCleanupProcessors,
   createClient,
   createWorkerRunner,
@@ -113,7 +113,7 @@ import {
 const client = createClient({
   stateAdapter,
   notifyAdapter,
-  jobTypes: [createCleanupJobTypes(), myJobTypes],
+  jobTypes: [defineCleanupJobTypes(), myJobTypes],
 });
 
 const workerRunner = createWorkerRunner({
@@ -156,4 +156,4 @@ The cases are in the end-to-end `chainPolicies` group, so every state adapter ru
 - `setRecurrence` throws `JobTypeValidationError` for a negative retention or a `typeNames` that is not an array of strings; a non-positive `batchSize` throws `TypeError`. The recurrence semantics themselves are tested in the recurrence slice.
 - Deleting the series while a run executes lets the run complete, with no next occurrence.
 - `client.describeJobTypes()` lists `queuert/cleanup` as described, with the input schema above; a value the encoder rejects also fails the schema.
-- A `queuert/cleanup` series without a key, and a client without `createCleanupJobTypes()`, are type errors.
+- A `queuert/cleanup` series without a key, and a client without `defineCleanupJobTypes()`, are type errors.

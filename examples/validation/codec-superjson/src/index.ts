@@ -14,9 +14,9 @@ import {
   createInProcessStateAdapter,
 } from "queuert";
 
-import { createSuperjsonJobTypes } from "./superjson-adapter.ts";
+import { defineSuperjsonJobTypes } from "./superjson-adapter.ts";
 
-const jobTypes = createSuperjsonJobTypes<{
+const jobTypes = defineSuperjsonJobTypes<{
   //  tally-votes ──▶ publish-results
   "tally-votes": {
     entry: true;

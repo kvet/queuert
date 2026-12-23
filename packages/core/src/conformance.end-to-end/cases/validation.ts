@@ -10,8 +10,8 @@ import { runInModeOf } from "../../conformance/adapters.ts";
 import type { ConformanceGroup } from "../../conformance/runner.ts";
 import { JobTypeValidationError, JobsTypeValidationError } from "../../errors.ts";
 import { createProcessors } from "../../job-type-processors/create-job-type-processors.ts";
+import { defineCustomJobTypes } from "../../job-types/define-custom-job-types.ts";
 import type { BaseJobTypeDefinitions } from "../../job-types/job-type.ts";
-import { createJobTypes } from "../../job-types/job-types.ts";
 import { createNoopObservabilityAdapter } from "../../observability-adapter/observability-adapter.noop.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
@@ -59,7 +59,7 @@ const createTestSchemaRegistry = <T extends BaseJobTypeDefinitions>(
     validateFields(schema, output, "output");
     return output;
   };
-  return createJobTypes<T>({
+  return defineCustomJobTypes<T>({
     getTypeNames: () => Object.keys(schemas),
     validateEntry: (typeName) => {
       const schema = schemas[typeName];
@@ -153,7 +153,7 @@ const createDateCodec = (key: string) => ({
 const inputDateCodec = createDateCodec("at");
 const outputDateCodec = createDateCodec("doneAt");
 
-const codecJobTypes = createJobTypes<CodecJobTypeDefinitions>({
+const codecJobTypes = defineCustomJobTypes<CodecJobTypeDefinitions>({
   getTypeNames: () => ["timed", "gated"],
   validateEntry: () => {},
   encodeInput: inputDateCodec.encode,
@@ -363,7 +363,7 @@ export const validationGroup: ConformanceGroup<StateAdapterConformanceContext> =
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
         const validatedBlockers: unknown[] = [];
-        const jobTypes = createJobTypes<{
+        const jobTypes = defineCustomJobTypes<{
           main: {
             entry: true;
             input: null;
@@ -844,7 +844,7 @@ export const validationGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const client = createClient({
           stateAdapter,
           notifyAdapter,
-          jobTypes: createJobTypes<CodecJobTypeDefinitions>({
+          jobTypes: defineCustomJobTypes<CodecJobTypeDefinitions>({
             getTypeNames: () => ["timed"],
             validateEntry: () => {},
             encodeInput: passThrough,
@@ -959,7 +959,7 @@ export const validationGroup: ConformanceGroup<StateAdapterConformanceContext> =
         const reader = createClient({
           stateAdapter,
           notifyAdapter,
-          jobTypes: createJobTypes<CodecJobTypeDefinitions>({
+          jobTypes: defineCustomJobTypes<CodecJobTypeDefinitions>({
             getTypeNames: () => ["timed"],
             validateEntry: () => {},
             encodeInput: passThrough,

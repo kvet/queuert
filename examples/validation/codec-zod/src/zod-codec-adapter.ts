@@ -27,7 +27,6 @@
 
 import {
   type BaseJobTypeDefinitions,
-  type DescribedJobType,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
   type JobTypeReferenceDescription,
@@ -35,7 +34,7 @@ import {
   type EnsureJsonSerializable,
   type JobTypesDefinitions,
   type ValidatedJobTypeDefinitions,
-  createJobTypes,
+  defineCustomJobTypes,
 } from "queuert";
 import { z } from "zod";
 
@@ -138,10 +137,10 @@ const describePositions = (
 };
 
 /**
- * Create a Zod codec-based job type registry.
+ * Define a Zod codec-based job type registry.
  *
  * @example
- * const jobTypes = createZodCodecJobTypes({
+ * const jobTypes = defineZodCodecJobTypes({
  *   "send-reminder": {
  *     entry: true,
  *     input: z.object({
@@ -154,7 +153,7 @@ const describePositions = (
  *   },
  * });
  */
-export const createZodCodecJobTypes = <
+export const defineZodCodecJobTypes = <
   const T extends Record<string, ZodCodecJobTypeSchema>,
   const TExternal extends
     | JobTypes<BaseJobTypeDefinitions>
@@ -189,7 +188,7 @@ export const createZodCodecJobTypes = <
     return target;
   };
 
-  return createJobTypes<InferRuntimeJobTypes<T>, JobTypesDefinitions<TExternal>>({
+  return defineCustomJobTypes<InferRuntimeJobTypes<T>, JobTypesDefinitions<TExternal>>({
     getTypeNames: () => Object.keys(_schemas),
     validateEntry: (typeName) => {
       if (_schemas[typeName]?.entry !== true) {
@@ -227,7 +226,7 @@ export const createZodCodecJobTypes = <
           : null,
         continueWith: schema.continueWith ? describeReferences(schema.continueWith) : [],
         blockers: describePositions(schema.blockers),
-      } as DescribedJobType<InferRuntimeJobTypes<T>, JobTypesDefinitions<TExternal>>;
+      };
     },
   });
 };

@@ -593,8 +593,8 @@ export type JobTypeValidationErrorCode =
   | "invalid_output";
 
 /**
- * Thrown when a job type registry rejects a value at runtime ({@link defineJobTypes},
- * {@link createJobTypes}).
+ * Thrown when a registry built with {@link defineJobTypes} or {@link defineCustomJobTypes} rejects
+ * a value at runtime.
  */
 export class JobTypeValidationError extends Error {
   /** The specific validation failure code. */

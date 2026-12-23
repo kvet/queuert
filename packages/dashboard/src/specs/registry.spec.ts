@@ -1,7 +1,7 @@
 import {
   createClient,
   createInProcessStateAdapter,
-  createJobTypes,
+  defineCustomJobTypes,
   defineJobTypes,
   typed,
 } from "queuert";
@@ -41,7 +41,7 @@ describe("registry server functions", () => {
     });
 
     it("returns the job types the client's slices describe", async () => {
-      const jobTypes = createJobTypes<{
+      const jobTypes = defineCustomJobTypes<{
         "orders.process": { entry: true; input: null; continueWith: { typeName: "orders.ship" } };
         "orders.ship": { input: null; output: null; blockers: [{ typeName: "payments.capture" }] };
         "payments.capture": { entry: true; input: null; output: null };

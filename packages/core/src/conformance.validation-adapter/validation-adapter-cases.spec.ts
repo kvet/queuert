@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { defineCustomJobTypes } from "../job-types/define-custom-job-types.ts";
 import type { BaseJobTypeDefinitions } from "../job-types/job-type.ts";
-import {
-  type DescribedJobType,
-  type JobTypeDescription,
-  type JobTypes,
-  createJobTypes,
-} from "../job-types/job-types.ts";
+import type { JobTypeDescription, JobTypes } from "../job-types/job-types.ts";
 import type { JobTypesDefinitions } from "../job-types/merge-job-types.ts";
 import type { ValidationAdapterConformanceContext } from "./types.ts";
 import { createValidationAdapterConformanceCases } from "./validation-adapter-cases.ts";
@@ -35,10 +31,13 @@ type ShapeCheckConfig = {
     string,
     ((blockers: readonly { typeName: string; input: unknown }[]) => void) | null
   >;
-  references?: Record<string, Partial<Pick<JobTypeDescription, "continueWith" | "blockers">>>;
+  references?: Record<
+    string,
+    Partial<Pick<JobTypeDescription<string, string>, "continueWith" | "blockers">>
+  >;
 };
 
-const createShapeCheckJobTypes = <
+const defineShapeCheckJobTypes = <
   TJobTypeDefinitions extends BaseJobTypeDefinitions,
   const TExternalArg extends
     | JobTypes<BaseJobTypeDefinitions>
@@ -47,7 +46,6 @@ const createShapeCheckJobTypes = <
   config: ShapeCheckConfig,
   _externalDefinitions?: TExternalArg,
 ): JobTypes<TJobTypeDefinitions, JobTypesDefinitions<TExternalArg>> => {
-  type TExternalJobTypeDefinitions = JobTypesDefinitions<TExternalArg>;
   const knownTypes = new Set(config.typeNames);
   const checkKnown = (typeName: string): void => {
     if (!knownTypes.has(typeName)) throw new Error(`unknown type: ${typeName}`);
@@ -64,7 +62,7 @@ const createShapeCheckJobTypes = <
     if (!shape) throw new Error(`no output shape for ${typeName}`);
     return checkShape(output, shape);
   };
-  return createJobTypes<TJobTypeDefinitions, TExternalJobTypeDefinitions>({
+  return defineCustomJobTypes<TJobTypeDefinitions, JobTypesDefinitions<TExternalArg>>({
     getTypeNames: () => config.typeNames,
     validateEntry: (typeName) => {
       checkKnown(typeName);
@@ -89,34 +87,33 @@ const createShapeCheckJobTypes = <
       }
       validator(blockers);
     },
-    describeJobType: (typeName) =>
-      ({
-        entry: config.entryTypes.has(typeName),
-        input: {
-          type: "object",
-          properties: Object.fromEntries(
-            Object.entries(config.inputs[typeName]).map(([key, type]) => [key, { type }]),
-          ),
-        },
-        output:
-          config.outputs[typeName] === null
-            ? null
-            : {
-                type: "object",
-                properties: Object.fromEntries(
-                  Object.entries(config.outputs[typeName]).map(([key, type]) => [key, { type }]),
-                ),
-              },
-        continueWith: config.references?.[typeName]?.continueWith ?? [],
-        blockers: config.references?.[typeName]?.blockers ?? [],
-      }) as DescribedJobType<TJobTypeDefinitions, TExternalJobTypeDefinitions>,
+    describeJobType: (typeName) => ({
+      entry: config.entryTypes.has(typeName),
+      input: {
+        type: "object",
+        properties: Object.fromEntries(
+          Object.entries(config.inputs[typeName]).map(([key, type]) => [key, { type }]),
+        ),
+      },
+      output:
+        config.outputs[typeName] === null
+          ? null
+          : {
+              type: "object",
+              properties: Object.fromEntries(
+                Object.entries(config.outputs[typeName]).map(([key, type]) => [key, { type }]),
+              ),
+            },
+      continueWith: config.references?.[typeName]?.continueWith ?? [],
+      blockers: config.references?.[typeName]?.blockers ?? [],
+    }),
   });
 };
 
 const buildPassingContext = (): ValidationAdapterConformanceContext => ({
   basic: {
     buildEntry: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["main"],
         entryTypes: new Set(["main"]),
         inputs: { main: { id: "string" } },
@@ -125,7 +122,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         blockers: { main: null },
       }),
     buildNonEntry: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["internal"],
         entryTypes: new Set(),
         inputs: { internal: { id: "string" } },
@@ -134,7 +131,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         blockers: { internal: null },
       }),
     buildContinuationOnly: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["main", "next"],
         entryTypes: new Set(["main"]),
         inputs: { main: { id: "string" }, next: { data: "string" } },
@@ -151,7 +148,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
   },
   continuations: {
     buildNominal: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["step1", "step2"],
         entryTypes: new Set(["step1"]),
         inputs: { step1: { id: "string" }, step2: {} },
@@ -166,7 +163,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         references: { step1: { continueWith: [{ typeName: "step2" }] } },
       }),
     buildStructural: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["router", "handler"],
         entryTypes: new Set(["router"]),
         inputs: { router: { route: "string" }, handler: { payload: "string" } },
@@ -187,7 +184,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         },
       }),
     buildUnion: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["route", "ship", "refund"],
         entryTypes: new Set(["route"]),
         inputs: { route: { id: "string" }, ship: { id: "string" }, refund: { id: "string" } },
@@ -207,7 +204,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
   },
   blockers: {
     buildNominal: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["main", "auth"],
         entryTypes: new Set(["main", "auth"]),
         inputs: { main: { id: "string" }, auth: { token: "string" } },
@@ -224,7 +221,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         references: { main: { blockers: [{ references: [{ typeName: "auth" }], rest: true }] } },
       }),
     buildStructural: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["main", "auth"],
         entryTypes: new Set(["main", "auth"]),
         inputs: { main: { id: "string" }, auth: { token: "string" } },
@@ -252,7 +249,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         },
       }),
     buildPrefixedRest: () =>
-      createShapeCheckJobTypes({
+      defineShapeCheckJobTypes({
         typeNames: ["main", "auth", "audit"],
         entryTypes: new Set(["main", "auth", "audit"]),
         inputs: { main: { id: "string" }, auth: { token: "string" }, audit: { token: "string" } },
@@ -285,7 +282,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
   },
   external: {
     buildWithExternalSlice: () => {
-      const notifications = createShapeCheckJobTypes<{
+      const notifications = defineShapeCheckJobTypes<{
         "notifications.send-notification": {
           entry: true;
           input: { userId: string; message: string };
@@ -303,7 +300,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         continueWith: { "notifications.send-notification": null },
         blockers: { "notifications.send-notification": null },
       });
-      return createShapeCheckJobTypes(
+      return defineShapeCheckJobTypes(
         {
           typeNames: ["orders.place-order", "orders.confirm-order"],
           entryTypes: new Set(["orders.place-order"]),
@@ -344,7 +341,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
       );
     },
     buildWithExternalSlices: () => {
-      const notifications = createShapeCheckJobTypes<{
+      const notifications = defineShapeCheckJobTypes<{
         "notifications.send-notification": {
           entry: true;
           input: { userId: string; message: string };
@@ -360,7 +357,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         continueWith: { "notifications.send-notification": null },
         blockers: { "notifications.send-notification": null },
       });
-      const payments = createShapeCheckJobTypes<{
+      const payments = defineShapeCheckJobTypes<{
         "payments.charge": {
           entry: true;
           input: { amount: number };
@@ -376,7 +373,7 @@ const buildPassingContext = (): ValidationAdapterConformanceContext => ({
         continueWith: { "payments.charge": null },
         blockers: { "payments.charge": null },
       });
-      return createShapeCheckJobTypes(
+      return defineShapeCheckJobTypes(
         {
           typeNames: ["orders.place-order", "orders.confirm-order"],
           entryTypes: new Set(["orders.place-order"]),
@@ -430,7 +427,7 @@ const buildBrokenEntryContext = (): ValidationAdapterConformanceContext => {
     basic: {
       ...context.basic,
       buildEntry: () =>
-        createShapeCheckJobTypes({
+        defineShapeCheckJobTypes({
           typeNames: ["main"],
           entryTypes: new Set(),
           inputs: { main: { id: "string" } },

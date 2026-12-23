@@ -17,14 +17,14 @@ import {
 } from "queuert";
 import { z } from "zod";
 
-import { createZodCodecJobTypes } from "./zod-codec-adapter.ts";
+import { defineZodCodecJobTypes } from "./zod-codec-adapter.ts";
 
 const zDate = z.codec(z.iso.datetime(), z.date(), {
   decode: (iso) => new Date(iso),
   encode: (date) => date.toISOString(),
 });
 
-const jobTypes = createZodCodecJobTypes({
+const jobTypes = defineZodCodecJobTypes({
   //  schedule-report ──▶ render-report
   "schedule-report": {
     entry: true,

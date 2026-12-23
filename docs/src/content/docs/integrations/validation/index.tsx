@@ -51,7 +51,7 @@ const boundaries = (): FieldItem[] => [
       <>
         Describes a job type from its schemas for tools that draw the registry, such as the
         dashboard, or returns <code>undefined</code> for one the registry does not describe, as when
-        the adapter leaves out <code>createJobTypes</code>'s <code>describeJobType</code> (see{" "}
+        the adapter leaves out <code>defineCustomJobTypes</code>'s <code>describeJobType</code> (see{" "}
         <a href={siteHref("/how-it-works/job-type-references/#runtime-description")}>
           runtime description
         </a>
@@ -67,14 +67,14 @@ const Page = () => (
       Queuert validates job types at runtime in two ways. <code>defineJobTypes</code> takes a{" "}
       <a href="https://standardschema.dev">Standard Schema</a> from Zod, Valibot, ArkType or any
       other library that implements it in place of any <code>typed&lt;T&gt;()</code>, and runs it on
-      every write. <code>createJobTypes</code> takes raw validation and codec functions, for an
-      adapter around a library without Standard Schema, such as TypeBox, or for a codec whose stored
-      form differs from its runtime form.
+      every write. <code>defineCustomJobTypes</code> takes raw validation and codec functions, for
+      an adapter around a library without Standard Schema, such as TypeBox, or for a codec whose
+      stored form differs from its runtime form.
     </p>
     <p>
-      With schemas, <code>defineJobTypes</code> does three things, and a <code>createJobTypes</code>{" "}
-      adapter does the same when it infers its definitions from its schemas and implements{" "}
-      <code>describeJobType</code>:
+      With schemas, <code>defineJobTypes</code> does three things, and a{" "}
+      <code>defineCustomJobTypes</code> adapter does the same when it infers its definitions from
+      its schemas and implements <code>describeJobType</code>:
     </p>
     <ol>
       <li>
@@ -133,9 +133,9 @@ const Page = () => (
       With <code>defineJobTypes</code> the two forms are the same: encoding validates and stores the
       schema's output, and decoding returns the stored value as it is. They diverge in a codec — a{" "}
       <code>Date</code> in the handler stored as an ISO string, for instance. Whatever an encoder
-      returns is checked against <code>isJsonSerializable</code> by <code>createJobTypes</code>{" "}
-      itself, so an adapter that lets a <code>Date</code> reach storage fails on the first write,
-      before anything is stored.
+      returns is checked against <code>isJsonSerializable</code> by{" "}
+      <code>defineCustomJobTypes</code> itself, so an adapter that lets a <code>Date</code> reach
+      storage fails on the first write, before anything is stored.
     </p>
     <p>
       <code>defineJobTypes</code> has no codec, so the runtime form <em>is</em> the stored form: it
@@ -157,7 +157,7 @@ const Page = () => (
   encode: (date) => date.toISOString(),
 });
 
-const jobTypes = createZodCodecJobTypes({
+const jobTypes = defineZodCodecJobTypes({
   "send-reminder": {
     entry: true,
     input: z.object({ sendAt: zDate }),
@@ -174,7 +174,7 @@ const jobTypes = createZodCodecJobTypes({
       holding a <code>Date</code>, <code>Map</code> or <code>bigint</code> and stores each value as
       superjson's <code>{"{ json, meta }"}</code> envelope:
     </p>
-    <Code lang="ts">{`const jobTypes = createSuperjsonJobTypes<{
+    <Code lang="ts">{`const jobTypes = defineSuperjsonJobTypes<{
   "send-reminder": { entry: true; input: { sendAt: Date }; output: { sent: boolean } };
 }>({ "send-reminder": true });`}</Code>
 
@@ -182,7 +182,7 @@ const jobTypes = createZodCodecJobTypes({
     <p>
       Each slice of the <code>validation/standard-schema</code> example uses one library, and the
       slices reference each other by name and by input shape. TypeBox has no Standard Schema, so its
-      example wraps it in a <code>createJobTypes</code> adapter.
+      example wraps it in a <code>defineCustomJobTypes</code> adapter.
     </p>
     <Tabs syncKey="validation-library">
       <TabItem label="Zod">
@@ -212,7 +212,7 @@ const jobTypes = createZodCodecJobTypes({
     <p>
       A schema's input and output types must be the same, so a schema with a transform, a default or
       a brand is a type error; one that converts a value, such as a <code>Date</code> stored as a
-      string, belongs in a codec built with <code>createJobTypes</code>.
+      string, belongs in a codec built with <code>defineCustomJobTypes</code>.
     </p>
     <p>
       The registry describes a schema from its JSON Schema when the schema implements{" "}
@@ -227,11 +227,11 @@ const jobTypes = createZodCodecJobTypes({
       .
     </p>
 
-    <h3>A createJobTypes adapter</h3>
+    <h3>A defineCustomJobTypes adapter</h3>
     <p>
       The TypeBox adapter infers the job type definitions from its schemas and calls{" "}
-      <code>createJobTypes</code> with functions that delegate to them. What each registry costs per
-      job is on the{" "}
+      <code>defineCustomJobTypes</code> with functions that delegate to them. What each registry
+      costs per job is on the{" "}
       <a href={siteHref("/benchmarks/runtime-performance/#job-type-registries")}>
         Runtime Performance
       </a>{" "}
@@ -240,7 +240,7 @@ const jobTypes = createZodCodecJobTypes({
     <ExampleCode example="validation/typebox" file="src/typebox-adapter.ts" />
     <h2>The JobTypes interface</h2>
     <p>
-      The <code>JobTypes</code> object that <code>createJobTypes</code> returns, and{" "}
+      The <code>JobTypes</code> object that <code>defineCustomJobTypes</code> returns, and{" "}
       <code>defineJobTypes</code> too, validates at each boundary and describes its job types:
     </p>
     <FieldList title="JobTypes" idPrefix="method" items={boundaries()} />
@@ -306,7 +306,7 @@ try {
 
     <h2>Conformance</h2>
     <p>
-      A <code>createJobTypes</code> adapter checks itself with the cases from{" "}
+      A <code>defineCustomJobTypes</code> adapter checks itself with the cases from{" "}
       <code>createValidationAdapterConformanceCases</code>; see{" "}
       <a href={siteHref("/integrations/validation/custom/#conformance")}>
         Custom validation adapter

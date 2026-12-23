@@ -24,14 +24,13 @@ import type { Static, TSchema } from "@sinclair/typebox";
 import { type TypeCheck, type ValueErrorIterator, TypeCompiler } from "@sinclair/typebox/compiler";
 import {
   type BaseJobTypeDefinitions,
-  type DescribedJobType,
   type JobTypesDefinitions,
   type JobTypeDefinitionErrors,
   type JobTypeReference,
   type JobTypeReferenceDescription,
   type JobTypes,
   type ValidatedJobTypeDefinitions,
-  createJobTypes,
+  defineCustomJobTypes,
 } from "queuert";
 
 /**
@@ -185,7 +184,7 @@ const describePositions = (
 };
 
 /**
- * Create a TypeBox-based job type registry.
+ * Define a TypeBox-based job type registry.
  *
  * This adapter:
  * 1. Accepts TypeBox schemas for each job type
@@ -197,7 +196,7 @@ const describePositions = (
  * in JobTypeValidationError with the appropriate error code.
  *
  * @example
- * const jobTypes = createTypeBoxJobTypes({
+ * const jobTypes = defineTypeBoxJobTypes({
  *   "process-data": {
  *     entry: true,
  *     input: Type.Object({ dataId: Type.String() }),
@@ -210,7 +209,7 @@ const describePositions = (
  *   },
  * });
  */
-export const createTypeBoxJobTypes = <
+export const defineTypeBoxJobTypes = <
   const T extends Record<string, TypeBoxJobTypeSchema>,
   const TExternal extends
     | JobTypes<BaseJobTypeDefinitions>
@@ -254,7 +253,7 @@ export const createTypeBoxJobTypes = <
     return parse(schema, output);
   };
 
-  return createJobTypes<InferTypeBoxJobTypes<T>, JobTypesDefinitions<TExternal>>({
+  return defineCustomJobTypes<InferTypeBoxJobTypes<T>, JobTypesDefinitions<TExternal>>({
     getTypeNames: () => Object.keys(_schemas),
     validateEntry: (typeName) => {
       const schema = getSchema(typeName);
@@ -296,7 +295,7 @@ export const createTypeBoxJobTypes = <
           ? describeReferences(schema.continueWith as JsonSchemaNode)
           : [],
         blockers: describePositions(schema.blockers as JsonSchemaNode | undefined),
-      } as DescribedJobType<InferTypeBoxJobTypes<T>, JobTypesDefinitions<TExternal>>;
+      };
     },
   });
 };

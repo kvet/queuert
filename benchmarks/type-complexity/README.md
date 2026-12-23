@@ -25,9 +25,11 @@ tsrs and the `typescript-7` dependency can track different TS 7.x releases, so t
 | `linear`     | Straight-line `continueWith` chains          | 1 → 100 types     |
 | `branched`   | Tree-shaped chains varying in width/depth    | ~7 → 127 types    |
 | `blockers`   | Cross-chain blocker dependencies (≤ 3)       | ~10 → 98 types    |
-| `loop`       | Every step can loop back via unions          | ~6 → 101 types    |
+| `loop`       | Every step can loop back via unions          | ~6 → 51 types     |
 | `merge`      | Multiple slices merged into one client       | 100 → 2,500 types |
 | `health`     | `merge` plus a health definitions slice each | 100 → 2,500 types |
+| `custom`     | `merge` with `defineCustomJobTypes` slices   | 100 → 2,500 types |
+| `describe`   | `custom` with a `describeJobType` per slice  | 100 → 2,500 types |
 | `middleware` | `linear-100` with 1 → 10 attempt middlewares | 100 types         |
 
 ## Metrics

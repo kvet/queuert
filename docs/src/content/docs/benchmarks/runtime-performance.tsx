@@ -157,8 +157,8 @@ const Page = () => {
         The CPU chart shows the time spent inside the schema library. Zod, Valibot and ArkType run
         as Standard Schemas in <code>defineJobTypes</code>, which validates every write and reads
         stored values back without validating them. The TypeBox adapter and the codec adapters are
-        built with <code>createJobTypes</code> and run their decoders on every read as well. The Zod
-        and TypeBox schemas are compiled once with <code>z.compile</code> and{" "}
+        built with <code>defineCustomJobTypes</code> and run their decoders on every read as well.
+        The Zod and TypeBox schemas are compiled once with <code>z.compile</code> and{" "}
         <code>TypeCompiler.Compile</code>, and ArkType compiles its types itself. The codec adapters
         process the same JSON input, so they show the cost of the codec path, not of a transform.
       </p>

@@ -8,7 +8,7 @@ import type { JobTypes } from "../job-types/job-types.ts";
  *
  * Conformance verifies the wrapper layer only — the eight runtime methods, the
  * optional `describeJobType`, and the way they integrate with core's
- * `createJobTypes` error wrapping.
+ * `defineCustomJobTypes` error wrapping.
  * Compile-time validation rules (rejecting blockers that reference
  * continuation-only types, etc.) live in core's `ValidatedJobTypeDefinitions`
  * and are tested there; the positive type checks below are sufficient to

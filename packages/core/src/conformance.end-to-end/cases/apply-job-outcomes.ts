@@ -25,8 +25,8 @@ import {
   JobsBlockerLimitExceededError,
 } from "../../errors.ts";
 import { createProcessors } from "../../job-type-processors/create-job-type-processors.ts";
+import { defineCustomJobTypes } from "../../job-types/define-custom-job-types.ts";
 import { defineJobTypes } from "../../job-types/define-job-types.ts";
-import { createJobTypes } from "../../job-types/job-types.ts";
 import { typed } from "../../typed.ts";
 import { createWorkerRunner } from "../../worker/worker-runner.ts";
 import { createCaseNotifyAdapter } from "../support/create-case-notify-adapter.ts";
@@ -1388,7 +1388,7 @@ export const applyJobOutcomesGroup: ConformanceGroup<StateAdapterConformanceCont
         const notifyAdapter = yield* resource(
           createCaseNotifyAdapter(createNotifyAdapter, stateAdapter),
         );
-        const jobTypes = createJobTypes<{
+        const jobTypes = defineCustomJobTypes<{
           review: {
             entry: true;
             input: null;
@@ -3177,7 +3177,7 @@ export const applyJobOutcomesNotifyConcurrentTransactionsGroup: ConformanceGroup
             createNotifyAdapter,
             stateAdapter,
           );
-          const jobTypes = createJobTypes<{
+          const jobTypes = defineCustomJobTypes<{
             review: { entry: true; input: null; output: { approved: boolean } };
           }>({
             getTypeNames: () => ["review"],

@@ -14,7 +14,7 @@ import type { ValidationAdapterConformanceContext } from "./types.ts";
  * import { test } from "vitest";
  *
  * const cases = createValidationAdapterConformanceCases({
- *   basic: { buildEntry: () => createMyJobTypes({ ... }) },
+ *   basic: { buildEntry: () => defineMyJobTypes({ ... }) },
  *   // ... continuations, blockers, external
  * });
  *

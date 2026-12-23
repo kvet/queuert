@@ -4,7 +4,7 @@ import {
   type JobTypes,
   createClient,
   createInProcessStateAdapter,
-  createJobTypes,
+  defineCustomJobTypes,
   defineJobTypes,
 } from "queuert";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -126,7 +126,7 @@ describe("dashboard queries", () => {
 
   it("lists a declared job type the registry cannot describe, untagged", async () => {
     const { stateAdapter } = serveDashboard(
-      createJobTypes({
+      defineCustomJobTypes({
         getTypeNames: () => ["test-type"],
         validateEntry: () => {},
         encodeInput: (_typeName, value) => value,

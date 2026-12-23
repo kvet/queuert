@@ -3,14 +3,14 @@
  */
 
 import { Type } from "@sinclair/typebox";
-import { createTypeBoxJobTypes } from "example-validation-typebox/adapter";
+import { defineTypeBoxJobTypes } from "example-validation-typebox/adapter";
 
 import { runValidationBenchmark } from "./validation.ts";
 
 await runValidationBenchmark({
   name: "validation-typebox",
   title: "JOB TYPES: TYPEBOX",
-  jobTypes: createTypeBoxJobTypes({
+  jobTypes: defineTypeBoxJobTypes({
     "process-order": {
       entry: true,
       input: Type.Object({

@@ -26,7 +26,7 @@ Each slice ships on its own, with its tests and docs, in this order. Its folder 
 - Any entry type may list any middleware; a recurrence or debounce key spans every type that lists it.
 - No observability for middlewares for now.
 - Lock order: middlewares' rows in the client's list order, then heads. A wrapper locks its rows before `next`. A middleware that locks heads before `next` goes last in the list, and one whose method holds its rows across a call that runs wrappers goes first; the docs say which. No read locks besides `"exclusive"`.
-- A completion never touches a middleware's rows: it creates a chain of the middleware's own job type, and that job works in its own transaction. Built-ins provide theirs as cleanup does (`createDebounceJobTypes`, `createDebounceProcessors`); a userland middleware declares its own.
+- A completion never touches a middleware's rows: it creates a chain of the middleware's own job type, and that job works in its own transaction. Built-ins provide theirs as cleanup does (`defineDebounceJobTypes`, `createDebounceProcessors`); a userland middleware declares its own.
 
 ## Decide
 

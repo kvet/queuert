@@ -11,8 +11,9 @@ const Page = () => (
   <>
     <p>
       Validation adapters are thin wrappers around schema libraries that produce a{" "}
-      <code>JobTypes</code> registry with <code>createJobTypes</code>. A library that implements
-      Standard Schema needs none, since <code>defineJobTypes</code> takes its schemas directly (see{" "}
+      <code>JobTypes</code> registry with <code>defineCustomJobTypes</code>. A library that
+      implements Standard Schema needs none, since <code>defineJobTypes</code> takes its schemas
+      directly (see{" "}
       <a href={siteHref("/integrations/validation/#standard-schema")}>Standard Schemas</a>). For any
       other library, or for a codec, write one following the same pattern as the{" "}
       <a href={siteHref("/integrations/validation/")}>TypeBox</a> adapter, and validate it with the

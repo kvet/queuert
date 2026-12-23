@@ -267,15 +267,15 @@ const descriptionsOf = (defs: JobTypeDef[]): string =>
     })
     .join("\n");
 
-const createdRegistry = (name: string, defs: JobTypeDef[], describe: boolean): string => {
+const customRegistry = (name: string, defs: JobTypeDef[], describe: boolean): string => {
   const names = JSON.stringify(defs.map((def) => def.name));
   const descriptions = describe
-    ? `const ${name}Descriptions: Record<JobTypeNames<${name}Defs>, DescribedJobType<${name}Defs>> = {
+    ? `const ${name}Descriptions: Record<string, Required<Omit<JobTypeDescription<string, string>, "typeName">>> = {
 ${descriptionsOf(defs)}
 };
 `
     : "";
-  return `${descriptions}const ${name}Registry = createJobTypes<${name}Defs>({
+  return `${descriptions}const ${name}Registry = defineCustomJobTypes<${name}Defs>({
   getTypeNames: () => ${names},
   validateEntry: () => {},
   encodeInput: (_typeName, value) => value,
@@ -291,7 +291,7 @@ const wrapMergeScenario = (
   slices: { name: string; defs: JobTypeDef[] }[],
   middlewareCount = 1,
   health = false,
-  registry: "define" | "create" | "describe" = "define",
+  registry: "define" | "custom" | "describe" = "define",
 ): string => {
   const sliceTypeDecls = slices.map((slice) => {
     if (registry === "define") {
@@ -306,7 +306,7 @@ type ${slice.name}Defs = {
 ${typeStrings.join("\n")}
 };
 
-${createdRegistry(slice.name, slice.defs, registry === "describe")}`;
+${customRegistry(slice.name, slice.defs, registry === "describe")}`;
   });
 
   const mwList = middlewareList(middlewareCount);
@@ -341,7 +341,7 @@ ${definitions.join("\n")}
   const clientCalls = generateClientCalls(allDefs);
   const middleware = generateMiddleware(middlewareCount);
 
-  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""}${registry === "define" ? ", typed" : ", createJobTypes"}${registry === "describe" ? ", type DescribedJobType, type JobTypeNames" : ""} } from "queuert"
+  return `import { defineJobTypes, createProcessors, createWorkerRunner, createClient, type AttemptMiddleware, type InProcessStateAdapter, createInProcessStateAdapter${health ? ", createHealthDefinitions, mergeHealthDefinitions" : ""}${registry === "define" ? ", typed" : ", defineCustomJobTypes"}${registry === "describe" ? ", type JobTypeDescription" : ""} } from "queuert"
 ${sliceTypeDecls.join("\n")}
 
 const stateAdapter = createInProcessStateAdapter({ mode: "async" });
@@ -507,11 +507,6 @@ const mergeConfigs: [number, number][] = [
   [20, 50],
   [50, 50],
 ];
-const registryConfigs: [number, number][] = [
-  [2, 50],
-  [10, 50],
-  [50, 50],
-];
 const middlewareCounts = [1, 2, 5, 10];
 
 const scenarios: Scenario[] = [
@@ -577,11 +572,11 @@ const scenarios: Scenario[] = [
       ),
   })),
 
-  // Multi-slice: Merge of createJobTypes slices, without and with a typed describeJobType
-  ...registryConfigs.flatMap(([slices, types]): Scenario[] =>
-    (["create", "describe"] as const).map((registry) => ({
+  // Multi-slice: Merge of defineCustomJobTypes slices, without and with a describeJobType
+  ...mergeConfigs.flatMap(([slices, types]): Scenario[] =>
+    (["custom", "describe"] as const).map((registry) => ({
       name: `${registry}-${slices}x${types}`,
-      description: `${registry === "create" ? "Create" : "Describe"}: ${slices} x ${types}`,
+      description: `${registry === "custom" ? "Custom" : "Describe"}: ${slices} x ${types}`,
       group: registry,
       generate: () =>
         wrapMergeScenario(
