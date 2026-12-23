@@ -63,7 +63,7 @@ import { listChainsGroup, listChainsConcurrentTransactionsGroup } from "./cases/
 import { listJobsGroup, listJobsConcurrentTransactionsGroup } from "./cases/list-jobs.ts";
 import { listWorkerJobsGroup } from "./cases/list-worker-jobs.ts";
 import { listWorkersGroup } from "./cases/list-workers.ts";
-import { rescheduleJobsGroup } from "./cases/reschedule-jobs.ts";
+import { rescheduleJobsGroup, rescheduleJobsLockWaitGroup } from "./cases/reschedule-jobs.ts";
 import { schemaFenceConcurrentTransactionsGroup, schemaFenceGroup } from "./cases/schema-fence.ts";
 import {
   startJobAttemptGroup,
@@ -101,6 +101,7 @@ const stateAdapterLockWaitGroups: ConformanceGroup<LockWaitConformanceContext>[]
   addJobsBlockersLockWaitGroup,
   blockJobsLockWaitGroup,
   deleteChainsLockWaitGroup,
+  rescheduleJobsLockWaitGroup,
   startJobAttemptLockWaitGroup,
 ];
 

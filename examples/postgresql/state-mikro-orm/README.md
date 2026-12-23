@@ -4,7 +4,7 @@ PostgreSQL state storage via `@queuert/postgres` with MikroORM — job creation 
 
 MikroORM fires no rollback event when PostgreSQL answers `COMMIT` with `ROLLBACK` (a failed statement inside the transaction was caught and the callback returned). The provider's own `withTransaction` still runs the rollback callbacks then; a transaction opened with `em.transactional` does not, so let statement errors propagate out of it.
 
-Queuert's tables share the database with the entities, so `schemaGenerator.skipTables` keeps MikroORM's schema diff (`schema:update`, generated migrations) from dropping them; Queuert migrates them itself with `migrateToLatest()`.
+Queuert's tables and function share the database with the entities, so `schemaGenerator.skipTables` and `schemaGenerator.ignoreRoutines` keep MikroORM's schema diff (`schema:update`, generated migrations) from dropping them; Queuert migrates them itself with `migrateToLatest()`.
 
 ## Running
 

@@ -219,8 +219,10 @@ const Page = () => (
           <ExampleCode example="postgresql/state-mikro-orm" file="src/provider.ts" />
         </CappedCode>
         <p>
-          <code>skipTables</code> keeps MikroORM's schema diff from dropping Queuert's tables, which{" "}
-          <code>migrateToLatest()</code> manages:
+          <code>skipTables</code> and <code>ignoreRoutines</code> keep MikroORM's schema diff from
+          dropping Queuert's tables and function, which <code>migrateToLatest()</code> manages.{" "}
+          <code>ignoreRoutines</code> covers every routine: MikroORM still creates the ones you
+          declare, but no longer alters or drops existing ones.
         </p>
         <ExampleCode
           example="postgresql/state-mikro-orm"
@@ -263,6 +265,13 @@ const Page = () => (
           namespace isolation. On an empty database it creates the latest schema in one step and
           records every schema migration as applied; a database an earlier release created runs only
           the migrations it is missing.
+        </p>
+        <p>
+          Next to the tables it creates one PL/pgSQL function,{" "}
+          <code>{"{prefix}"}blocker_levels_fn_v1</code>. Statements that lock several chains call it
+          to read each chain's blocker level for the{" "}
+          <a href={siteHref("/how-it-works/chain-model/#lock-order")}>lock order</a>. Its name ends
+          in the function's own version, not the schema's.
         </p>
         <p>
           The migrator behind <code>migrateToLatest()</code> is exported for your own tables too;

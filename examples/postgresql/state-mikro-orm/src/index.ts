@@ -24,7 +24,7 @@ UserSchema.setClass(User);
 await using orm = await MikroORM.init({
   entities: [User],
   clientUrl: pg.connectionString,
-  schemaGenerator: { skipTables: [/^queuert_/] },
+  schemaGenerator: { skipTables: [/^queuert_/], ignoreRoutines: true },
 });
 // #endregion
 await orm.schema.create();

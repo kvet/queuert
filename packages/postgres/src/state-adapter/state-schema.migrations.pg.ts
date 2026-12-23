@@ -14,7 +14,7 @@ import { withRetry } from "queuert/internal";
 
 import { createPgMigrationStore } from "../migration-store/migration-store.pg.ts";
 import type { PgStateProvider } from "../state-provider/state-provider.pg.ts";
-import { createSchemaSnapshot } from "./state-schema.pg.ts";
+import { blockerLevelsFunction, createSchemaSnapshot } from "./state-schema.pg.ts";
 
 const SCHEMA_MIGRATION = "001_schema_v1";
 
@@ -653,6 +653,7 @@ BEGIN
         CHECK (chain_status IN ('pending', 'running', 'completed')) NOT VALID;
   END IF;
 END $$`),
+                blockerLevelsFunction,
                 sql(/* sql */ `
 CREATE TABLE IF NOT EXISTS {{schema}}.{{table_prefix}}schema_fence_v3 (id integer PRIMARY KEY)`),
                 sql(/* sql */ `

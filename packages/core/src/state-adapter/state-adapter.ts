@@ -235,9 +235,9 @@ type TransactionTxContextParam<TTxContext extends BaseTxContext> = { txCtx: TTxC
  *   ascending ID. A chain's level is 0 when none of its jobs has a blocker, and otherwise one more
  *   than the highest level of the chains its jobs are blocked by, through the whole blocker graph,
  *   so a blocker's head comes before the heads of the chains that wait on it. `blockJobs`,
- *   `unblockJobs`, `addJobsBlockers`, `deleteChains`, the outcome writes (`continueJobs`,
- *   `completeJobs`, `rescheduleJobs`) and the locked reads (`getChains`, `getChainTails` and
- *   `getJobs` with `lock`) all follow it.
+ *   `unblockJobs`, `addJobsBlockers`, `setChainPriorities`, `deleteChains`, the outcome writes
+ *   (`continueJobs`, `completeJobs`, `rescheduleJobs`) and the locked reads (`getChains`,
+ *   `getChainTails` and `getJobs` with `lock`) all follow it.
  *
  * The levels are read before the heads are locked, so a blocker edge added between that read and
  * the lock can still deadlock, as can a transaction that holds heads from one call and locks heads
@@ -410,8 +410,10 @@ export type StateAdapter<
 
   /**
    * Sets each chain's priority on every job of the chain and returns the chains in input order,
-   * `undefined` for an id that names no chain head. The caller holds the locks on the chains' head
-   * and tail jobs, so no continuation is created while it runs.
+   * `undefined` for an id that names no chain head. Locks the chains' heads by blocker level and
+   * then ID. The caller already holds the locks on the chains' head and tail jobs, so no
+   * continuation is created while it runs; called without them, it can miss a job that a
+   * concurrent continuation adds.
    */
   setChainPriorities: (
     params: {

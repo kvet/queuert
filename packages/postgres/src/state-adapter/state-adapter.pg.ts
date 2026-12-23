@@ -215,52 +215,29 @@ const chainStatusConditions: Record<StateChainStatus, string> = {
 const tailIdOf = (headAlias: string): string =>
   `COALESCE(${headAlias}.chain_tail_id, (SELECT x.id FROM {{schema}}.{{table_prefix}}job x WHERE x.chain_id = ${headAlias}.id AND x.chain_index > 0 ORDER BY x.chain_index DESC LIMIT 1))`;
 
-const BLOCKER_LEVEL_LIMIT = 1000;
-
 const headsLockedByLevel = (
   lockedHeads: string,
   chainIds: string,
-  condition = "TRUE",
+  guard: string,
 ): string => `${lockedHeads}_ids AS MATERIALIZED (
-  SELECT DISTINCT c.id FROM (${chainIds}) AS c(id)
-),
-${lockedHeads}_levels AS (
-  SELECT i.id AS chain_id, i.id AS head_id, 0 AS level
-  FROM ${lockedHeads}_ids i
-  WHERE (SELECT count(*) FROM ${lockedHeads}_ids) > 1
-  UNION
-  SELECT b.blocked_by_chain_id, l.head_id, l.level + 1
-  FROM ${lockedHeads}_levels l
-  CROSS JOIN LATERAL (
-    SELECT jb.blocked_by_chain_id
-    FROM {{schema}}.{{table_prefix}}job_blocker jb
-    WHERE jb.job_id = l.chain_id
-    UNION ALL
-    SELECT jb.blocked_by_chain_id
-    FROM {{schema}}.{{table_prefix}}job m
-    JOIN {{schema}}.{{table_prefix}}job_blocker jb ON jb.job_id = m.id
-    WHERE m.chain_id = l.chain_id AND m.chain_index > 0
-  ) b
-  WHERE b.blocked_by_chain_id <> l.chain_id
-    AND l.level < ${BLOCKER_LEVEL_LIMIT}
+  SELECT DISTINCT c.id FROM (${chainIds}) AS c(id) WHERE ${guard}
 ),
 ${lockedHeads} AS MATERIALIZED (
   SELECT h.*
   FROM {{schema}}.{{table_prefix}}job h
-  LEFT JOIN (
-    SELECT head_id, max(level) AS level FROM ${lockedHeads}_levels GROUP BY head_id
-  ) l ON l.head_id = h.id
+  LEFT JOIN {{schema}}.{{table_prefix}}blocker_levels_fn_v1(ARRAY(SELECT id FROM ${lockedHeads}_ids)) AS l
+    ON l.head_id = h.id
   WHERE h.id IN (SELECT id FROM ${lockedHeads}_ids)
     AND h.chain_index = 0
-    AND ${condition}
   ORDER BY COALESCE(l.level, 0), h.id
   FOR UPDATE OF h
 )`;
 
-const lockedHeadsOf = (jobIds: string): string =>
+const lockedHeadsOf = (jobIds: string, guard: string): string =>
   headsLockedByLevel(
     "locked_heads",
     `SELECT c.chain_id FROM {{schema}}.{{table_prefix}}job c WHERE c.id IN (${jobIds})`,
+    guard,
   );
 
 const headsLocked = (lockedHeads: string): string => `(SELECT count(*) FROM ${lockedHeads}) >= 0`;
@@ -704,8 +681,8 @@ FROM {{schema}}.{{table_prefix}}job AS head_job${tailLateral("head_job")}
 WHERE head_job.id = ANY($1::{{job_id_type}}[]) AND head_job.chain_index = 0
 `;
 
-  const chainsLockedSelect = (tailLockClause: string, condition?: string) => `
-WITH RECURSIVE ${headsLockedByLevel("head_job", "SELECT unnest($1::{{job_id_type}}[])", condition)}
+  const chainsLockedSelect = (tailLockClause: string, guard: string) => `
+WITH ${headsLockedByLevel("head_job", "SELECT unnest($1::{{job_id_type}}[])", guard)}
 SELECT
   row_to_json(head_job) AS head_job,
   row_to_json(tail_job) AS tail_job
@@ -721,7 +698,7 @@ WHERE j.id = ANY($1::{{job_id_type}}[])
 `;
 
   const jobsLockedSelect = `
-WITH RECURSIVE ${lockedHeadsOf("SELECT unnest($1::{{job_id_type}}[])")},
+WITH ${lockedHeadsOf("SELECT unnest($1::{{job_id_type}}[])", "TRUE")},
 locked_jobs AS MATERIALIZED (
   SELECT j.*
   FROM {{schema}}.{{table_prefix}}job j
@@ -772,7 +749,7 @@ WHERE id = ANY($1::{{worker_id_type}}[])${locked ? "\nORDER BY id\nFOR UPDATE" :
       if (chainIds.length === 0) return [];
       const query =
         lock === "exclusive"
-          ? prepared("getChainsLocked", chainsLockedSelect(""), {
+          ? prepared("getChainsLocked", chainsLockedSelect("", "TRUE"), {
               params: [t.array()],
               columns: rowToJsonJobColumns,
             })
@@ -802,7 +779,7 @@ WHERE id = ANY($1::{{worker_id_type}}[])${locked ? "\nORDER BY id\nFOR UPDATE" :
       if (chainIds.length === 0) return [];
       const query =
         lock === "exclusive"
-          ? prepared("getChainTailsLocked", chainsLockedSelect("\n  FOR UPDATE"), {
+          ? prepared("getChainTailsLocked", chainsLockedSelect("\n  FOR UPDATE", "TRUE"), {
               params: [t.array()],
               columns: rowToJsonJobColumns,
             })
@@ -938,13 +915,12 @@ to_insert_all AS (
   WHERE NOT EXISTS (SELECT 1 FROM existing_deduplicated ed WHERE ed.ord = id2.ord)
 ),
 to_insert AS (
-  SELECT tia.*
-  FROM to_insert_all tia
-  WHERE tia.dedup_key IS NULL
-    OR NOT EXISTS (
-      SELECT 1 FROM to_insert_all tia2
-      WHERE tia2.dedup_key = tia.dedup_key AND tia2.type_name = tia.type_name AND tia2.ord < tia.ord
-    )
+  SELECT ranked.*
+  FROM (
+    SELECT tia.*, row_number() OVER (PARTITION BY tia.dedup_key, tia.type_name ORDER BY tia.ord) AS dedup_rank
+    FROM to_insert_all tia
+  ) ranked
+  WHERE ranked.dedup_key IS NULL OR ranked.dedup_rank = 1
 ),
 inserted_jobs AS (
   INSERT INTO {{schema}}.{{table_prefix}}job (id, type_name, chain_id, chain_index, chain_status, chain_tail_id, input, chain_deduplication_key, priority, scheduled_at, chain_due_since, chain_trace_context, trace_context)
@@ -1023,7 +999,7 @@ ORDER BY ord
         prepared(
           "continueJobs",
           `
-WITH RECURSIVE input_data AS (
+WITH input_data AS (
   SELECT new_id, type_name, input, sched_at, sched_after_ms, trace_context, continue_from_id,
     attempt_token, worker_id
   FROM unnest(
@@ -1037,7 +1013,7 @@ WITH RECURSIVE input_data AS (
     attempt_token, worker_id
   )
 ),
-${lockedHeadsOf("SELECT continue_from_id FROM input_data")},
+${lockedHeadsOf("SELECT continue_from_id FROM input_data", FENCE_GUARD)},
 completed AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = 'completed',
@@ -1154,12 +1130,12 @@ JOIN inserted i ON i.id = c.continued_to_id
         prepared(
           "completeJobs",
           `
-WITH RECURSIVE input_data AS (
+WITH input_data AS (
   SELECT job_id, output, attempt_token, worker_id
   FROM unnest($1::{{job_id_type}}[], $2::text[], $3::uuid[], $4::{{worker_id_type}}[])
     AS t(job_id, output, attempt_token, worker_id)
 ),
-${lockedHeadsOf("SELECT job_id FROM input_data")},
+${lockedHeadsOf("SELECT job_id FROM input_data", FENCE_GUARD)},
 done AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = 'completed',
@@ -1236,12 +1212,12 @@ LEFT JOIN done dh ON dh.id = d.chain_id
         prepared(
           "rescheduleJobs",
           `
-WITH RECURSIVE input_data AS (
+WITH input_data AS (
   SELECT job_id, at, after_ms, error, reason, attempt_token
   FROM unnest($1::{{job_id_type}}[], $2::timestamptz[], $3::double precision[], $4::text[], $5::text[], $6::uuid[])
     AS t(job_id, at, after_ms, error, reason, attempt_token)
 ),
-${lockedHeadsOf("SELECT job_id FROM input_data")},
+${lockedHeadsOf("SELECT job_id FROM input_data", FENCE_GUARD)},
 updated AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET status = CASE WHEN j.status = 'running' THEN 'pending' ELSE j.status END,
@@ -1318,12 +1294,14 @@ WITH input_data AS (
   SELECT chain_id, priority
   FROM unnest($1::{{job_id_type}}[], $2::smallint[]) AS t(chain_id, priority)
 ),
+${headsLockedByLevel("locked_heads", "SELECT chain_id FROM input_data", FENCE_GUARD)},
 updated AS (
   UPDATE {{schema}}.{{table_prefix}}job j
   SET priority = d.priority
   FROM input_data d
   WHERE ${chainMembers("j", "d.chain_id")}
     AND ${FENCE_GUARD}
+    AND ${HEADS_LOCKED}
   RETURNING j.*
 )
 SELECT
@@ -1652,7 +1630,7 @@ WHERE delay_ms IS NOT NULL
         prepared(
           "addJobsBlockers",
           `
-WITH RECURSIVE input_data AS (
+WITH input_data AS (
   SELECT job_id, blocked_by_chain_id, trace_context, blocker_index AS "index", ord
   FROM unnest($1::{{job_id_type}}[], $2::{{job_id_type}}[], $3::text[], $4::integer[]) WITH ORDINALITY AS t(job_id, blocked_by_chain_id, trace_context, blocker_index, ord)
 ),
@@ -1661,6 +1639,7 @@ ${headsLockedByLevel(
   `SELECT blocked_by_chain_id FROM input_data
   UNION ALL
   SELECT c.chain_id FROM {{schema}}.{{table_prefix}}job c WHERE c.id IN (SELECT job_id FROM input_data)`,
+  FENCE_GUARD,
 )},
 locked_blocker_heads AS MATERIALIZED (
   SELECT * FROM locked_heads WHERE id IN (SELECT blocked_by_chain_id FROM input_data)
@@ -1812,12 +1791,12 @@ ORDER BY b.job_id, b.index ASC
         prepared(
           "blockJobs",
           `
-WITH RECURSIVE input_data AS (
+WITH input_data AS (
   SELECT job_id, attempt_token, worker_id
   FROM unnest($1::{{job_id_type}}[], $2::uuid[], $3::{{worker_id_type}}[])
     AS t(job_id, attempt_token, worker_id)
 ),
-${lockedHeadsOf("SELECT job_id FROM input_data")},
+${lockedHeadsOf("SELECT job_id FROM input_data", FENCE_GUARD)},
 owned AS MATERIALIZED (
   SELECT j.*
   FROM {{schema}}.{{table_prefix}}job j
@@ -1876,7 +1855,7 @@ JOIN locked_heads h ON h.id = r.chain_id
         prepared(
           "unblockJobs",
           `
-WITH RECURSIVE dependent_blocker_counts AS MATERIALIZED (
+WITH dependent_blocker_counts AS MATERIALIZED (
   SELECT jb.job_id, count(*)::integer AS blocker_count
   FROM {{schema}}.{{table_prefix}}job_blocker jb
   WHERE jb.blocked_by_chain_id = ANY($1::{{job_id_type}}[])
@@ -1891,6 +1870,7 @@ ${headsLockedByLevel(
     WHERE d.id = c.job_id AND d.status <> 'completed'
     OFFSET 0
   ) d`,
+  FENCE_GUARD,
 )},
 locked_dependents AS MATERIALIZED (
   SELECT l.id, l.status, c.blocker_count

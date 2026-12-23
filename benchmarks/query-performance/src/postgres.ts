@@ -44,7 +44,13 @@ const report = (line = "") => {
   resultLines.push(line);
 };
 
-type CapturedQuery = { id: string | undefined; sql: string; explain: string; plan: string };
+type CapturedQuery = {
+  id: string | undefined;
+  sql: string;
+  explain: string;
+  plan: string;
+  indexOnlyPlan: string;
+};
 
 console.log("\nStarting PostgreSQL container...");
 const pgContainer = await new PostgreSqlContainer("postgres:18")
@@ -56,6 +62,8 @@ const pool = new Pool({ connectionString: pgContainer.getConnectionUri(), max: 2
 const baseProvider = createPgPoolStateProvider({ pool });
 
 let capturing = false;
+const jitPlans: string[] = [];
+const jobScanPlans: string[] = [];
 const captured: CapturedQuery[] = [];
 const stateProvider = {
   ...baseProvider,
@@ -65,12 +73,26 @@ const stateProvider = {
         (await pool.query(`EXPLAIN (${options}) ${args.sql}`, args.params)).rows
           .map((r: { "QUERY PLAN": string }) => r["QUERY PLAN"])
           .join("\n");
+      const indexOnlyLines = async () => {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query("SET LOCAL enable_seqscan = off");
+          return (await client.query(`EXPLAIN (VERBOSE) ${args.sql}`, args.params)).rows
+            .map((r: { "QUERY PLAN": string }) => r["QUERY PLAN"])
+            .join("\n");
+        } finally {
+          await client.query("ROLLBACK");
+          client.release();
+        }
+      };
       try {
         captured.push({
           id: args.id,
           sql: args.sql,
           explain: await lines("VERBOSE, COSTS"),
           plan: await lines("COSTS OFF"),
+          indexOnlyPlan: await indexOnlyLines(),
         });
       } catch (error) {
         captured.push({
@@ -78,6 +100,7 @@ const stateProvider = {
           sql: args.sql,
           explain: `-- EXPLAIN failed: ${String(error)}`,
           plan: `EXPLAIN failed: ${String(error)}`,
+          indexOnlyPlan: "",
         });
       }
     }
@@ -152,6 +175,19 @@ for (const group of [...operationalCoverageGroups, ...observabilityCoverageGroup
     await captureAct(stateAdapter, sentinels);
     capturing = false;
     const planCapture = [...captured];
+    for (const { id, explain, indexOnlyPlan } of planCapture) {
+      if (/^\s*JIT:/m.test(explain)) {
+        jitPlans.push(
+          `${testCase.key} [${id ?? "unnamed"}] cost=${/cost=[\d.]+\.\.([\d.]+)/.exec(explain)?.[1] ?? "?"}`,
+        );
+      }
+      if (
+        operationalCoverageGroups.includes(group) &&
+        /Seq Scan on \S+\.queuert_job(_blocker)? /.test(indexOnlyPlan)
+      ) {
+        jobScanPlans.push(`${testCase.key} [${id ?? "unnamed"}]`);
+      }
+    }
     plans.set(
       testCase.key,
       planCapture.map(({ id, plan }) => ({ id, plan })),
@@ -197,3 +233,19 @@ console.log(`  Explanations written to ${EXPLANATIONS_DIR}\n`);
 
 await pool.end();
 await pgContainer.stop();
+
+if (jobScanPlans.length > 0) {
+  console.error(
+    `\n${jobScanPlans.length} operational statement(s) scan a whole job table even with sequential scans disabled, so no index reaches their rows and their cost grows with the table:`,
+  );
+  for (const line of jobScanPlans) console.error(`  ${line}`);
+}
+if (jitPlans.length > 0) {
+  console.error(
+    `\n${jitPlans.length} statement(s) plan JIT compilation with their actual parameters (cost above jit_above_cost), so every call that is planned anew, such as on a driver without prepared statements, pays for it. Reshape the query so its cost stays flat in the batch size:`,
+  );
+  for (const line of jitPlans) console.error(`  ${line}`);
+}
+if (jobScanPlans.length > 0 || jitPlans.length > 0) {
+  process.exit(1);
+}

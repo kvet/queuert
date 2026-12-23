@@ -1,9 +1,63 @@
-import { type TemplateApplier, createTypedSqlExecutor, sql } from "@queuert/typed-sql";
+import {
+  type TemplateApplier,
+  type TypedSqlTemplate,
+  createTypedSqlExecutor,
+  sql,
+} from "@queuert/typed-sql";
 import type { BaseTxContext } from "queuert";
 
 import type { PgStateProvider } from "../state-provider/state-provider.pg.ts";
 
 export const SCHEMA_VERSION = 3;
+
+export const blockerLevelsFunction: TypedSqlTemplate<readonly []> = sql(/* sql */ `
+CREATE OR REPLACE FUNCTION {{schema}}.{{table_prefix}}blocker_levels_fn_v1(chain_ids {{job_id_type}}[])
+RETURNS TABLE (head_id {{job_id_type}}, level integer)
+LANGUAGE plpgsql STABLE ROWS 100 AS $$
+DECLARE
+  depth integer := 0;
+  frontier_chain_ids {{job_id_type}}[];
+  frontier_head_ids {{job_id_type}}[];
+  next_chain_ids {{job_id_type}}[];
+  next_head_ids {{job_id_type}}[];
+BEGIN
+  SELECT array_agg(c.id), array_agg(c.id)
+  INTO frontier_chain_ids, frontier_head_ids
+  FROM (SELECT DISTINCT unnest(chain_ids) AS id) AS c;
+  IF coalesce(cardinality(frontier_chain_ids), 0) <= 1 THEN
+    RETURN;
+  END IF;
+  LOOP
+    SELECT array_agg(e.blocked_by_chain_id), array_agg(e.head_id)
+    INTO next_chain_ids, next_head_ids
+    FROM (
+      SELECT DISTINCT b.blocked_by_chain_id, f.head_id
+      FROM unnest(frontier_chain_ids, frontier_head_ids) AS f(chain_id, head_id)
+      CROSS JOIN LATERAL (
+        SELECT jb.blocked_by_chain_id
+        FROM {{schema}}.{{table_prefix}}job_blocker jb
+        WHERE jb.job_id = f.chain_id
+        UNION ALL
+        SELECT jb.blocked_by_chain_id
+        FROM {{schema}}.{{table_prefix}}job m
+        JOIN {{schema}}.{{table_prefix}}job_blocker jb ON jb.job_id = m.id
+        WHERE m.chain_id = f.chain_id AND m.chain_index > 0
+      ) AS b
+      WHERE b.blocked_by_chain_id <> f.chain_id
+    ) AS e;
+    IF next_chain_ids IS NULL OR depth = 1000 THEN
+      RETURN QUERY SELECT DISTINCT h.id, depth FROM unnest(frontier_head_ids) AS h(id);
+      RETURN;
+    END IF;
+    RETURN QUERY
+      SELECT h.id, depth
+      FROM (SELECT unnest(frontier_head_ids) EXCEPT SELECT unnest(next_head_ids)) AS h(id);
+    depth := depth + 1;
+    frontier_chain_ids := next_chain_ids;
+    frontier_head_ids := next_head_ids;
+  END LOOP;
+END
+$$`);
 
 export const createSchemaSnapshot = <TTxContext extends BaseTxContext>(
   stateProvider: PgStateProvider<TTxContext>,
@@ -147,6 +201,7 @@ CREATE TABLE {{schema}}.{{table_prefix}}worker (
       sql(/* sql */ `
 CREATE INDEX {{table_prefix}}worker_idx
 ON {{schema}}.{{table_prefix}}worker (started_at)`),
+      blockerLevelsFunction,
       sql(/* sql */ `
 CREATE TABLE {{schema}}.{{table_prefix}}schema_fence_v${SCHEMA_VERSION} (id integer PRIMARY KEY)`),
     ]) {

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 
+import { raceWithSleep, sleep } from "@queuert/helpers/sleep";
 import { dynamicSyncAsync, resource, step } from "@queuert/sync-async";
 
 import type { ConformanceGroup } from "../../conformance/runner.ts";
-import type { StateAdapterConformanceContext } from "../types.ts";
+import type { LockWaitConformanceContext, StateAdapterConformanceContext } from "../types.ts";
+
+const LOCK_BLOCK_OBSERVATION_MS = 100;
 
 export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContext> = {
   name: "rescheduleJobs",
@@ -1413,6 +1416,78 @@ export const rescheduleJobsGroup: ConformanceGroup<StateAdapterConformanceContex
         assert.equal(stored!.attemptBy, null);
         assert.equal(stored!.attemptToken, null);
       }),
+    },
+  ],
+};
+
+export const rescheduleJobsLockWaitGroup: ConformanceGroup<LockWaitConformanceContext> = {
+  name: "rescheduleJobs",
+  cases: [
+    {
+      name: "setChainPriorities holds no later head while it waits on an earlier one",
+      run: async ({ createHolderStateAdapter, createWaiterStateAdapter }) => {
+        await using holder = await createHolderStateAdapter();
+        await using waiter = await createWaiterStateAdapter();
+        const [lowerChainId, upperChainId] = [
+          holder.config.generateJobId(),
+          holder.config.generateJobId(),
+        ].toSorted((a, b) => (a < b ? -1 : 1));
+        for (const id of [upperChainId, lowerChainId]) {
+          await holder.withTransaction(async (txCtx) =>
+            holder.createJobs({
+              txCtx,
+              jobs: [{ id, typeName: "priority-lock-order", input: null, priority: 0 }],
+            }),
+          );
+        }
+
+        const { promise: locked, resolve: signalLocked } = Promise.withResolvers<void>();
+        const { promise: lockGate, resolve: releaseLock } = Promise.withResolvers<void>();
+        const lockTx = holder.withTransaction(async (txCtx) => {
+          await holder.getChains({ txCtx, chainIds: [lowerChainId], lock: "exclusive" });
+          signalLocked();
+          await lockGate;
+        });
+        await locked;
+
+        let prioritySettled = false;
+        const priorityTx = Promise.resolve(
+          waiter.withTransaction(async (txCtx) =>
+            waiter.setChainPriorities({
+              txCtx,
+              chains: [
+                { chainId: upperChainId, priority: 3 },
+                { chainId: lowerChainId, priority: 3 },
+              ],
+            }),
+          ),
+        ).finally(() => {
+          prioritySettled = true;
+        });
+        await sleep(LOCK_BLOCK_OBSERVATION_MS);
+        assert.equal(prioritySettled, false);
+
+        const upperLockTx = Promise.resolve(
+          holder.withTransaction(async (txCtx) =>
+            holder.getChains({ txCtx, chainIds: [upperChainId], lock: "exclusive" }),
+          ),
+        );
+        const upperLocked = await raceWithSleep(
+          upperLockTx.then(() => "locked"),
+          5 * LOCK_BLOCK_OBSERVATION_MS,
+        );
+
+        releaseLock();
+        const [, chains] = await Promise.all([lockTx, priorityTx, upperLockTx]);
+        assert.equal(upperLocked, "locked");
+        assert.deepEqual(
+          chains.map((chain) => [chain?.id, chain?.head.priority]),
+          [
+            [upperChainId, 3],
+            [lowerChainId, 3],
+          ],
+        );
+      },
     },
   ],
 };

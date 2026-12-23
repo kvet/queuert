@@ -13,6 +13,11 @@
 - [EPIC] how to cleanup chains with 1k+ jobs in a single transaction (SQLite WAL, PG lock footprint)? introduce truncateChainJobs?
   - [TASK] Deleting a blocker and its dependent in one `deleteChains` call
 - [TASK] Rename `defineJobTypes` to `createJobTypes` and the callback `createJobTypes` to `createCustomJobTypes`, so every public API uses `create`; `createChainMiddleware` follows, taking `typed<T>()` or a Standard Schema, with no `define` twin. Ship it in the open major release, with a migration note for the reused `createJobTypes` name
+- [EPIC] Support batches of 1,000 on PostgreSQL without quadratic plans or JIT compilation
+  - [TASK] `createJobs`: a cached generic plan estimates one row for `to_insert` and joins it to `inserted_jobs` with a nested loop, so 1,000 chains take about 50 ms instead of about 15 ms with a custom plan
+  - [TASK] `setChainPriorities`: the tail lookup rescans every updated row once per chain, and crosses `jit_above_cost` between 1,500 and 2,000 chains
+  - [TASK] `unblockJobs`: the cost crosses `jit_above_cost` between 2,000 and 3,000 blockers; find the cause
+  - [TASK] Query benchmark: add batches of 1,000, run them under cached generic plans too, and check the statements inside `blocker_levels_fn_v1`, which `EXPLAIN` does not show
 
 # Medium term
 
