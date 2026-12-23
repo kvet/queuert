@@ -19,12 +19,12 @@
     "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.15",
-    "@mikro-orm/postgresql": "7.2.15",
+    "@mikro-orm/core": "7.2.16",
+    "@mikro-orm/postgresql": "7.2.16",
     "@queuert/postgres": "workspace:*",
     "@queuert/testcontainers": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "queuert": "workspace:*"
   }
 }

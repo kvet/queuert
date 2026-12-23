@@ -31,13 +31,13 @@
     "@changesets/config": "4.1.0",
     "@types/node": "24.19.5",
     "husky": "9.1.7",
-    "lint-staged": "17.7.0",
+    "lint-staged": "17.7.1",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "oxlint-tailwindcss": "1.17.4",
-    "tsdown": "0.23.10",
-    "tsrs": "7.1.0-rc.5",
-    "typescript": "7.0.2",
+    "tsdown": "0.23.11",
+    "tsrs": "7.1.0",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "lint-staged": {

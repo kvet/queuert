@@ -721,7 +721,6 @@ type Compiler = { name: string; label: string; path: string };
 const knownCompilers: Compiler[] = [
   { name: "ts6", label: "TS 6", path: join(benchmarkDir, "node_modules/typescript-6/bin/tsc") },
   { name: "ts7", label: "TS 7", path: join(benchmarkDir, "node_modules/typescript-7/bin/tsc") },
-  // Experimental Rust port of the TS 7 checker; tracks a newer TS 7.x than typescript-7.
   { name: "tsrs", label: "tsrs", path: join(benchmarkDir, "node_modules/tsrs/bin/tsrs") },
 ];
 

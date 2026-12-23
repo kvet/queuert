@@ -19,11 +19,11 @@
     "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
-    "@mikro-orm/core": "7.2.15",
-    "@mikro-orm/sqlite": "7.2.15",
+    "@mikro-orm/core": "7.2.16",
+    "@mikro-orm/sqlite": "7.2.16",
     "@queuert/sqlite": "workspace:*",
     "@queuert/tsconfig": "workspace:*",
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "queuert": "workspace:*"
   }
 }

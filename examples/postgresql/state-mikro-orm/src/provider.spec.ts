@@ -72,7 +72,7 @@ describe("postgresql/state-mikro-orm transaction binding", () => {
         });
         await txCtx.em.execute("SELECT 1 FROM missing_table").catch(() => {});
       }),
-    ).rejects.toThrow("Transaction was rolled back instead of committed");
+    ).rejects.toThrow("Transaction was aborted");
 
     expect(events).toEqual(["rollback"]);
   });

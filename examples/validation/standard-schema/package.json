@@ -11,7 +11,7 @@
     "@queuert/sqlite": "workspace:*",
     "@types/better-sqlite3": "9.6.0",
     "@valibot/to-json-schema": "1.8.1",
-    "arktype": "3.0.10",
+    "arktype": "3.0.11",
     "better-sqlite3": "13.2.0",
     "example-sqlite-state-better-sqlite3": "workspace:*",
     "queuert": "workspace:*",

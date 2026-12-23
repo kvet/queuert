@@ -25,13 +25,13 @@
   "devDependencies": {
     "@kobalte/core": "2.1.1",
     "@queuert/tsconfig": "workspace:*",
-    "@solidjs/web": "2.0.5",
+    "@solidjs/web": "2.0.6",
     "queuert": "workspace:*",
-    "solid-js": "2.0.5"
+    "solid-js": "2.0.6"
   },
   "peerDependencies": {
     "@kobalte/core": "2.1.1",
-    "@solidjs/web": "2.0.5",
-    "solid-js": "2.0.5"
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6"
   }
 }

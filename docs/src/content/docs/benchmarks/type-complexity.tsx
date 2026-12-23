@@ -45,8 +45,8 @@ const setup = [
   ...benchmarkEnvironment("type-complexity").filter((item) => item.label !== "Containers"),
   {
     label: "Compilers",
-    value: "TypeScript 6.0.2, TypeScript 7.0.2 and tsrs 7.1.0-beta.tsrs3",
-    note: "The last JavaScript-based tsc, the native compiler, and an experimental Rust port of the TypeScript 7.1 beta checker.",
+    value: "TypeScript 6.0.2, TypeScript 7.1.2 and tsrs 7.1.0",
+    note: "The last JavaScript-based tsc, the native compiler, and an experimental Rust port of the TypeScript 7.1 checker.",
   },
   { label: "Runs", value: "3 per scenario", note: "The best time counts." },
 ] satisfies KeyValueItem[];
